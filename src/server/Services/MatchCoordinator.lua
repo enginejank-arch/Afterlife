@@ -214,7 +214,10 @@ end
 
 function MatchCoordinator:ReconcileStart(lobbyId: string, startToken: string)
 	if not self:_isAvailable() then return "Pending", nil, "CoordinatorUnavailable" end
-	local status, prepared, reason = self._backend:ReconcileStart(lobbyId, startToken)
+	local ok, status, prepared, reason = pcall(function()
+		return self._backend:ReconcileStart(lobbyId, startToken)
+	end)
+	if not ok then return "Pending", nil, "BackendUnavailable" end
 	if status == "Accepted" and prepared ~= nil then
 		self._prepared[operationKey(lobbyId, startToken)] = prepared
 	end
