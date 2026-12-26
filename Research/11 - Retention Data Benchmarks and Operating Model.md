@@ -123,3 +123,13 @@ The 2026 Roblox Replay reports 130M+ DAUs and 90B+ hours on-platform, plus 3B+ h
 - Track friend/party acquisition separately because social cohorts can behave differently.
 - Track payer and non-payer retention independently; a purchase should not be mistaken for loyalty.
 - For live updates, annotate cohort start dates and major content releases so the team can distinguish seasonality from product impact.
+
+
+## 2026 data quality and cross-platform comparability addendum
+- Roblox D1/D7/D30 are first-play cohort return measures. The cohort is anchored on first play date; recent cohorts cannot yet have complete D7/D30 data.
+- Roblox's analytics can also report cumulative 7-day playtime/user, 7-day player conversion, 7-day revenue/user and 30-day revenue/user. Keep these separate from retention percentages.
+- Roblox discovery analysis includes first-session play-through/bounce and later signals such as intentional co-play days, qualified play sessions, spend days and Robux spend across D1, D2–7 and D8–28.
+- YouTube audience retention is video-level and format-specific. Track intro retention, average view duration, average percentage viewed, returning viewers, unique viewers and impressions CTR. Compare Shorts to Shorts and long-form to long-form.
+- TikTok content retention should be evaluated with average watch time, completion, rewatches, shares, saves, comments, profile visits, follows and search discovery. No universal TikTok-account D1/D7/D30 metric is directly comparable with Roblox game retention.
+- **No apples-to-apples public retention benchmark exists across these three platforms.** Use native analytics and measure the chain from content source to qualified Roblox visit to first-play cohort to D1/D7/D30.
+- Benchmark grade: Roblox SEC annual operating metrics = high-confidence company data; Creator Hub definitions = high-confidence product documentation; platform recaps = first-party but window-specific; Tubular/Activate views and historical TikTok MAU compilations = third-party estimates with definition caveats.
