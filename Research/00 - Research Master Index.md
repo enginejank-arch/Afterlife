@@ -79,3 +79,13 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 
 
 16. [[16 - December 2026 Cross-Platform Data Brief and 2027 Tests]] — concise late-2026 data snapshot, new Roblox/YouTube/TikTok signals, 12 prioritized experiments, retention dashboard and monetization order of operations.
+
+
+17. [[17 - 2027 Trend Intelligence Update and Cross-Platform Retention Playbook]] — latest Roblox Replay, YouTube 2026 creator research and TikTok Next 2027 signals; eight-year synthesis; cross-platform retention model; 15 prioritized tests; ethical monetization sequence.
+
+### Latest verified 2027 signals (Dec 26, 2026)
+- Roblox Replay: 130M+ DAUs, 90B+ hours, ~18 new games tried and ~26 total played monthly; 3B+ monthly friend-play hours and 476M daily avatar updates.
+- Roblox discovery evaluates first-session play-through/bounce, D1, D2–7 and D8–28; new games are eligible for early recommendation before 28 days of data.
+- TikTok Next 2027 emphasizes serial stories, creator backstories, recurring characters, comfort/familiarity and community-led discovery.
+- YouTube 2026 creator analysis: most top 100 new-growth channels across 11 markets were new versus the prior two years; Shorts helped discovery, while repeat top performers almost all combined formats.
+- Added a new 2027 forecast board, 15 tests, and a cross-platform retention/attribution playbook.
