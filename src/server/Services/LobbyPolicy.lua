@@ -92,7 +92,7 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 	end
 
 	local count = 0
-	local hostFound = lobby.HostUserId == nil
+	local hostFound = false
 	local seen = {}
 	for userId, member in pairs(lobby.Members) do
 		count += 1
@@ -125,6 +125,8 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 		if (lobby.State ~= "Transferring" and lobby.State ~= "Closed") or lobby.HostUserId ~= nil then
 			return false, "InvalidEmptyLobby"
 		end
+	elseif lobby.HostUserId == nil then
+		if lobby.State ~= "Transferring" then return false, "InvalidHost" end
 	elseif not hostFound then
 		return false, "InvalidHost"
 	end
