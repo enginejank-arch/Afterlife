@@ -147,3 +147,8 @@ See [Research/67](Research/67%20-%20AFTERLIFE%20MatchPlace%20Composition%20Event
 ## Inventory and gameplay transaction contract reconciliation — 2026-12-26
 
 Source [Research/69](Research/69%20-%20AFTERLIFE%20Inventory%20Resource%20Crafting%20and%20Shelter%20Exact%20Transaction%20Tuple%20Reconciliation.md) and the Obsidian vault service contracts now define shared mutation statuses and exact public return tuples for InventoryService, ResourceService, CraftingService and ShelterService. These remain proposed contracts; no corresponding gameplay service source modules are tracked or implemented.
+
+
+## Combat, threat, objective and map runtime design — 2026-12-26
+
+Source [Research/70](Research/70%20-%20AFTERLIFE%20Combat%20Individual%20Escape%20Threat%20Effect%20and%20Map%20Runtime%20Contract%20Deep%20Reconciliation.md) refines CombatService/SurvivorStateService, individual escape, threat effect routing, trusted objective interactions and manifest/runtime alignment. The current source still lacks these modules and both map templates. No implementation or testing was performed.
