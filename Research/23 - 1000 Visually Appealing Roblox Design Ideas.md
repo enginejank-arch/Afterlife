@@ -8,7 +8,7 @@
 - Roblox discovery emphasizes play-through, first-play bounce and play days; visuals should communicate the fantasy and first action immediately, not bury the loop in decorative complexity. [Discovery documentation](https://create.roblox.com/docs/discovery)
 - Treat accessibility, visual clarity, legible UI and stable frame rate as design requirements, not polish added at the end.
 
-## 1,000 idea prompts
+## 1,030 idea prompts
 
 ### 001–001 · World silhouette
 0001. distinct skyline, readable landmarks, negative-space composition, memorable horizon for a compact mobile screen. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
