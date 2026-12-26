@@ -162,3 +162,8 @@ Source [Research/71](Research/71%20-%20AFTERLIFE%20Client%20Experience%20Input%2
 ## Monetization receipt and operations re-audit — 2026-12-26
 
 Source [Research/72](Research/72%20-%20AFTERLIFE%20Monetization%20Receipt%20Concurrency%20Pass%20Trials%20and%20Operational%20Readiness%20Source%20Re-Audit.md) records the empty product catalog/zero PlaceId gate, receipt concurrency and retry semantics, pass trial versus permanent ownership, and operational readiness requirements. No product IDs/prices were invented and no monetization implementation or testing occurred.
+
+
+## Competitor Top 50 audit batch 1 — 2026-12-26
+
+Source [Research/73](Research/73%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%201%2099%20Nights%20DOORS%20Pressure%20Forsaken%20and%20Dandy's%20World.md) records the first dated title-level audit of 99 Nights in the Forest, DOORS, Pressure, Forsaken and Dandy's World. The vault Top 50 Comparative Database has the same appendix. Remaining 45 title audits and 7/30/90-day creator samples are still open; private competitor retention/revenue is not inferred.
