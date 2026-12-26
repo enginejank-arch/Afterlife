@@ -62,11 +62,13 @@ function RoleService.new(dependencies: any)
 	return self
 end
 
-function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string)
+function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, waitingSinceByUserId: any?)
 	for _ = 1, 5 do
-		local snapshot, readReason = self._historyStore:GetSnapshot(candidateUserIds)
-		if typeof(snapshot) ~= "table"
-			or typeof(snapshot.Version) ~= "number"
+		local readOk, snapshot, readReason = pcall(function()
+			return self._historyStore:GetSnapshot(candidateUserIds)
+		end)
+		if not readOk or typeof(snapshot) ~= "table"
+			or typeof(snapshot.Version) ~= "table"
 			or typeof(snapshot.Histories) ~= "table" then
 			return nil, readReason or "RoleHistoryUnavailable"
 		end
@@ -79,7 +81,10 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string)
 				UserId = userId,
 				NeverThreat = (history.ThreatCount or 0) == 0,
 				LastThreatAt = history.LastThreatAt or 0,
-				WaitingSince = history.WaitingSince or now,
+				WaitingSince = if typeof(waitingSinceByUserId) == "table"
+					and typeof(waitingSinceByUserId[userId]) == "number"
+					then waitingSinceByUserId[userId]
+					else (history.WaitingSince or now),
 			})
 		end
 		table.sort(ranked, function(a, b)
@@ -96,13 +101,17 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string)
 		end
 		table.sort(tied)
 		local selectedUserId = tied[self._random:NextInteger(1, #tied)]
-		local committed, commitReason = self._historyStore:CommitSelection(
-			snapshot.Version,
-			selectedUserId,
-			matchId,
-			now
-		)
-		if committed then return selectedUserId, nil end
+		local expectedVersion = snapshot.Version[tostring(selectedUserId)] or 0
+		local commitOk, committed, commitReason = pcall(function()
+			return self._historyStore:CommitSelection(
+				expectedVersion,
+				selectedUserId,
+				matchId,
+				now
+			)
+		end)
+		if commitOk and committed then return selectedUserId, nil end
+		if not commitOk then return nil, "RoleHistoryCommitFailed" end
 		if commitReason ~= "VersionConflict" then
 			return nil, commitReason or "RoleHistoryCommitFailed"
 		end
@@ -110,7 +119,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string)
 	return nil, "RoleHistoryBusy"
 end
 
-function RoleService:AssignRoles(players: any, mapId: string, matchId: string)
+function RoleService:AssignRoles(players: any, mapId: string, matchId: string, waitingSinceByUserId: any?)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if typeof(players) ~= "table" or typeof(matchId) ~= "string" or matchId == "" then
 		return false, nil, "InvalidPlayers"
@@ -141,7 +150,7 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string)
 	end
 	table.sort(candidateUserIds)
 
-	local threatUserId, selectionReason = self:_selectThreat(candidateUserIds, matchId)
+	local threatUserId, selectionReason = self:_selectThreat(candidateUserIds, matchId, waitingSinceByUserId)
 	if threatUserId == nil or playerByUserId[threatUserId] == nil then
 		return false, nil, selectionReason or "InvalidThreatSelection"
 	end
@@ -204,7 +213,11 @@ function RoleService:GetAssignmentHistory(userId: number)
 	if typeof(userId) ~= "number" or userId <= 0 or userId % 1 ~= 0 then
 		return nil, "InvalidUserId"
 	end
-	return self._historyStore:GetHistory(userId)
+	local ok, history, reason = pcall(function()
+		return self._historyStore:GetHistory(userId)
+	end)
+	if not ok then return nil, "RoleHistoryUnavailable" end
+	return history, reason
 end
 
 function RoleService:Destroy()
