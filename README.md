@@ -20,6 +20,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/RoleService.lua` — fair threat assignment using the atomic history store.
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
+- `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, and escape state.
 - `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
