@@ -320,17 +320,35 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		if record.State ~= "LaunchRequested" then return false, "Pending" end
 
 		local playersToMove = {}
+		local missingPlayer = false
 		for _, userId in ipairs(roster) do
 			if record.Arrivals == nil or record.Arrivals[tostring(userId)] ~= true then
 				local member = self._players:GetPlayerByUserId(userId)
 				if member == nil or member.Parent ~= self._players then
-					return false, "Pending"
+					missingPlayer = true
+					break
 				end
 				table.insert(playersToMove, member)
-				self._activeByUserId[userId] = { LobbyId = lobbyId, StartToken = startToken }
 			end
 		end
+		if missingPlayer then
+			-- No TeleportAsync call has happened yet, so resetting to NotLaunched
+			-- is safe and lets the coordinator retry once the roster is present.
+			self:_write(lobbyId, function(previous)
+				if previous and previous.StartToken == startToken and previous.State == "LaunchRequested" then
+					local nextRecord = table.clone(previous)
+					nextRecord.State = "NotLaunched"
+					nextRecord.UpdatedAt = self:_now()
+					return nextRecord
+				end
+				return previous
+			end)
+			return false, "Pending"
+		end
 		if #playersToMove == 0 then return true, "Completed" end
+		for _, member in ipairs(playersToMove) do
+			self._activeByUserId[member.UserId] = { LobbyId = lobbyId, StartToken = startToken }
+		end
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = record.ReservedServerId
