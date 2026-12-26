@@ -35,6 +35,7 @@ local function copySnapshot(lobby: any): any
 		HostUserId = lobby.HostUserId,
 		Privacy = lobby.Privacy,
 		Capacity = lobby.Capacity,
+		MapId = lobby.MapId,
 		State = lobby.State,
 		Revision = lobby.Revision,
 		Members = members,
@@ -219,6 +220,7 @@ function LobbyService:CreateLobby(player: any, settings: any)
 		HostUserId = player.UserId,
 		Privacy = settings.Privacy,
 		Capacity = settings.Capacity,
+		MapId = nil,
 		State = "Open",
 		Revision = 1,
 		Members = {
@@ -394,11 +396,27 @@ function LobbyService:GrantPrivateInvite(player: any, targetPlayer: any)
 	return true, copySnapshot(lobby), nil
 end
 
+function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	if typeof(lobbyId) ~= "string" then return false, nil, "InvalidLobbyId" end
+	if mapId ~= "ForgottenValley" and mapId ~= "HollowForest" then
+		return false, nil, "InvalidMapId"
+	end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	lobby.MapId = mapId
+	self:_touch(lobby)
+	self:_publish("MapSelected", lobby)
+	return true, copySnapshot(lobby), nil
+end
+
 function LobbyService:StartLobby(player: any)
 	if not self:_isAvailable() then return false, nil, nil, "ServiceUnavailable" end
 	local lobby, reason = self:_getLobbyForPlayer(player)
 	if lobby == nil then return false, nil, nil, reason end
 	if lobby.HostUserId ~= player.UserId then return false, nil, nil, "NotHost" end
+	if lobby.MapId == nil then return false, nil, nil, "MapSelectionRequired" end
 	local canStart, startReason = LobbyPolicy.CanStart(lobby, self._readinessPolicy)
 	if not canStart then return false, nil, nil, startReason end
 
