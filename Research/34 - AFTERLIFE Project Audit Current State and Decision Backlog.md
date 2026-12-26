@@ -134,8 +134,8 @@ These are proposals, not approved requirements.
 
 ## 7. Research and competitor audit status
 
-- Research/00 master index currently lists 32 research documents.
-- Research/23 and Research/24 contain 1,000 visual and 1,000 audio idea prompts. These are inspiration inventories, not validated treatments.
+- At the earlier audit checkpoint, Research/00 listed 32 research documents; the latest main inventory now contains 56 Research documents.
+- At the earlier audit checkpoint, Research/23 and Research/24 contained 1,000 prompts each; latest counts are 1,030 visual and 1,020 audio prompts. These are inspiration inventories, not validated treatments.
 - Research/22 defines a source-linked Top 50 audit process and captured 49 visible rows in its Dec 26 snapshot; rank 50 was not present in the captured page extract.
 - Evidence-backed batches 1–5 cover ranks 1–30 in the current audit sequence, but title-specific gaps remain.
 - Ranks 31–49 still require the same title-level shop, update-history, creator, and activity-proxy audit. Rank 50 must be resolved from a fresh chart snapshot.
@@ -253,3 +253,8 @@ All 50 titles in Research/43's Dec 26 US/computer snapshot now have a correspond
 - Public competitor CCU, visits, favorites, badges, likes and estimated session time are not private D1/D7/D30 retention.
 
 No AFTERLIFE gameplay source was changed. No Studio or published-server tests were run. Research findings remain separate from approved requirements, implementation and runtime verification.
+
+
+## Latest repository inventory correction — 2026-12-26
+
+Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The recursive tree contains 80 tracked files: 56 Research documents, 19 server services, two server bootstraps, and two Rojo mappings. No client/shared source is tracked. The project remains source-authored foundation plus design research; this inventory does not establish a complete or operational V1.
