@@ -82,3 +82,7 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - The source tree contains server and MatchPlace scripts only; no `src/client`, `src/shared`, test directory or automated test suite was found in the inspected recursive tree.
 - Current README remains authoritative for provisional PlaceIds, incomplete MatchPlace runtime, missing map assets, unresolved gameplay rules and empty monetization catalog.
 - Next code audit should inspect every service and bootstrap before any code modification. The current work session is focused on filling the vault; no gameplay source was changed.
+
+
+## Production engineering supplement (2026-12-26)
+39. [[39 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and a refreshed AFTERLIFE source audit and implementation order.
