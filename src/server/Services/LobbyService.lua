@@ -452,6 +452,23 @@ function LobbyService:CancelStart(player: any, expectedRevision: number)
 	return true, copySnapshot(lobby), nil
 end
 
+function LobbyService:ValidateStartToken(lobbyId: string, startToken: string, expectedRevision: number?)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
+		return false, nil, "InvalidStartIdentity"
+	end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.StartToken ~= startToken then return false, nil, "InvalidStartToken" end
+	if lobby.State ~= "Locked" and lobby.State ~= "Transferring" then
+		return false, nil, "LobbyNotLocked"
+	end
+	if expectedRevision ~= nil and lobby.Revision ~= expectedRevision then
+		return false, nil, "StaleRevision"
+	end
+	return true, copySnapshot(lobby), nil
+end
+
 function LobbyService:MarkTransferring(lobbyId: string, startToken: string)
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	local lobby = self._lobbies[lobbyId]
