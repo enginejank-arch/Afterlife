@@ -180,3 +180,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Community sentiment research — 2026-12-26
 
 53. [[53 - AFTERLIFE Asymmetric Horror and Co-op Survival Community Friction Research]] — small dated Reddit sample across Forsaken, 99 Nights in the Forest and DOORS; role-balance/skill-gap, teamwork, repetition, shared-resource and camp-clutter friction translated into AFTERLIFE design hypotheses. Anecdotal only, not representative telemetry.
+
+
+## December 26 static source re-audit
+
+54. [[54 - AFTERLIFE December 26 Static Source Re-Audit Persistence Integrity and V1 Research Update]] — fresh source-level review of profile lease fencing, per-user DataStore ordering, disconnected-player rewards, MatchPlace composition, monetization readiness and current Roblox platform evidence. Design/research only; no Lua source changes or testing.
