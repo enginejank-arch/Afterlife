@@ -70,6 +70,13 @@ local Config = {
 	}),
 }
 
+local function isFiniteNumber(number: any): boolean
+	return typeof(number) == "number"
+		and number == number
+		and number ~= math.huge
+		and number ~= -math.huge
+end
+
 function Config.Validate(config: any?): (boolean, string?)
 	local value = config or Config
 	if typeof(value) ~= "table" then return false, "InvalidConfig" end
