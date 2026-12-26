@@ -205,3 +205,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Threat ability design continuation — 2026-12-26
 
 58. [[58 - AFTERLIFE Threat Ability Catalog and Counterplay Design]] — map-specific DisasterController/Warden ability IDs, telegraph and counterplay grammar, accessibility, server authority, anti-snowball constraints and future ideas. Design only; no implementation or testing.
+
+
+## Immutable result and reward recovery continuation — 2026-12-26
+
+59. [[59 - AFTERLIFE Immutable Results Reward Fingerprints and Pre-Start Roster Recovery]] — static RewardService/PlayerDataService/MatchRuntimeService audit, versioned grant fingerprints, durable participant outbox, pre-start roster-loss state model and result/return ordering. Design only; no implementation or testing.
