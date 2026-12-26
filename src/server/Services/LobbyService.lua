@@ -20,6 +20,7 @@ local function copySnapshot(lobby: any): any
 		table.insert(members, {
 			UserId = userId,
 			JoinOrder = member.JoinOrder,
+			JoinedAt = member.JoinedAt,
 			Ready = member.Ready,
 		})
 	end
@@ -228,6 +229,7 @@ function LobbyService:CreateLobby(player: any, settings: any)
 				UserId = player.UserId,
 				Player = player,
 				JoinOrder = self._joinSequence,
+				JoinedAt = now,
 				Ready = false,
 			},
 		},
@@ -268,6 +270,7 @@ function LobbyService:_join(player: any, lobbyId: string, requireInvite: boolean
 		UserId = player.UserId,
 		Player = player,
 		JoinOrder = self._joinSequence,
+		JoinedAt = self:_now(),
 		Ready = false,
 	}
 	self._playerToLobby[player.UserId] = lobby.Id
