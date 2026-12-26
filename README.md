@@ -172,3 +172,8 @@ Source [Research/73](Research/73%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 2 — 2026-12-26
 
 Source [Research/74](Research/74%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%202%20Natural%20Disaster%20Survival%20Piggy%20Evade%20The%20Mimic%20and%20Survive%20the%20Killer.md) and the vault Top 50 database now cover five more titles: Natural Disaster Survival, Piggy, Evade, The Mimic and Survive the Killer. Total dated title-level coverage is 10/50; 40 remain. No private retention/revenue is inferred.
+
+
+## Competitor Top 50 audit batch 3 — 2026-12-26
+
+Source [Research/75](Research/75%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%203%20Jailbreak%20Royale%20High%20Tower%20of%20Hell%20BedWars%20and%20Piggy.md) and the vault Top 50 database cover curated ranks 11–15. New title-level audits: Jailbreak, Royale High, Tower of Hell and BedWars. Piggy is reused from Research/74. Unique title-level coverage is 14/50; 36 remain.
