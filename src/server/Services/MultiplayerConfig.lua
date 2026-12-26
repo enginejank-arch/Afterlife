@@ -137,16 +137,24 @@ function Config.Validate(config: any?): (boolean, string?)
 		return false, "InvalidTransferRecovery"
 	end
 	if typeof(value.MatchTimings) ~= "table" then return false, "MatchTimingsRequired" end
-	for _, duration in pairs(value.MatchTimings) do
-		if typeof(duration) ~= "number" or duration <= 0 or duration % 1 ~= 0 then
-			return false, "InvalidMatchTiming"
+	for _, field in ipairs({
+		"PreparationSeconds",
+		"ActiveSeconds",
+		"EscalationSeconds",
+		"FinalObjectiveSeconds",
+		"ResultsSeconds",
+		"ReturningSeconds",
+	}) do
+		local duration = value.MatchTimings[field]
+		if not isFiniteNumber(duration) or duration <= 0 or duration % 1 ~= 0 then
+			return false, "InvalidMatchTiming:" .. field
 		end
 	end
 	if typeof(value.RateLimits) ~= "table" then return false, "RateLimitsRequired" end
 	for action, limits in pairs(value.RateLimits) do
 		if typeof(action) ~= "string" or typeof(limits) ~= "table"
-			or typeof(limits.Capacity) ~= "number" or limits.Capacity < 1
-			or typeof(limits.RefillPerSecond) ~= "number" or limits.RefillPerSecond <= 0 then
+			or not isFiniteNumber(limits.Capacity) or limits.Capacity < 1 or limits.Capacity % 1 ~= 0
+			or not isFiniteNumber(limits.RefillPerSecond) or limits.RefillPerSecond <= 0 then
 			return false, "InvalidRateLimit"
 		end
 	end
