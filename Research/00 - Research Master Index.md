@@ -69,3 +69,10 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - YouTube Shorts averaged 70B+ daily views in 2024 and YouTube's CEO said 200B daily views in 2026. Daily views are not unique viewers, watch time or game conversions.
 - YouTube's 2023 global study found 87% of surveyed people had watched at least four YouTube formats over the prior year; 47% of Gen Z surveyed watched fan-made videos. This supports multi-format fandom, not a guarantee of conversion.
 - Added 100 cross-platform experiments, with recommended first 10 and an explicit rule to test rather than build all 100.
+
+
+### Verified late-2026 data additions
+- Roblox Replay 2026 reports 130M+ DAUs and 90B+ hours on-platform; its year-in-review says Brookhaven RP led 2026 by hours and identifies action, shooter and RPG as fastest-growing genres by playtime.
+- Replay says the average player tries about 18 new games and plays about 26 total games monthly across 4+ genres. It also reports 3B+ monthly hours playing with friends, 476M daily avatar updates and a 14M concurrent-player peak for Steal An Egg.
+- TikTok's 2026 discovery survey reports 82% of surveyed 16–24-year-olds use TikTok to discover new things and 58% use it among their first places to learn. Survey method: 500 respondents aged 16–24 in each of UK, France, Indonesia and UAE.
+- Roblox's August 2026 analytics update adds player segmentation by in-game activity, engagement level, tenure, platform and platform spend. Use segment-level diagnosis rather than treating the whole audience as homogeneous.
