@@ -64,6 +64,7 @@ function LobbyService.new(dependencies: any)
 	self._players = dependencies.Players
 	self._http = dependencies.HttpService
 	self._clock = dependencies.Clock or os.clock
+	self._wallClock = dependencies.WallClock or os.time
 	self._idGenerator = dependencies.IdGenerator
 	self._onLobbyChanged = dependencies.OnLobbyChanged
 	self._inviteTtl = dependencies.InviteTtlSeconds or 120
@@ -76,6 +77,7 @@ function LobbyService.new(dependencies: any)
 	self._completedTransfers = {}
 
 	assert(typeof(self._clock) == "function", "InvalidClock")
+	assert(typeof(self._wallClock) == "function", "InvalidWallClock")
 	assert(typeof(self._inviteTtl) == "number" and self._inviteTtl > 0, "InvalidInviteTtl")
 	assert(self._readinessPolicy == nil or self._readinessPolicy == "AllReady", "InvalidReadinessPolicy")
 
@@ -229,7 +231,7 @@ function LobbyService:CreateLobby(player: any, settings: any)
 				UserId = player.UserId,
 				Player = player,
 				JoinOrder = self._joinSequence,
-				JoinedAt = now,
+				JoinedAt = self._wallClock(),
 				Ready = false,
 			},
 		},
@@ -270,7 +272,7 @@ function LobbyService:_join(player: any, lobbyId: string, requireInvite: boolean
 		UserId = player.UserId,
 		Player = player,
 		JoinOrder = self._joinSequence,
-		JoinedAt = self:_now(),
+		JoinedAt = self._wallClock(),
 		Ready = false,
 	}
 	self._playerToLobby[player.UserId] = lobby.Id
