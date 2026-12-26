@@ -135,10 +135,6 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		return response(false, nil, "InvalidRequest")
 	end
 	local action = request.Action
-	if not self:_consumeRateLimit(player, action) then
-		return response(false, nil, "RateLimited")
-	end
-
 	local allowedFields = {
 		CreateLobby = { Action = true, Settings = true },
 		JoinLobby = { Action = true, LobbyId = true },
@@ -149,6 +145,7 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		GrantPrivateInvite = { Action = true, TargetUserId = true },
 		StartMapVote = { Action = true, VoteDurationSeconds = true },
 		CastMapVote = { Action = true, MapId = true },
+		GetMapVote = { Action = true },
 		GetPublicLobbies = { Action = true },
 		GetLobbySnapshot = { Action = true, LobbyId = true },
 		StartLobby = { Action = true },
@@ -157,6 +154,9 @@ function WaitingRoomServer:_handle(player: any, request: any)
 	local schema = allowedFields[action]
 	if schema == nil or not hasOnlyKeys(request, schema) then
 		return response(false, nil, "InvalidRequest")
+	end
+	if not self:_consumeRateLimit(player, action) then
+		return response(false, nil, "RateLimited")
 	end
 
 	local ok, result = pcall(function()
@@ -214,6 +214,11 @@ function WaitingRoomServer:_handle(player: any, request: any)
 			if lobbyId == nil then return response(false, nil, "NotInLobby") end
 			local success, voteSnapshot, reason = self._mapVotes:CastVote(player, lobbyId, request.MapId)
 			return response(success, voteSnapshot, reason)
+		elseif action == "GetMapVote" then
+			local lobbyId = self._lobbies:GetPlayerLobbyId(player)
+			if lobbyId == nil then return response(false, nil, "NotInLobby") end
+			local voteSnapshot, reason = self._mapVotes:GetVoteSnapshot(lobbyId)
+			return response(voteSnapshot ~= nil, voteSnapshot, reason)
 		elseif action == "GetPublicLobbies" then
 			local success, snapshots, reason = self._lobbies:GetPublicSnapshots()
 			return response(success, snapshots, reason)
