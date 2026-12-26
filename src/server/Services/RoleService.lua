@@ -96,7 +96,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 			end)
 			if commitOk and committed then return committedUserId or selectedUserId, nil end
 			if not commitOk then return nil, "RoleHistoryCommitFailed" end
-			if commitReason ~= "VersionConflict" then
+			if commitReason ~= "VersionConflict" and commitReason ~= "MatchSelectionConflict" then
 				return nil, commitReason or "RoleHistoryCommitFailed"
 			end
 			continue
