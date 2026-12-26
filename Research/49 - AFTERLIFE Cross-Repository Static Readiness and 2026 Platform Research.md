@@ -253,3 +253,21 @@ Critical newly documented P0 issue: profile release on PlayerRemoving can race w
 Also reconcile MatchRecordRepository's documented sole storage ownership with MatchBackend's current direct DataStore ownership. The map manifest design must compile to the existing MapLoader and ObjectiveService folder/attribute schema.
 
 No Lua source was modified. No tests, playtests, Studio/runtime execution, publishing or deployment occurred.
+
+
+---
+
+## 12. Current GitHub checkpoint and deeper lifecycle findings — 2026-12-26
+
+Current source head: `591ec2adbf6d1880f5cb1466d41c02112cfcf832`. The compare from the prior checkpoint `2cd70cd2c68debe2332c4e600618c37ca0ffa973` contains only README and Research/49/50 documentation changes; no Lua source changed. Current vault head at review start: `a63a003e1936d4e73518df0e2fce41d36b28e19c`.
+
+New static findings:
+- MatchRuntimeService has no explicit pre-start roster-loss state when a player leaves after RosterCompleted but before all profiles load.
+- MatchService currently passes a mutable snapshot to RewardService, while MatchResults/ReturnToHub requires RewardService to consume a finalized immutable result.
+- PlayerDataService duplicate reward transaction handling checks transaction type but not the canonical payload fingerprint; a reused ID with a changed grant must be Conflict, not success.
+- PlayerDataService has no explicit per-user serialized mutation queue across concurrent callers. Current Roblox player-data guidance recommends ordered per-key request processing and jittered retry discipline.
+- The current source has a real durable reward/profile ownership conflict for disconnected participants. See [Research/51](Research/51%20-%20AFTERLIFE%20Durable%20Reward%20Outbox%20and%20MatchPlace%20Lifecycle%20Reconciliation.md) for the proposed outbox protocol.
+
+Recommended design for owner approval: RewardService writes immutable per-user grant obligations to a separate durable outbox; PlayerDataService remains the only profile writer and applies each grant only under its current profile lease; the dispatcher acknowledges the outbox only after profile persistence is confirmed. This is a two-key replay protocol, not a cross-key atomic transaction. MatchBackend remains the orchestration facade while MatchRecordRepository is proposed as its single private persistence owner; no dual writers are allowed.
+
+Official current documentation and public competitor snapshots are linked in Research/51. Public page activity/visits are not private retention or revenue. No source implementation, tests, playtests, Studio/runtime execution, publishing or deployment occurred.
