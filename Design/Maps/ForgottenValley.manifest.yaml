@@ -35,6 +35,9 @@ map:
     - MountainEvacuationRoute
     - HighGroundShelterZones
 objectives:
+  finalObjectiveSemantics: extraction-readiness-only
+  individualEscapeOwner: EscapeCoordinator
+  individualEscapeRecordOwner: SurvivorStateService
   required:
     - objectiveId: FV_RESTORE_POWER
       objectiveType: Primary
