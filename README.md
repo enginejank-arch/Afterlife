@@ -217,3 +217,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Current source static re-audit and competitor scan closure — 2026-12-26
 
 [Research/83](Research/83%20-%20AFTERLIFE%20Current%20Source%20Static%20Re-Audit%20V1%20Readiness%20Truth%20and%20Completed%20Competitor%20Top%2050.md) records the current 21-file Luau source re-audit and confirms the project is not a functional V1. All 50 curated competitor rank positions are now accounted for across Research/73–82; six repeated entries mean 44 distinct experiences. Deeper store, update and creator evidence work remains open. No implementation or testing occurred.
+
+
+## P0 profile persistence protocol — 2026-12-26
+
+[Research/84](Research/84%20-%20AFTERLIFE%20Profile%20Lease%20Protocol%20Ordered%20Persistence%20Queue%20Receipt%20Reward%20Idempotency%20and%20Shutdown%20Design.md) defines the detailed acquisition-token lease, per-user ordered queue, unknown-write recovery, durable reward/receipt identity, migration and shutdown protocol. This is design only; no Lua source changed or tests were run.
