@@ -68,7 +68,14 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 			player,
 			self._privateServerId
 		)
-		if accepted then return true, result end
+		if accepted then
+			if typeof(result) == "table" then
+				player:SetAttribute("AfterlifeLobbyJoinedAt", result.JoinedAt)
+				player:SetAttribute("AfterlifeLobbyJoinOrder", result.JoinOrder)
+				return true, result
+			end
+			return true, result
+		end
 		lastReason = result or "Pending"
 		if lastReason ~= "Pending" or attempt == self._retryAttempts then
 			break
