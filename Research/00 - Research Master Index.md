@@ -45,8 +45,8 @@ The highest-priority work is to collect the actual current shop catalog, dated u
 
 
 ## Deep research expansion (2026-12-26)
-23. [[23 - 1000 Visually Appealing Roblox Design Ideas]] — 1,000 numbered visual design prompts across environments, lighting, UI, avatars, animation, maps, effects, accessibility and performance.
-24. [[24 - 1000 Audibly Appealing Roblox Sound Design Ideas]] — 1,000 numbered audio prompts across UI, music, ambience, combat, social cues, spatial audio, accessibility, creator moments and mixing.
+23. [[23 - 1000 Visually Appealing Roblox Design Ideas|23 - 1,030 Visually Appealing Roblox Design Ideas]] — 1,030 numbered visual design prompts across environments, lighting, UI, avatars, animation, maps, effects, accessibility and performance.
+24. [[24 - 1000 Audibly Appealing Roblox Sound Design Ideas|24 - 1,020 Audibly Appealing Roblox Sound Design Ideas]] — 1,020 numbered audio prompts across UI, music, ambience, combat, social cues, spatial audio, accessibility, creator moments and mixing.
 25. [[25 - Roblox YouTube TikTok Eight Year Trend Data Brief]] — concise 2018–2026 timeline, Roblox annual DAU/hours data, YouTube Gaming watch-hour caveats, TikTok gaming signals and cross-platform content funnel.
 26. [[26 - Roblox Player Retention Data and Operating System]] — actual D1/D7/D30 definitions, Roblox discovery signals, public competitor proxies, formulas, failure diagnosis, event instrumentation and experiment discipline.
 27. [[27 - Top 50 Roblox Competitive Evidence Dossier]] — dual ranking methodology, Dec 2026 monthly average-player evidence, first 10 audit priorities, shop taxonomy, update/creator schema and evidence grades.
@@ -62,7 +62,7 @@ The highest-priority work is to collect the actual current shop catalog, dated u
 [[Top 50 Competitive Evidence Audit Batch 8 - Ranks 41-45]] — evidence-backed profiles for snapshot ranks 41–45: DON'T TRUST YOUR FRIENDS [SKINWALKER], Driving Empire, Anime Crusaders X, Practical Basketball and Tower Defense Simulator; catalog samples, dated updates, creator examples and public activity/retention proxies.
 
 ### Research quality warning
-The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,000 experimentally validated winning treatments. Prototype and test for readability, accessibility, device performance, audio fatigue and actual player outcomes. The Top 50 competitive framework is established and evidence-backed batches 1–8 cover snapshot ranks 1–45, with title-specific gaps still open. Ranks 46–49 still require the same title-by-title capture; rank 50 must be resolved from a fresh chart snapshot. Public activity measures remain proxies, not private retention cohorts. The engineering guide and project audit are starting points for implementation, not proof that systems have been built or tested.
+The 1,030 visual and 1,020 audio entries are structured design prompts, not 2,050 experimentally validated winning treatments. Prototype and test for readability, accessibility, device performance, audio fatigue and actual player outcomes. The Top 50 competitive framework is established and evidence-backed batches 1–8 cover snapshot ranks 1–45, with title-specific gaps still open. Ranks 46–49 still require the same title-by-title capture; rank 50 must be resolved from a fresh chart snapshot. Public activity measures remain proxies, not private retention cohorts. The engineering guide and project audit are starting points for implementation, not proof that systems have been built or tested.
 
 
 ## December 26, 2026 live intelligence refresh
@@ -121,7 +121,7 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 **Snapshot correction:** Research/22 and Research/36 preserve the earlier 08:41 UTC worldwide/computer extract with only 49 visible rows. Research/43 adds a distinct 11:40 UTC US/computer snapshot with all 50 rows, including rank 50 Half Ragdoll. These are separate scopes and timestamps; do not compute rank/player deltas between them.
 
-**Current honest status:** The vault contains 1,000 numbered visual prompts and 1,000 numbered audio prompts in Research/23–24, plus the earlier curated/expanded counts described elsewhere. Treat these as idea prompts, not unique proven treatments. Competitor core-loop and social profiles exist in Research/19 and audit batches, but the new 50-row chart is a fresh cohort and does not mean every shop, update history or creator portfolio has been fully audited. Complete catalogs, 180-day update ledgers and five-post creator packs remain open title-level work. Actual competitor D1/D7/D28, payer conversion and LTV are private unless directly disclosed.
+**Current honest status:** The latest verified counts are 1,030 numbered visual prompts and 1,020 numbered audio prompts in Research/23–24. Earlier statements of 1,000 each refer to a historical checkpoint; these prompts are not empirically validated treatments. Treat these as idea prompts, not unique proven treatments. Competitor core-loop and social profiles exist in Research/19 and audit batches, but the new 50-row chart is a fresh cohort and does not mean every shop, update history or creator portfolio has been fully audited. Complete catalogs, 180-day update ledgers and five-post creator packs remain open title-level work. Actual competitor D1/D7/D28, payer conversion and LTV are private unless directly disclosed.
 
 
 44. [[44 - Roblox YouTube TikTok 8 Year Data Top 50 Matrix and Retention Intelligence]] — concise 2018–2026 cross-platform data, joined Dec 26 2026 Top 50 snapshot with core-loop/monetization/social/update/creator/retention fields where verified, public-vs-private retention data, proxy formulas, design bank status and next audit plan.
@@ -131,8 +131,8 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 44. [[44 - Eight Year Cross Platform Trend Visual Audio and Retention Intelligence]] — consolidated 2018–2026 Roblox platform scale, YouTube/TikTok gaming trend evidence, creator formats, exact retention signal definitions, visual/audio design selection principles, source grades and next evidence sprint.
 
 ### Idea-bank count correction
-- Research/23 now contains exactly 1,000 numbered visual-design prompts (0001–1000); numbered entries above 1000 were removed.
-- Research/24 now contains exactly 1,000 numbered audio-design prompts (0001–1000); numbered entries above 1000 were removed.
+- At an earlier checkpoint, Research/23 had exactly 1,000 numbered visual-design prompts (0001–1000); later expansion added 30 prompts, bringing the current total to 1,030.
+- At an earlier checkpoint, Research/24 had exactly 1,000 numbered audio-design prompts (0001–1000); later expansion added 20 prompts, bringing the current total to 1,020.
 - Both remain ideation prompts, not experimentally validated outcomes.
 - Research/26 now includes the June 2026 28-day discovery update and the current official signal hierarchy. Competitor D1/D7/D30 values remain private unless disclosed.
 
@@ -149,3 +149,8 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - The Dec 26 2026 US/computer Top 50 cohort now has a corresponding profile for ranks 1–50. This does not mean every title has a complete current shop inventory, 180-day update ledger or five-post creator sample.
 - Competitor D1/D7/D30/D28 retention, payer conversion and LTV remain private unless directly disclosed. Public CCU, visits, likes, badge awards and session estimates are activity proxies only.
 - No AFTERLIFE gameplay code was changed in this research continuation. No Roblox Studio runtime tests were run.
+
+
+## Latest main inventory — 2026-12-26
+
+Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The recursive tree contains 80 tracked files, including 56 Research documents, 19 server service modules, two server bootstraps, and two Rojo mappings. No client/shared source tree is tracked. Current visual/audio idea-bank counts are 1,030 and 1,020 respectively; these remain prompts, not empirically validated outcomes.
