@@ -37,7 +37,8 @@ function RewardService:AwardMatchRewards(matchId: string, outcome: string, match
 	if typeof(matchId) ~= "string" or matchId == "" or #matchId > 64
 		or not VALID_OUTCOMES[outcome]
 		or typeof(matchSnapshot) ~= "table"
-		or typeof(matchSnapshot.Assignments) ~= "table" then
+		or typeof(matchSnapshot.Assignments) ~= "table"
+		or next(matchSnapshot.Assignments) == nil then
 		return false, "InvalidRewardRequest"
 	end
 
@@ -63,12 +64,14 @@ function RewardService:AwardMatchRewards(matchId: string, outcome: string, match
 		end
 
 		local transactionId = matchId .. ":" .. tostring(userId)
-		local granted, grantReason = self._playerData:GrantRewardTransaction(
-			userId,
-			transactionId,
-			grant
-		)
-		if not granted then
+		local grantOk, granted, grantReason = pcall(function()
+			return self._playerData:GrantRewardTransaction(
+				userId,
+				transactionId,
+				grant
+			)
+		end)
+		if not grantOk or not granted then
 			failures += 1
 			self._lastFailure = grantReason or "RewardPending"
 		end
