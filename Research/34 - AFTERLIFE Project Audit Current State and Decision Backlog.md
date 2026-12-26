@@ -1,0 +1,156 @@
+# 34 - AFTERLIFE Project Audit, Current State and Decision Backlog
+
+**Audit date:** 2026-12-26  
+**Repository:** enginejank-arch/Afterlife  
+**Branch:** main  
+**Latest inspected commit:** d0e51133e5010286eaece843f8d210489e674b79  
+**Status:** Repository and research audit only. No Roblox Studio runtime execution or production verification was performed in this pass.
+
+## 1. Executive checkpoint
+
+AFTERLIFE is a Roblox asymmetric multiplayer survival-horror project. The repository has a meaningful server-side foundation, but its own README correctly states that it is not a complete or production-ready V1.
+
+The repository is also the primary research vault. The GitHub integration has read/write access to the private repository. This is a GitHub-backed vault workflow, not a direct live connection to the user's local Obsidian process.
+
+## 2. What was verified
+
+### Repository state
+- Private repository: enginejank-arch/Afterlife.
+- Default branch: main.
+- Roblox source and Rojo project files are present.
+- Research folder has documents 00 through 32 indexed in the master index.
+- Latest commits on Dec 26 added evidence audit batches 4 and 5 and their index entries.
+
+### Server foundation listed in README
+- MultiplayerConfig and LobbyPolicy.
+- LobbyService and WaitingRoomServer.
+- MapVoteService.
+- MatchBackend and MatchCoordinator.
+- MatchArrivalService and MatchRuntimeService.
+- RoleHistoryStore and RoleService.
+- MapLoader, MatchService, and ObjectiveService.
+- PlayerDataService and PlayerProfileSessionService.
+- RewardService.
+- MonetizationService and MonetizationCatalog.
+- Separate MatchPlace Rojo mapping.
+
+### Code observations from inspected files
+- MultiplayerConfig currently fixes the player bounds at 8 minimum, 10 preferred, 12 maximum, with one threat role.
+- ReadinessPolicy is AllReady but marked provisional.
+- Match timing values are marked provisional.
+- LobbyPlaceId and MatchPlaceId are both zero sentinels and startup validation rejects them.
+- MatchService has explicit phase transitions: Lobby, Preparation, Active, Escalation, FinalObjective, Results, Returning, Closed.
+- ObjectiveService validates match roster membership, role authorization, objective state, finite positive progress, and duplicate interaction IDs. It enforces dependency graph validation and bounded interaction ledgers.
+- MapLoader expects server-owned map templates with SurvivorSpawns, ThreatSpawn, ObjectiveDefinitions, ResourceSpawns, and ShelterZones.
+- WaitingRoomServer validates allowed request keys, applies per-action rate limits, and maps internal failures to safe client-facing reason codes.
+- MonetizationCatalog is intentionally empty until real Creator Hub product IDs exist.
+
+These observations are based on source inspection, not runtime proof.
+
+## 3. Missing or incomplete implementation areas
+
+### Client and presentation
+- No client source tree appeared in the inspected default Rojo mapping.
+- No implemented ScreenGui/HUD/menu controllers were found in the repository searches performed for this audit.
+- No published animation registry or integrated character animation controller was found in the inspected source layout.
+- No integrated client input abstraction or audio presentation layer was found.
+
+### World and gameplay
+- Actual map assets/templates are not present in the repository's declared current state.
+- Warden and Disaster Controller ability kits remain outstanding.
+- Inventory, resources, crafting, and shelters remain outstanding.
+- Objective interaction adapters are not integrated.
+- MatchService is committed but full MatchPlace runtime integration is outstanding.
+- Exact Forgotten Valley and Hollow Forest win conditions remain unresolved.
+- Blackout/day-night behavior remains unresolved.
+- AI threat fallback in the older GDD is not reconciled with the newer architecture.
+
+### Product and operations
+- Production PlaceIds are not set.
+- RewardPolicy, reward formulas, progression/level rules, and threat disconnect/rejoin policy are not approved.
+- Real monetization product IDs are not configured.
+- Process-restart recovery and operator tooling remain incomplete.
+- The README says no automated test suite or test-first workflow is to be added under the current project directive. Do not add one unless that directive changes.
+- Human playtesting is reserved for after a complete operational monetized V1 exists, per the README. Do not silently change this gate.
+
+## 4. Decisions that must remain owner-controlled
+
+Do not independently decide:
+- Whether AI can replace the threat player.
+- Warden/Disaster Controller ability kits and counterplay.
+- Health, injury, downed, revive, and death rules.
+- Resource types, inventory capacity, crafting recipes, shelter construction, or costs.
+- Exact objective chains and victory conditions for either map.
+- Blackout/day-night schedule.
+- Readiness policy and match timing values currently labeled provisional.
+- Reward formulas, XP, progression, or product catalog.
+- Disconnect/rejoin and role reassignment rules.
+- Monetization design or prices.
+
+For each decision, record options, tradeoffs, recommendation, and owner approval status in a dedicated decision record before implementation.
+
+## 5. Recommended next implementation sequence
+
+1. **Architecture freeze review:** reconcile README, older GDD, service contracts, phase vocabulary, and unresolved decisions.
+2. **Operational configuration:** obtain real published place IDs and approve provisional configuration values.
+3. **Match runtime completion:** integrate MatchService, ObjectiveService, MapLoader, RewardService, and profile lifecycle into MatchPlace bootstrap with cleanup and recovery.
+4. **World slice:** create one complete test map template that satisfies MapLoader's required hierarchy and objective definition schema.
+5. **Client foundation:** add a deliberate client source tree and Rojo mapping for UI, input, camera, audio, and animation presentation.
+6. **One end-to-end survivor action:** input -> remote intent -> server validation -> authoritative state change -> client HUD/audio/animation feedback.
+7. **One end-to-end threat action:** input -> server validation -> cooldown/state -> clear animation telegraph -> counterplay -> outcome.
+8. **Complete the core gameplay definitions:** Warden/Disaster Controller, resource/inventory/crafting/shelter, objective graph, map rules, disconnect behavior.
+9. **Deployment and validation:** use a private published test experience for teleport flows and production-like DataStore separation. Follow the project's stated testing gate.
+
+This order deliberately avoids polishing UI or animations before the underlying gameplay contracts and map interactions exist.
+
+## 6. Ideas for later
+
+These are proposals, not approved requirements.
+
+### Gameplay readability
+- Distinct audio/visual warning language for threat proximity, attack windup, objective danger, and shelter safety.
+- Map landmarks that remain recognizable in fog and low graphics settings.
+- Objective interaction prompts that show action, hold duration, progress, and required role.
+- Short post-match recap showing objective contribution and match-defining events, if it does not reveal private information.
+
+### Animation
+- Small state-based animation library with event markers for footsteps, interaction contact, and ability impact.
+- Procedural IK for hand placement on doors, repair points, and carried objects after base animations work.
+- Threat silhouette and movement tells that communicate danger without requiring expensive effects.
+
+### HUD and accessibility
+- Input glyphs that adapt to touch/gamepad/keyboard.
+- Adjustable audio categories and reduced-motion option.
+- Text-plus-icon state indicators; no color-only information.
+- Contextual HUD that hides irrelevant systems until they are available.
+- Mobile safe-zone and thumb-zone layout review.
+
+### Engineering and operations
+- Versioned telemetry schema and an event dictionary.
+- Structured server logs for transfer, profile lease, objective, reward, and receipt state transitions.
+- Bounded recovery dashboards/operator notes.
+- Content validation script or Studio checklist for map template hierarchy, after owner approval of tooling scope.
+- Asset registry for map, animation, audio, and UI IDs with ownership/permission metadata.
+
+## 7. Research and competitor audit status
+
+- Research/00 master index currently lists 32 research documents.
+- Research/23 and Research/24 contain 1,000 visual and 1,000 audio idea prompts. These are inspiration inventories, not validated treatments.
+- Research/22 defines a source-linked Top 50 audit process and captured 49 visible rows in its Dec 26 snapshot; rank 50 was not present in the captured page extract.
+- Evidence-backed batches 1–5 cover ranks 1–30 in the current audit sequence, but title-specific gaps remain.
+- Ranks 31–49 still require the same title-level shop, update-history, creator, and activity-proxy audit. Rank 50 must be resolved from a fresh chart snapshot.
+- Never label public CCU, visits, or chart position as D1/D7/D30 retention.
+- Keep date-stamped snapshots and source links. Do not infer causality from update timing and player-count movement.
+
+## 8. Work log for this audit
+
+- Connected to the private GitHub repository through the authorized GitHub integration.
+- Inspected the latest commit history, README, research master index, core configuration, match/objective/map services, and selected lobby/monetization services.
+- Reviewed official Roblox Creator Hub guidance for architecture, Luau, networking/security, persistence, teleportation, animation, IK, cross-platform UI/input, audio, performance, and analytics.
+- Added Research/33 technical field guide and Research/34 project audit/backlog.
+- Updated Research/00 index.
+- No game source files were modified because this pass found missing product/design/runtime decisions rather than a narrowly defined, verified code defect. Do not make speculative code edits or claim tests were run.
+
+## 9. Next checkpoint
+
+Start with the architecture freeze review and MatchPlace runtime integration gap. Do not restart the competitor research from scratch. Continue the Top 50 audit at rank 31, resolve rank 50 from a new snapshot, and preserve all existing evidence records.
