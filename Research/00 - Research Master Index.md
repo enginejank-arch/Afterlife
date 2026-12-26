@@ -375,3 +375,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Direct horror competitor 90-day update and creator sample — 2026-12-26
 
 94. [[94 - AFTERLIFE Direct Horror Competitor 90-Day Update Timelines and Creator Sample 10-Title Deep Pass]] — 90-day update/event timelines and dated creator examples for ten direct horror/survival competitors; confidence caveats and remaining creator/store evidence gaps.
+
+
+## Client screen-by-screen specifications — 2026-12-26
+
+95. [[95 - AFTERLIFE Screen-by-Screen Client UX State Dependencies and Asset Requirements]] — 17 screens, authoritative state dependencies, failure states, cross-device interaction, visual/audio/animation/localization asset checklist and accessibility gates.
