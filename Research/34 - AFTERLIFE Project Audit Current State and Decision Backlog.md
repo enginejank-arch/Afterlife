@@ -154,3 +154,22 @@ These are proposals, not approved requirements.
 ## 9. Next checkpoint
 
 Start with the architecture freeze review and MatchPlace runtime integration gap. Do not restart the competitor research from scratch. Continue the Top 50 audit at rank 31, resolve rank 50 from a new snapshot, and preserve all existing evidence records.
+
+
+## Research expansion checkpoint — 2026-12-26
+
+The vault now includes four focused companion specifications:
+- Research/35: client architecture, lobby/match HUD, adaptive UI, safe areas, input and accessibility.
+- Research/36: animation pipeline, state/priority matrix, markers, IK, audio routing and VFX QA.
+- Research/37: AFTERLIFE-specific service contracts, objective adapter boundary, mechanic cards, map spec and owner decisions.
+- Research/38: static code risk register, manual verification plan, feature status definitions and change log template.
+
+### Additional static audit findings
+- The inspected recursive Git tree contains no `src/client`, `src/shared`, test folder or automated test suite.
+- `default.project.json` maps only `src/server`; the MatchPlace mapping adds the server Services and MatchPlace bootstrap.
+- ObjectiveService explicitly expects a trusted world/gameplay adapter, which is absent from the inspected source tree. Its UpdateProgress amount must therefore only be supplied by a server-owned adapter that derives the amount from approved action definitions.
+- MatchService checks an optional ActiveSurvivorCount in the ObjectiveService outcome snapshot, but the current ObjectiveService snapshot returns only SurvivorEscapeComplete. Decide whether to centralize that count or remove the unused reconciliation path.
+- FailObjective does not visibly cascade failure to dependent objectives. Define dependency failure behavior before map content is authored.
+- MatchPlaceBootstrap currently wires arrival/profile/monetization services; README says the complete MatchPlace runtime is not integrated. Verify composition of MapLoader, ObjectiveService, RoleService, MatchService and RewardService before declaring the match playable.
+
+No gameplay code was changed during this research-only vault expansion. No Roblox Studio tests or production tests were run. The README and owner-approved design remain authoritative where this audit identifies unresolved behavior.
