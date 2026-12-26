@@ -47,6 +47,10 @@ function PlayerProfileSessionService:_load(player: any)
 			if self._destroyed or player.Parent ~= self._players then break end
 			local success, profile, reason = self._playerData:LoadProfile(player)
 			if success then
+				if self._destroyed or player.Parent ~= self._players then
+					self._playerData:ReleaseProfile(player)
+					break
+				end
 				loaded = true
 				player:SetAttribute("AfterlifeProfileLoaded", true)
 				self.ProfileLoaded:Fire(player, profile)
@@ -108,7 +112,7 @@ function PlayerProfileSessionService:Destroy()
 	end
 	table.clear(self._connections)
 	local loadedPlayers = {}
-	for userId, player in pairs(self._players:GetPlayers()) do
+	for _, player in ipairs(self._players:GetPlayers()) do
 		if self._playerData:IsLoaded(player) then table.insert(loadedPlayers, player) end
 	end
 	for _, player in ipairs(loadedPlayers) do
