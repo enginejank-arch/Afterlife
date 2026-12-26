@@ -310,3 +310,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 9 — 2026-12-26
 
 81. [[81 - AFTERLIFE Horror Competitor Title Audit Batch 9 Mining Simulator 2 Murderers VS Sheriffs Hypershot Speed Run 4 and Restaurant Tycoon 2]] — curated ranks 41–45; new title audits for Mining Simulator 2, Murderers VS Sheriffs, Hypershot, Speed Run 4 and Restaurant Tycoon 2. Unique title-level audit coverage now 40/50.
+
+
+## Competitor Top 50 title-level audit batch 10 — 2026-12-26 — COMPLETE
+
+82. [[82 - AFTERLIFE Horror Competitor Title Audit Batch 10 Theme Park Tycoon 2 Build A Boat For Treasure Mad City Epic Minigames and Survive the Killer]] — curated ranks 46–50; new audits for Theme Park Tycoon 2, Build A Boat For Treasure, Mad City: Chapter 2 and Epic Minigames; Survive the Killer cross-references Research/74. All 50 rank positions accounted for; six repeated titles yield 44 distinct experiences.
