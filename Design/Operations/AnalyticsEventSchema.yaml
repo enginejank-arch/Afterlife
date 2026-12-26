@@ -1,0 +1,72 @@
+# AFTERLIFE Analytics Event Schema — DESIGN DRAFT ONLY
+schemaVersion: 1
+status: design-only
+runtimeReady: false
+platformConstraints:
+  customEventNameLimit: 100
+  customFieldsPerEvent: 3
+  globalRequestsPerMinute: "120 + (20 * CCU)"
+  eventDataRetention: "90 days after last received"
+  serverOnly: true
+  publishedExperienceOnly: true
+privacy:
+  forbid:
+    - rawChat
+    - freeTextSupport
+    - preciseLocation
+    - ipAddress
+    - passwordOrCredential
+    - sensitivePersonalData
+    - rawProfileOrInventory
+    - leaseToken
+    - transferCredential
+    - hiddenPlayerPosition
+    - rawPurchaseId
+    - rawGrantId
+    - rawReturnId
+events:
+  - name: SessionLifecycle
+    fields: { Transition: [Started, Ended, FirstMeaningfulAction], Device: [Mobile, Tablet, Desktop, Console, Other], AcquisitionSource: [Home, Search, Friend, External, Unknown] }
+    value: "duration or seconds to first meaningful action"
+  - name: OnboardingLifecycle
+    fields: { Step: [Welcome, Movement, Interact, Objective, Ping, FirstMatch], MapId: [ForgottenValley, HollowForest, None], Device: [Mobile, Tablet, Desktop, Console, Other] }
+    value: "step duration seconds"
+  - name: MatchLifecycle
+    fields: { Transition: [TransferStarted, ArrivalVerified, StartCommitted, AbortedPreStart, ResultFinalized], MapId: [ForgottenValley, HollowForest], Role: [Survivor, Threat] }
+    value: "transfer or match duration seconds"
+  - name: ObjectiveLifecycle
+    fields: { Transition: [Unlocked, Progressed, Completed, Failed, ExtractionReady], MapId: [ForgottenValley, HollowForest], Role: [Survivor, Threat] }
+    value: "progress delta or elapsed seconds"
+  - name: GameplayAction
+    fields: { ActionType: [ResourceCollect, CraftCommit, ShelterPlace, Repair, ThreatAbility, Ping, Escape, Revive], MapId: [ForgottenValley, HollowForest], Role: [Survivor, Threat] }
+    value: "count or duration"
+  - name: ParticipantLifecycle
+    fields: { Transition: [Downed, Revived, Escaped, Eliminated, DisconnectedPending, DisconnectedTerminal], Role: [Survivor, Threat], ReasonCategory: [Combat, Disconnect, Forfeit, Timeout, Other] }
+    value: "optional elapsed seconds"
+  - name: ResultLifecycle
+    fields: { Outcome: [SurvivorVictory, ThreatVictory, AbortedNoContest], MapId: [ForgottenValley, HollowForest], Role: [Survivor, Threat] }
+    value: "match duration seconds"
+  - name: RewardLifecycle
+    fields: { Transition: [PlanDurable, Pending, Applied, Conflict], GrantCategory: [Participation, Contribution, Outcome, Cosmetic], Role: [Survivor, Threat] }
+    value: "optional approved quantity"
+  - name: ReturnLifecycle
+    fields: { Transition: [Requested, TeleportRequested, ArrivalVerified, Completed, Pending], ReturnReason: [Results, AbortedPreStart, Recovery], DestinationType: [Lobby, Fallback, Other] }
+    value: "return latency seconds"
+  - name: MonetizationLifecycle
+    fields: { Transition: [ShopViewed, PromptOpened, PromptCancelled, ReceiptPending, ReceiptApplied, ReceiptConflict], ProductCategory: [Cosmetic, Currency, Pass, Other], CatalogVersion: [Draft, Active, Retired, RecoveryOnly] }
+    value: "Robux value only after owner/privacy approval"
+  - name: ReliabilityLifecycle
+    fields: { Subsystem: [Profile, Transfer, MatchStart, Result, Reward, Return, Client], FailureClass: [Timeout, Unavailable, Conflict, QueueFull, Invalid, Other], Device: [Mobile, Tablet, Desktop, Console, Other] }
+    value: "duration or retry count"
+  - name: SafetyLifecycle
+    fields: { ReportCategory: [Harassment, Exploit, Abuse, Other], Surface: [InMatch, Lobby, Social, Other], Outcome: [Submitted, Reviewed, Actioned, Closed] }
+    value: null
+  - name: AccessibilityLifecycle
+    fields: { SettingCategory: [TextScale, Contrast, Captions, ReducedMotion, AudioMix, HUDScale], Device: [Mobile, Tablet, Desktop, Console, Other], Mode: [Enabled, Disabled, Preset] }
+    value: null
+eventRules:
+  - "No arbitrary player-supplied custom field values."
+  - "Do not log every interaction, heartbeat or frame."
+  - "Aggregate high-frequency gameplay actions."
+  - "Do not use analytics events as transaction ledgers."
+  - "Use Creator Analytics for cohort retention and acquisition."
