@@ -177,3 +177,8 @@ Source [Research/74](Research/74%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 3 — 2026-12-26
 
 Source [Research/75](Research/75%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%203%20Jailbreak%20Royale%20High%20Tower%20of%20Hell%20BedWars%20and%20Piggy.md) and the vault Top 50 database cover curated ranks 11–15. New title-level audits: Jailbreak, Royale High, Tower of Hell and BedWars. Piggy is reused from Research/74. Unique title-level coverage is 14/50; 36 remain.
+
+
+## Competitor Top 50 audit batch 4 — 2026-12-26
+
+Source [Research/76](Research/76%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%204%20MeepCity%20Welcome%20to%20Bloxburg%20Work%20at%20a%20Pizza%20Place%20Natural%20Disaster%20Survival%20and%20Arsenal.md) and the vault Top 50 database cover curated ranks 16–20. New audits: MeepCity, Welcome to Bloxburg, Work at a Pizza Place and Arsenal. Natural Disaster Survival is reused from Research/74. Unique title-level coverage is 18/50; 32 remain.
