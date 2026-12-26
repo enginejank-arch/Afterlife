@@ -50,14 +50,15 @@ local ok, startupError = pcall(function()
 	if not validConfig then
 		error("AFTERLIFE configuration blocks startup: " .. tostring(configReason))
 	end
-	if game.PlaceId == Config.MatchPlaceId then
-		error("WaitingRoomBootstrap cannot run in MatchPlace")
+	if game.PlaceId ~= Config.LobbyPlaceId then
+		error("WaitingRoomBootstrap is running in the wrong PlaceId")
 	end
 
 	lobbyService = LobbyServiceModule.new({
 		Players = Players,
 		HttpService = HttpService,
 		Clock = os.clock,
+		WallClock = os.time,
 		InviteTtlSeconds = Config.InviteTtlSeconds,
 		ReadinessPolicy = Config.ReadinessPolicy,
 	})
