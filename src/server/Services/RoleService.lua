@@ -73,6 +73,35 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 			return nil, readReason or "RoleHistoryUnavailable"
 		end
 
+		local selectionOk, existingSelection, selectionReason = pcall(function()
+			return self._historyStore:GetMatchSelection(matchId)
+		end)
+		if not selectionOk then return nil, "RoleHistoryUnavailable" end
+		if existingSelection ~= nil
+			and (existingSelection.State == "Pending" or existingSelection.State == "Committed") then
+			local selectedUserId = existingSelection.UserId
+			local isEligible = false
+			for _, userId in ipairs(candidateUserIds) do
+				if userId == selectedUserId then isEligible = true break end
+			end
+			if not isEligible then return nil, "MatchSelectionRosterConflict" end
+			local expectedVersion = snapshot.Version[tostring(selectedUserId)] or 0
+			local commitOk, committed, committedUserId, commitReason = pcall(function()
+				return self._historyStore:CommitSelection(
+					expectedVersion,
+					selectedUserId,
+					matchId,
+					self._clock()
+				)
+			end)
+			if commitOk and committed then return committedUserId or selectedUserId, nil end
+			if not commitOk then return nil, "RoleHistoryCommitFailed" end
+			if commitReason ~= "VersionConflict" then
+				return nil, commitReason or "RoleHistoryCommitFailed"
+			end
+			continue
+		end
+
 		local now = self._clock()
 		local ranked = {}
 		for _, userId in ipairs(candidateUserIds) do
@@ -102,7 +131,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 		table.sort(tied)
 		local selectedUserId = tied[self._random:NextInteger(1, #tied)]
 		local expectedVersion = snapshot.Version[tostring(selectedUserId)] or 0
-		local commitOk, committed, commitReason = pcall(function()
+		local commitOk, committed, committedUserId, commitReason = pcall(function()
 			return self._historyStore:CommitSelection(
 				expectedVersion,
 				selectedUserId,
@@ -110,7 +139,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 				now
 			)
 		end)
-		if commitOk and committed then return selectedUserId, nil end
+		if commitOk and committed then return committedUserId or selectedUserId, nil end
 		if not commitOk then return nil, "RoleHistoryCommitFailed" end
 		if commitReason ~= "VersionConflict" then
 			return nil, commitReason or "RoleHistoryCommitFailed"
