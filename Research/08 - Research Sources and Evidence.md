@@ -109,3 +109,16 @@ Roblox game retention (D1/D7/D30 returning players), YouTube audience retention 
 50. [Roblox RDC 2026](https://about.roblox.com/newsroom/2026/09/rdc-2026-the-world-needs-more-play) — age-aware discovery, Moments video-to-play and longer retention horizons.
 51. [TikTok Discovery on TikTok 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca?lang=en-CA) — 82% discovery / 58% learning among surveyed 16–24-year-olds; method describes 500 respondents per market in UK, France, Indonesia and UAE.
 52. [TikTok Next 2026](https://newsroom.tiktok.com/introducing-tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead?lang=en) — Reali-TEA, Curiosity Detours and Emotional ROI; active search and discovery behavior.
+
+
+## December 2026: newest verified primary sources
+53. [Roblox 2026 Replay, Dec 15 2026](https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next) — 130M+ DAUs, 90B+ hours, monthly game sampling, co-play, avatar updates, top games and 2027 predictions.
+54. [Roblox Optimizing Discovery, Jun 15 2026](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox) — 28-day recommendation evaluation, staged retention signals and long-term player value.
+55. [Roblox Creator Hub Retention](https://create.roblox.com/docs/production/analytics/retention) — exact D1/D7/D30 cohort definitions and design levers.
+56. [Roblox Creator Docs Discovery FAQ](https://github.com/Roblox/creator-docs/blob/main/content/en-us/discovery-faq.md) — new games receive early evaluation; first-session, D1, D2–7 and D8–28 signals accrue in stages.
+57. [TikTok Next 2027, Dec 10 2026](https://newsroom.tiktok.com/tiktok-next-2027-ca?lang=en-CA) — serial stories, creator backstories, familiar references, comfort and discovery.
+58. [YouTube 2026 top creators and trends, Dec 1 2026](https://blog.youtube/culture-and-trends/youtube-2026-top-creators-songs-podcasts-trends/) — year-end topics and creator/culture analysis.
+59. [Google / YouTube Global Culture & Trends Report 2026](https://services.google.com/fh/files/misc/tr26-lists-trends-report.pdf) — top creator analysis across 11 markets; Shorts discovery and multi-format creator durability.
+
+### Latest research caveat
+The YouTube 2026 top-creator findings are based on subscriber growth among top 100 channels in 11 markets and comparisons with the prior two years. They do not establish that Shorts alone cause long-term success. TikTok Next is a first-party forecast, not independent causal evidence. Roblox Replay uses its own annual reporting definitions; do not mix Replay numbers with annual-average SEC data.
