@@ -35,6 +35,7 @@ function MatchArrivalService.new(dependencies: any)
 	self._connection = nil
 	self._admitting = {}
 	self.PlayerAdmitted = Instance.new("BindableEvent")
+	self.RosterCompleted = Instance.new("BindableEvent")
 	self._started = false
 	self._destroyed = false
 	return self
@@ -81,6 +82,15 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 			if typeof(result) == "table" then
 				player:SetAttribute("AfterlifeLobbyJoinedAt", result.JoinedAt)
 				player:SetAttribute("AfterlifeLobbyJoinOrder", result.JoinOrder)
+				if result.Status == "Completed" then
+					local matchRecord, recordReason = self._backend:GetMatchRecord(
+						transferData.LobbyId,
+						transferData.MatchId,
+						self._privateServerId
+					)
+					if matchRecord == nil then return false, recordReason or "Pending" end
+					self.RosterCompleted:Fire(matchRecord)
+				end
 				return true, result
 			end
 			return true, result
@@ -139,6 +149,7 @@ function MatchArrivalService:Destroy()
 		self._connection = nil
 	end
 	self.PlayerAdmitted:Destroy()
+	self.RosterCompleted:Destroy()
 	return true
 end
 
