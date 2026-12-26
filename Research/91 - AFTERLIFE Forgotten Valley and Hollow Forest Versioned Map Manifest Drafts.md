@@ -139,3 +139,10 @@ No placeholder is to be interpreted as zero, one, free, unlimited or disabled. O
 - [ ] Runtime verification/testing separately authorized.
 
 No implementation, assets, tests or runtime work occurred.
+
+
+---
+
+## Manifest semantics correction — 2026-12-26
+
+Both YAML drafts now explicitly state that the final objective represents extraction readiness only. Individual escape is owned by EscapeCoordinator and committed to SurvivorStateService. The legacy ObjectiveService IsFinalEscape attribute is a compatibility projection and must not be treated as proof that any specific player escaped. Current source still exposes a single final-escape boolean; this is a known source/contract mismatch and the drafts remain runtimeReady=false.
