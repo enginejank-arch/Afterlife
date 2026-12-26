@@ -14,6 +14,9 @@ local OBJECTIVE_TYPES = table.freeze({
 	Threat = true,
 })
 
+local MAX_INTERACTIONS_PER_PLAYER = 256
+local MAX_INTERACTIONS_PER_OBJECTIVE = 1024
+
 local OBJECTIVE_STATES = table.freeze({
 	Locked = true,
 	Available = true,
@@ -163,6 +166,7 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 			Dependencies = dependencies,
 			Contributors = {},
 			ProcessedInteractionIds = {},
+			ProcessedInteractionCount = 0,
 			IsFinalEscape = isFinalEscape or objectiveType == "FinalEscape",
 			CreatedAt = self:_now(),
 			CompletedAt = nil,
@@ -242,11 +246,25 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 	end
 	local authorizedRole = if objective.ObjectiveType == "Threat" then self._roles:IsThreat(player) else self._roles:IsSurvivor(player)
 	if not authorizedRole then return false, nil, "RoleNotAuthorized" end
-	if objective.ProcessedInteractionIds[interactionId] then
+	local playerInteractions = objective.ProcessedInteractionIds[player.UserId]
+	if playerInteractions ~= nil and playerInteractions[interactionId] then
 		return false, safeCopy(objective), "DuplicateInteraction"
 	end
+	local playerInteractionCount = 0
+	if playerInteractions ~= nil then
+		for _ in pairs(playerInteractions) do playerInteractionCount += 1 end
+	end
+	if playerInteractionCount >= MAX_INTERACTIONS_PER_PLAYER
+		or objective.ProcessedInteractionCount >= MAX_INTERACTIONS_PER_OBJECTIVE then
+		return false, safeCopy(objective), "InteractionLedgerFull"
+	end
 
-	objective.ProcessedInteractionIds[interactionId] = true
+	if playerInteractions == nil then
+		playerInteractions = {}
+		objective.ProcessedInteractionIds[player.UserId] = playerInteractions
+	end
+	playerInteractions[interactionId] = true
+	objective.ProcessedInteractionCount += 1
 	objective.Contributors[player.UserId] = true
 	if objective.State == "Available" then objective.State = "InProgress" end
 	objective.CurrentProgress = math.min(
