@@ -122,7 +122,7 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 		return false, "LobbyOverCapacity"
 	end
 	if count == 0 then
-		if lobby.State ~= "Transferring" or lobby.HostUserId ~= nil then
+		if (lobby.State ~= "Transferring" and lobby.State ~= "Closed") or lobby.HostUserId ~= nil then
 			return false, "InvalidEmptyLobby"
 		end
 	elseif not hostFound then
