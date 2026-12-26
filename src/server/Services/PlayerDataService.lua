@@ -71,7 +71,16 @@ local function normalizeProfile(source: any)
 	profile.Experience = if isNonNegative(source.Experience) then source.Experience else 0
 	profile.Level = if isFinite(source.Level) and source.Level >= 1 then math.floor(source.Level) else 1
 	profile.LastUpdatedAt = if isFinite(source.LastUpdatedAt) then source.LastUpdatedAt else os.time()
-	profile.SessionLock = if typeof(source.SessionLock) == "table" then table.clone(source.SessionLock) else nil
+	if typeof(source.SessionLock) == "table"
+		and typeof(source.SessionLock.JobId) == "string"
+		and isFinite(source.SessionLock.ExpiresAt) then
+		profile.SessionLock = {
+			JobId = source.SessionLock.JobId,
+			ExpiresAt = source.SessionLock.ExpiresAt,
+		}
+	else
+		profile.SessionLock = nil
+	end
 
 	if typeof(source.Stats) == "table" then
 		for key in pairs(STAT_KEYS) do
