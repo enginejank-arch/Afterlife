@@ -125,3 +125,13 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 
 44. [[44 - Roblox YouTube TikTok 8 Year Data Top 50 Matrix and Retention Intelligence]] — concise 2018–2026 cross-platform data, joined Dec 26 2026 Top 50 snapshot with core-loop/monetization/social/update/creator/retention fields where verified, public-vs-private retention data, proxy formulas, design bank status and next audit plan.
+
+
+## Deep research continuation (2026-12-26)
+44. [[44 - Eight Year Cross Platform Trend Visual Audio and Retention Intelligence]] — consolidated 2018–2026 Roblox platform scale, YouTube/TikTok gaming trend evidence, creator formats, exact retention signal definitions, visual/audio design selection principles, source grades and next evidence sprint.
+
+### Idea-bank count correction
+- Research/23 now contains exactly 1,000 numbered visual-design prompts (0001–1000); numbered entries above 1000 were removed.
+- Research/24 now contains exactly 1,000 numbered audio-design prompts (0001–1000); numbered entries above 1000 were removed.
+- Both remain ideation prompts, not experimentally validated outcomes.
+- Research/26 now includes the June 2026 28-day discovery update and the current official signal hierarchy. Competitor D1/D7/D30 values remain private unless disclosed.
