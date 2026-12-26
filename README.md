@@ -20,6 +20,12 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/RoleService.lua` — fair threat assignment using the atomic history store.
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
+- `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, and escape state.
+- `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers.
+- `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
+- `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
+- `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing and server-side gamepass checks.
+- `src/server/Services/MonetizationCatalog.lua` — intentionally empty until real Creator Hub product IDs exist.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
 - `match.project.json` — separate Rojo MatchPlace mapping.
@@ -29,7 +35,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, MatchService bootstrap integration, objective interaction adapters, and progression/level rules.
 
-LobbyService itself does not reserve servers or teleport players. MatchBackend owns transfer records and TeleportAsync; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. Reward delivery and player progression remain unimplemented.
+LobbyService itself does not reserve servers or teleport players. MatchBackend owns transfer records and TeleportAsync; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. Reward orchestration and persistent profile primitives exist, but approved reward formulas, progression rules, product IDs, and the complete gameplay integration remain unimplemented.
 
 ## Explicit unresolved decisions
 
