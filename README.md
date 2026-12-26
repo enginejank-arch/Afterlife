@@ -232,3 +232,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## P0 MatchPlace lifecycle and pre-start recovery — 2026-12-26
 
 [Research/86](Research/86%20-%20AFTERLIFE%20MatchPlace%20Composition%20Admission%20Event%20Ordering%20Pre-Start%20Roster%20Loss%20and%20Return%20Recovery%20Design.md) and the vault MatchRuntimeService contract define consumer-before-producer startup, pre-start roster-loss abort, profile readiness barrier, async cancellation/revalidation and durable return obligations. Design only; no Lua source changed or tested.
+
+
+## P0 outcome policies and reward tuples — 2026-12-26
+
+[Research/87](Research/87%20-%20AFTERLIFE%20Versioned%20Reward%20Disconnect%20and%20Survivor%20Victory%20Policies%20Exact%20Tuples%20and%20V1%20Recommendations.md) and the vault Match Outcome Policies contract define exact deterministic RewardPolicy, DisconnectPolicy and SurvivorVictoryPolicy tuples, disconnected reward eligibility, reconnect prerequisites and the provisional AtLeastOneEscaped rule. Numeric values remain owner decisions; no implementation or tests occurred.
