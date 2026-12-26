@@ -261,6 +261,15 @@ function RoleService:GetAssignmentHistory(userId: number)
 	return history, reason
 end
 
+function RoleService:FinalizeMatch(matchId: string)
+	if typeof(matchId) ~= "string" or matchId == "" then return false, "InvalidMatchId" end
+	local ok, success, reason = pcall(function()
+		return self._historyStore:ClearMatchSelection(matchId)
+	end)
+	if not ok or success ~= true then return false, reason or "RoleHistoryCleanupPending" end
+	return true, nil
+end
+
 function RoleService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
