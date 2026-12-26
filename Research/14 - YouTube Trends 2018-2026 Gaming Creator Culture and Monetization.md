@@ -71,3 +71,10 @@ YouTube evolved from a video destination with gaming as a major vertical into a 
 - The 2018 200M daily gaming viewers and 50B hours are historical platform statements, not directly comparable to later YouTube Gaming-only hours.
 - YPP requirements, revenue allocation and feature eligibility change. Check current Creator Academy/Help Center terms before acting.
 - Trends listed by YouTube are not guarantees of future success; use them as hypotheses for tests.
+
+
+## Late-2026 addendum
+- YouTube's Dec 2026 U.S. year-end list highlights Roblox experiences including Grow a Garden, Steal a Brainrot, Dandy's World and Forsaken in the 2025/2026 cultural cycle; 2026 top topics also include GTA VI, The Amazing Digital Circus and The Backrooms. Roblox-derived worlds and game culture can travel into broad entertainment conversation.
+- YouTube reported more than 3.5B global views of videos with GTA VI in the title on its Nov 19, 2026 U.S. release day. This is a major entertainment launch example, not a Roblox benchmark.
+- YouTube's Sep 2026 Culture & Trends research found 69% of respondents had watched content from a niche community; creators and memes were perceived as broadly known cultural entities by respondents. Niche identity and participation can reach mainstream scale.
+- [2026 U.S. year-end trends](https://blog.youtube/culture-and-trends/youtube-2026-top-creators-songs-podcasts-trends/) and [In Search of Mainstream](https://blog.youtube/culture-and-trends/youtube-culture-trends-modern-mainstream-research/) are added to the bibliography.
