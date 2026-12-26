@@ -236,3 +236,16 @@ Never:
 6. Turn AFTERLIFE retention hypotheses into an instrumented event plan after gameplay decisions are approved.
 
 **Status:** This document is a concise synthesis and audit roadmap. It does not claim that all 50 shop catalogs, 180-day update histories or creator portfolios are complete.
+
+## New evidence addendum — 2026-12-26
+
+### Cross-platform time-series expansion
+Research/45 adds normalized Roblox annual DAU/hours data from 2018–2025, YouTube Gaming 2020/H1 2021 scale markers, TikTok's 2021 gaming-view growth and 2022 3T gaming-view figure, Roblox Replay 2025 cross-platform signals, and CreatorIQ's 2020–2026 vendor-tracked creator sample. These metrics are not interchangeable and should remain separately labeled.
+
+### Retention operating detail
+Research/46 adds the cohort formula table, event dictionary, segment design, diagnosis map, experiment rules and ethical-retention guardrails. Roblox's 28-day discovery window is not a synonym for D28 cohort retention.
+
+### Rank 50 closure
+Research/47 adds the missing title-level identity/profile for **Half Ragdoll** (universe 10786821804) from the Dec 26 US/computer snapshot. It records its physics-combat loop, small-server social dynamics, sampled pass/product catalog, early update burst, creator evidence gap and public activity proxies. It does not claim full audit completion or actual retention.
+
+**Updated Top 50 status:** all 50 titles in the Dec 26 US/computer snapshot now have a corresponding profile/matrix row. Shop catalogs, 180-day update ledgers and five-post creator packs are still not complete for every title. Actual competitor D1/D7/D30/D28 and payer conversion remain private.
