@@ -247,3 +247,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Gameplay transaction and trusted interaction boundary — 2026-12-26
 
 [Research/89](Research/89%20-%20AFTERLIFE%20Gameplay%20Transaction%20Tuple%20and%20Trusted%20Interaction%20Boundary%20Reconciliation.md) consolidates Inventory/Resource/Crafting/Shelter exact API tuples and defines the missing TrustedInteractionAdapter, domain event ingestion and map manifest compiler rules. Design only; no source implementation or testing.
+
+
+## Threat/combat effect ownership and exact tuples — 2026-12-26
+
+[Research/90](Research/90%20-%20AFTERLIFE%20Threat%20Ability%20Combat%20Effect%20and%20Individual%20Escape%20Integration%20Contract.md) defines server-generated ability/effect envelopes and routes character effects to CombatService, structure damage to ShelterService, environmental effects to the proposed MapHazardService and individual escape to EscapeCoordinator. Design only; no source implementation or testing.
