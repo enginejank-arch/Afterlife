@@ -71,3 +71,14 @@ When adding a number to a design decision, capture the source URL, publication d
 
 ## Important data comparability note
 Roblox 2025 SEC annual metrics and Replay 2025 figures differ (SEC annual filing reports 123.9B hours; Replay article reports 88.7B hours and different user-period context). Treat these as separate source-defined figures until Roblox publishes a reconciliation. Similarly, Q3 2026 DAU, 2026 Replay DAU and annual-average DAU are not interchangeable. TikTok yearly trend reports are not a single longitudinal survey; preserve geography, cohort and methodology when quoting percentages.
+
+
+## Late-2026 primary sources
+27. [Roblox Optimizing Discovery, Jun 15 2026](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox) — 28-day retention evaluation and signal groups.
+28. [Roblox Discovery FAQ](https://create.roblox.com/docs/discovery-faq) — prioritized discovery signals and creator guidance.
+29. [Roblox Discovery documentation](https://create.roblox.com/docs/discovery) — detailed signal definitions, explore/expand model and cohort analytics.
+30. [Roblox RDC 2026](https://about.roblox.com/newsroom/2026/09/rdc-2026-the-world-needs-more-play) — age-aware discovery, Moments, Build creation alpha and creator earnings.
+31. [Roblox novel games / adult audience initiative, Apr 30 2026](https://about.roblox.com/newsroom/2026/04/roblox-fuels-high-fidelity-games-over-18-players-increases-qualifying-devex-rate-42) — age-checked U.S. 18–34 cohort growth and eligible creator incentive details.
+32. [TikTok Next 2026](https://newsroom.tiktok.com/tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead) — Reali-TEA, Curiosity Detours and Emotional ROI.
+33. [TikTok Discovery on TikTok 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca) — youth discovery, hobby and search behavior; includes sample/market methodology.
+34. [TikTok What's Next: Gaming Trend Report 2023](https://newsroom.tiktok.com/whats-next-gaming-2023) — gaming culture, community-built ideas and creator participation.
