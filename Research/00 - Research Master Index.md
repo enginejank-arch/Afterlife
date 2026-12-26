@@ -335,3 +335,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## P0 MatchPlace lifecycle and pre-start recovery — 2026-12-26
 
 86. [[86 - AFTERLIFE MatchPlace Composition Admission Event Ordering Pre-Start Roster Loss and Return Recovery Design]] — source-aligned consumer-before-producer ordering, pre-start roster-loss abort, profile readiness barrier, async initialization cancellation/revalidation and durable return flow.
+
+
+## P0 outcome policies and reward tuples — 2026-12-26
+
+87. [[87 - AFTERLIFE Versioned Reward Disconnect and Survivor Victory Policies Exact Tuples and V1 Recommendations]] — deterministic reward calculation, participant-complete outbox statuses, survivor/threat disconnect and reconnect policy, AtLeastOneEscaped winner logic and exact policy tuples.
