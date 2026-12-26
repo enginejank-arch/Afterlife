@@ -71,6 +71,9 @@ function MatchService.new(dependencies: any)
 	self._timerGeneration = 0
 	self._destroyed = false
 	self._resolving = false
+	self._pendingOutcome = nil
+	self._rewardAttempts = 0
+	self._rewardRetryScheduled = false
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
 	self._objectiveConnection = self._objectives.ObjectiveChanged.Event:Connect(function(changeType, matchId)
@@ -336,6 +339,24 @@ function MatchService:EvaluateMatchOutcome()
 	return true, nil
 end
 
+function MatchService:_scheduleRewardRetry(outcome: string)
+	if self._rewardRetryScheduled or self._destroyed or self._match == nil then return end
+	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
+		self.PhaseChanged:Fire("RewardRecoveryExhausted", self:_snapshot())
+		return
+	end
+	self._rewardRetryScheduled = true
+	local matchId = self._match.MatchId
+	task.delay(self._config.RewardRecovery.IntervalSeconds, function()
+		self._rewardRetryScheduled = false
+		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
+			or self._pendingOutcome ~= outcome then
+			return
+		end
+		self:ResolveMatch(outcome)
+	end)
+end
+
 function MatchService:ResolveMatch(outcome: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
@@ -343,7 +364,14 @@ function MatchService:ResolveMatch(outcome: string)
 	if self._match.Outcome ~= nil then
 		return self._match.Outcome == outcome, if self._match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
 	end
-	if self._resolving then return false, "ResolutionPending" end
+	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then
+		return false, "OutcomeAlreadyPending"
+	end
+	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
+	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
+		return false, "RewardRetryLimitReached"
+	end
+	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
 
@@ -352,10 +380,14 @@ function MatchService:ResolveMatch(outcome: string)
 	end)
 	if not ok or granted ~= true then
 		self._resolving = false
+		self._rewardAttempts += 1
+		self:_scheduleRewardRetry(outcome)
 		return false, rewardReason or "RewardPending"
 	end
 
 	self._match.Outcome = outcome
+	self._pendingOutcome = nil
+	self._rewardAttempts = 0
 	local transitioned, phaseReason = self:_setPhase("Results")
 	self._resolving = false
 	if not transitioned then return false, phaseReason end
