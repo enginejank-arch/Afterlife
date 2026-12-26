@@ -522,8 +522,10 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 
 		local candidatePlayers = {}
 		for userIdString, failed in pairs(record.FailedUserIds or {}) do
-			if failed == true and not (record.Arrivals and record.Arrivals[userIdString] == true) then
-				local player = self._players:GetPlayerByUserId(tonumber(userIdString))
+			local userId = tonumber(userIdString)
+			if userId ~= nil and failed == true
+				and not (record.Arrivals and record.Arrivals[userIdString] == true) then
+				local player = self._players:GetPlayerByUserId(userId)
 				if player ~= nil and player.Parent == self._players then
 					candidatePlayers[userIdString] = player
 				end
@@ -533,8 +535,10 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 
 		local now = self:_now()
 		local claimed = {}
+		local retryLimitReached = false
 		local updated, updateReason = self:_write(lobbyId, function(previous)
 			claimed = {}
+			retryLimitReached = false
 			if previous == nil or previous.StartToken ~= startToken
 				or previous.MatchId ~= prepared.MatchId
 				or (previous.State ~= "Launched" and previous.State ~= "Pending") then
@@ -549,8 +553,9 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 					local lease = retrying[userIdString]
 					local leaseUntil = if typeof(lease) == "table" then lease.LeaseUntil or 0 else 0
 					local attemptCount = attempts[userIdString] or 0
-					if attemptCount < self._config.TransferRecovery.MaxPlayerTransferRetries
-						and leaseUntil <= now then
+					if attemptCount >= self._config.TransferRecovery.MaxPlayerTransferRetries then
+						retryLimitReached = true
+					elseif leaseUntil <= now then
 						attemptCount += 1
 						attempts[userIdString] = attemptCount
 						retrying[userIdString] = {
@@ -576,7 +581,9 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 				table.insert(playersToTeleport, player)
 			end
 		end
-		if #playersToTeleport == 0 then return false, "Pending" end
+		if #playersToTeleport == 0 then
+			return false, if retryLimitReached then "RetryLimitReached" else "Pending"
+		end
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = prepared.ReservedServerId
