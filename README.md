@@ -287,3 +287,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Roblox safety and content maturity design — 2026-12-26
 
 [Research/97](Research/97%20-%20AFTERLIFE%20Roblox%20Content%20Maturity%20Horror%20Safety%20Chat%20Compliance%20and%20Player%20Protection%20Design.md) and Design/Client/CommunicationAndSafety.md define TextChatService-only player chat, preset pings, editable-text filtering/rate limits, content maturity questionnaire, moderation and horror accessibility guardrails. Design only; no custom chat or moderation code was created.
+
+
+## V1 map encounter beat sheets — 2026-12-26
+
+[Research/98](Research/98%20-%20AFTERLIFE%20V1%20Map%20Encounter%20Beat%20Sheets%20Objective%20Pacing%20and%20Threat%20Counterplay.md) and Design/Maps encounter-flow drafts define phase-by-phase V1 flows for Forgotten Valley and Hollow Forest, optional objectives, threat counterplay and resource/shelter regions. Numeric tuning and assets remain TBD; no implementation occurred.
