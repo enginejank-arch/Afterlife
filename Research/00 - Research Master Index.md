@@ -76,3 +76,6 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - Replay says the average player tries about 18 new games and plays about 26 total games monthly across 4+ genres. It also reports 3B+ monthly hours playing with friends, 476M daily avatar updates and a 14M concurrent-player peak for Steal An Egg.
 - TikTok's 2026 discovery survey reports 82% of surveyed 16–24-year-olds use TikTok to discover new things and 58% use it among their first places to learn. Survey method: 500 respondents aged 16–24 in each of UK, France, Indonesia and UAE.
 - Roblox's August 2026 analytics update adds player segmentation by in-game activity, engagement level, tenure, platform and platform spend. Use segment-level diagnosis rather than treating the whole audience as homogeneous.
+
+
+16. [[16 - December 2026 Cross-Platform Data Brief and 2027 Tests]] — concise late-2026 data snapshot, new Roblox/YouTube/TikTok signals, 12 prioritized experiments, retention dashboard and monetization order of operations.
