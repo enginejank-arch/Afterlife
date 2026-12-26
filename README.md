@@ -86,3 +86,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Inventory transaction and transfer persistence reconciliation — 2026-12-26
 
 [Research/55 — MatchBackend Persistence Ownership, Launch Recovery and Inventory Contract Reconciliation](Research/55%20-%20AFTERLIFE%20MatchBackend%20Persistence%20Ownership%20Launch%20Recovery%20and%20Inventory%20Contract%20Reconciliation.md) records the current MatchBackend/MatchRecordRepository source-contract mismatch, conservative TeleportAsync uncertainty rules, per-key ordering requirements and the normalized InventoryService atomic transaction contract. No Lua source changed; this is design/research only.
+
+
+## Objective adapter and map graph design — 2026-12-26
+
+[Research/56 — ObjectiveService Source Alignment, Trusted Interaction Adapter and Candidate Map Graphs](Research/56%20-%20AFTERLIFE%20ObjectiveService%20Source%20Alignment%20Trusted%20Interaction%20Adapter%20and%20Candidate%20Map%20Graphs.md) records the source/API gap between UpdateProgress and the proposed interaction API, missing world/phase validation boundary, fixed interaction-ledger ceilings, and candidate stable objective graphs for both maps. Design only; no Lua source changed.
