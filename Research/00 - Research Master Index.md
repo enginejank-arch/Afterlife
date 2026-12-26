@@ -265,3 +265,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Monetization receipt and operational readiness re-audit — 2026-12-26
 
 72. [[72 - AFTERLIFE Monetization Receipt Concurrency Pass Trials and Operational Readiness Source Re-Audit]] — direct MonetizationService/catalog/bootstrap audit and official receipt concurrency, retry, BindReceiptHandler, game pass free-trial and analytics research. Design only; no product IDs/prices, source implementation or testing.
+
+
+## Competitor Top 50 title-level audit batch 1 — 2026-12-26
+
+73. [[73 - AFTERLIFE Horror Competitor Title Audit Batch 1 99 Nights DOORS Pressure Forsaken and Dandy's World]] — dated five-title comparison of official game pages, update cadence, secondary shop snapshots, YouTube/TikTok creator examples, evidence quality and AFTERLIFE design implications. The remaining 45 title audits are open.
