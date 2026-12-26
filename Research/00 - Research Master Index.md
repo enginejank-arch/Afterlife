@@ -330,3 +330,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## P0 MatchBackend ownership and transfer recovery deepening — 2026-12-26
 
 85. [[85 - AFTERLIFE MatchBackend Single Writer Repository Teleport Attempt Correlation and Partial Arrival Recovery Design]] — current source ownership mismatch, single-writer extraction phases, per-key queue, TeleportInitFailed attempt correlation, monotonic arrivals, LaunchUnknown and partial-transfer recovery.
+
+
+## P0 MatchPlace lifecycle and pre-start recovery — 2026-12-26
+
+86. [[86 - AFTERLIFE MatchPlace Composition Admission Event Ordering Pre-Start Roster Loss and Return Recovery Design]] — source-aligned consumer-before-producer ordering, pre-start roster-loss abort, profile readiness barrier, async initialization cancellation/revalidation and durable return flow.
