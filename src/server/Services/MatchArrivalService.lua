@@ -1,0 +1,95 @@
+--!strict
+-- AFTERLIFE | MatchArrivalService
+-- Validates incoming players against the durable MatchBackend record.
+
+local MatchArrivalService = {}
+MatchArrivalService.__index = MatchArrivalService
+
+function MatchArrivalService.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.Backend ~= nil, "BackendRequired")
+	assert(typeof(dependencies.PrivateServerId) == "string", "PrivateServerIdRequired")
+	assert(typeof(dependencies.PlaceId) == "number", "PlaceIdRequired")
+
+	local self = setmetatable({}, MatchArrivalService)
+	self._players = dependencies.Players
+	self._backend = dependencies.Backend
+	self._privateServerId = dependencies.PrivateServerId
+	self._placeId = dependencies.PlaceId
+	self._expectedPlaceId = dependencies.ExpectedPlaceId
+	self._connection = nil
+	self._started = false
+	self._destroyed = false
+	return self
+end
+
+function MatchArrivalService:HandlePlayerAdded(player: any)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return false, "InvalidPlayer"
+	end
+	if self._privateServerId == "" or self._privateServerId == nil then
+		return false, "NotReservedMatchServer"
+	end
+	if self._expectedPlaceId ~= nil and self._placeId ~= self._expectedPlaceId then
+		return false, "WrongMatchPlace"
+	end
+
+	local ok, joinData = pcall(function()
+		return player:GetJoinData()
+	end)
+	if not ok or typeof(joinData) ~= "table" or typeof(joinData.TeleportData) ~= "table" then
+		return false, "MissingTransferData"
+	end
+	local transferData = joinData.TeleportData
+	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
+		return false, "InvalidTransferData"
+	end
+
+	-- TeleportData is only a lookup hint. MatchBackend verifies the durable
+	-- roster, MatchId, and actual reserved-server identity before admitting.
+	return self._backend:RecordArrival(
+		transferData.LobbyId,
+		transferData.MatchId,
+		player,
+		self._privateServerId
+	)
+end
+
+function MatchArrivalService:Start()
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._started then return false, "AlreadyStarted" end
+	self._started = true
+	self._connection = self._players.PlayerAdded:Connect(function(player)
+		task.spawn(function()
+			local accepted, reason = self:HandlePlayerAdded(player)
+			if not accepted then
+				-- The caller/bootstrap must route this through a controlled
+				-- rejection policy; never silently accept an unverified arrival.
+				player:Kick("Unable to validate match transfer.")
+			end
+		end)
+	end)
+	for _, player in ipairs(self._players:GetPlayers()) do
+		task.spawn(function()
+			local accepted = self:HandlePlayerAdded(player)
+			if not accepted and player.Parent == self._players then
+				player:Kick("Unable to validate match transfer.")
+			end
+		end)
+	end
+	return true, nil
+end
+
+function MatchArrivalService:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	if self._connection then
+		self._connection:Disconnect()
+		self._connection = nil
+	end
+	return true
+end
+
+return MatchArrivalService
