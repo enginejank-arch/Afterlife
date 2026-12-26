@@ -53,3 +53,12 @@ LobbyService itself does not reserve servers or teleport players. MatchBackend o
 ## Development policy
 
 No automated test suite or test-first workflow is being added under the current project directive. Code status must be described honestly: committed does not mean executed in Roblox Studio or production-verified. Human playtesting is reserved for after a complete, operational, monetized V1 exists.
+
+
+## Latest design-only continuation — 2026-12-26
+
+The current static source baseline and MatchPlace composition/reward lifecycle analysis are recorded in [Research/49](Research/49%20-%20AFTERLIFE%20Cross-Repository%20Static%20Readiness%20and%202026%20Platform%20Research.md) and [Research/50](Research/50%20-%20AFTERLIFE%20MatchPlace%20Composition%20Reward%20Lifecycle%20and%202026%20Discovery%20Design.md).
+
+Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeService and its required gameplay graph; RewardPolicy and DisconnectPolicy are absent; disconnected-player reward durability conflicts with profile release on PlayerRemoving; MatchBackend and the proposed MatchRecordRepository contract disagree on durable record ownership; map templates and client/gameplay systems remain absent. The monetization catalog remains intentionally empty until real Creator Hub product identifiers and approved grants exist.
+
+**Development boundary:** architecture, research and documentation only. No source implementation, tests, playtests, Studio/runtime execution, publishing or deployment. Do not claim the game is integrated, tested, operational or monetized.
