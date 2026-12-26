@@ -117,6 +117,7 @@ local ok, startupError = pcall(function()
 		Players = Players,
 		LobbyService = lobbyService,
 		Backend = backend,
+		Config = Config,
 	})
 	table.insert(owned, coordinator)
 
