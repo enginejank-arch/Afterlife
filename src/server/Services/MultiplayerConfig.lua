@@ -44,6 +44,13 @@ local Config = {
 		ReturningSeconds = 10,
 	}),
 
+	-- PROVISIONAL bounded reconciliation windows for uncertain transfer states.
+	TransferRecovery = table.freeze({
+		StartReconcileAttempts = 12,
+		TransferReconcileAttempts = 24,
+		IntervalSeconds = 5,
+	}),
+
 	-- PROVISIONAL token-bucket limits. Tune only with production telemetry.
 	RateLimits = table.freeze({
 		CreateLobby = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 30 }),
@@ -87,6 +94,17 @@ function Config.Validate(config: any?): (boolean, string?)
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
+	if typeof(value.TransferRecovery) ~= "table"
+		or not isFiniteNumber(value.TransferRecovery.StartReconcileAttempts)
+		or value.TransferRecovery.StartReconcileAttempts < 1
+		or value.TransferRecovery.StartReconcileAttempts % 1 ~= 0
+		or not isFiniteNumber(value.TransferRecovery.TransferReconcileAttempts)
+		or value.TransferRecovery.TransferReconcileAttempts < 1
+		or value.TransferRecovery.TransferReconcileAttempts % 1 ~= 0
+		or not isFiniteNumber(value.TransferRecovery.IntervalSeconds)
+		or value.TransferRecovery.IntervalSeconds < 1 then
+		return false, "InvalidTransferRecovery"
+	end
 	if typeof(value.MatchTimings) ~= "table" then return false, "MatchTimingsRequired" end
 	for _, duration in pairs(value.MatchTimings) do
 		if typeof(duration) ~= "number" or duration <= 0 or duration % 1 ~= 0 then
