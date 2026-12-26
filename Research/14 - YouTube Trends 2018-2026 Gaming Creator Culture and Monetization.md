@@ -78,3 +78,19 @@ YouTube evolved from a video destination with gaming as a major vertical into a 
 - YouTube reported more than 3.5B global views of videos with GTA VI in the title on its Nov 19, 2026 U.S. release day. This is a major entertainment launch example, not a Roblox benchmark.
 - YouTube's Sep 2026 Culture & Trends research found 69% of respondents had watched content from a niche community; creators and memes were perceived as broadly known cultural entities by respondents. Niche identity and participation can reach mainstream scale.
 - [2026 U.S. year-end trends](https://blog.youtube/culture-and-trends/youtube-2026-top-creators-songs-podcasts-trends/) and [In Search of Mainstream](https://blog.youtube/culture-and-trends/youtube-culture-trends-modern-mainstream-research/) are added to the bibliography.
+
+
+## December 2026 update: creator discovery versus durable audience
+YouTube's Dec 2026 Culture & Trends report analyzed the top 100 channels by in-country subscriber growth across 11 major markets and compared them with the previous two years:
+- Most channels in the 2026 top 100 had not appeared in the prior two years, showing that new creators can break through.
+- Most of these new breakout channels used Shorts for most uploads.
+- Among channels appearing in the top 100 for two or more of the past three years, almost all combined formats; most anchored their channels in some mix of long-form, livestreams or podcasts.
+- The report also notes the rise of hyper-local culture and practical expertise channels.
+
+**Implication for Roblox game marketing:** use Shorts to test hooks and reach new audiences; use longer guides, challenge episodes and live community events to create depth and repeat viewing. Do not assume Shorts-only reach produces a durable community.
+
+YouTube's Dec 1 2026 U.S. year-end report also named GTA VI, FIFA World Cup, The Amazing Digital Circus and The Backrooms among major topics. It reported 3.5B+ views globally for videos with GTA VI in the title on its U.S. release day. This illustrates event-driven fandom scale, not a Roblox conversion benchmark.
+
+Sources:
+- [Global Culture & Trends Report 2026 PDF](https://services.google.com/fh/files/misc/tr26-lists-trends-report.pdf)
+- [YouTube 2026 top creators, songs, podcasts and trending topics](https://blog.youtube/culture-and-trends/youtube-2026-top-creators-songs-podcasts-trends/), Dec 1 2026.
