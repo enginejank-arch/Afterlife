@@ -192,3 +192,8 @@ Source [Research/77](Research/77%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 6 — 2026-12-26
 
 Source [Research/78](Research/78%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%206%20The%20Strongest%20Battlegrounds%20Shindo%20Life%20All%20Star%20Tower%20Defense%20Tower%20Defense%20Simulator%20and%20Pet%20Simulator%2099.md) and the vault Top 50 database cover curated ranks 26–30. New title audits: The Strongest Battlegrounds, Shindo Life, All Star Tower Defense [OG], Tower Defense Simulator and Pet Simulator 99. Unique title-level coverage is 27/50; 23 remain.
+
+
+## Competitor Top 50 audit batch 7 — 2026-12-26
+
+Source [Research/79](Research/79%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%207%20Anime%20Adventures%20Anime%20Defenders%20Blue%20Lock%20Rivals%20Bee%20Swarm%20Simulator%20and%20Dandy's%20World.md) and the vault Top 50 database cover curated ranks 31–35. New audits: Anime Adventures, Anime Defenders, Blue Lock: Rivals and Bee Swarm Simulator. Dandy's World is reused from Research/73. Unique title-level coverage is 31/50; 19 remain.
