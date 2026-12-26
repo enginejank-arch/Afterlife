@@ -126,3 +126,14 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Combat state and individual escape design — 2026-12-26
 
 [Research/64 — Combat State, Individual Escape and Match Outcome Ownership Audit](Research/64%20-%20AFTERLIFE%20Combat%20State%20Individual%20Escape%20and%20Match%20Outcome%20Ownership%20Audit.md) records the ObjectiveService final-escape boolean versus individual participant outcome gap, MatchService active-survivor counter ownership gap and missing CombatService/SurvivorStateService. Design only; no Lua source changed.
+
+
+## P0 persistence and transfer design re-audit — 2026-12-26
+
+The latest static source review and design refinements are recorded in:
+- [Research/65 — Profile Lease Fencing, Ordered Persistence and Reward Replay Integrity](Research/65%20-%20AFTERLIFE%20Profile%20Lease%20Fencing%20Ordered%20Persistence%20and%20Reward%20Replay%20Integrity%20Deep%20Design.md)
+- [Research/66 — MatchBackend Single-Writer Persistence Ownership and Transfer Recovery Migration](Research/66%20-%20AFTERLIFE%20MatchBackend%20Single-Writer%20Persistence%20Ownership%20and%20Transfer%20Recovery%20Migration%20Design.md)
+
+These notes are design-only. The current PlayerDataService still lacks acquisition-token fencing and a per-user ordered mutation queue. MatchBackend still owns its DataStore directly; MatchRecordRepository remains a contract proposal. The MatchPlace gameplay graph, immutable result/outbox flow, combat/individual escape, map assets, client source and monetization catalog remain incomplete.
+
+**Current execution boundary:** no implementation, tests, playtests, Studio/runtime execution, publishing or deployment. Do not claim the project is operational or monetized.
