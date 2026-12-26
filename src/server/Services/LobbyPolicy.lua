@@ -81,6 +81,9 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 	if not LobbyPolicy.STATES[lobby.State] then
 		return false, "InvalidLobbyState"
 	end
+	if lobby.MapId ~= nil and lobby.MapId ~= "ForgottenValley" and lobby.MapId ~= "HollowForest" then
+		return false, "InvalidMapId"
+	end
 	if not isInteger(lobby.Revision) or lobby.Revision < 1 then
 		return false, "InvalidRevision"
 	end
