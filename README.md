@@ -73,3 +73,6 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Profile lease fencing and persistence design — 2026-12-26
 
 [Research/52 — Profile Lease Fencing, Ordered Persistence and Shutdown Design](Research/52%20-%20AFTERLIFE%20Profile%20Lease%20Fencing%20Ordered%20Persistence%20and%20Shutdown%20Design.md) documents a new static-source risk: the current profile lease is JobId-scoped rather than acquisition-token-scoped. It proposes a unique per-acquisition fence, per-user serialized DataStore operations, durable outbox/tombstone retention rules and one bounded shutdown coordinator. This is design research only; no Lua source was changed or executed.
+
+
+[Research/53 — Asymmetric Horror and Co-op Survival Community Friction](Research/53%20-%20AFTERLIFE%20Asymmetric%20Horror%20and%20Co-op%20Survival%20Community%20Friction%20Research.md) records a small, dated public community sample and translates anecdotal role-balance, teamwork, skill-gap, repetition and shared-resource friction into AFTERLIFE design hypotheses. It is not representative evidence or telemetry.
