@@ -206,6 +206,10 @@ function PlayerDataService:LoadProfile(player: any)
 		elseif profile.SchemaVersion > SCHEMA_VERSION then
 			return false, nil, "UnsupportedProfileSchema"
 		elseif not blocked and profile.SessionLock ~= nil and profile.SessionLock.JobId == self._jobId then
+			if player.Parent ~= self._players then
+				self:ReleaseProfile(player)
+				return false, nil, "InvalidPlayer"
+			end
 			local normalized, normalizeReason = normalizeProfile(profile)
 			if normalized == nil then return false, nil, normalizeReason end
 			self._profiles[userId] = normalized
