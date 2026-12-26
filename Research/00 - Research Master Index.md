@@ -216,3 +216,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 
 60. [[60 - AFTERLIFE Client Experience Architecture and Accessibility Design]] — proposed client composition root, UI/HUD/screen flows, input abstraction, camera/audio/animation, mobile parity and accessibility.
 61. [[61 - AFTERLIFE Fair Monetization Operational Readiness Analytics and Privacy Design]] — cosmetic-first fair monetization, receipt fingerprint/catalog governance, pass trial semantics, analytics event dictionary, privacy/retention and operations kill switches/support. Both are design only; no implementation or testing.
+
+
+## December 2026 horror competitor evidence update
+
+62. [[62 - AFTERLIFE December 2026 Roblox Horror Competitor Snapshot Update Cadence and Design Implications]] — dated Roblox Replay/Spotlight/game-page evidence for 99 Nights, Dandy's World, DOORS, Pressure, Forsaken and Violence District; evidence grades, update-cadence notes, design implications and remaining Top 50 gaps.
