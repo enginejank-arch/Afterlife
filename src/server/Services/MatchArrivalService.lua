@@ -29,6 +29,7 @@ function MatchArrivalService.new(dependencies: any)
 	self._retryAttempts = dependencies.RetryAttempts or 5
 	self._retryBaseDelay = dependencies.RetryBaseDelaySeconds or 1
 	self._connection = nil
+	self._admitting = {}
 	self._started = false
 	self._destroyed = false
 	return self
@@ -81,23 +82,33 @@ function MatchArrivalService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._started then return false, "AlreadyStarted" end
 	self._started = true
+	local function admit(player)
+		if self._destroyed or player.Parent ~= self._players or self._admitting[player.UserId] then
+			return
+		end
+		self._admitting[player.UserId] = true
+		local accepted, reason = self:HandlePlayerAdded(player)
+		self._admitting[player.UserId] = nil
+		if accepted then
+			player:SetAttribute("AfterlifeMatchAdmission", "Accepted")
+		elseif reason == "Pending" then
+			-- A temporary DataStore outage is not proof of an invalid transfer.
+			-- Keep the player unadmitted and retry; no match gameplay should load
+			-- until the durable roster check succeeds.
+			player:SetAttribute("AfterlifeMatchAdmission", "Pending")
+			task.delay(10, function()
+				admit(player)
+			end)
+		elseif player.Parent == self._players then
+			player:Kick("Unable to validate match transfer.")
+		end
+	end
+
 	self._connection = self._players.PlayerAdded:Connect(function(player)
-		task.spawn(function()
-			local accepted, reason = self:HandlePlayerAdded(player)
-			if not accepted then
-				-- The caller/bootstrap must route this through a controlled
-				-- rejection policy; never silently accept an unverified arrival.
-				player:Kick("Unable to validate match transfer.")
-			end
-		end)
+		task.spawn(admit, player)
 	end)
 	for _, player in ipairs(self._players:GetPlayers()) do
-		task.spawn(function()
-			local accepted = self:HandlePlayerAdded(player)
-			if not accepted and player.Parent == self._players then
-				player:Kick("Unable to validate match transfer.")
-			end
-		end)
+		task.spawn(admit, player)
 	end
 	return true, nil
 end
@@ -105,6 +116,7 @@ end
 function MatchArrivalService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	table.clear(self._admitting)
 	if self._connection then
 		self._connection:Disconnect()
 		self._connection = nil
