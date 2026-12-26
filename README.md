@@ -272,3 +272,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Direct horror competitor 90-day update and creator sample — 2026-12-26
 
 [Research/94](Research/94%20-%20AFTERLIFE%20Direct%20Horror%20Competitor%2090-Day%20Update%20Timelines%20and%20Creator%20Sample%2010-Title%20Deep%20Pass.md) adds a dated 90-day update timeline and creator discovery sample for ten direct horror/survival competitors. It separates official event evidence from secondary trackers and marks creator gaps; no private retention/revenue is inferred.
+
+
+## Client screen-by-screen specifications — 2026-12-26
+
+[Research/95](Research/95%20-%20AFTERLIFE%20Screen-by-Screen%20Client%20UX%20State%20Dependencies%20and%20Asset%20Requirements.md) and Design/Client drafts define 17 screens, server state dependencies, pending/recovery behavior and visual/audio/animation/localization asset requirements. Design only; no client source or assets were created.
