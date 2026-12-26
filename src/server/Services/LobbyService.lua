@@ -151,18 +151,23 @@ function LobbyService:_removeMember(lobby: any, userId: number)
 	lobby.Members[userId] = nil
 	self._playerToLobby[userId] = nil
 	if lobby.HostUserId == userId then
-		local successor = nil
-		for candidateId, candidate in pairs(lobby.Members) do
-			if successor == nil
-				or candidate.JoinOrder < successor.JoinOrder
-				or (candidate.JoinOrder == successor.JoinOrder and candidateId < successor.UserId) then
-				successor = {
-					UserId = candidateId,
-					JoinOrder = candidate.JoinOrder,
-				}
+		if lobby.State == "Transferring" then
+			-- The transfer roster is frozen; do not promote a replacement host.
+			lobby.HostUserId = nil
+		else
+			local successor = nil
+			for candidateId, candidate in pairs(lobby.Members) do
+				if successor == nil
+					or candidate.JoinOrder < successor.JoinOrder
+					or (candidate.JoinOrder == successor.JoinOrder and candidateId < successor.UserId) then
+					successor = {
+						UserId = candidateId,
+						JoinOrder = candidate.JoinOrder,
+					}
+				end
 			end
+			lobby.HostUserId = if successor then successor.UserId else nil
 		end
-		lobby.HostUserId = if successor then successor.UserId else nil
 	end
 	return true
 end
@@ -513,6 +518,9 @@ function LobbyService:CompleteTransfer(lobbyId: string, startToken: string, back
 	if lobby.State ~= "Transferring" then return false, nil, "LobbyNotTransferring" end
 	lobby.State = "Closed"
 	lobby.StartToken = nil
+	for userId in pairs(lobby.Members) do
+		self._playerToLobby[userId] = nil
+	end
 	self:_touch(lobby)
 	self._completedTransfers[completionKey] = true
 	self:_publish("TransferCompleted", lobby)
