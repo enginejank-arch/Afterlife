@@ -62,3 +62,10 @@ The current static source baseline and MatchPlace composition/reward lifecycle a
 Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeService and its required gameplay graph; RewardPolicy and DisconnectPolicy are absent; disconnected-player reward durability conflicts with profile release on PlayerRemoving; MatchBackend and the proposed MatchRecordRepository contract disagree on durable record ownership; map templates and client/gameplay systems remain absent. The monetization catalog remains intentionally empty until real Creator Hub product identifiers and approved grants exist.
 
 **Development boundary:** architecture, research and documentation only. No source implementation, tests, playtests, Studio/runtime execution, publishing or deployment. Do not claim the game is integrated, tested, operational or monetized.
+
+
+## Durable reward and MatchPlace lifecycle design — 2026-12-26
+
+[Research/51 — Durable Reward Outbox and MatchPlace Lifecycle Reconciliation](Research/51%20-%20AFTERLIFE%20Durable%20Reward%20Outbox%20and%20MatchPlace%20Lifecycle%20Reconciliation.md) records the current source baseline, disconnected-player reward failure path, proposed durable grant outbox, profile-side payload fingerprinting, MatchPlace composition/startup/shutdown order, platform persistence/security guidance, and a dated public competitor snapshot.
+
+**No Lua source was changed.** The outbox, repository ownership and lifecycle changes are design proposals only. No tests, playtests, Studio/runtime execution, publishing or deployment occurred.
