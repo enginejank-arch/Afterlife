@@ -30,6 +30,20 @@ local function copyArray(source: any): {any}
 	return result
 end
 
+local function copyRoster(source: any): {any}
+	local result = {}
+	if typeof(source) == "table" then
+		for _, entry in ipairs(source) do
+			table.insert(result, {
+				UserId = entry.UserId,
+				JoinOrder = entry.JoinOrder,
+				JoinedAt = entry.JoinedAt,
+			})
+		end
+	end
+	return result
+end
+
 local function preparedMatch(record: any): any
 	return {
 		MatchId = record.MatchId,
@@ -37,6 +51,7 @@ local function preparedMatch(record: any): any
 		ReservedServerId = record.ReservedServerId,
 		MapId = record.MapId,
 		RosterUserIds = copyArray(record.RosterUserIds),
+		Roster = copyRoster(record.Roster),
 	}
 end
 
@@ -112,26 +127,38 @@ function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
 	return result, nil
 end
 
-function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?)
+function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?)
 	if typeof(snapshot) ~= "table" or typeof(snapshot.Id) ~= "string" or #snapshot.Id < 1 or #snapshot.Id > 48 then
 		return false, "InvalidSnapshot", nil
 	end
-	if typeof(snapshot.Members) ~= "table" then return false, "InvalidRoster", nil end
+	if typeof(snapshot.Members) ~= "table" then return false, "InvalidRoster", nil, nil end
 	local roster = {}
+	local rosterEntries = {}
 	local seen = {}
 	for _, member in ipairs(snapshot.Members) do
-		if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0 then
-			return false, "InvalidRoster", nil
+		if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0
+			or not isInteger(member.JoinOrder) or member.JoinOrder < 1
+			or not isInteger(member.JoinedAt) or member.JoinedAt <= 0 then
+			return false, "InvalidRoster", nil, nil
 		end
-		if seen[member.UserId] then return false, "DuplicateRosterUser", nil end
+		if seen[member.UserId] then return false, "DuplicateRosterUser", nil, nil end
 		seen[member.UserId] = true
 		table.insert(roster, member.UserId)
+		table.insert(rosterEntries, {
+			UserId = member.UserId,
+			JoinOrder = member.JoinOrder,
+			JoinedAt = member.JoinedAt,
+		})
 	end
 	if #roster < self._config.MinimumPlayers or #roster > self._config.MaximumPlayers then
-		return false, "InvalidRosterSize", nil
+		return false, "InvalidRosterSize", nil, nil
 	end
 	table.sort(roster)
-	return true, nil, roster
+	table.sort(rosterEntries, function(a, b)
+		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+		return a.JoinOrder < b.JoinOrder
+	end)
+	return true, nil, roster, rosterEntries
 end
 
 function MatchBackend:_buildPrepared(record: any)
@@ -140,7 +167,8 @@ function MatchBackend:_buildPrepared(record: any)
 		or typeof(record.PlaceId) ~= "number"
 		or typeof(record.ReservedServerId) ~= "string"
 		or typeof(record.MapId) ~= "string"
-		or typeof(record.RosterUserIds) ~= "table" then
+		or typeof(record.RosterUserIds) ~= "table"
+		or typeof(record.Roster) ~= "table" then
 		return nil
 	end
 	return preparedMatch(record)
@@ -151,7 +179,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 	if typeof(startToken) ~= "string" or #startToken < 16 or #startToken > 128 then
 		return false, nil, "InvalidStartToken"
 	end
-	local valid, reason, roster = self:_validateSnapshot(snapshot)
+	local valid, reason, roster, rosterEntries = self:_validateSnapshot(snapshot)
 	if not valid then return false, nil, reason end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, nil, "InvalidPlayer"
@@ -176,6 +204,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		ReservedServerId = self._http:GenerateGUID(false),
 		MapId = snapshot.MapId,
 		RosterUserIds = roster,
+		Roster = rosterEntries,
 		Arrivals = {},
 		FailedUserIds = {},
 		State = "Prepared",
@@ -230,7 +259,7 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
 		return false, "InvalidStartIdentity"
 	end
-	local valid, _, roster = self:_validateSnapshot(snapshot)
+	local valid, _, roster, rosterEntries = self:_validateSnapshot(snapshot)
 	if not valid or snapshot.Id ~= lobbyId then return false, "InvalidSnapshot" end
 	if typeof(prepared) ~= "table"
 		or typeof(prepared.MatchId) ~= "string"
@@ -238,12 +267,23 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		or prepared.PlaceId ~= self._config.MatchPlaceId
 		or typeof(prepared.MapId) ~= "string"
 		or prepared.MapId ~= snapshot.MapId
-		or typeof(prepared.RosterUserIds) ~= "table" then
+		or typeof(prepared.RosterUserIds) ~= "table"
+		or typeof(prepared.Roster) ~= "table" then
 		return false, "InvalidPreparedMatch"
 	end
-	if #prepared.RosterUserIds ~= #roster then return false, "InvalidPreparedMatch" end
+	if #prepared.RosterUserIds ~= #roster or #prepared.Roster ~= #rosterEntries then
+		return false, "InvalidPreparedMatch"
+	end
 	for index, userId in ipairs(roster) do
 		if prepared.RosterUserIds[index] ~= userId then return false, "InvalidPreparedMatch" end
+	end
+	for index, entry in ipairs(rosterEntries) do
+		local preparedEntry = prepared.Roster[index]
+		if preparedEntry.UserId ~= entry.UserId
+			or preparedEntry.JoinOrder ~= entry.JoinOrder
+			or preparedEntry.JoinedAt ~= entry.JoinedAt then
+			return false, "InvalidPreparedMatch"
+		end
 	end
 	local operationKey = lobbyId .. ":" .. startToken
 	if self._inFlight[operationKey] then return false, "Pending" end
@@ -396,6 +436,30 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	if not arrived then return false, "ArrivalRejected" end
 	self._activeByUserId[player.UserId] = nil
 	return true, if updated.State == "Completed" then "Completed" else "Arrived"
+end
+
+function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateServerId: string)
+	if not self:_isAvailable() then return nil, "BackendUnavailable" end
+	if typeof(lobbyId) ~= "string" or typeof(matchId) ~= "string"
+		or typeof(privateServerId) ~= "string" then
+		return nil, "InvalidMatchIdentity"
+	end
+	local record, reason = self:_read(lobbyId)
+	if record == nil then return nil, reason or "MatchNotFound" end
+	if record.MatchId ~= matchId or record.ReservedServerId ~= privateServerId then
+		return nil, "MatchIdentityMismatch"
+	end
+	return {
+		MatchId = record.MatchId,
+		LobbyId = record.LobbyId,
+		MapId = record.MapId,
+		PlaceId = record.PlaceId,
+		RosterUserIds = copyArray(record.RosterUserIds),
+		Roster = copyRoster(record.Roster),
+		Arrivals = copyMap(record.Arrivals),
+		FailedUserIds = copyMap(record.FailedUserIds),
+		State = record.State,
+	}, nil
 end
 
 function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
