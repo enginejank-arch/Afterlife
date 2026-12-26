@@ -36,6 +36,9 @@ map:
     - ShelterClearings
     - ExtractionCorridor
 objectives:
+  finalObjectiveSemantics: extraction-readiness-only
+  individualEscapeOwner: EscapeCoordinator
+  individualEscapeRecordOwner: SurvivorStateService
   required:
     - objectiveId: HF_DISCOVER_ACCESS
       objectiveType: Primary
