@@ -267,3 +267,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Analytics, privacy and operations design — 2026-12-26
 
 [Research/93](Research/93%20-%20AFTERLIFE%20Analytics%20Event%20Dictionary%20Privacy%20Retention%20Feature%20Kill%20Switches%20and%20Incident%20Runbook.md) and Design/Operations drafts define a 13-event low-cardinality analytics schema, Roblox event limits/retention, privacy, feature kill switches, rollback metadata and support/refund incident runbook. Design only; no analytics or operations code was implemented.
+
+
+## Direct horror competitor 90-day update and creator sample — 2026-12-26
+
+[Research/94](Research/94%20-%20AFTERLIFE%20Direct%20Horror%20Competitor%2090-Day%20Update%20Timelines%20and%20Creator%20Sample%2010-Title%20Deep%20Pass.md) adds a dated 90-day update timeline and creator discovery sample for ten direct horror/survival competitors. It separates official event evidence from secondary trackers and marks creator gaps; no private retention/revenue is inferred.
