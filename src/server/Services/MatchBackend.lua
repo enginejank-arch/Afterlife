@@ -235,19 +235,28 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		or typeof(prepared.MatchId) ~= "string"
 		or typeof(prepared.ReservedServerId) ~= "string"
 		or prepared.PlaceId ~= self._config.MatchPlaceId
-		or typeof(prepared.MapId) ~= "string" then
+		or typeof(prepared.MapId) ~= "string"
+		or prepared.MapId ~= snapshot.MapId
+		or typeof(prepared.RosterUserIds) ~= "table" then
 		return false, "InvalidPreparedMatch"
+	end
+	if #prepared.RosterUserIds ~= #roster then return false, "InvalidPreparedMatch" end
+	for index, userId in ipairs(roster) do
+		if prepared.RosterUserIds[index] ~= userId then return false, "InvalidPreparedMatch" end
 	end
 	local operationKey = lobbyId .. ":" .. startToken
 	if self._inFlight[operationKey] then return false, "Pending" end
 	self._inFlight[operationKey] = true
 
 	local ok, result, resultReason = pcall(function()
+		local claimed = false
 		local record, updateReason = self:_write(lobbyId, function(previous)
+			claimed = false
 			if previous == nil or previous.StartToken ~= startToken or previous.MatchId ~= prepared.MatchId then
 				return previous
 			end
 			if previous.State == "Prepared" or previous.State == "NotLaunched" then
+				claimed = true
 				local nextRecord = table.clone(previous)
 				nextRecord.State = "LaunchRequested"
 				nextRecord.FailedUserIds = {}
@@ -261,9 +270,11 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 			return false, "Pending"
 		end
 		if record.State == "Completed" then return true, "Completed" end
-		if record.State ~= "LaunchRequested" then
-			return false, if record.State == "NotLaunched" then "NotLaunched" else "Pending"
-		end
+		-- LaunchRequested may mean another server already claimed the launch,
+		-- or the previous process crashed between claiming and calling TeleportAsync.
+		-- Neither case is proof that a new launch is safe.
+		if not claimed then return false, "Pending" end
+		if record.State ~= "LaunchRequested" then return false, "Pending" end
 
 		local playersToMove = {}
 		for _, userId in ipairs(roster) do
