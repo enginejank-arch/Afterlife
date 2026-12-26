@@ -395,3 +395,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## V1 map encounter beat sheets — 2026-12-26
 
 98. [[98 - AFTERLIFE V1 Map Encounter Beat Sheets Objective Pacing and Threat Counterplay]] — phase-by-phase encounter flow for Forgotten Valley and Hollow Forest, required/optional objective pacing, threat counterplay and resource/shelter regions.
+
+
+## V1 readiness master gate register — 2026-12-26
+
+99. [[99 - AFTERLIFE Ordered V1 Readiness Gates Dependency Register and Human Playtest Entry Criteria]] — ordered G0–G9 go/no-go gates, implementation dependencies, platform/monetization/operations requirements and human playtest entry conditions.
