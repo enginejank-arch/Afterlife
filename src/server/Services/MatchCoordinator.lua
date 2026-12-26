@@ -52,29 +52,39 @@ function MatchCoordinator:_watchStart(player: any, lobbyId: string, startToken: 
 	task.spawn(function()
 		local attempts = self._config.TransferRecovery.StartReconcileAttempts
 		local interval = self._config.TransferRecovery.IntervalSeconds
+		local resolved = false
 		for _ = 1, attempts do
 			task.wait(interval)
 			if not self:_isAvailable() then break end
 			local status, prepared, reason = self:ReconcileStart(lobbyId, startToken)
 			if status == "Accepted" and prepared ~= nil then
-				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
-				if valid then
+				local validateOk, valid, snapshot = pcall(function()
+					return self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				end)
+				if validateOk and valid then
 					self._prepared[key] = prepared
 					self._snapshots[key] = snapshot
 					self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
 				end
+				resolved = true
 				break
 			elseif status == "Rejected" then
-				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
-				if valid and player.Parent == self._players then
-					self._lobbies:CancelStart(player, snapshot.Revision)
+				local validateOk, valid, snapshot = pcall(function()
+					return self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				end)
+				if validateOk and valid and player.Parent == self._players then
+					pcall(function() self._lobbies:CancelStart(player, snapshot.Revision) end)
 				end
+				resolved = true
 				break
 			elseif status ~= "Pending" then
 				self:_log("UnexpectedStartReconcileStatus", tostring(status))
 				break
 			end
 			if reason ~= nil then self:_log("StartReconcilePending", tostring(reason)) end
+		end
+		if not resolved and self:_isAvailable() then
+			self:_log("StartReconcileWindowExhausted", lobbyId)
 		end
 		self._watchingStart[key] = nil
 	end)
@@ -87,39 +97,64 @@ function MatchCoordinator:_watchTransfer(lobbyId: string, startToken: string)
 	task.spawn(function()
 		local attempts = self._config.TransferRecovery.TransferReconcileAttempts
 		local interval = self._config.TransferRecovery.IntervalSeconds
+		local resolved = false
 		for _ = 1, attempts do
 			task.wait(interval)
 			if not self:_isAvailable() then break end
-			local status, reason = self._backend:ReconcileTransfer(lobbyId, startToken)
+			local reconcileOk, status, reason = pcall(function()
+				return self._backend:ReconcileTransfer(lobbyId, startToken)
+			end)
+			if not reconcileOk then
+				status = "Pending"
+				reason = "BackendUnavailable"
+			end
 			if status == "Completed" then
-				local completed, completeReason = self:_completeLobby(lobbyId, startToken)
-				if not completed then self:_log("LobbyCompletionPending", tostring(completeReason)) end
+				local completeOk, completed, completeReason = pcall(function()
+					return self:_completeLobby(lobbyId, startToken)
+				end)
+				if not completeOk or not completed then self:_log("LobbyCompletionPending", tostring(completeReason)) end
+				resolved = true
 				break
 			elseif status == "NotLaunched" then
 				local prepared = self._prepared[key]
-				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
-				if prepared ~= nil and valid then
+				local validateOk, valid, snapshot = pcall(function()
+					return self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				end)
+				if prepared ~= nil and validateOk and valid then
 					self._snapshots[key] = snapshot
 					self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
 				else
+					resolved = true
 					break
 				end
 			elseif status == "Launched" or status == "Pending" then
 				local prepared = self._prepared[key]
 				if prepared ~= nil then
-					local retryOk, retryReason = self._backend:RetryFailedPlayers(
-						lobbyId,
-						startToken,
-						prepared
-					)
-					if not retryOk and retryReason ~= "Pending" then
+					local retryCallOk, retryOk, retryReason = pcall(function()
+						return self._backend:RetryFailedPlayers(
+							lobbyId,
+							startToken,
+							prepared
+						)
+					end)
+					if not retryCallOk or (not retryOk and retryReason ~= "Pending") then
 						self:_log("PartialTransferRetryPending", tostring(retryReason))
 					end
 				end
+			elseif status == "RetryLimitReached" then
+				self:_log("TransferRetryLimitReached", tostring(reason or lobbyId))
+				resolved = true
+				break
+			elseif status == "Pending" then
+				-- An uncertain backend read is retried within the bounded window.
 			else
 				self:_log("UnexpectedTransferReconcileStatus", tostring(reason or status))
+				resolved = true
 				break
 			end
+		end
+		if not resolved and self:_isAvailable() then
+			self:_log("TransferReconcileWindowExhausted", lobbyId)
 		end
 		self._watchingTransfer[key] = nil
 	end)
