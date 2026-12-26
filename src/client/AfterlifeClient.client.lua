@@ -121,12 +121,20 @@ local status = label(shell, statusText, 11, COLORS.Amber, 28, true)
 status.Name = "Status"
 status.LayoutOrder = 2
 
-local content = Instance.new("Frame")
+local content = Instance.new("ScrollingFrame")
 content.Name = "Content"
 content.LayoutOrder = 3
 content.Size = UDim2.new(1, 0, 1, -140)
 content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 3
+content.CanvasSize = UDim2.new(0, 0, 0, 0)
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 content.Parent = shell
+local contentLayout = Instance.new("UIListLayout")
+contentLayout.Padding = UDim.new(0, 10)
+contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+contentLayout.Parent = content
 
 local function clearContent()
 	for _, child in ipairs(content:GetChildren()) do
@@ -183,6 +191,8 @@ end
 local function memberCount(snapshot: any): number
 	return if typeof(snapshot.Members) == "table" then #snapshot.Members else 0
 end
+
+local renderBrowser: () -> ()
 
 local function renderLobby()
 	screenGeneration += 1
@@ -335,7 +345,7 @@ local function renderLobby()
 	end)
 end
 
-function renderBrowser()
+renderBrowser = function()
 	screenGeneration += 1
 	local generation = screenGeneration
 	clearContent()
