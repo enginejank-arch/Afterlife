@@ -111,3 +111,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Client, accessibility, monetization and operations design — 2026-12-26
 
 [Research/60 — Client Experience Architecture and Accessibility Design](Research/60%20-%20AFTERLIFE%20Client%20Experience%20Architecture%20and%20Accessibility%20Design.md) defines the client module graph, screen lifecycle, device input, HUD, camera/audio/animation and accessibility requirements. [Research/61 — Fair Monetization, Operational Readiness, Analytics and Privacy Design](Research/61%20-%20AFTERLIFE%20Fair%20Monetization%20Operational%20Readiness%20Analytics%20and%20Privacy%20Design.md) defines cosmetic-first monetization, receipt fingerprints, event taxonomy, privacy and operational controls. Both are design/research only; no client source or monetization implementation was added.
+
+
+## December 2026 horror competitor research — 2026-12-26
+
+[Research/62 — December 2026 Roblox Horror Competitor Snapshot, Update Cadence and Design Implications](Research/62%20-%20AFTERLIFE%20December%202026%20Roblox%20Horror%20Competitor%20Snapshot%20Update%20Cadence%20and%20Design%20Implications.md) records current Roblox Replay/Spotlight evidence, Dandy's World page snapshot, secondary update-cadence reporting and community limitations. It translates evidence into AFTERLIFE design hypotheses without inferring private competitor retention or revenue.
