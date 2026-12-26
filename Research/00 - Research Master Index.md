@@ -105,3 +105,5 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - Rank 41–49 current shop catalogs are not yet fully captured. Creator coverage remains incomplete for several titles; missing creator samples are explicitly marked rather than invented.
 - The retention update uses official Roblox discovery guidance and third-party public activity observations. No private D1/D7/D30 competitor retention is claimed.
 - New files were appended; existing design libraries, game source and earlier research were not overwritten.
+
+42. [[42 - Visual and Audio Design Evidence and Quality Pass]] — source-backed visual/audio production principles from Roblox Creator Hub, a ranked set of 30 high-leverage visual and 30 audio directions, and a curation/anti-duplication quality gate for the existing 2,050+ idea prompts.
