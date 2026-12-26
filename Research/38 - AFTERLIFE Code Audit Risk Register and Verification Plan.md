@@ -212,3 +212,40 @@ For each future code or research change record:
 - Asset registry validation for animation/audio IDs and ownership.
 - Match replay/event log for debugging objective and disconnect outcomes.
 - Lightweight admin/operator runbook for stuck transfers and recovery.
+
+
+## Second-pass source review — 2026-12-26
+
+Additional modules inspected: MultiplayerConfig, WaitingRoomBootstrap, MatchRuntimeService, MapLoader, RoleService, RewardService and PlayerDataService.
+
+### R13. Player-count validation is hard-coded
+**Evidence:** MultiplayerConfig.Validate requires MinimumPlayers == 8, PreferredPlayers == 10 and MaximumPlayers == 12, even though the values are centralized in the config table.  
+**Impact:** changing the values in configuration alone will still fail validation.  
+**Action:** decide whether these are locked design constants or genuinely tunable config. If tunable, validate ordering/ranges and ThreatCount against supported bounds rather than exact literals. Do not change without owner approval.  
+**Priority:** Medium.
+
+### R14. Provisional readiness policy is not approval-gated by status
+**Evidence:** MultiplayerConfig sets ReadinessPolicyStatus = "Provisional", while Validate checks only that ReadinessPolicy == "AllReady". WaitingRoomBootstrap passes that value into LobbyService.  
+**Impact:** after valid PlaceIds are supplied, startup validation does not itself distinguish a provisional setting from an owner-approved setting.  
+**Action:** either explicitly approve AllReady and update its status/documentation, or add a release gate that requires an approved status.  
+**Priority:** High before release.
+
+### R15. MatchRuntimeService is committed but not composed in MatchPlaceBootstrap
+**Evidence:** MatchRuntimeService exists and requires MatchService, MatchArrivalService and ProfileSessionService. The inspected MatchPlaceBootstrap does not require or construct MatchRuntimeService, MatchService, MapLoader, ObjectiveService, RoleService or RewardService.  
+**Impact:** the arrival/profile bootstrap does not yet start the match state machine or gameplay runtime.  
+**Action:** create a dedicated composition root that constructs all dependencies, starts listeners before the arrival service can emit roster completion, handles startup rollback and destroys services in reverse ownership order.  
+**Priority:** Critical.
+
+### R16. Map template validation needs nested-structure tests
+**Evidence:** MapLoader checks that required folders exist and counts direct BasePart children in SurvivorSpawns. ObjectiveService validates objective definitions and dependency cycles. The repository does not contain the actual map templates.  
+**Impact:** a folder can pass the top-level check while containing invalid nested spawn/objective/resource/shelter data that fails later or behaves inconsistently.  
+**Action:** document a strict map template schema and validate every spawn, objective, resource and shelter definition before cloning/starting a match.  
+**Priority:** High.
+
+### R17. Threat role identity is map-dependent
+**Evidence:** RoleService maps ForgottenValley to DisasterController and HollowForest to Warden.  
+**Impact:** the role names imply different kits and presentation, but ability definitions and map-specific rules are not implemented/approved.  
+**Action:** preserve this mapping in design specs; approve the two role kits, counters, HUD, animation and audio identities before implementation.  
+**Priority:** High.
+
+These are static-review findings and hypotheses about integration risk. They are not runtime-confirmed defects. No code was modified and no Studio tests were run.
