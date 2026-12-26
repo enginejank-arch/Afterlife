@@ -58,6 +58,9 @@ end
 local function normalizeProfile(source: any)
 	if source == nil then return defaultProfile(), nil end
 	if typeof(source) ~= "table" then return nil, "CorruptProfile" end
+	if source.SchemaVersion ~= nil and typeof(source.SchemaVersion) ~= "number" then
+		return nil, "CorruptProfile"
+	end
 	if typeof(source.SchemaVersion) == "number" and source.SchemaVersion > SCHEMA_VERSION then
 		return nil, "UnsupportedProfileSchema"
 	end
@@ -145,20 +148,29 @@ function PlayerDataService:_startHeartbeat(player: any)
 	local generation = (self._sessionGenerations[userId] or 0) + 1
 	self._sessionGenerations[userId] = generation
 	task.spawn(function()
+		local lastSuccessfulRenewal = self:_now()
+		local waitSeconds = self._leaseSeconds / 3
 		while not self._destroyed
 			and player.Parent == self._players
 			and self._sessionGenerations[userId] == generation do
-			task.wait(self._leaseSeconds / 3)
+			task.wait(waitSeconds)
 			if self._destroyed or player.Parent ~= self._players
 				or self._sessionGenerations[userId] ~= generation then
 				break
 			end
-			local renewed = self:RenewSession(player)
-			if not renewed then
+			local renewed, reason = self:RenewSession(player)
+			if renewed then
+				lastSuccessfulRenewal = self:_now()
+				waitSeconds = self._leaseSeconds / 3
+			elseif reason == "SessionLost" or self:_now() - lastSuccessfulRenewal >= self._leaseSeconds * 0.75 then
 				if player.Parent == self._players then
 					player:Kick("Your data session could not be secured.")
 				end
 				break
+			else
+				-- A transient DataStore error gets a short retry window instead
+				-- of immediately disconnecting a player with a valid lease.
+				waitSeconds = 5
 			end
 		end
 	end)
