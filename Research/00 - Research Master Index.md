@@ -360,3 +360,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Versioned map manifest drafts — 2026-12-26
 
 91. [[91 - AFTERLIFE Forgotten Valley and Hollow Forest Versioned Map Manifest Drafts]] — two map-specific design manifests and shared catalog drafts, aligned to MapLoader/ObjectiveService current schema with unresolved numeric/asset values preserved as TBD.
+
+
+## Client UI, remote protocol and accessibility — 2026-12-26
+
+92. [[92 - AFTERLIFE Client UI Match Remote Protocol Cross-Platform Input and Accessibility Design]] — current server-only source re-audit; proposed MatchIntent/MatchSnapshot protocol, screen/module graph, Input Action System, mobile/gamepad/keyboard parity, accessibility, streaming and privacy.
