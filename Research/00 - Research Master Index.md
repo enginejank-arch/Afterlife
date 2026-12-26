@@ -164,3 +164,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 
 ## 2026-12-26 cross-repository readiness refresh
 - [[49 - AFTERLIFE Cross-Repository Static Readiness and 2026 Platform Research]] — current tracked source inventory, MatchPlace integration blockers, V1 dependency sequence, Roblox discovery/monetization/platform evidence and future design ideas. Static review only; no tests or runtime execution.
+
+
+## 2026-12-26 durable reward and lifecycle continuation
+
+51. [[51 - AFTERLIFE Durable Reward Outbox and MatchPlace Lifecycle Reconciliation]] — exact current source lifecycle, disconnected participant grant failure, durable outbox/profile reconciliation proposal, MatchPlace construction and shutdown order, per-user DataStore ordering, current official Roblox persistence/security/discovery guidance, dated public competitor snapshot and P0/P1 continuation queue. Design only; no Lua source changes or testing.
