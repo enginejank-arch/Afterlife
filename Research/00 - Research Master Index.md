@@ -355,3 +355,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Threat/combat effect ownership and exact tuples — 2026-12-26
 
 90. [[90 - AFTERLIFE Threat Ability Combat Effect and Individual Escape Integration Contract]] — exact ThreatService ability/effect lifecycle, CombatService/SurvivorStateService ownership, MapHazardService boundary and individual EscapeCoordinator API.
+
+
+## Versioned map manifest drafts — 2026-12-26
+
+91. [[91 - AFTERLIFE Forgotten Valley and Hollow Forest Versioned Map Manifest Drafts]] — two map-specific design manifests and shared catalog drafts, aligned to MapLoader/ObjectiveService current schema with unresolved numeric/asset values preserved as TBD.
