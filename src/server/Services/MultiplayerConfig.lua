@@ -44,6 +44,7 @@ local Config = {
 		GrantPrivateInvite = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
 		StartMapVote = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 30 }),
 		CastMapVote = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 3 }),
+		GetMapVote = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
 		GetPublicLobbies = table.freeze({ Capacity = 6, RefillPerSecond = 1 }),
 		GetLobbySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
 		StartLobby = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 20 }),
