@@ -137,3 +137,8 @@ The latest static source review and design refinements are recorded in:
 These notes are design-only. The current PlayerDataService still lacks acquisition-token fencing and a per-user ordered mutation queue. MatchBackend still owns its DataStore directly; MatchRecordRepository remains a contract proposal. The MatchPlace gameplay graph, immutable result/outbox flow, combat/individual escape, map assets, client source and monetization catalog remain incomplete.
 
 **Current execution boundary:** no implementation, tests, playtests, Studio/runtime execution, publishing or deployment. Do not claim the project is operational or monetized.
+
+
+## MatchPlace lifecycle and policy design — 2026-12-26
+
+See [Research/67](Research/67%20-%20AFTERLIFE%20MatchPlace%20Composition%20Event%20Ordering%20Roster%20Loss%20and%20Shutdown%20Design.md) for the current bootstrap dependency graph, exact arrival event order, pre-start roster-loss recovery and shutdown coordination. See [Research/68](Research/68%20-%20AFTERLIFE%20Provisional%20Reward%20Disconnect%20and%20Survivor%20Victory%20Policy%20Recommendations.md) for provisional versioned policy recommendations. Numeric reward values, grace durations and owner policy approvals remain open. These are design artifacts only; no Lua source or tests were changed.
