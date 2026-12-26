@@ -195,3 +195,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Objective interaction and map graph continuation — 2026-12-26
 
 56. [[56 - AFTERLIFE ObjectiveService Source Alignment Trusted Interaction Adapter and Candidate Map Graphs]] — static ObjectiveService source audit, trusted server interaction adapter design, interaction ledger liveness concerns, candidate stable objective IDs/dependencies for Forgotten Valley and Hollow Forest, and current Roblox security guidance. Design only; no implementation or testing.
+
+
+## Resource, crafting and shelter integration — 2026-12-26
+
+57. [[57 - AFTERLIFE Resource Crafting Shelter Atomic Transaction Integration Design]] — aligned InventoryService transaction semantics across ResourceService, CraftingService and ShelterService; includes node-generation idempotency, atomic recipe commit, BuildableKit placement and compensation obligations. Design only; no implementation or testing.
