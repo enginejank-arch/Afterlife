@@ -160,6 +160,31 @@ function PlayerDataService:_update(userId: number, transform: (any) -> any)
 	return nil, "DataStoreUnavailable"
 end
 
+function PlayerDataService:_updateOwnedSession(userId: number, transform: (any) -> any)
+	local player = self._playersByUserId[userId]
+	if player == nil or player.Parent ~= self._players or self._profiles[userId] == nil then
+		return nil, "ProfileNotLoaded"
+	end
+	local now = self:_now()
+	local sessionLost = false
+	local profile, reason = self:_update(userId, function(current)
+		sessionLost = false
+		local lock = current.SessionLock
+		if lock == nil or lock.JobId ~= self._jobId
+			or not isFinite(lock.ExpiresAt) or lock.ExpiresAt <= now then
+			sessionLost = true
+			return current
+		end
+		return transform(current)
+	end)
+	if profile == nil then return nil, reason or "PersistencePending" end
+	if sessionLost then return nil, "SessionLost" end
+	if self._playersByUserId[userId] ~= player or player.Parent ~= self._players then
+		return nil, "SessionLost"
+	end
+	return profile, nil
+end
+
 function PlayerDataService:_startHeartbeat(player: any)
 	local userId = player.UserId
 	local generation = (self._sessionGenerations[userId] or 0) + 1
@@ -328,7 +353,7 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 	end
 	local now = self:_now()
 	local transactionConflict = false
-	local profile, reason = self:_update(userId, function(current)
+	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		transactionConflict = false
 		local existing = current.RewardTransactions[transactionId]
 		if existing ~= nil then
@@ -370,7 +395,7 @@ function PlayerDataService:GrantPurchase(userId: number, purchaseId: string, pro
 	end
 	local now = self:_now()
 	local purchaseConflict = false
-	local profile, reason = self:_update(userId, function(current)
+	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		purchaseConflict = false
 		local existing = current.Receipts[purchaseId]
 		if existing ~= nil then
@@ -407,7 +432,7 @@ function PlayerDataService:SpendCurrency(userId: number, transactionId: string, 
 	local now = self:_now()
 	local insufficient = false
 	local conflict = false
-	local profile, reason = self:_update(userId, function(current)
+	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		insufficient = false
 		conflict = false
 		local existing = current.RewardTransactions[transactionId]
@@ -445,7 +470,7 @@ function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticI
 		return false, "InvalidCosmetic"
 	end
 	local invalidOwnership = false
-	local profile, reason = self:_update(userId, function(current)
+	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		invalidOwnership = false
 		if cosmeticId ~= nil and current.OwnedCosmetics[cosmeticId] ~= true then
 			invalidOwnership = true
