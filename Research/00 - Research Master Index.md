@@ -290,3 +290,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 5 — 2026-12-26
 
 77. [[77 - AFTERLIFE Horror Competitor Title Audit Batch 5 RIVALS Blade Ball Evade Rainbow Friends and The Mimic]] — curated ranks 21–25; new audits for RIVALS, Blade Ball, Evade and Rainbow Friends; The Mimic cross-references Research/74. Unique title-level audit coverage now 22/50.
+
+
+## Competitor Top 50 title-level audit batch 6 — 2026-12-26
+
+78. [[78 - AFTERLIFE Horror Competitor Title Audit Batch 6 The Strongest Battlegrounds Shindo Life All Star Tower Defense Tower Defense Simulator and Pet Simulator 99]] — curated ranks 26–30; new audits for The Strongest Battlegrounds, Shindo Life, All Star Tower Defense [OG], Tower Defense Simulator and Pet Simulator 99. Unique title-level audit coverage now 27/50.
