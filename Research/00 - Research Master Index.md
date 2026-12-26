@@ -35,3 +35,16 @@ For each candidate, write down: target player, one-sentence core loop, first-ses
 
 ## Scope limitations
 Public platform reports do not provide a consistent, comparable annual dataset for every Roblox genre, individual game's retention, or TikTok-to-Roblox conversion. No universal Roblox D1/D7/D30 benchmark is valid across genres and audiences. Use Roblox's similar-game benchmark dashboard when available and compare like cohorts with like cohorts.
+
+
+## Expanded research (second pass, 2026-12-26)
+10. [[10 - Eight Year Data Tables and Trend Timeline]] — consolidated Roblox scale metrics and 2018–2026 Roblox/TikTok timeline, with comparability warnings.
+11. [[11 - Retention Data Benchmarks and Operating Model]] — D1/D7/D30 definitions, published illustrative D1 benchmark, cohort diagnostics and October 2026 analytics break.
+12. [[12 - 100 Future Trend and Monetization Opportunities]] — 100 future-facing product, community, TikTok distribution and ethical monetization experiments.
+
+### New research findings
+- Roblox's 2025 SEC filing reports 127M average DAUs, 123.9B hours, 2.7 hours per DAU/day, 24+ experiences per month; 83% of DAUs were on mobile.
+- Roblox Replay 2026 says players try ~18 new games and play ~26 total per month, across 4+ genres; action, shooter and RPG playtime grew fastest.
+- Roblox says Recommended for You expanded its retention evaluation to 28 days, with D1, D2–7 and D8–28 signals.
+- Roblox's dashboard gives an example similar-game D1 benchmark band of 12.11%–18.73% (50th–90th percentile); it is not a universal target.
+- TikTok's 2026 report says 82% of surveyed 16–24-year-olds use TikTok to discover new things; survey cohort caveat applies.
