@@ -122,3 +122,14 @@ Roblox game retention (D1/D7/D30 returning players), YouTube audience retention 
 
 ### Latest research caveat
 The YouTube 2026 top-creator findings are based on subscriber growth among top 100 channels in 11 markets and comparisons with the prior two years. They do not establish that Shorts alone cause long-term success. TikTok Next is a first-party forecast, not independent causal evidence. Roblox Replay uses its own annual reporting definitions; do not mix Replay numbers with annual-average SEC data.
+
+
+## December 2026 comparable-data appendix sources
+60. [Roblox FY2025 SEC 10-K](https://www.sec.gov/Archives/edgar/data/1315098/000131509826000024/rblx-20251231.htm) — full-year average DAUs, hours engaged, payer metrics and experience exploration.
+61. [Roblox FY2024 SEC 10-K](https://www.sec.gov/Archives/edgar/data/1315098/000131509825000033/rblx-20241231.htm) — annual operating metrics for year-over-year comparison.
+62. [Activate Consulting Technology & Media Outlook 2026](https://www.activate.com/insights/outlook-2026#page=74) — global YouTube/TikTok gaming video view estimates 2021–2024, based on Activate analysis and Tubular Labs.
+63. [YouTube Gaming 2020 year-end report](https://blog.youtube/news-and-events/youtube-gaming-2020/) — 100B gaming watch hours, 40M+ active gaming channels and 75B Roblox video views in 2020.
+64. [YouTube gaming creator ecosystem, 2021](https://blog.youtube/inside-youtube/innovation-series-gaming/) — H1 2021 gaming views, livestream hours and uploads.
+65. [Hatchet 2025 YouTube Gaming analysis](https://hatchet.gg/blog/how-youtube-shorts-impact-game-discovery/) — third-party live-stream watch-time estimates and gaming Shorts analysis.
+66. [Search Engine Land TikTok user statistics compilation](https://searchengineland.com/guide/tiktok-users) — historical TikTok MAU milestones compiled from TikTok announcements and third-party estimates; definitions vary.
+67. [DataReportal Essential TikTok Stats](https://datareportal.com/essential-tiktok-stats) — 2026 ad reach and explicit caveat that ad reach is not a direct proxy for MAU.
