@@ -806,9 +806,8 @@ Priority combines clip clarity, friend-invite potential, repeatable variation, r
 98. Measure post-purchase satisfaction.
 99. Track payer and nonpayer retention separately.
 100. Use cohort holdouts for offer tests.
-101. Cap repeatable boosts to protect balance.
-102. Gift receipts and fraud safeguards.
-103. Avoid manipulative FOMO and pressure.
+
+**Always-on guardrails:** cap repeatable boosts, protect gifting with fraud safeguards, and avoid manipulative FOMO or pressure.
 
 ## Ten first prototypes
 1. Creator-controlled live event arena.
