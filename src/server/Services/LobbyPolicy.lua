@@ -106,6 +106,10 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 		if typeof(member.JoinOrder) ~= "number" or not isInteger(member.JoinOrder) or member.JoinOrder < 1 then
 			return false, "InvalidMembers"
 		end
+		if typeof(member.JoinedAt) ~= "number" or member.JoinedAt ~= member.JoinedAt
+			or member.JoinedAt == math.huge or member.JoinedAt == -math.huge then
+			return false, "InvalidMembers"
+		end
 		if typeof(member.Ready) ~= "boolean" then
 			return false, "InvalidMembers"
 		end
