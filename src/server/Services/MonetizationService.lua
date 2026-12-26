@@ -45,7 +45,11 @@ function MonetizationService.new(dependencies: any)
 	self._players = dependencies.Players
 	self._playerData = dependencies.PlayerDataService
 	self._profileSessions = dependencies.ProfileSessionService
-	self._profileWaitSeconds = dependencies.ProfileWaitSeconds or 90
+	self._profileWaitSeconds = dependencies.ProfileWaitSeconds or 150
+	assert(typeof(self._profileWaitSeconds) == "number"
+		and self._profileWaitSeconds == self._profileWaitSeconds
+		and self._profileWaitSeconds > 0
+		and self._profileWaitSeconds < math.huge, "InvalidProfileWaitSeconds")
 	self._products = dependencies.ProductCatalog
 	self._gamePasses = dependencies.GamePassCatalog
 	self._logger = dependencies.Logger
