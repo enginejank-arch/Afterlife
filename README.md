@@ -16,7 +16,10 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MatchCoordinator.lua` — start authorization, transfer guards, and reconciliation.
 - `src/server/Services/WaitingRoomServer.lua` — strict remote schemas, rate limiting, and safe client notifications.
 - `src/server/Services/MatchArrivalService.lua` — MatchPlace admission against durable transfer records.
-- `src/server/Services/RoleService.lua` — fair threat assignment using a required atomic HistoryStore interface.
+- `src/server/Services/RoleHistoryStore.lua` — persistent per-user role history with compare-and-commit and per-match idempotency.
+- `src/server/Services/RoleService.lua` — fair threat assignment using the atomic history store.
+- `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
+- `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
 - `match.project.json` — separate Rojo MatchPlace mapping.
@@ -24,15 +27,15 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 ## Runtime integration boundary
 
-The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses the modern ReservedServerId + TeleportAsync path and requires a durable transfer record. RoleService requires an atomic cross-server HistoryStore, which is not implemented yet. The current configuration intentionally uses provisional AllReady, invitation TTL, and rate-limit values. MatchPlaceId = 0 is an invalid sentinel and must be replaced with the published MatchPlace ID before operational startup. Remaining V1 systems include atomic role-history storage, match runtime/state machine, map loading, objectives, Warden and Disaster Controller gameplay, inventory/resources/crafting/shelters, player profile persistence, rewards/economy, and idempotent monetization receipt processing.
+The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. MapLoader and MatchService are committed but not yet integrated into MatchPlace bootstrap. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include ObjectiveService, RewardService, full map gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, player profile persistence, economy, and idempotent monetization receipt processing.
 
-The service deliberately does not reserve servers, teleport players, assign roles, persist records, award rewards, or claim transfer completion. Those responsibilities belong to separately specified systems.
+LobbyService itself does not reserve servers or teleport players. MatchBackend owns transfer records and TeleportAsync; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. Reward delivery and player progression remain unimplemented.
 
 ## Explicit unresolved decisions
 
 - Readiness: the service refuses to start until `ReadinessPolicy = "AllReady"` is explicitly injected. This is a conservative implementation gate, not a claim that the design owner approved the policy.
-- Production PlaceIds: must come from the published Roblox experience; none are fabricated.
-- Transfer recovery: requires a durable backend and idempotency keyed by the exact lobby ID and start token.
+- Production PlaceIds: both LobbyPlaceId and MatchPlaceId must come from the published Roblox experience; none are fabricated.
+- Transfer recovery: durable idempotency exists, but partial-arrival missing-player retry and an operational recovery worker remain incomplete.
 - Empty-lobby behavior: an empty Open lobby closes; an empty Transferring lobby remains Transferring with no host until trusted completion.
 - AI threat fallback, Blackout rules, and Hollow Forest capture/elimination remain design decisions.
 
