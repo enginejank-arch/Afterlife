@@ -1,4 +1,4 @@
-# 23 - 1,030 Visually Appealing Roblox Design Ideas
+# 23 - 1,000 Visually Appealing Roblox Design Ideas
 
 **Purpose:** a structured visual-design idea bank for Roblox experiences, UI, environments, characters, effects, cosmetics and social spaces. These are design prompts and hypotheses, not claims that every style improves retention. Select by genre, device, readability and performance budget.
 
@@ -1211,40 +1211,10 @@
 1000. featured builds, rotating community gallery, creator attribution, voting display for a creator-shareable screenshot moment. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
 
 ### 101–101 · Social proof
-1001. friend presence, recent group wins, shared milestones, opt-in activity display for a compact mobile screen. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1002. friend presence, recent group wins, shared milestones, opt-in activity display for a 12-player social lobby. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1003. friend presence, recent group wins, shared milestones, opt-in activity display for a competitive arena at high speed. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1004. friend presence, recent group wins, shared milestones, opt-in activity display for a cozy exploration zone. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1005. friend presence, recent group wins, shared milestones, opt-in activity display for a limited-time seasonal event. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1006. friend presence, recent group wins, shared milestones, opt-in activity display for low-end devices with strict performance budgets. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1007. friend presence, recent group wins, shared milestones, opt-in activity display for a premium cinematic reveal. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1008. friend presence, recent group wins, shared milestones, opt-in activity display for a dark-mode interface. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1009. friend presence, recent group wins, shared milestones, opt-in activity display for colorblind-accessible readability. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1010. friend presence, recent group wins, shared milestones, opt-in activity display for a creator-shareable screenshot moment. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
 
 ### 102–102 · Seasonal collectibles
-1011. world placement, visual clue trail, collection album, completion showcase for a compact mobile screen. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1012. world placement, visual clue trail, collection album, completion showcase for a 12-player social lobby. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1013. world placement, visual clue trail, collection album, completion showcase for a competitive arena at high speed. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1014. world placement, visual clue trail, collection album, completion showcase for a cozy exploration zone. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1015. world placement, visual clue trail, collection album, completion showcase for a limited-time seasonal event. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1016. world placement, visual clue trail, collection album, completion showcase for low-end devices with strict performance budgets. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1017. world placement, visual clue trail, collection album, completion showcase for a premium cinematic reveal. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1018. world placement, visual clue trail, collection album, completion showcase for a dark-mode interface. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1019. world placement, visual clue trail, collection album, completion showcase for colorblind-accessible readability. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1020. world placement, visual clue trail, collection album, completion showcase for a creator-shareable screenshot moment. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
 
 ### 103–103 · Endgame spaces
-1021. prestige architecture, mastery banners, exclusive vistas, social display for a compact mobile screen. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1022. prestige architecture, mastery banners, exclusive vistas, social display for a 12-player social lobby. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1023. prestige architecture, mastery banners, exclusive vistas, social display for a competitive arena at high speed. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1024. prestige architecture, mastery banners, exclusive vistas, social display for a cozy exploration zone. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1025. prestige architecture, mastery banners, exclusive vistas, social display for a limited-time seasonal event. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1026. prestige architecture, mastery banners, exclusive vistas, social display for low-end devices with strict performance budgets. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1027. prestige architecture, mastery banners, exclusive vistas, social display for a premium cinematic reveal. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1028. prestige architecture, mastery banners, exclusive vistas, social display for a dark-mode interface. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1029. prestige architecture, mastery banners, exclusive vistas, social display for colorblind-accessible readability. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
-1030. prestige architecture, mastery banners, exclusive vistas, social display for a creator-shareable screenshot moment. Validate silhouette, contrast, hierarchy, accessibility and mobile performance.
 
 ## Production scorecard
 Rate each proposed treatment 1–5 on: instant readability, distinctive identity, emotional tone, screenshot/share value, accessibility, mobile clarity, performance cost and consistency with gameplay. Reject any treatment that improves spectacle while hiding hazards, objectives, prices, team identity or purchase terms.
