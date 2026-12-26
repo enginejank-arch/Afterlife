@@ -81,3 +81,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Static source re-audit and V1 design update — 2026-12-26
 
 [Research/54 — December 26 Static Source Re-Audit, Persistence Integrity and V1 Research Update](Research/54%20-%20AFTERLIFE%20December%2026%20Static%20Source%20Re-Audit%20Persistence%20Integrity%20and%20V1%20Research%20Update.md) re-inspects PlayerDataService lease fencing, per-user DataStore ordering, MatchPlace composition, profile departure/reward lifecycle, empty monetization catalog and missing V1 content. It adds current Roblox Creator Hub and December 2026 platform evidence plus a prioritized design queue. No Lua source changed; no tests, Studio/runtime execution, publishing or deployment occurred.
+
+
+## Inventory transaction and transfer persistence reconciliation — 2026-12-26
+
+[Research/55 — MatchBackend Persistence Ownership, Launch Recovery and Inventory Contract Reconciliation](Research/55%20-%20AFTERLIFE%20MatchBackend%20Persistence%20Ownership%20Launch%20Recovery%20and%20Inventory%20Contract%20Reconciliation.md) records the current MatchBackend/MatchRecordRepository source-contract mismatch, conservative TeleportAsync uncertainty rules, per-key ordering requirements and the normalized InventoryService atomic transaction contract. No Lua source changed; this is design/research only.
