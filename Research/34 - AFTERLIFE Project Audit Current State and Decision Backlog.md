@@ -232,3 +232,24 @@ The research index now reserves numbered entries 39–42 for the cross-platform 
 - Public creator views, current CCU, visits, favorites, update recency and estimated session duration remain proxies. Competitor D1/D7/D30/D28, payer conversion and LTV are private unless directly disclosed.
 - Key fresh sources include Roblox Replay 2025/2026, Roblox June 2026 discovery update, Roblox Creator Analytics retention documentation, Newzoo's 2025 top-experience analysis, TikTok's 2023 Gaming Trend Report and YouTube's 2025 year-end trend report.
 - No gameplay code changed. No claims of exhaustive 50-title shop/update/creator audits are made; those remain the next evidence-capture workstream.
+
+## Research-only swarm continuation — 2026-12-26
+
+The research vault was extended without changing gameplay source:
+
+- Added Research/45: normalized 2018–2026 Roblox, YouTube and TikTok trend data, creator-economy sample and cross-platform content funnel.
+- Added Research/46: Roblox retention cohort measurement, event dictionary, diagnostics, segmentation, experiment rules and ethical retention design.
+- Added Research/47: Half Ragdoll title-level profile, closing the missing rank-50 identity/profile in the Dec 26 US/computer Top 50 cohort.
+- Expanded Research/25, /26 and /44 with cross-links and the new evidence.
+- Existing visual/audio idea banks remain at 1,030 and 1,020 numbered prompts respectively. They are idea prompts, not experimentally validated outcomes. Research/42 remains the curation/quality reference; prioritize clustering, evidence tagging and prototypes over adding near-duplicate entries.
+
+### Updated competitor audit boundary
+All 50 titles in Research/43's Dec 26 US/computer snapshot now have a corresponding profile/matrix row. The full audit is not complete: live in-game shop verification, consistent 180-day update ledgers, five-post creator packs and aligned multi-week activity captures remain open for multiple titles. Rank 50's Half Ragdoll profile is a short-launch-window snapshot, not evidence of stable long-term retention.
+
+### Updated market/retention evidence
+- 2018–2025 Roblox annual average DAU and hours are kept in a comparable annual series; 2026 Replay and Q3 metrics are separate reporting cuts.
+- YouTube/TikTok evidence is reported by exact metric and period. No unsupported continuous Roblox-only social-view series is fabricated.
+- Roblox's 28-day recommendation/discovery window is distinct from a D28 cohort retention metric.
+- Public competitor CCU, visits, favorites, badges, likes and estimated session time are not private D1/D7/D30 retention.
+
+No AFTERLIFE gameplay source was changed. No Studio or published-server tests were run. Research findings remain separate from approved requirements, implementation and runtime verification.
