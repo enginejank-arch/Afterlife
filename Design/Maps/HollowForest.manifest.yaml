@@ -1,0 +1,227 @@
+# AFTERLIFE Map Manifest — Hollow Forest
+# DESIGN DRAFT ONLY. Not consumed by MapLoader. Do not deploy or interpret TBD as a runtime value.
+schemaVersion: 1
+manifestStatus: design-only
+runtimeReady: false
+map:
+  mapId: HollowForest
+  mapVersion: 1
+  contentRevision: 1
+  displayName: "The Hollow Forest"
+  theme: "Dense forest surrounding an abandoned research facility"
+  threatArchetypeId: Warden
+  mapModelName: "HollowForest"
+  requiredRuntimeFolders:
+    SurvivorSpawns: Folder
+    ThreatSpawn: BasePart
+    ObjectiveDefinitions: Folder
+    ResourceSpawns: Folder
+    ShelterZones: Folder
+  additionalDesignFolders:
+    InteractionDefinitions: Folder
+    ExtractionMarkers: Folder
+  spawnMarkers:
+    survivor:
+      - HF_SURVIVOR_SPAWN_01
+      - HF_SURVIVOR_SPAWN_02
+      - HF_SURVIVOR_SPAWN_03
+      - HF_SURVIVOR_SPAWN_04
+    threat: HF_THREAT_SPAWN_01
+  regions:
+    - ForestEdge
+    - DeepWoodland
+    - FacilityExterior
+    - FacilityInterior
+    - UndergroundFacility
+    - ShelterClearings
+    - ExtractionCorridor
+objectives:
+  required:
+    - objectiveId: HF_DISCOVER_ACCESS
+      objectiveType: Primary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_FACILITY_ACCESS]
+    - objectiveId: HF_RESTORE_FACILITY
+      objectiveType: Primary
+      dependencies: [HF_DISCOVER_ACCESS]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_FACILITY_SYSTEM]
+    - objectiveId: HF_PREPARE_EXTRACTION
+      objectiveType: Preparation
+      dependencies: [HF_RESTORE_FACILITY]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_EXTRACTION_PREP]
+    - objectiveId: HF_ACTIVATE_EXTRACTION
+      objectiveType: Primary
+      dependencies: [HF_PREPARE_EXTRACTION]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_EXTRACTION_ACTIVATE]
+    - objectiveId: HF_FINAL_ESCAPE
+      objectiveType: FinalEscape
+      dependencies: [HF_ACTIVATE_EXTRACTION]
+      isFinalEscape: true
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: []
+      escapeMarkerIds: [HF_EXTRACTION_MARKER_01]
+  optional:
+    - objectiveId: HF_RECOVER_RESEARCH
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_RESEARCH_CACHE]
+    - objectiveId: HF_ESTABLISH_SAFE_ROUTE
+      objectiveType: Secondary
+      dependencies: [HF_DISCOVER_ACCESS]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_HF_SAFE_ROUTE]
+resources:
+  nodes:
+    - nodeId: HF_NODE_WOOD_01
+      itemId: MAT_WOOD
+      regionId: ForestEdge
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_SCRAP_01
+      itemId: MAT_SCRAP
+      regionId: FacilityExterior
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_METAL_01
+      itemId: MAT_METAL
+      regionId: UndergroundFacility
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_CLOTH_01
+      itemId: MAT_CLOTH
+      regionId: FacilityInterior
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_MEDICAL_01
+      itemId: SUPPLY_MEDICAL
+      regionId: FacilityInterior
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_ELECTRICAL_01
+      itemId: MAT_ELECTRICAL
+      regionId: UndergroundFacility
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: HF_NODE_RESEARCH_01
+      itemId: ITEM_RESEARCH_SAMPLE
+      regionId: FacilityInterior
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+shelters:
+  zones:
+    - zoneId: HF_SHELTER_FOREST_EDGE
+      regionId: ForestEdge
+      footprintBounds: TBD_MAP_ASSET
+      allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+    - zoneId: HF_SHELTER_CLEARING
+      regionId: ShelterClearings
+      footprintBounds: TBD_MAP_ASSET
+      allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+interactions:
+  - interactionId: INT_HF_FACILITY_ACCESS
+    actionType: Interact
+    objectiveId: HF_DISCOVER_ACCESS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_HF_FACILITY_SYSTEM
+    actionType: Repair
+    objectiveId: HF_RESTORE_FACILITY
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_HF_EXTRACTION_PREP
+    actionType: Deliver
+    objectiveId: HF_PREPARE_EXTRACTION
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_HF_EXTRACTION_ACTIVATE
+    actionType: Interact
+    objectiveId: HF_ACTIVATE_EXTRACTION
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_HF_FINAL_ESCAPE
+    actionType: IndividualEscape
+    objectiveId: HF_FINAL_ESCAPE
+    handledBy: EscapeCoordinator
+    progressDelta: FORBIDDEN
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+extraction:
+  markers:
+    - markerId: HF_EXTRACTION_MARKER_01
+      regionId: ExtractionCorridor
+      worldInstanceId: TBD_AUTHORED_PART
+      requiresObjective: HF_FINAL_ESCAPE
+      handledBy: EscapeCoordinator
+threat:
+  abilityCatalogVersion: TBD
+  abilityIds:
+    - HF_SCENT_TRACE
+    - HF_POUNCE
+    - HF_ROOT_SNARE
+    - HF_ECHO_HOWL
+    - HF_SHADOW_STEP
+  constraints:
+    noPermanentExactLocationReveal: true
+    noPermanentRequiredRouteBlock: true
+    telegraphAndCounterplayRequired: true
+    noVoiceRequiredCounterplay: true
+accessibility:
+  criticalCuesHaveVisualEquivalent: true
+  criticalCuesHaveAudioEquivalent: true
+  captionsForCriticalAudio: REQUIRED
+  lowEffectsPreservesTelegraphReadability: true
+unapproved:
+  - mapCoordinatesAndDimensions
+  - extractionFiction
+  - requiredProgressAndRequiredPlayers
+  - resourceYieldsAndRespawn
+  - recipeCostsAndQuantities
+  - shelterBoundsAndLimits
+  - interactionRangeCooldownAndProgressDelta
+  - threatAbilityCostsCooldownsAndDurations
+  - assetIdsLightingAndAudioIds
+  - matchAndPhaseTimings
