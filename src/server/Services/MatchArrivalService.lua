@@ -12,6 +12,8 @@ function MatchArrivalService.new(dependencies: any)
 	assert(typeof(dependencies.PrivateServerId) == "string", "PrivateServerIdRequired")
 	assert(typeof(dependencies.PlaceId) == "number", "PlaceIdRequired")
 	assert(typeof(dependencies.ExpectedPlaceId) == "number", "ExpectedPlaceIdRequired")
+	assert(typeof(dependencies.ExpectedSourcePlaceId) == "number", "ExpectedSourcePlaceIdRequired")
+	assert(typeof(dependencies.ExpectedGameId) == "number", "ExpectedGameIdRequired")
 	assert(dependencies.PlaceId == dependencies.ExpectedPlaceId, "WrongMatchPlace")
 	assert(typeof(dependencies.RetryAttempts or 5) == "number"
 		and (dependencies.RetryAttempts or 5) % 1 == 0
@@ -26,6 +28,8 @@ function MatchArrivalService.new(dependencies: any)
 	self._privateServerId = dependencies.PrivateServerId
 	self._placeId = dependencies.PlaceId
 	self._expectedPlaceId = dependencies.ExpectedPlaceId
+	self._expectedSourcePlaceId = dependencies.ExpectedSourcePlaceId
+	self._expectedGameId = dependencies.ExpectedGameId
 	self._retryAttempts = dependencies.RetryAttempts or 5
 	self._retryBaseDelay = dependencies.RetryBaseDelaySeconds or 1
 	self._connection = nil
@@ -52,6 +56,10 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 	end)
 	if not ok or typeof(joinData) ~= "table" or typeof(joinData.TeleportData) ~= "table" then
 		return false, "MissingTransferData"
+	end
+	if joinData.SourcePlaceId ~= self._expectedSourcePlaceId
+		or joinData.SourceGameId ~= self._expectedGameId then
+		return false, "UntrustedTeleportSource"
 	end
 	local transferData = joinData.TeleportData
 	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
