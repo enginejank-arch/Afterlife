@@ -42,7 +42,7 @@ LobbyService itself does not reserve servers or teleport players. MatchBackend o
 
 - Readiness: the service refuses to start until `ReadinessPolicy = "AllReady"` is explicitly injected. This is a conservative implementation gate, not a claim that the design owner approved the policy.
 - Production PlaceIds: both LobbyPlaceId and MatchPlaceId must come from the published Roblox experience; none are fabricated.
-- Transfer recovery: durable idempotency exists, but partial-arrival missing-player retry and an operational recovery worker remain incomplete.
+- Transfer recovery: durable idempotency exists, but bounded missing-player retry and live-server reconciliation are implemented; process-restart recovery and operator tooling remain incomplete.
 - Empty-lobby behavior: an empty Open lobby closes; an empty Transferring lobby remains Transferring with no host until trusted completion.
 - AI threat fallback, Blackout rules, and Hollow Forest capture/elimination remain design decisions.
 
