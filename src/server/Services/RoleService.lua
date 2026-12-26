@@ -76,7 +76,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 		local selectionOk, existingSelection, selectionReason = pcall(function()
 			return self._historyStore:GetMatchSelection(matchId)
 		end)
-		if not selectionOk then return nil, "RoleHistoryUnavailable" end
+		if not selectionOk or selectionReason ~= nil then return nil, "RoleHistoryUnavailable" end
 		if existingSelection ~= nil
 			and (existingSelection.State == "Pending" or existingSelection.State == "Committed") then
 			local selectedUserId = existingSelection.UserId
@@ -141,7 +141,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 		end)
 		if commitOk and committed then return committedUserId or selectedUserId, nil end
 		if not commitOk then return nil, "RoleHistoryCommitFailed" end
-		if commitReason ~= "VersionConflict" then
+		if commitReason ~= "VersionConflict" and commitReason ~= "MatchSelectionConflict" then
 			return nil, commitReason or "RoleHistoryCommitFailed"
 		end
 	end
