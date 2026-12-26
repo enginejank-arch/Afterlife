@@ -237,3 +237,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## P0 outcome policies and reward tuples — 2026-12-26
 
 [Research/87](Research/87%20-%20AFTERLIFE%20Versioned%20Reward%20Disconnect%20and%20Survivor%20Victory%20Policies%20Exact%20Tuples%20and%20V1%20Recommendations.md) and the vault Match Outcome Policies contract define exact deterministic RewardPolicy, DisconnectPolicy and SurvivorVictoryPolicy tuples, disconnected reward eligibility, reconnect prerequisites and the provisional AtLeastOneEscaped rule. Numeric values remain owner decisions; no implementation or tests occurred.
+
+
+## P0 immutable result, reward outbox and return ledger — 2026-12-26
+
+[Research/88](Research/88%20-%20AFTERLIFE%20Immutable%20Match%20Result%20Reward%20Outbox%20and%20Per-Player%20Return%20Ledger%20Source-Aligned%20Data%20Model.md) defines a source-aligned immutable result + reward plan + per-player grant/return ledger. Current source still grants before Results and lacks immutable results/return coordination; no implementation or testing occurred.
