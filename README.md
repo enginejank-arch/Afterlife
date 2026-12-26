@@ -227,3 +227,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## P0 MatchBackend ownership and transfer recovery — 2026-12-26
 
 [Research/85](Research/85%20-%20AFTERLIFE%20MatchBackend%20Single%20Writer%20Repository%20Teleport%20Attempt%20Correlation%20and%20Partial%20Arrival%20Recovery%20Design.md) records the current MatchBackend/MatchRecordRepository ownership mismatch, direct DataStore calls, missing per-key queue, attempt-correlation gap, late-arrival race and LaunchRequested crash-recovery gap. It specifies a facade-preserving single-writer extraction and attempt-scoped transfer state machine. Design only; no source implementation or testing.
+
+
+## P0 MatchPlace lifecycle and pre-start recovery — 2026-12-26
+
+[Research/86](Research/86%20-%20AFTERLIFE%20MatchPlace%20Composition%20Admission%20Event%20Ordering%20Pre-Start%20Roster%20Loss%20and%20Return%20Recovery%20Design.md) and the vault MatchRuntimeService contract define consumer-before-producer startup, pre-start roster-loss abort, profile readiness barrier, async cancellation/revalidation and durable return obligations. Design only; no Lua source changed or tested.
