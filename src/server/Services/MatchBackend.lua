@@ -1,0 +1,415 @@
+--!strict
+-- AFTERLIFE | MatchBackend
+-- Durable reserved-match preparation and transfer reconciliation.
+-- Uses ReservedServerId + TeleportAsync; legacy access codes are intentionally omitted.
+
+local MatchBackend = {}
+MatchBackend.__index = MatchBackend
+
+local function isInteger(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value ~= math.huge
+		and value ~= -math.huge
+		and value % 1 == 0
+end
+
+local function copyMap(source: any): any
+	local result = {}
+	if typeof(source) == "table" then
+		for key, value in pairs(source) do result[key] = value end
+	end
+	return result
+end
+
+local function copyArray(source: any): {any}
+	local result = {}
+	if typeof(source) == "table" then
+		for _, value in ipairs(source) do table.insert(result, value) end
+	end
+	return result
+end
+
+local function preparedMatch(record: any): any
+	return {
+		MatchId = record.MatchId,
+		PlaceId = record.PlaceId,
+		ReservedServerId = record.ReservedServerId,
+		MapId = record.MapId,
+		RosterUserIds = copyArray(record.RosterUserIds),
+	}
+end
+
+local function recordKey(lobbyId: string): string
+	return "L_" .. lobbyId
+end
+
+function MatchBackend.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
+	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
+	assert(dependencies.DataStoreService ~= nil, "DataStoreServiceRequired")
+	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
+
+	local self = setmetatable({}, MatchBackend)
+	self._teleport = dependencies.TeleportService
+	self._players = dependencies.Players
+	self._http = dependencies.HttpService
+	self._clock = dependencies.Clock or os.time
+	self._config = dependencies.Config
+	self._logger = dependencies.Logger
+	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_MatchTransfers_v1")
+	self._inFlight = {}
+	self._activeByUserId = {}
+	self._destroyed = false
+
+	local validConfig, configReason = self._config.Validate(self._config)
+	assert(validConfig, configReason or "InvalidConfig")
+
+	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
+		local active = self._activeByUserId[player.UserId]
+		if active ~= nil then
+			task.spawn(function()
+				self:_recordTeleportFailure(active.LobbyId, active.StartToken, player.UserId)
+			end)
+		end
+	end)
+
+	return self
+end
+
+function MatchBackend:_now(): number
+	return self._clock()
+end
+
+function MatchBackend:_isAvailable(): boolean
+	return not self._destroyed
+end
+
+function MatchBackend:_log(eventName: string, details: any?)
+	if typeof(self._logger) == "function" then
+		task.defer(function()
+			pcall(self._logger, eventName, details)
+		end)
+	end
+end
+
+function MatchBackend:_read(lobbyId: string)
+	local ok, result = pcall(function()
+		return self._store:GetAsync(recordKey(lobbyId))
+	end)
+	if not ok then return nil, "Pending" end
+	return result, nil
+end
+
+function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
+	local ok, result = pcall(function()
+		return self._store:UpdateAsync(recordKey(lobbyId), transform)
+	end)
+	if not ok then return nil, "Pending" end
+	return result, nil
+end
+
+function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?)
+	if typeof(snapshot) ~= "table" or typeof(snapshot.Id) ~= "string" or #snapshot.Id < 1 or #snapshot.Id > 48 then
+		return false, "InvalidSnapshot", nil
+	end
+	if typeof(snapshot.Members) ~= "table" then return false, "InvalidRoster", nil end
+	local roster = {}
+	local seen = {}
+	for _, member in ipairs(snapshot.Members) do
+		if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0 then
+			return false, "InvalidRoster", nil
+		end
+		if seen[member.UserId] then return false, "DuplicateRosterUser", nil end
+		seen[member.UserId] = true
+		table.insert(roster, member.UserId)
+	end
+	if #roster < self._config.MinimumPlayers or #roster > self._config.MaximumPlayers then
+		return false, "InvalidRosterSize", nil
+	end
+	table.sort(roster)
+	return true, nil, roster
+end
+
+function MatchBackend:_buildPrepared(record: any)
+	if typeof(record) ~= "table"
+		or typeof(record.MatchId) ~= "string"
+		or typeof(record.PlaceId) ~= "number"
+		or typeof(record.ReservedServerId) ~= "string"
+		or typeof(record.MapId) ~= "string"
+		or typeof(record.RosterUserIds) ~= "table" then
+		return nil
+	end
+	return preparedMatch(record)
+end
+
+function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: string)
+	if not self:_isAvailable() then return false, nil, "BackendUnavailable" end
+	if typeof(startToken) ~= "string" or #startToken < 16 or #startToken > 128 then
+		return false, nil, "InvalidStartToken"
+	end
+	local valid, reason, roster = self:_validateSnapshot(snapshot)
+	if not valid then return false, nil, reason end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return false, nil, "InvalidPlayer"
+	end
+	if snapshot.HostUserId ~= player.UserId then return false, nil, "NotHost" end
+	if typeof(snapshot.MapId) ~= "string" or snapshot.MapId == "" or #snapshot.MapId > 64 then
+		return false, nil, "MapSelectionRequired"
+	end
+	for _, userId in ipairs(roster) do
+		local connected = self._players:GetPlayerByUserId(userId)
+		if connected == nil or connected.Parent ~= self._players then
+			return false, nil, "PlayerUnavailable"
+		end
+	end
+
+	local proposed = {
+		Version = 1,
+		LobbyId = snapshot.Id,
+		StartToken = startToken,
+		MatchId = self._http:GenerateGUID(false),
+		PlaceId = self._config.MatchPlaceId,
+		ReservedServerId = self._http:GenerateGUID(false),
+		MapId = snapshot.MapId,
+		RosterUserIds = roster,
+		Arrivals = {},
+		FailedUserIds = {},
+		State = "Prepared",
+		CreatedAt = self:_now(),
+		UpdatedAt = self:_now(),
+	}
+
+	local stored, writeReason = self:_write(snapshot.Id, function(previous)
+		if previous ~= nil then
+			if previous.LobbyId == snapshot.Id and previous.StartToken == startToken then
+				return previous
+			end
+			local terminal = previous.State == "Rejected"
+				or previous.State == "Cancelled"
+				or previous.State == "Completed"
+			if not terminal then return previous end
+		end
+		return proposed
+	end)
+	if stored == nil then return false, nil, writeReason or "Pending" end
+	if stored.LobbyId ~= snapshot.Id or stored.StartToken ~= startToken then
+		return false, nil, "Pending"
+	end
+	if stored.State == "Rejected" or stored.State == "Cancelled" then
+		return false, nil, "StartRejected"
+	end
+	local result = self:_buildPrepared(stored)
+	if result == nil then return false, nil, "Pending" end
+	return true, result, nil
+end
+
+function MatchBackend:ReconcileStart(lobbyId: string, startToken: string)
+	if not self:_isAvailable() then return "Pending", nil, "BackendUnavailable" end
+	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
+		return "Rejected", nil, "InvalidStartIdentity"
+	end
+	local record = self:_read(lobbyId)
+	if record == nil then return "Pending", nil, "RecordUnavailable" end
+	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
+		return "Rejected", nil, "StartTokenMismatch"
+	end
+	if record.State == "Rejected" or record.State == "Cancelled" then
+		return "Rejected", nil, "StartRejected"
+	end
+	local match = self:_buildPrepared(record)
+	if match == nil then return "Pending", nil, "MalformedPreparedMatch" end
+	return "Accepted", match, nil
+end
+
+function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepared: any, snapshot: any)
+	if not self:_isAvailable() then return false, "Pending" end
+	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
+		return false, "InvalidStartIdentity"
+	end
+	local valid, _, roster = self:_validateSnapshot(snapshot)
+	if not valid or snapshot.Id ~= lobbyId then return false, "InvalidSnapshot" end
+	if typeof(prepared) ~= "table"
+		or typeof(prepared.MatchId) ~= "string"
+		or typeof(prepared.ReservedServerId) ~= "string"
+		or prepared.PlaceId ~= self._config.MatchPlaceId
+		or typeof(prepared.MapId) ~= "string" then
+		return false, "InvalidPreparedMatch"
+	end
+	local operationKey = lobbyId .. ":" .. startToken
+	if self._inFlight[operationKey] then return false, "Pending" end
+	self._inFlight[operationKey] = true
+
+	local ok, result, resultReason = pcall(function()
+		local record, updateReason = self:_write(lobbyId, function(previous)
+			if previous == nil or previous.StartToken ~= startToken or previous.MatchId ~= prepared.MatchId then
+				return previous
+			end
+			if previous.State == "Prepared" or previous.State == "NotLaunched" then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "LaunchRequested"
+				nextRecord.FailedUserIds = {}
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end
+			return previous
+		end)
+		if record == nil then return false, updateReason or "Pending" end
+		if record.StartToken ~= startToken or record.MatchId ~= prepared.MatchId then
+			return false, "Pending"
+		end
+		if record.State == "Completed" then return true, "Completed" end
+		if record.State ~= "LaunchRequested" then
+			return false, if record.State == "NotLaunched" then "NotLaunched" else "Pending"
+		end
+
+		local playersToMove = {}
+		for _, userId in ipairs(roster) do
+			if record.Arrivals == nil or record.Arrivals[tostring(userId)] ~= true then
+				local member = self._players:GetPlayerByUserId(userId)
+				if member == nil or member.Parent ~= self._players then
+					return false, "Pending"
+				end
+				table.insert(playersToMove, member)
+				self._activeByUserId[userId] = { LobbyId = lobbyId, StartToken = startToken }
+			end
+		end
+		if #playersToMove == 0 then return true, "Completed" end
+
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerId = record.ReservedServerId
+		options:SetTeleportData({
+			MatchId = record.MatchId,
+			LobbyId = record.LobbyId,
+		})
+		local teleportOk = pcall(function()
+			self._teleport:TeleportAsync(record.PlaceId, playersToMove, options)
+		end)
+		if not teleportOk then
+			self:_write(lobbyId, function(previous)
+				if previous and previous.StartToken == startToken then
+					local nextRecord = table.clone(previous)
+					nextRecord.State = "Pending"
+					nextRecord.UpdatedAt = self:_now()
+					return nextRecord
+				end
+				return previous
+			end)
+			return false, "Pending"
+		end
+
+		local updated = self:_write(lobbyId, function(previous)
+			if previous and previous.StartToken == startToken and previous.State == "LaunchRequested" then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "Launched"
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end
+			return previous
+		end)
+		if updated == nil then return false, "Pending" end
+		return true, "Launched"
+	end)
+
+	self._inFlight[operationKey] = nil
+	if not ok then
+		self:_log("LaunchTransferException", { LobbyId = lobbyId })
+		return false, "Pending"
+	end
+	return result, resultReason
+end
+
+function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string, userId: number)
+	if not self:_isAvailable() then return end
+	local updated = self:_write(lobbyId, function(previous)
+		if previous == nil or previous.StartToken ~= startToken then return previous end
+		local nextRecord = table.clone(previous)
+		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
+		nextRecord.FailedUserIds[tostring(userId)] = true
+		local allFailed = true
+		for _, rosterUserId in ipairs(previous.RosterUserIds) do
+			if nextRecord.FailedUserIds[tostring(rosterUserId)] ~= true
+				or (previous.Arrivals and previous.Arrivals[tostring(rosterUserId)] == true) then
+				allFailed = false
+				break
+			end
+		end
+		if allFailed then nextRecord.State = "NotLaunched" end
+		nextRecord.UpdatedAt = self:_now()
+		return nextRecord
+	end)
+	self._activeByUserId[userId] = nil
+	if updated == nil then self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId }) end
+end
+
+function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return false, "InvalidPlayer"
+	end
+	if typeof(privateServerId) ~= "string" or privateServerId == "" then
+		return false, "InvalidReservedServer"
+	end
+	local updated, reason = self:_write(lobbyId, function(previous)
+		if previous == nil or previous.MatchId ~= matchId or previous.ReservedServerId ~= privateServerId then
+			return previous
+		end
+		local allowed = previous.State == "LaunchRequested"
+			or previous.State == "Launched"
+			or previous.State == "Pending"
+		if not allowed then return previous end
+		local isRosterMember = false
+		for _, userId in ipairs(previous.RosterUserIds) do
+			if userId == player.UserId then isRosterMember = true break end
+		end
+		if not isRosterMember then return previous end
+		local nextRecord = table.clone(previous)
+		nextRecord.Arrivals = copyMap(previous.Arrivals)
+		nextRecord.Arrivals[tostring(player.UserId)] = true
+		local allArrived = true
+		for _, userId in ipairs(previous.RosterUserIds) do
+			if nextRecord.Arrivals[tostring(userId)] ~= true then allArrived = false break end
+		end
+		if allArrived then nextRecord.State = "Completed" end
+		nextRecord.UpdatedAt = self:_now()
+		return nextRecord
+	end)
+	if updated == nil then return false, reason or "Pending" end
+	if updated.MatchId ~= matchId or updated.ReservedServerId ~= privateServerId then
+		return false, "ArrivalRejected"
+	end
+	local arrived = updated.Arrivals and updated.Arrivals[tostring(player.UserId)] == true
+	if not arrived then return false, "ArrivalRejected" end
+	self._activeByUserId[player.UserId] = nil
+	return true, if updated.State == "Completed" then "Completed" else "Arrived"
+end
+
+function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
+	if not self:_isAvailable() then return "Pending", "BackendUnavailable" end
+	local record = self:_read(lobbyId)
+	if record == nil then return "Pending", "RecordUnavailable" end
+	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
+		return "Pending", "StartTokenMismatch"
+	end
+	if record.State == "Completed" then return "Completed", nil end
+	if record.State == "NotLaunched" or record.State == "Prepared" then
+		return "NotLaunched", nil
+	end
+	if record.State == "Launched" then return "Launched", nil end
+	return "Pending", nil
+end
+
+function MatchBackend:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	if self._teleportConnection then
+		self._teleportConnection:Disconnect()
+		self._teleportConnection = nil
+	end
+	-- Durable transfer records are intentionally preserved for recovery.
+	return true
+end
+
+return MatchBackend
