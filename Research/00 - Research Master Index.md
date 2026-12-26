@@ -270,3 +270,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 1 — 2026-12-26
 
 73. [[73 - AFTERLIFE Horror Competitor Title Audit Batch 1 99 Nights DOORS Pressure Forsaken and Dandy's World]] — dated five-title comparison of official game pages, update cadence, secondary shop snapshots, YouTube/TikTok creator examples, evidence quality and AFTERLIFE design implications. The remaining 45 title audits are open.
+
+
+## Competitor Top 50 title-level audit batch 2 — 2026-12-26
+
+74. [[74 - AFTERLIFE Horror Competitor Title Audit Batch 2 Natural Disaster Survival Piggy Evade The Mimic and Survive the Killer]] — dated five-title comparison of official pages, update cadence, secondary shop snapshots, creator samples and AFTERLIFE design implications. Ten of fifty titles are now audited; forty remain.
