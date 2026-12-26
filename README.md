@@ -187,3 +187,8 @@ Source [Research/76](Research/76%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 5 — 2026-12-26
 
 Source [Research/77](Research/77%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%205%20RIVALS%20Blade%20Ball%20Evade%20Rainbow%20Friends%20and%20The%20Mimic.md) and the vault Top 50 database cover curated ranks 21–25. New audits: RIVALS, Blade Ball, Evade and Rainbow Friends. The Mimic is reused from Research/74. Unique title-level coverage is 22/50; 28 remain.
+
+
+## Competitor Top 50 audit batch 6 — 2026-12-26
+
+Source [Research/78](Research/78%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%206%20The%20Strongest%20Battlegrounds%20Shindo%20Life%20All%20Star%20Tower%20Defense%20Tower%20Defense%20Simulator%20and%20Pet%20Simulator%2099.md) and the vault Top 50 database cover curated ranks 26–30. New title audits: The Strongest Battlegrounds, Shindo Life, All Star Tower Defense [OG], Tower Defense Simulator and Pet Simulator 99. Unique title-level coverage is 27/50; 23 remain.
