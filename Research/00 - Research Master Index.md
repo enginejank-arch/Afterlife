@@ -89,3 +89,12 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - TikTok Next 2027 emphasizes serial stories, creator backstories, recurring characters, comfort/familiarity and community-led discovery.
 - YouTube 2026 creator analysis: most top 100 new-growth channels across 11 markets were new versus the prior two years; Shorts helped discovery, while repeat top performers almost all combined formats.
 - Added a new 2027 forecast board, 15 tests, and a cross-platform retention/attribution playbook.
+
+
+18. [[18 - Comparable Data Appendix Roblox YouTube TikTok Retention]] — compact numeric tables for Roblox annual DAUs/hours, YouTube vs TikTok gaming video views (2021–24), YouTube gaming milestones, TikTok MAU caveats and platform-specific retention definitions.
+
+### Quantitative appendix highlights
+- Roblox annual average DAUs: 12.0M (2018), 17.6M (2019), 32.6M (2020), 45.5M (2021), 56.0M (2022), 68.4M (2023), 82.9M (2024), 127M (2025, SEC annual filing).
+- Roblox annual hours engaged: 9.4B (2018), 13.7B (2019), 30.6B (2020), 41.4B (2021), 49.3B (2022), 60.0B (2023), 73.5B (2024), 123.9B (2025, SEC annual filing).
+- Activate/Tubular estimates global gaming-video views 2021–24: YouTube 1,143B → 1,715B; TikTok 471B → 1,015B. Third-party estimates, not unique viewers.
+- TikTok ad reach is not monthly active users; the new appendix explicitly flags this common comparison error.
