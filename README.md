@@ -44,7 +44,11 @@ LobbyService itself does not reserve servers or teleport players. MatchBackend o
 - Production PlaceIds: both LobbyPlaceId and MatchPlaceId must come from the published Roblox experience; none are fabricated.
 - Transfer recovery: durable idempotency exists, but bounded missing-player retry and live-server reconciliation are implemented; process-restart recovery and operator tooling remain incomplete.
 - Empty-lobby behavior: an empty Open lobby closes; an empty Transferring lobby remains Transferring with no host until trusted completion.
-- AI threat fallback, Blackout rules, and Hollow Forest capture/elimination remain design decisions.
+- AI threat fallback is required by the older GDD but not reconciled with the newer architecture.
+- Blackout/day-night behavior and exact Forgotten Valley/Hollow Forest win conditions remain unresolved.
+- Personal homes and private-group between-match voting are part of the original design scope but are not implemented.
+- The MatchService phase vocabulary must be reconciled with the architecture lifecycle before gameplay integration.
+- Reward formulas, threat disconnect/rejoin policy, and real monetization product IDs remain unapproved.
 
 ## Development policy
 
