@@ -79,3 +79,19 @@ Monthly: D30, cohort revenue, conversion, seasonal return, long-term churn and s
 - https://rostats.io/api-docs
 - https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next
 - https://www.sec.gov/Archives/edgar/data/1315098/000131509826000024/rblx-20251231.htm
+
+
+## 2026 discovery and retention update
+Roblox's June 15, 2026 discovery update states that Recommended For You expanded from a 7-day to a 28-day view to directly measure long-term retention. Current public Creator Hub guidance identifies the following recommendation signals, in priority order:
+1. Play-through rate after a recommendation impression.
+2. First-play bounce, including exits under 60 seconds and 61–180 seconds.
+3. Play days per user, separately observed across days 1, 2–7 and 8–28.
+4. Playtime per user (the ranking signal caps counted playtime at 60 minutes per user, per game, per day).
+5. Intentional co-play days, qualified play sessions, spend days and Robux spent per user.
+
+These are owner-side analytics signals for organic Recommended For You cohorts. Competitor dashboards are not public. Never reverse-engineer D1/D7/D28 from CCU, visits, likes or average playtime estimates.
+
+**2026 sources**
+- Roblox, [Optimizing Discovery: How Great Games Reach Millions of Players](https://about.roblox.com/en-nz/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox), 2026-06-15.
+- Roblox Creator Hub, [Discovery](https://create.roblox.com/docs/discovery), accessed 2026-12-26.
+- Roblox Creator Hub, [Retention](https://create.roblox.com/docs/production/analytics/retention).
