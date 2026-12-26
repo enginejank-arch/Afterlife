@@ -172,6 +172,17 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
 
+	local rosterSet, rosterReason = self._objectives:SetRoster(
+		matchRecord.MatchId,
+		matchRecord.RosterUserIds
+	)
+	if not rosterSet then
+		self._roles:ClearAssignments(matchRecord.MatchId)
+		self._objectives:ClearObjectives(matchRecord.MatchId)
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, rosterReason or "ObjectiveRosterFailed"
+	end
+
 	local threatUserId = nil
 	local activeSurvivorCount = 0
 	for userId, assignment in pairs(assignments) do
