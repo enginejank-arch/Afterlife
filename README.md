@@ -101,3 +101,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Threat ability and counterplay design — 2026-12-26
 
 [Research/58 — Threat Ability Catalog and Counterplay Design](Research/58%20-%20AFTERLIFE%20Threat%20Ability%20Catalog%20and%20Counterplay%20Design.md) records candidate DisasterController and Warden ability kits, readable telegraphs, survivor counterplay, accessibility and competitive fairness constraints. Design only; no ThreatService source module exists in this pass.
+
+
+## Immutable result and departed-player reward recovery — 2026-12-26
+
+[Research/59 — Immutable Results, Reward Fingerprints and Pre-Start Roster Recovery](Research/59%20-%20AFTERLIFE%20Immutable%20Results%20Reward%20Fingerprints%20and%20Pre-Start%20Roster%20Recovery.md) records the mutable-result/reward source gap, missing grant payload fingerprint, departed participant recovery and pre-start roster-loss liveness issue. Design only; no Lua source changed.
