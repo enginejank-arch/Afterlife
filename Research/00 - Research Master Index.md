@@ -147,6 +147,7 @@ The 1,030 visual and 1,020 audio entries are structured design prompts, not 2,05
 - YouTube and TikTok metrics are separated by platform, period and measurement type. No invented year-by-year Roblox-only social-view series is presented where public data is unavailable.
 - Visual bank: 1,030 numbered design prompts. Audio bank: 1,020 numbered sound-design prompts. Both exceed 1,000 entries, but neither should be described as 1,000 empirically proven winners; continue deduplication, evidence tagging and prototyping.
 - The Dec 26 2026 US/computer Top 50 cohort now has a corresponding profile for ranks 1–50. This does not mean every title has a complete current shop inventory, 180-day update ledger or five-post creator sample.
+- Detailed gap-fill for the later Dec 26 US/computer ranks 45–46 is saved in [[US Top 50 Competitive Evidence Gap Fill - Untitled Monkey Game and Mouse Hide Seek]]. It covers Untitled Monkey Game and Mouse Hide & Seek, with a cross-snapshot warning and explicit creator/catalog gaps.
 - Competitor D1/D7/D30/D28 retention, payer conversion and LTV remain private unless directly disclosed. Public CCU, visits, likes, badge awards and session estimates are activity proxies only.
 - No AFTERLIFE gameplay code was changed in this research continuation. No Roblox Studio runtime tests were run.
 
