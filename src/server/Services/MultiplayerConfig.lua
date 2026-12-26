@@ -51,6 +51,7 @@ local Config = {
 		IntervalSeconds = 5,
 		RetryLeaseSeconds = 30,
 		MaxPlayerTransferRetries = 3,
+		MaxFullLaunchAttempts = 2,
 	}),
 
 	-- PROVISIONAL token-bucket limits. Tune only with production telemetry.
@@ -116,7 +117,10 @@ function Config.Validate(config: any?): (boolean, string?)
 		or value.TransferRecovery.RetryLeaseSeconds < 10
 		or not isFiniteNumber(value.TransferRecovery.MaxPlayerTransferRetries)
 		or value.TransferRecovery.MaxPlayerTransferRetries < 1
-		or value.TransferRecovery.MaxPlayerTransferRetries % 1 ~= 0 then
+		or value.TransferRecovery.MaxPlayerTransferRetries % 1 ~= 0
+		or not isFiniteNumber(value.TransferRecovery.MaxFullLaunchAttempts)
+		or value.TransferRecovery.MaxFullLaunchAttempts < 1
+		or value.TransferRecovery.MaxFullLaunchAttempts % 1 ~= 0 then
 		return false, "InvalidTransferRecovery"
 	end
 	if typeof(value.MatchTimings) ~= "table" then return false, "MatchTimingsRequired" end
