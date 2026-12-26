@@ -36,6 +36,7 @@ local CLIENT_REASONS = table.freeze({
 	VoteNotActive = true,
 	VoteClosed = true,
 	VoteStillOpen = true,
+	VoteNotFound = true,
 	NoVotes = true,
 	InvalidVoteDuration = true,
 })
