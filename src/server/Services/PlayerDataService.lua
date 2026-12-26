@@ -201,6 +201,8 @@ function PlayerDataService:LoadProfile(player: any)
 		end)
 		if profile == nil then
 			lastReason = updateReason or "DataStoreUnavailable"
+		elseif typeof(profile) ~= "table" then
+			return false, nil, "CorruptProfile"
 		elseif profile.SchemaVersion > SCHEMA_VERSION then
 			return false, nil, "UnsupportedProfileSchema"
 		elseif not blocked and profile.SessionLock ~= nil and profile.SessionLock.JobId == self._jobId then
@@ -269,7 +271,17 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 		or typeof(transactionId) ~= "string" or transactionId == "" or #transactionId > 128
 		or typeof(grant) ~= "table"
 		or not isNonNegative(grant.Currency or 0)
-		or not isNonNegative(grant.Experience or 0) then
+		or not isNonNegative(grant.Experience or 0)
+		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64)) then
+		return false, "InvalidRewardGrant"
+	end
+	if typeof(grant.Stats) == "table" then
+		for statName, amount in pairs(grant.Stats) do
+			if STAT_KEYS[statName] ~= true or not isNonNegative(amount) then
+				return false, "InvalidRewardGrant"
+			end
+		end
+	elseif grant.Stats ~= nil then
 		return false, "InvalidRewardGrant"
 	end
 	local now = self:_now()
@@ -285,10 +297,6 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 		current.Experience += grant.Experience or 0
 		if typeof(grant.Stats) == "table" then
 			for statName, amount in pairs(grant.Stats) do
-				if STAT_KEYS[statName] ~= true or not isNonNegative(amount) then
-					transactionConflict = true
-					return current
-				end
 				current.Stats[statName] += amount
 			end
 		end
@@ -418,7 +426,11 @@ end
 
 function PlayerDataService:Destroy()
 	if self._destroyed then return true end
-	for userId, player in pairs(self._playersByUserId) do
+	local loadedPlayers = {}
+	for _, player in pairs(self._playersByUserId) do
+		table.insert(loadedPlayers, player)
+	end
+	for _, player in ipairs(loadedPlayers) do
 		self:ReleaseProfile(player)
 	end
 	self._destroyed = true
