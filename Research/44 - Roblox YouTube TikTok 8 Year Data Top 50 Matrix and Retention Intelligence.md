@@ -185,8 +185,8 @@ Roblox Creator Hub suggests smaller updates every 2–4 weeks and larger feature
 ## 6. Visual and audio idea banks
 
 The vault already contains:
-- Research/23: **1,000 numbered visual design prompts** across environment, lighting, color, UI/HUD, avatar, animation, map, effects, accessibility and performance.
-- Research/24: **1,000 numbered audio prompts** across UI feedback, music, ambience, combat, social cues, spatial audio, accessibility, creator moments and mixing.
+- Research/23: **1,030 uniquely numbered visual design prompts** across environment, lighting, color, UI/HUD, avatar, animation, map, effects, accessibility and performance.
+- Research/24: **1,020 uniquely numbered audio prompts** across UI feedback, music, ambience, combat, social cues, spatial audio, accessibility, creator moments and mixing.
 
 These are curated prompts, not 2,000 proven successful designs. Next quality pass:
 1. Cluster near-duplicates.
