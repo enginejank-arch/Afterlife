@@ -74,19 +74,27 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 
 	local clone = template:Clone()
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
-	local objectiveDefinitionsClone = clone:FindFirstChild("ObjectiveDefinitions")
-	if objectiveDefinitionsClone ~= nil then objectiveDefinitionsClone:Destroy() end
+	for _, serverOnlyName in ipairs({
+		"SurvivorSpawns",
+		"ThreatSpawn",
+		"ObjectiveDefinitions",
+		"ResourceSpawns",
+		"ShelterZones",
+	}) do
+		local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
+		if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
+	end
 	clone.Parent = self._workspace
 	self._loaded[matchId] = clone
 	return true, {
 		MatchId = matchId,
 		MapId = mapId,
 		Model = clone,
-		SurvivorSpawns = clone:FindFirstChild("SurvivorSpawns"),
-		ThreatSpawn = clone:FindFirstChild("ThreatSpawn"),
+		SurvivorSpawns = survivorSpawns,
+		ThreatSpawn = threatSpawn,
 		ObjectiveDefinitions = objectiveDefinitions,
-		ResourceSpawns = clone:FindFirstChild("ResourceSpawns"),
-		ShelterZones = clone:FindFirstChild("ShelterZones"),
+		ResourceSpawns = resourceSpawns,
+		ShelterZones = shelterZones,
 	}, nil
 end
 
