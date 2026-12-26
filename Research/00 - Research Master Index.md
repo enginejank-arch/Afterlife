@@ -92,3 +92,16 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 
 40. [[40 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of the core server services and both bootstraps, confirmed MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
+
+
+## Deep research continuation (2026-12-26)
+39. [[39 - 2018-2026 Roblox YouTube TikTok Trend Evidence Timeline]] — eight-year cross-platform trend timeline with Roblox operating scale, YouTube creator/fandom format shifts, TikTok gaming culture signals, source links and metric caveats.
+40. [[40 - Top 50 Roblox Competitive Evidence Audit Batch 8]] — final visible snapshot ranks 41–49 with universe IDs where verified, core loops, social mechanics, update recency, public activity proxies, direct creator samples where found, and explicit gaps for shop/creator evidence. Rank 50 remains unresolved until a fresh chart capture.
+41. [[41 - Roblox Retention Signals and 2026 Evidence Update]] — current Roblox 28-day discovery/retention guidance, public-vs-private metric matrix, sampled competitor activity proxies, instrumentation schema and testable retention hypotheses.
+
+### Current evidence status
+- Visual idea bank contains 1,030 numbered entries; audio idea bank contains 1,020 numbered entries. These exceed 1,000 but are design prompts, not 2,050 independently validated concepts. Improve quality by clustering near-duplicates, attaching source rationale, and testing selected concepts rather than inflating counts.
+- Top 50 visible snapshot ranks 1–49 are represented across the existing evidence batches and Research/40; rank 50 is still not present in the captured source extract and must be resolved from a fresh snapshot.
+- Rank 41–49 current shop catalogs are not yet fully captured. Creator coverage remains incomplete for several titles; missing creator samples are explicitly marked rather than invented.
+- The retention update uses official Roblox discovery guidance and third-party public activity observations. No private D1/D7/D30 competitor retention is claimed.
+- New files were appended; existing design libraries, game source and earlier research were not overwritten.
