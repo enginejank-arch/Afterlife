@@ -242,3 +242,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## P0 immutable result, reward outbox and return ledger — 2026-12-26
 
 [Research/88](Research/88%20-%20AFTERLIFE%20Immutable%20Match%20Result%20Reward%20Outbox%20and%20Per-Player%20Return%20Ledger%20Source-Aligned%20Data%20Model.md) defines a source-aligned immutable result + reward plan + per-player grant/return ledger. Current source still grants before Results and lacks immutable results/return coordination; no implementation or testing occurred.
+
+
+## Gameplay transaction and trusted interaction boundary — 2026-12-26
+
+[Research/89](Research/89%20-%20AFTERLIFE%20Gameplay%20Transaction%20Tuple%20and%20Trusted%20Interaction%20Boundary%20Reconciliation.md) consolidates Inventory/Resource/Crafting/Shelter exact API tuples and defines the missing TrustedInteractionAdapter, domain event ingestion and map manifest compiler rules. Design only; no source implementation or testing.
