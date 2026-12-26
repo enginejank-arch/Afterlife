@@ -84,16 +84,6 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - Next code audit should inspect every service and bootstrap before any code modification. The current work session is focused on filling the vault; no gameplay source was changed.
 
 
-## Production engineering supplement (2026-12-26)
-39. [[39 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and a refreshed AFTERLIFE source audit and implementation order.
-
-
-40. [[40 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of the core server services and both bootstraps, confirmed MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
-
-
-40. [[40 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of the core server services and both bootstraps, confirmed MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
-
-
 ## Deep research continuation (2026-12-26)
 39. [[39 - 2018-2026 Roblox YouTube TikTok Trend Evidence Timeline]] — eight-year cross-platform trend timeline with Roblox operating scale, YouTube creator/fandom format shifts, TikTok gaming culture signals, source links and metric caveats.
 40. [[40 - Top 50 Roblox Competitive Evidence Audit Batch 8]] — final visible snapshot ranks 41–49 with universe IDs where verified, core loops, social mechanics, update recency, public activity proxies, direct creator samples where found, and explicit gaps for shop/creator evidence. Rank 50 remains unresolved until a fresh chart capture.
@@ -107,3 +97,16 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - New files were appended; existing design libraries, game source and earlier research were not overwritten.
 
 42. [[42 - Visual and Audio Design Evidence and Quality Pass]] — source-backed visual/audio production principles from Roblox Creator Hub, a ranked set of 30 high-leverage visual and 30 audio directions, and a curation/anti-duplication quality gate for the existing 2,050+ idea prompts.
+
+
+## AFTERLIFE engineering continuation (2026-12-26)
+42. [[42 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and refreshed implementation order.
+43. [[43 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of core server services and both bootstraps, MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
+
+### Current research sequence and quality status
+- 39: eight-year Roblox/YouTube/TikTok trend evidence timeline.
+- 40: Top 50 competitor evidence batch 8, ranks 41–49.
+- 41: Roblox retention signals and 2026 evidence update.
+- 42–43: AFTERLIFE engineering playbook and source audit.
+- Top 50 visible snapshot ranks 1–49 are now represented. Rank 50 remains unresolved until a fresh chart snapshot. Ranks 41–49 still have title-specific shop/creator evidence gaps.
+- The existing visual/audio idea libraries exceed 1,000 entries each, but entries are prompts, not validated design outcomes. Prioritize deduplication, evidence tagging and testing over count inflation.
