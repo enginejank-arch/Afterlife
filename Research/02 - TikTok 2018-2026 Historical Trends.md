@@ -77,3 +77,16 @@ Views are top-of-funnel exposure, not game success. A viral clip that sends poor
 - A high-view post does not prove users can find or enjoy the game.
 - Avoid misleading footage, fake scarcity, paid engagement, bot traffic and undisclosed sponsorships.
 - Do not build the game's core identity around a single fleeting meme.
+
+
+## 2027 forecast update (published Dec 10, 2026)
+TikTok Next 2027 identifies three directional ideas:
+- **Watch It: Attention Changes Shape.** Stories give people a reason to return. Recurring characters, creator backstories and familiar references can turn separate clips into a continuing narrative.
+- **Love It: Comfort Grows Up.** Familiar favorites, nostalgia and everyday rituals can connect communities across generations and create new meanings.
+- **Discovery sets direction.** Creator conversations and communities influence what people watch, search for and try next.
+
+**Roblox marketing tests:** create a short serial with a recurring player/character; adapt a familiar game ritual with a new mechanic; publish search-friendly answers to specific player questions; invite community participation rather than posting only announcements.
+
+**Caveat:** TikTok Next is a first-party marketer forecast based on TikTok's analytics tools and advertiser research. Treat its themes as hypotheses, not algorithm guarantees. TikTok's estimate of 54M purchasers after viewing TikTok content is a broad commerce statistic, not a game conversion rate.
+
+Source: [TikTok Next 2027, Dec 10 2026](https://newsroom.tiktok.com/tiktok-next-2027-ca?lang=en-CA).
