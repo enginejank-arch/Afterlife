@@ -1,0 +1,35 @@
+# AFTERLIFE Server Feature Flag Registry — DESIGN DRAFT ONLY
+schemaVersion: 1
+status: design-only
+runtimeReady: false
+authority: server-only
+flags:
+  - MatchmakingEnabled
+  - NewMatchAdmissionEnabled
+  - MapForgottenValleyEnabled
+  - MapHollowForestEnabled
+  - ResourceCollectionEnabled
+  - CraftingEnabled
+  - ShelterPlacementEnabled
+  - DownedReviveEnabled
+  - ReconnectEnabled
+  - MonetizationPromptsEnabled
+scopedFlags:
+  - name: ThreatAbilityEnabled
+    key: AbilityId
+  - name: ProductPromptEnabled
+    key: ProductKey
+  - name: EventContentEnabled
+    key: EventId
+  - name: ClientFeatureEnabled
+    key: FeatureId
+safetyInvariants:
+  - "Product prompt kill switch never disables receipt resolution for existing purchases."
+  - "Map disable prevents new starts only; existing matches keep pinned MapVersion."
+  - "Ability disable prevents new activations; in-flight effects reconcile."
+  - "Matchmaking disable never disables result, reward, return or profile recovery."
+  - "Crafting/shelter disable never discards pending committed transactions."
+  - "Reconnect disable does not delete pending participant state."
+  - "No client can change a server flag."
+audit:
+  requiredFields: [Operator, Reason, PreviousValue, NewValue, ConfigVersion, Timestamp]
