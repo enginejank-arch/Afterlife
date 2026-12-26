@@ -145,8 +145,6 @@ function MatchCoordinator:_watchTransfer(lobbyId: string, startToken: string)
 				self:_log("TransferRetryLimitReached", tostring(reason or lobbyId))
 				resolved = true
 				break
-			elseif status == "Pending" then
-				-- An uncertain backend read is retried within the bounded window.
 			else
 				self:_log("UnexpectedTransferReconcileStatus", tostring(reason or status))
 				resolved = true
