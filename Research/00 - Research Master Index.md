@@ -58,3 +58,14 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - Roblox's September RDC update describes age-aware discovery, Moments video-to-play discovery and prompt-based creation adoption.
 - Roblox reported U.S. 18–34 growth and higher monetization than under-18 cohorts in Q1 2026; methodology is age-checked/extrapolated and not directly comparable with older self-reported cohorts.
 - TikTok's 2026 discovery report highlights hobby discovery and active search behavior among surveyed 16–24-year-olds. Treat its percentages as cohort- and market-specific.
+
+
+14. [[14 - YouTube Trends 2018-2026 Gaming Creator Culture and Monetization]] — eight-year YouTube timeline, gaming and creator formats, Shorts, livestreams, digital franchises and creator monetization.
+15. [[15 - 100 Cross-Platform Future Ideas Roblox YouTube TikTok]] — 100 product, social, retention, creator-distribution and ethical monetization experiments across all three platforms.
+
+### Three-platform synthesis
+- Roblox is the product and community layer; YouTube is the searchable, long-form and live fandom layer; TikTok is the fast discovery, remix and search layer. The same creative idea should be adapted natively for each platform.
+- YouTube's 2018 statement cited 200M+ daily gaming viewers and 50B+ gaming hours over the prior 12 months; its 2021 statement cited 800B+ gaming views, 90M+ live hours and 250M+ uploads in H1 2021. Definitions differ and are not one continuous series.
+- YouTube Shorts averaged 70B+ daily views in 2024 and YouTube's CEO said 200B daily views in 2026. Daily views are not unique viewers, watch time or game conversions.
+- YouTube's 2023 global study found 87% of surveyed people had watched at least four YouTube formats over the prior year; 47% of Gen Z surveyed watched fan-made videos. This supports multi-format fandom, not a guarantee of conversion.
+- Added 100 cross-platform experiments, with recommended first 10 and an explicit rule to test rather than build all 100.
