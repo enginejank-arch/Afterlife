@@ -101,3 +101,11 @@ Roblox 2025 SEC annual metrics and Replay 2025 figures differ (SEC annual filing
 
 ## Cross-platform measurement caveat
 Roblox game retention (D1/D7/D30 returning players), YouTube audience retention (watch-time and video drop-off) and TikTok video metrics (completion, rewatch, shares, saves, search and profile actions) are different measurement systems. Never merge them into one retention percentage. Attribute traffic to each source, then measure the downstream Roblox new-player cohort and D1/D7/D30 return behavior.
+
+
+## Additional verified late-2026 sources
+48. [Roblox 2026 Replay, Dec 15 2026](https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next) — 130M+ DAUs, 90B+ hours, monthly game sampling, co-play, avatar expression, top games and 2027 forecasts.
+49. [Roblox Analytics and Experimentation update, Aug 2026](https://about.roblox.com/newsroom/2026/08/optimize-testing-live-updates-roblox-analytics-experimentation-platform) — segment dimensions and examples of retention diagnosis.
+50. [Roblox RDC 2026](https://about.roblox.com/newsroom/2026/09/rdc-2026-the-world-needs-more-play) — age-aware discovery, Moments video-to-play and longer retention horizons.
+51. [TikTok Discovery on TikTok 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca?lang=en-CA) — 82% discovery / 58% learning among surveyed 16–24-year-olds; method describes 500 respondents per market in UK, France, Indonesia and UAE.
+52. [TikTok Next 2026](https://newsroom.tiktok.com/introducing-tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead?lang=en) — Reali-TEA, Curiosity Detours and Emotional ROI; active search and discovery behavior.
