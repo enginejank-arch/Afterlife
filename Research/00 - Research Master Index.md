@@ -169,3 +169,10 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## 2026-12-26 durable reward and lifecycle continuation
 
 51. [[51 - AFTERLIFE Durable Reward Outbox and MatchPlace Lifecycle Reconciliation]] — exact current source lifecycle, disconnected participant grant failure, durable outbox/profile reconciliation proposal, MatchPlace construction and shutdown order, per-user DataStore ordering, current official Roblox persistence/security/discovery guidance, dated public competitor snapshot and P0/P1 continuation queue. Design only; no Lua source changes or testing.
+
+## Persistence integrity continuation — 2026-12-26
+
+52. [[52 - AFTERLIFE Profile Lease Fencing Ordered Persistence and Shutdown Design]] — source-derived same-server stale-session lease risk, unique acquisition-token fence, per-user serialized DataStore mutation queue, outbox tombstone retention, receipt handling and bounded shutdown coordinator. Design only; no Lua implementation or testing.
+
+### Cross-genre evidence profile
+- [[Build an AI Competitive Evidence Profile and December 2026 Update Audit]] — a dated tycoon/progression competitor evidence profile covering its public catalog/update/creator/activity signals and the limits of public retention proxies. This is not a direct horror competitor; use it only for transferable progression clarity, event cadence, visible milestones, creator education formats and fair acceleration monetization hypotheses.
