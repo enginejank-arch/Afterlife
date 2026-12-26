@@ -217,6 +217,16 @@ function RoleHistoryStore:GetHistory(userId: number)
 	return copyRecord(record), nil
 end
 
+function RoleHistoryStore:ClearMatchSelection(matchId: string)
+	if self._destroyed then return false, "StoreUnavailable" end
+	if typeof(matchId) ~= "string" or matchId == "" then return false, "InvalidMatchId" end
+	local ok, err = pcall(function()
+		self._store:RemoveAsync("M_" .. matchId)
+	end)
+	if not ok then return false, "PersistencePending" end
+	return true, nil
+end
+
 function RoleHistoryStore:Destroy()
 	self._destroyed = true
 	return true
