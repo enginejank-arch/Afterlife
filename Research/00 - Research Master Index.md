@@ -275,3 +275,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 2 — 2026-12-26
 
 74. [[74 - AFTERLIFE Horror Competitor Title Audit Batch 2 Natural Disaster Survival Piggy Evade The Mimic and Survive the Killer]] — dated five-title comparison of official pages, update cadence, secondary shop snapshots, creator samples and AFTERLIFE design implications. Ten of fifty titles are now audited; forty remain.
+
+
+## Competitor Top 50 title-level audit batch 3 — 2026-12-26
+
+75. [[75 - AFTERLIFE Horror Competitor Title Audit Batch 3 Jailbreak Royale High Tower of Hell BedWars and Piggy]] — curated ranks 11–15; new audits for Jailbreak, Royale High, Tower of Hell and BedWars; Piggy cross-references Research/74. Four new titles; unique title-level audit coverage now 14/50.
