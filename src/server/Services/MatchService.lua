@@ -71,6 +71,7 @@ function MatchService.new(dependencies: any)
 	self._timerGeneration = 0
 	self._destroyed = false
 	self._resolving = false
+	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	local validConfig, reason = self._config.Validate(self._config)
@@ -287,6 +288,7 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 		self:_setPhase("Returning")
 	elseif phase == "Returning" then
 		self:_setPhase("Closed")
+		self:_cleanupMatch()
 	end
 end
 
@@ -364,9 +366,11 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if not ok or not VALID_OUTCOMES[policyOutcome] then
 			return false, "ThreatDisconnectPolicyFailed"
 		end
+		self._match.DisconnectedUserIds[userId] = true
 		return self:ResolveMatch(policyOutcome)
 	end
 
+	self._match.DisconnectedUserIds[userId] = true
 	self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
 	return self:EvaluateMatchOutcome()
 end
@@ -380,15 +384,29 @@ function MatchService:GetMatchSnapshot()
 	return self:_snapshot(), nil
 end
 
+function MatchService:_cleanupMatch()
+	if self._cleaned or self._match == nil then return true end
+	self._cleaned = true
+	if typeof(self._objectives.ClearObjectives) == "function" then
+		pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
+	end
+	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
+	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
+	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
+	return true
+end
+
 function MatchService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
 	self:_stopTimer()
-	if self._match ~= nil then
+	if self._match ~= nil and not self._cleaned then
 		if typeof(self._objectives.ClearObjectives) == "function" then
 			pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
 		end
 		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
+		-- Preserve the durable match selection if shutdown interrupts an active
+		-- match. Only the Closed phase calls FinalizeMatch and removes it.
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	end
 	self._match = nil
