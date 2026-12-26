@@ -77,3 +77,38 @@ TikTok's report says 82% of surveyed 16–24-year-olds use TikTok to discover ne
 - [TikTok What's Next 2024](https://newsroom.tiktok.com/tiktok-whats-next-2024-trend-report)
 - [TikTok Next 2026](https://newsroom.tiktok.com/introducing-tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead)
 - [TikTok Discovery report 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca?lang=en-CA)
+
+
+## Cross-platform trend synthesis: 2018–2026 (strategy-level timeline)
+
+This is a directional synthesis, not a claim that every year had one dominant trend. Platform-specific measures differ.
+
+| Period | Roblox experience patterns | YouTube gaming/content patterns | TikTok discovery patterns | Product implication |
+|---|---|---|---|---|
+| 2018 | Social role-play, tycoons, obbies, simulator loops mature; Roblox is already a meaningful video topic | Gaming has a large established watch ecosystem; long-form playthroughs, tutorials and livestreams | Short-video platform emerges; meme, music and challenge formats spread rapidly | Build readable loops and searchable creator-friendly experiences |
+| 2019 | Simulator/collection and role-play economies become familiar Roblox formats | Creator-led gaming personalities, challenges and explainers expand | TikTok Top 100 and viral sound/challenge culture reinforce remixability | A game mechanic should be explainable in one clip |
+| 2020 | Pandemic period accelerates social play, role-play and persistent hangouts | YouTube Gaming reports 100B gaming watch hours, 40M+ active gaming channels; Roblox videos reach 75B views | TikTok becomes a major discovery and entertainment habit during lockdown | Social connection and low-friction onboarding matter; don't mistake exceptional lockdown demand for permanent baseline |
+| 2021 | Social role-play, anime progression, collection and creator-led trends spread | YouTube says gaming content spans storytelling, role-play, animation and challenges; 250M gaming uploads in 2021 | TikTok year-end trend reports and niche communities strengthen identity-driven discovery | Build for stories and communities, not only raw gameplay |
+| 2022 | Live-service updates, trading, collection and competitive progression remain central | Multi-format creator ecosystems and livestream community loops grow | Search/discovery behavior expands beyond passive feed viewing | Treat creators and community as a product distribution layer |
+| 2023 | Horror, anime, competitive PvP and social simulation offer distinct discovery hooks | Shorts becomes a major distribution format; fandom and multi-format viewing are documented | TikTok gaming report and trend forecasts highlight community, search and niche discovery | Create a strong first-session promise plus repeatable content hooks |
+| 2024 | UGC, avatar identity, social events and simulator/collection loops persist | YouTube Shorts reports 70B+ average daily views; creators use multiple formats | TikTok commerce/discovery and creator-led niche culture mature | Short-form can acquire attention; deeper formats and game systems must convert it |
+| 2025 | Grow a Garden, Steal a Brainrot and 99 Nights show fast breakout potential; some spikes normalize quickly | Roblox becomes a major gaming video topic; Shorts and live coverage fuel discovery | Creator-led viral moments and community events accelerate game discovery | Build a second-week retention layer before chasing a launch spike |
+| 2026 | Replay reports 130M+ DAUs, 90B+ hours, ~18 new games tried/month and ~26 played; action/shooter/RPG grow fastest | Shorts discovery plus long-form/live/podcast depth; YouTube reports niche communities and new creator breakouts | TikTok Next 2027 emphasizes recurring stories, creator backstory, familiar references and community discovery | Pair short-session clarity with social identity, persistent progression and creator-native moments |
+
+### High-confidence cross-platform signals
+- **Discovery is fragmented but community can create shared moments.** YouTube's 2026 culture research says 69% of surveyed respondents watched niche-community content and 72% said YouTube helps them stay interested after discovery. Survey population and geography are specified in the report.
+- **Shorts are a discovery engine, not a complete retention system.** YouTube's 2026 creator analysis found most new top-growth channels relied heavily on Shorts, while almost all channels with multi-year top-100 repeat appearances combined formats.
+- **TikTok trend forecasts are hypotheses from first-party advertiser-facing analytics.** TikTok Next 2027 describes recurring characters, creator backstories and familiar references as reasons to return. Treat it as a directional signal, not independent causal proof.
+- **Roblox is high-choice.** Replay's ~18 new experiences tried per player per month suggests a new title must quickly explain its promise and deliver a meaningful first payoff.
+- **Breakout speed creates decay risk.** Newzoo's 2025 analysis found viral leaders could scale to extraordinary visits and then normalize quickly. Track cohorts after the launch spike.
+- **No universal cross-platform retention benchmark exists.** Roblox D1/D7/D30, YouTube video retention and TikTok watch/completion metrics answer different questions.
+
+Sources:
+- [YouTube Gaming 2020](https://blog.youtube/news-and-events/youtube-gaming-2020/)
+- [YouTube 2021 gaming formats](https://blog.youtube/culture-and-trends/five-things-to-know-about-youtubes-2021-top-10-lists/)
+- [Hatchet: YouTube Shorts and gaming discovery](https://hatchet.gg/blog/how-youtube-shorts-impact-game-discovery/)
+- [YouTube 2026 Culture & Trends report](https://services.google.com/fh/files/misc/tr26-lists-trends-report.pdf)
+- [YouTube 2026 mainstream research](https://blog.youtube/culture-and-trends/youtube-culture-trends-modern-mainstream-research/)
+- [TikTok Next 2027](https://newsroom.tiktok.com/tiktok-next-2027-ca)
+- [Roblox Replay 2026](https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next)
+- [Newzoo Roblox 2025 experiences](https://new.newzoo.com/articles/top-roblox-experiences-2025)
