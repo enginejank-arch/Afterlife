@@ -104,7 +104,19 @@ function MatchCoordinator:_watchTransfer(lobbyId: string, startToken: string)
 				else
 					break
 				end
-			elseif status ~= "Launched" and status ~= "Pending" then
+			elseif status == "Launched" or status == "Pending" then
+				local prepared = self._prepared[key]
+				if prepared ~= nil then
+					local retryOk, retryReason = self._backend:RetryFailedPlayers(
+						lobbyId,
+						startToken,
+						prepared
+					)
+					if not retryOk and retryReason ~= "Pending" then
+						self:_log("PartialTransferRetryPending", tostring(retryReason))
+					end
+				end
+			else
 				self:_log("UnexpectedTransferReconcileStatus", tostring(reason or status))
 				break
 			end
