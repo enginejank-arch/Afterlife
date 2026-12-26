@@ -252,3 +252,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Threat/combat effect ownership and exact tuples — 2026-12-26
 
 [Research/90](Research/90%20-%20AFTERLIFE%20Threat%20Ability%20Combat%20Effect%20and%20Individual%20Escape%20Integration%20Contract.md) defines server-generated ability/effect envelopes and routes character effects to CombatService, structure damage to ShelterService, environmental effects to the proposed MapHazardService and individual escape to EscapeCoordinator. Design only; no source implementation or testing.
+
+
+## Versioned map manifest drafts — 2026-12-26
+
+[Research/91](Research/91%20-%20AFTERLIFE%20Forgotten%20Valley%20and%20Hollow%20Forest%20Versioned%20Map%20Manifest%20Drafts.md) and source Design/Maps YAML drafts define candidate objective graphs, resources, shelter zones, interactions, extraction markers and shared item/recipe IDs. They are design-only, not runtime consumed; all numeric and asset values remain TBD.
