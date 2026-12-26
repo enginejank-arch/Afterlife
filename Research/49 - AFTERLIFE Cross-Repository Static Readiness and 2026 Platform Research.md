@@ -238,3 +238,18 @@ Official Roblox sources reviewed on 2026-12-26:
 - **No Lua source modules were changed.** The current owner directive prohibits implementation, and the missing modules depend on unresolved policy and contract decisions.
 - **No tests, playtests, Studio sessions, runtime execution, publishing or deployment occurred.**
 - Nothing is represented as functional, tested, monetized or production-ready solely because a source file or contract exists.
+
+
+---
+
+## 11. Latest source-head and lifecycle reconciliation — 2026-12-26
+
+Latest source branch head after the research index commit: `2cd70cd2c68debe2332c4e600618c37ca0ffa973` (`docs: index cross-repository V1 readiness research`). The prior source-head value in the opening metadata is superseded by this section.
+
+New companion design: [Research/50 — MatchPlace Composition, Reward Lifecycle and Discovery Design](https://github.com/enginejank-arch/Afterlife/blob/main/Research/50%20-%20AFTERLIFE%20MatchPlace%20Composition%20Reward%20Lifecycle%20and%20Discovery%20Design.md).
+
+Critical newly documented P0 issue: profile release on PlayerRemoving can race with MatchRuntimeService match-disconnect handling and full-roster RewardService grants. PlayerDataService's reward mutation requires an active loaded profile session. A departed participant can therefore leave reward resolution pending. Define an idempotent durable grant recovery model before wiring the runtime.
+
+Also reconcile MatchRecordRepository's documented sole storage ownership with MatchBackend's current direct DataStore ownership. The map manifest design must compile to the existing MapLoader and ObjectiveService folder/attribute schema.
+
+No Lua source was modified. No tests, playtests, Studio/runtime execution, publishing or deployment occurred.
