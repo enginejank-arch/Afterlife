@@ -113,3 +113,11 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 ## AFTERLIFE engineering references
 - [[AFTERLIFE - Roblox Production Engineering Deep Reference and Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and the refreshed implementation order.
 - [[AFTERLIFE - Core Server Source Audit Pass 1]] — static review of core server services and both bootstraps, MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
+
+
+## Master refresh addendum — 2026-12-26
+43. [[43 - Dec 26 2026 Master Roblox YouTube TikTok Competitive Intelligence Refresh]] — refreshed complete 50-row Top Playing Now snapshot (US/computer, 11:40 UTC), genre and like signals, core-loop family synthesis, exact YouTube creator samples, 2018–2026 cross-platform summary, Roblox discovery retention signals, monetization/API references, and explicit per-workstream completion gaps.
+
+**Snapshot correction:** Research/22 and Research/36 preserve the earlier 08:41 UTC worldwide/computer extract with only 49 visible rows. Research/43 adds a distinct 11:40 UTC US/computer snapshot with all 50 rows, including rank 50 Half Ragdoll. These are separate scopes and timestamps; do not compute rank/player deltas between them.
+
+**Current honest status:** The vault contains 1,000 numbered visual prompts and 1,000 numbered audio prompts in Research/23–24, plus the earlier curated/expanded counts described elsewhere. Treat these as idea prompts, not unique proven treatments. Competitor core-loop and social profiles exist in Research/19 and audit batches, but the new 50-row chart is a fresh cohort and does not mean every shop, update history or creator portfolio has been fully audited. Complete catalogs, 180-day update ledgers and five-post creator packs remain open title-level work. Actual competitor D1/D7/D28, payer conversion and LTV are private unless directly disclosed.
