@@ -86,6 +86,11 @@ function MonetizationService:ProcessReceipt(receiptInfo: any)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
+	local grant = self._products[receiptInfo.ProductId]
+	if grant == nil then
+		self:_log("UnknownDeveloperProduct", { ProductId = receiptInfo.ProductId })
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
 	local player = self._players:GetPlayerByUserId(receiptInfo.PlayerId)
 	if player == nil then
 		-- Roblox retries unacknowledged receipts when the player is available.
@@ -98,12 +103,6 @@ function MonetizationService:ProcessReceipt(receiptInfo: any)
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		task.wait(1)
-	end
-
-	local grant = self._products[receiptInfo.ProductId]
-	if grant == nil then
-		self:_log("UnknownDeveloperProduct", { ProductId = receiptInfo.ProductId })
-		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 
 	local ok, granted, reason = pcall(function()
