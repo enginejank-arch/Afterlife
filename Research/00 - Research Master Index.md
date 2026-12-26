@@ -210,3 +210,9 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Immutable result and reward recovery continuation — 2026-12-26
 
 59. [[59 - AFTERLIFE Immutable Results Reward Fingerprints and Pre-Start Roster Recovery]] — static RewardService/PlayerDataService/MatchRuntimeService audit, versioned grant fingerprints, durable participant outbox, pre-start roster-loss state model and result/return ordering. Design only; no implementation or testing.
+
+
+## Client and commercial/operations design continuation — 2026-12-26
+
+60. [[60 - AFTERLIFE Client Experience Architecture and Accessibility Design]] — proposed client composition root, UI/HUD/screen flows, input abstraction, camera/audio/animation, mobile parity and accessibility.
+61. [[61 - AFTERLIFE Fair Monetization Operational Readiness Analytics and Privacy Design]] — cosmetic-first fair monetization, receipt fingerprint/catalog governance, pass trial semantics, analytics event dictionary, privacy/retention and operations kill switches/support. Both are design only; no implementation or testing.
