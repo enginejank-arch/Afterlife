@@ -45,6 +45,11 @@ local Config = {
 	}),
 
 	-- PROVISIONAL bounded reconciliation windows for uncertain transfer states.
+	RewardRecovery = table.freeze({
+		MaxAttempts = 12,
+		IntervalSeconds = 5,
+	}),
+
 	TransferRecovery = table.freeze({
 		StartReconcileAttempts = 12,
 		TransferReconcileAttempts = 24,
@@ -104,6 +109,14 @@ function Config.Validate(config: any?): (boolean, string?)
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
+	if typeof(value.RewardRecovery) ~= "table"
+		or not isFiniteNumber(value.RewardRecovery.MaxAttempts)
+		or value.RewardRecovery.MaxAttempts < 1
+		or value.RewardRecovery.MaxAttempts % 1 ~= 0
+		or not isFiniteNumber(value.RewardRecovery.IntervalSeconds)
+		or value.RewardRecovery.IntervalSeconds < 1 then
+		return false, "InvalidRewardRecovery"
+	end
 	if typeof(value.TransferRecovery) ~= "table"
 		or not isFiniteNumber(value.TransferRecovery.StartReconcileAttempts)
 		or value.TransferRecovery.StartReconcileAttempts < 1
