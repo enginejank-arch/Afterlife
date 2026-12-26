@@ -110,3 +110,16 @@ For every campaign or creator test, record: content ID → platform → creator/
 - Do not infer that a viral creator post caused retention changes without cohort and control analysis.
 - Segment by device, geography, acquisition source, party size and age-appropriate cohort when sample sizes and privacy rules permit.
 - Protect player experience: higher video engagement is not a win if it brings mismatched players who bounce immediately.
+
+
+## 8. Late-2026 analytics update: segment before you diagnose
+Roblox's August 2026 analytics update describes additional segmentation dimensions including in-game activity, engagement level, platform activity, tenure and platform spend. Use these to identify whether retention changes are concentrated in new players, veterans, low-activity cohorts, particular devices or spend segments. A strong overall D1 can hide a weak mobile onboarding funnel; a strong D30 among veterans can hide poor new-player conversion.
+
+The 2026 Roblox Replay reports 130M+ DAUs and 90B+ hours on-platform, plus 3B+ hours played with friends per month and 476M avatar updates per day. These are platform-scale engagement/context metrics, not retention percentages and not targets for an individual experience. Replay also says the average player tries about 18 new games and plays about 26 total per month across 4+ genres. This implies high discovery competition: a game needs a fast first payoff and a distinctive reason to be chosen again.
+
+## 9. Cohort interpretation rules
+- Compare the same acquisition source and device before attributing a retention change to a game update.
+- Split first-time and returning players; do not blend them into one average.
+- Track friend/party acquisition separately because social cohorts can behave differently.
+- Track payer and non-payer retention independently; a purchase should not be mistaken for loyalty.
+- For live updates, annotate cohort start dates and major content releases so the team can distinguish seasonality from product impact.
