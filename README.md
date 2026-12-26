@@ -167,3 +167,8 @@ Source [Research/72](Research/72%20-%20AFTERLIFE%20Monetization%20Receipt%20Conc
 ## Competitor Top 50 audit batch 1 — 2026-12-26
 
 Source [Research/73](Research/73%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%201%2099%20Nights%20DOORS%20Pressure%20Forsaken%20and%20Dandy's%20World.md) records the first dated title-level audit of 99 Nights in the Forest, DOORS, Pressure, Forsaken and Dandy's World. The vault Top 50 Comparative Database has the same appendix. Remaining 45 title audits and 7/30/90-day creator samples are still open; private competitor retention/revenue is not inferred.
+
+
+## Competitor Top 50 audit batch 2 — 2026-12-26
+
+Source [Research/74](Research/74%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%202%20Natural%20Disaster%20Survival%20Piggy%20Evade%20The%20Mimic%20and%20Survive%20the%20Killer.md) and the vault Top 50 database now cover five more titles: Natural Disaster Survival, Piggy, Evade, The Mimic and Survive the Killer. Total dated title-level coverage is 10/50; 40 remain. No private retention/revenue is inferred.
