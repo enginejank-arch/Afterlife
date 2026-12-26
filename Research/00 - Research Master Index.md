@@ -245,3 +245,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 67. [[67 - AFTERLIFE MatchPlace Composition Event Ordering Roster Loss and Shutdown Design]] — direct MatchPlace bootstrap/event audit, consumer-before-producer startup, pre-start roster-loss liveness, immutable result/reward/return order and single shutdown coordinator. Design only; no implementation or testing.
 
 68. [[68 - AFTERLIFE Provisional Reward Disconnect and Survivor Victory Policy Recommendations]] — versioned RewardPolicy, DisconnectPolicy and SurvivorVictoryPolicy recommendations; AtLeastOneEscaped is provisional, numeric values and owner approval remain open. Design only; no implementation or testing.
+
+
+## Inventory and gameplay transaction tuple reconciliation — 2026-12-26
+
+69. [[69 - AFTERLIFE Inventory Resource Crafting and Shelter Exact Transaction Tuple Reconciliation]] — direct review of four API contracts and exact status/return tuple alignment for atomic inventory transactions, resource collection, crafting, shelter placement/repair, BuildableKit consumption and compensation. Design only; no source modules or testing.
