@@ -276,6 +276,7 @@ function MatchService:_setPhase(nextPhase: string)
 	elseif nextPhase == "Returning" then
 		self:_schedulePhaseTimer(nextPhase, timings.ReturningSeconds)
 	end
+	if nextPhase == "Closed" then self:_cleanupMatch() end
 	return true, nil
 end
 
@@ -360,6 +361,9 @@ end
 function MatchService:ResolveMatch(outcome: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
+	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then
+		return false, "MatchAlreadyClosed"
+	end
 	if not VALID_OUTCOMES[outcome] then return false, "InvalidOutcome" end
 	if self._match.Outcome ~= nil then
 		return self._match.Outcome == outcome, if self._match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
