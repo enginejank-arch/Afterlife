@@ -138,8 +138,12 @@ function MatchService:InitializeMatch(matchRecord: any)
 		waitingSince[entry.UserId] = entry.JoinedAt
 	end
 	if #players ~= #matchRecord.RosterUserIds then return false, nil, "InvalidRoster" end
+	local seenRosterIds = {}
 	for _, userId in ipairs(matchRecord.RosterUserIds) do
-		if not seen[userId] then return false, nil, "InvalidRoster" end
+		if not isInteger(userId) or seenRosterIds[userId] or not seen[userId] then
+			return false, nil, "InvalidRoster"
+		end
+		seenRosterIds[userId] = true
 	end
 
 	local mapLoaded, mapData, mapReason = self._mapLoader:LoadMap(matchRecord.MapId, matchRecord.MatchId)
@@ -173,6 +177,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		if assignment.Role == "Threat" then
 			if threatUserId ~= nil then
 				self._roles:ClearAssignments(matchRecord.MatchId)
+				if typeof(self._objectives.ClearObjectives) == "function" then
+					self._objectives:ClearObjectives(matchRecord.MatchId)
+				end
 				self._mapLoader:DestroyMap(matchRecord.MatchId)
 				return false, nil, "MultipleThreats"
 			end
@@ -183,6 +190,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 	if threatUserId == nil or activeSurvivorCount ~= #players - 1 then
 		self._roles:ClearAssignments(matchRecord.MatchId)
+		if typeof(self._objectives.ClearObjectives) == "function" then
+			self._objectives:ClearObjectives(matchRecord.MatchId)
+		end
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, "InvalidRoleAssignments"
 	end
@@ -293,9 +303,17 @@ function MatchService:EvaluateMatchOutcome()
 	if outcomeSnapshot.SurvivorEscapeComplete == true then
 		return self:ResolveMatch("SurvivorVictory")
 	end
-	if typeof(outcomeSnapshot.ActiveSurvivorCount) == "number"
-		and outcomeSnapshot.ActiveSurvivorCount <= 0 then
+	if self._match.ActiveSurvivorCount <= 0 then
 		return self:ResolveMatch("ThreatVictory")
+	end
+	if typeof(outcomeSnapshot.ActiveSurvivorCount) == "number" then
+		self._match.ActiveSurvivorCount = math.min(
+			self._match.ActiveSurvivorCount,
+			math.max(0, outcomeSnapshot.ActiveSurvivorCount)
+		)
+		if self._match.ActiveSurvivorCount <= 0 then
+			return self:ResolveMatch("ThreatVictory")
+		end
 	end
 	return true, nil
 end
