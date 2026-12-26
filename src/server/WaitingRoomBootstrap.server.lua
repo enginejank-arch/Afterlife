@@ -9,6 +9,14 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 
+local Services = script.Parent:WaitForChild("Services")
+local Config = require(Services:WaitForChild("MultiplayerConfig"))
+local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
+local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
+local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
+local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
+local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
+
 local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_RUNTIME_LOCK")
 if runtimeLock ~= nil then
 	error("AFTERLIFE runtime is already initialized")
@@ -16,15 +24,6 @@ end
 runtimeLock = Instance.new("Folder")
 runtimeLock.Name = "AFTERLIFE_RUNTIME_LOCK"
 runtimeLock.Parent = ServerScriptService
-
-local Services = script.Parent:WaitForChild("Services")
-local Config = require(Services:WaitForChild("MultiplayerConfig"))
-local LobbyPolicy = require(Services:WaitForChild("LobbyPolicy"))
-local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
-local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
-local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
-local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
-local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
 
 local owned = {}
 local lobbyService = nil
