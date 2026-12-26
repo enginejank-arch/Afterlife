@@ -345,3 +345,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## P0 immutable result, reward outbox and return ledger — 2026-12-26
 
 88. [[88 - AFTERLIFE Immutable Match Result Reward Outbox and Per-Player Return Ledger Source-Aligned Data Model]] — source-aligned ResolveMatch/reward defects; immutable Result + RewardPlan, per-player grant ledger, profile tombstone handshake, durable return ledger and exact repository/coordinator APIs.
+
+
+## Gameplay transaction and trusted interaction boundary — 2026-12-26
+
+89. [[89 - AFTERLIFE Gameplay Transaction Tuple and Trusted Interaction Boundary Reconciliation]] — exact Inventory/Resource/Crafting/Shelter tuples, stable operation envelope, trusted world interaction adapter, domain event ingestion, map manifest compilation and objective ledger retention.
