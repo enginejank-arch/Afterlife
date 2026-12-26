@@ -182,3 +182,8 @@ Source [Research/75](Research/75%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 4 — 2026-12-26
 
 Source [Research/76](Research/76%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%204%20MeepCity%20Welcome%20to%20Bloxburg%20Work%20at%20a%20Pizza%20Place%20Natural%20Disaster%20Survival%20and%20Arsenal.md) and the vault Top 50 database cover curated ranks 16–20. New audits: MeepCity, Welcome to Bloxburg, Work at a Pizza Place and Arsenal. Natural Disaster Survival is reused from Research/74. Unique title-level coverage is 18/50; 32 remain.
+
+
+## Competitor Top 50 audit batch 5 — 2026-12-26
+
+Source [Research/77](Research/77%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%205%20RIVALS%20Blade%20Ball%20Evade%20Rainbow%20Friends%20and%20The%20Mimic.md) and the vault Top 50 database cover curated ranks 21–25. New audits: RIVALS, Blade Ball, Evade and Rainbow Friends. The Mimic is reused from Research/74. Unique title-level coverage is 22/50; 28 remain.
