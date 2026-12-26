@@ -385,3 +385,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Direct horror creator discovery sample batch 2 — 2026-12-26
 
 96. [[96 - AFTERLIFE Direct Horror Competitor Creator Discovery Sample Batch 2 10 Titles Dated Videos and Reach Caveats]] — dated YouTube creator/video sample across ten direct horror competitors, format comparison, snapshot caveats and remaining top-20/TikTok sampling gaps.
+
+
+## Roblox safety, content maturity and chat compliance — 2026-12-26
+
+97. [[97 - AFTERLIFE Roblox Content Maturity Horror Safety Chat Compliance and Player Protection Design]] — official chat/text filtering and content maturity requirements, V1 preset-ping recommendation, moderation/report/block UX, horror sensory guardrails and privacy.
