@@ -8,11 +8,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Services = script.Parent:WaitForChild("Services")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
 local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
+local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
+local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
+local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
+local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
@@ -71,6 +76,33 @@ local ok, startupError = pcall(function()
 	})
 	table.insert(owned, mapVoteService)
 
+	local playerDataService = PlayerDataServiceModule.new({
+		Players = Players,
+		DataStoreService = DataStoreService,
+		Clock = os.time,
+	})
+	table.insert(owned, playerDataService)
+
+	local profileSessionService = ProfileSessionServiceModule.new({
+		Players = Players,
+		PlayerDataService = playerDataService,
+		Mode = "Lobby",
+	})
+	table.insert(owned, profileSessionService)
+	local profilesStarted, profileStartReason = profileSessionService:Start()
+	if not profilesStarted then error("Player profile sessions failed: " .. tostring(profileStartReason)) end
+
+	local monetizationService = MonetizationServiceModule.new({
+		MarketplaceService = MarketplaceService,
+		Players = Players,
+		PlayerDataService = playerDataService,
+		ProductCatalog = MonetizationCatalog.DeveloperProducts,
+		GamePassCatalog = MonetizationCatalog.GamePasses,
+	})
+	table.insert(owned, monetizationService)
+	local monetizationStarted, monetizationStartReason = monetizationService:Start()
+	if not monetizationStarted then error("Monetization service failed: " .. tostring(monetizationStartReason)) end
+
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
@@ -94,6 +126,7 @@ local ok, startupError = pcall(function()
 		LobbyService = lobbyService,
 		MatchCoordinator = coordinator,
 		MapVoteService = mapVoteService,
+		ProfileSessionService = profileSessionService,
 		Config = Config,
 		Clock = os.clock,
 	})
