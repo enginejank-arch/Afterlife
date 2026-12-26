@@ -133,3 +133,18 @@ The YouTube 2026 top-creator findings are based on subscriber growth among top 1
 65. [Hatchet 2025 YouTube Gaming analysis](https://hatchet.gg/blog/how-youtube-shorts-impact-game-discovery/) — third-party live-stream watch-time estimates and gaming Shorts analysis.
 66. [Search Engine Land TikTok user statistics compilation](https://searchengineland.com/guide/tiktok-users) — historical TikTok MAU milestones compiled from TikTok announcements and third-party estimates; definitions vary.
 67. [DataReportal Essential TikTok Stats](https://datareportal.com/essential-tiktok-stats) — 2026 ad reach and explicit caveat that ad reach is not a direct proxy for MAU.
+
+
+## December 2026 competitor and future-opportunity research
+68. [Roblox Replay 2026](https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next) — current top-five games, top sports games, fast-growing genres, player exploration and breakout CCU examples.
+69. [Newzoo: Bigger, faster, more concentrated: top Roblox experiences of 2025](https://new.newzoo.com/articles/top-roblox-experiences-2025) — RoMonitor Stats-based top-experience analysis, breakout scale, decay and concentration.
+70. [Naavik: The State of UGC Games 2026](https://naavik.co/deep-dives/the-state-of-ugc-games-2026/) — creator-led virality, live events, brand integration and monetization case studies.
+71. [Roblox Discovery FAQ](https://create.roblox.com/docs/discovery-faq) — prioritized recommendation signals and long-term value framing.
+72. [Roblox Retention documentation](https://create.roblox.com/docs/production/analytics/retention) — cohort definitions, cumulative down-funnel metrics and retention design guidance.
+73. [Roblox Monetization documentation](https://create.roblox.com/docs/get-started/monetization) — repeatable Developer Products, one-time Passes, subscriptions and Creator Rewards.
+74. [TikTok Next 2027](https://newsroom.tiktok.com/tiktok-next-2027-ca) — first-party forecast on recurring stories, creator backstories, familiar references and discovery.
+75. [YouTube Global Culture & Trends Report 2026](https://services.google.com/fh/files/misc/tr26-lists-trends-report.pdf) — creator growth, Shorts discovery and multi-format staying power across 11 markets.
+76. [YouTube Culture & Trends: In Search of Mainstream, 2026](https://blog.youtube/culture-and-trends/youtube-culture-trends-modern-mainstream-research/) — niche communities and participatory culture research.
+77. [YouTube Gaming 2020](https://blog.youtube/news-and-events/youtube-gaming-2020/) — 100B gaming watch hours, 40M+ active gaming channels, Roblox 75B video views.
+78. [YouTube 2021 Top 10 trends](https://blog.youtube/culture-and-trends/five-things-to-know-about-youtubes-2021-top-10-lists/) — role-play, storytelling, animation and challenge-based gaming content.
+79. [Hatchet: How YouTube Shorts Impact Game Discovery](https://hatchet.gg/blog/how-youtube-shorts-impact-game-discovery/) — third-party YouTube Gaming watch-time and Shorts analysis.
