@@ -209,6 +209,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		FailedUserIds = {},
 		RetryingUserIds = {},
 		RetryAttempts = {},
+		LaunchAttempts = 0,
 		State = "Prepared",
 		CreatedAt = self:_now(),
 		UpdatedAt = self:_now(),
@@ -293,16 +294,25 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 
 	local ok, result, resultReason = pcall(function()
 		local claimed = false
+		local launchLimitReached = false
 		local record, updateReason = self:_write(lobbyId, function(previous)
 			claimed = false
+			launchLimitReached = false
 			if previous == nil or previous.StartToken ~= startToken or previous.MatchId ~= prepared.MatchId then
 				return previous
 			end
 			if previous.State == "Prepared" or previous.State == "NotLaunched" then
+				local launchAttempts = previous.LaunchAttempts or 0
+				if launchAttempts >= self._config.TransferRecovery.MaxFullLaunchAttempts then
+					launchLimitReached = true
+					return previous
+				end
 				claimed = true
 				local nextRecord = table.clone(previous)
 				nextRecord.State = "LaunchRequested"
+				nextRecord.LaunchAttempts = launchAttempts + 1
 				nextRecord.FailedUserIds = {}
+				nextRecord.RetryingUserIds = {}
 				nextRecord.UpdatedAt = self:_now()
 				return nextRecord
 			end
@@ -313,6 +323,7 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 			return false, "Pending"
 		end
 		if record.State == "Completed" then return true, "Completed" end
+		if launchLimitReached then return false, "RetryLimitReached" end
 		-- LaunchRequested may mean another server already claimed the launch,
 		-- or the previous process crashed between claiming and calling TeleportAsync.
 		-- Neither case is proof that a new launch is safe.
@@ -629,6 +640,9 @@ function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
 	end
 	if record.State == "Completed" then return "Completed", nil end
 	if record.State == "NotLaunched" or record.State == "Prepared" then
+		if (record.LaunchAttempts or 0) >= self._config.TransferRecovery.MaxFullLaunchAttempts then
+			return "RetryLimitReached", "LaunchAttemptLimitReached"
+		end
 		return "NotLaunched", nil
 	end
 	if record.State == "Launched" then return "Launched", nil end
