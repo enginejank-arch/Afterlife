@@ -176,3 +176,7 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 
 ### Cross-genre evidence profile
 - [[Build an AI Competitive Evidence Profile and December 2026 Update Audit]] — a dated tycoon/progression competitor evidence profile covering its public catalog/update/creator/activity signals and the limits of public retention proxies. This is not a direct horror competitor; use it only for transferable progression clarity, event cadence, visible milestones, creator education formats and fair acceleration monetization hypotheses.
+
+## Community sentiment research — 2026-12-26
+
+53. [[53 - AFTERLIFE Asymmetric Horror and Co-op Survival Community Friction Research]] — small dated Reddit sample across Forsaken, 99 Nights in the Forest and DOORS; role-balance/skill-gap, teamwork, repetition, shared-resource and camp-clutter friction translated into AFTERLIFE design hypotheses. Anecdotal only, not representative telemetry.
