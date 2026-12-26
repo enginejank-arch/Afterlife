@@ -112,9 +112,12 @@ function MatchCoordinator:_watchTransfer(lobbyId: string, startToken: string)
 				local completeOk, completed, completeReason = pcall(function()
 					return self:_completeLobby(lobbyId, startToken)
 				end)
-				if not completeOk or not completed then self:_log("LobbyCompletionPending", tostring(completeReason)) end
-				resolved = true
-				break
+				if not completeOk or not completed then
+					self:_log("LobbyCompletionPending", tostring(completeReason))
+				else
+					resolved = true
+					break
+				end
 			elseif status == "NotLaunched" then
 				local prepared = self._prepared[key]
 				local validateOk, valid, snapshot = pcall(function()
