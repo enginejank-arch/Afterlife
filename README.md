@@ -302,3 +302,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Latest vault additions and AudioController static review — 2026-12-26
 
 [Research/100](Research/100%20-%20AFTERLIFE%20Latest%20Vault%20Additions%20Review%20and%20Audio%20Controller%20Prototype%20Static%20Audit.md) records the latest vault additions and static risks in the vault-only AudioController prototype. It is not integrated in game source or Rojo; no audio assets, tests or runtime verification exist.
+
+
+## Expandable prototype library
+
+Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
