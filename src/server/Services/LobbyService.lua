@@ -396,6 +396,18 @@ function LobbyService:GrantPrivateInvite(player: any, targetPlayer: any)
 	return true, copySnapshot(lobby), nil
 end
 
+function LobbyService:ClearMapSelection(lobbyId: string)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	if typeof(lobbyId) ~= "string" then return false, nil, "InvalidLobbyId" end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	lobby.MapId = nil
+	self:_touch(lobby)
+	self:_publish("MapSelectionCleared", lobby)
+	return true, copySnapshot(lobby), nil
+end
+
 function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	if typeof(lobbyId) ~= "string" then return false, nil, "InvalidLobbyId" end
