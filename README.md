@@ -197,3 +197,8 @@ Source [Research/78](Research/78%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 7 — 2026-12-26
 
 Source [Research/79](Research/79%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%207%20Anime%20Adventures%20Anime%20Defenders%20Blue%20Lock%20Rivals%20Bee%20Swarm%20Simulator%20and%20Dandy's%20World.md) and the vault Top 50 database cover curated ranks 31–35. New audits: Anime Adventures, Anime Defenders, Blue Lock: Rivals and Bee Swarm Simulator. Dandy's World is reused from Research/73. Unique title-level coverage is 31/50; 19 remain.
+
+
+## Competitor Top 50 audit batch 8 — 2026-12-26
+
+Source [Research/80](Research/80%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%208%20The%20Forge%20Phantom%20Forces%20Escape%20Tsunami%20for%20Brainrots%20Steal%20An%20Egg%20and%20Forsaken.md) and the vault Top 50 database cover curated ranks 36–40. New audits: The Forge, Phantom Forces, Escape Tsunami for Brainrots and Steal An Egg. Forsaken is reused from Research/73. Unique title-level coverage is 35/50; 15 remain.
