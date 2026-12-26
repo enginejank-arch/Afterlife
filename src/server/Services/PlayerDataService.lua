@@ -322,7 +322,8 @@ function PlayerDataService:GrantPurchase(userId: number, purchaseId: string, pro
 		or typeof(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0
 		or typeof(grant) ~= "table"
 		or not isNonNegative(grant.Currency or 0)
-		or not isNonNegative(grant.Experience or 0) then
+		or not isNonNegative(grant.Experience or 0)
+		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64)) then
 		return false, "InvalidPurchaseGrant"
 	end
 	local now = self:_now()
