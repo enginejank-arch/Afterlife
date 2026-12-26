@@ -246,3 +246,46 @@ Roblox Q3 2026 shareholder material says the platform's recommendation system in
 - Creator sample selection is purposive, not random. Do not extrapolate total creator coverage from the listed examples.
 - A dated update followed by a CCU increase does not prove causality. Control for weekday, holiday, platform-wide trends, recommendation changes, creator campaigns and competing launches.
 - Roblox creator analytics remain the source for actual retention cohorts. Public CCU and visits are only external proxies.
+
+
+## Supplemental evidence capture: Chop a Tree and Grow an Egg (Top-10 queue)
+
+This title now has a stronger-than-average public evidence record and should be promoted in the next audit pass.
+
+**Identity and catalog**
+- Roblox universe ID: 10774649708. Roblox page: https://www.roblox.com/games/86473586185495/Chop-a-Tree-and-Grow-an-Egg
+- SpawnRadar public catalog sample dated Dec 25: 10 game passes and 258 developer products.
+- Pass examples: Shadow Wyvern (999 R$), Abyss Drake (649), Quick Hatch (467), Venom Chimera (449), Double Income (399), Double Inventory (349), Bigger Pen (299), Frost Behemoth (299).
+- Product examples: Training Lv 35 (4,999 R$), Training Lv 34 (4,499), Incubator Lv 46 (4,399), Training Lv 33 (3,999), Incubator Lv 45 (3,999), x2048 Strength (3,996), giftable x2048 Strength (3,996), Incubator Lv 44 (3,599).
+- Price-change archive shows Santa Bundle increased from 1,199 to 1,499 R$ and Gift: Santa Bundle likewise on Dec 25; Crystal Bundle increased 599 to 799 R$. On Dec 21 several training-level offers were repriced downward, while Christmas eggs and Supernova Trail appeared. On Dec 12 many timed cash/training boosts increased in price. These are observed catalog price changes, not necessarily the complete in-game price history.
+- Sources: https://www.spawnradar.com/games/10774649708/chop-a-tree-and-grow-an-egg ; https://www.spawnradar.com/games/10774649708/chop-a-tree-and-grow-an-egg/history
+
+**Update cadence and live event**
+- Roblox page reports updated Dec 25, 2026; description states Christmas event ends Jan 7.
+- Third-party event archive records Christmas Update Part 2 beginning Dec 25 at 13:00 UTC and ending Dec 29 at 15:00 UTC, with double $P, new content, mutations and gifts; Part 3 admin event scheduled Dec 26 13:00–14:00 UTC.
+- Change history records price/product/badge changes on Dec 6, 8, 10, 12, 13, 15, 17, 19, 21, 23, 24 and 25. This demonstrates very high live-ops/catalog change frequency during the holiday period, but some events are metadata changes rather than gameplay patches.
+- Sources: https://chopatreeandgrowaneggmutations.wiki/updates/ ; https://www.spawnradar.com/games/10774649708/chop-a-tree-and-grow-an-egg/history
+
+**Creator sample**
+- RoBros: “ROBLOX CHOP A TREE AND GROW AN EGG!”, Dec 10, 2026, 199,634 views, 1,600 likes. https://www.youtube.com/watch?v=0SAmzM5OJzs
+- YulyOnRoblox: Christmas event gameplay, Dec 12, 2026, 2,581 views. https://www.youtube.com/watch?v=Zo3unDTejXc
+
+**Public activity proxies (strong sample, third-party)**
+- SpawnRadar Dec 26 sample: 263,464 live players; 24h peak 513,320; 137.4M visits; +12.5M visits in 24h; 1.0M favorites; 97.6% like ratio (411K likes / 10K dislikes).
+- Its sampled 7-day average was 246,110 players, up 201%; 7-day peak 618,562; 7-day visits +84.2M; 7-day favorites +547.9K; estimated average session 27.3 minutes, up 23%. The 7-day average session is a third-party estimate and must not be confused with Roblox Creator Analytics session length.
+- Its latest CCU was 10.8% above its 7-day average, and 7-day average was 155.2% above 30-day average. This indicates a steep recent growth phase, not proven long-term retention.
+- Pluvarion's Dec 26 12:06 UTC snapshot separately reported 269,160 players and 137.55M visits. Preserve this as an independent timestamped observation, not an average.
+- Sources: https://www.spawnradar.com/games/10774649708/chop-a-tree-and-grow-an-egg ; https://pluvarion.com/games/10774649708/
+
+**Design and monetization implications**
+- The game stacks a clear action loop (chop → carry → steal/defend → train → unlock zones) with compounding collection (eggs → pets → mutations → mounts) and offline income.
+- Competitive friction is player-created: stealing, bonking carriers and bear traps make the resource loop social and adversarial without requiring formal PvP rounds.
+- Monetization includes large progression multipliers, training levels, incubator levels, income multipliers, storage, hatch convenience, mounts and limited seasonal bundles. This creates a high urgency / acceleration surface; audit fairness and purchase pressure carefully.
+- The 27.3-minute third-party session estimate plus rapid 7-day growth is an interesting retention proxy to investigate, but one week of a seasonal breakout cannot establish cohort retention or durable product-market fit.
+
+## Remaining gaps for the Top-10 cohort
+
+- **99 Nights in the Forest:** two direct Kat samples captured (Dec 15 and Dec 24), but complete current pass/product catalog and official dated patch chronology still missing.
+- **RIVALS:** two Mud update/shop videos captured (Dec 1 and Dec 11), but complete current pass/product catalog, full official patch notes and independent creator sample set still missing.
+- **Murder Mystery 2:** 74 passes observed by RoPeaks and two dated bundle pass changes (Dec 6 and Dec 19); full pass export, Developer Product catalog and independent creator samples still missing.
+- **Brookhaven, Fisch, Blox Fruits, Adopt Me and Anime Pixel Legends:** each still needs additional independent creator samples and/or in-game Shop validation as marked above.
