@@ -262,3 +262,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Client UI, remote protocol and accessibility — 2026-12-26
 
 [Research/92](Research/92%20-%20AFTERLIFE%20Client%20UI%20Match%20Remote%20Protocol%20Cross-Platform%20Input%20and%20Accessibility%20Design.md) and Design/Client drafts define the client module graph, MatchIntent/snapshot protocol, semantic input actions, accessibility, streaming and privacy. No src/client/src/shared code or Rojo mappings were added; no implementation/testing occurred.
+
+
+## Analytics, privacy and operations design — 2026-12-26
+
+[Research/93](Research/93%20-%20AFTERLIFE%20Analytics%20Event%20Dictionary%20Privacy%20Retention%20Feature%20Kill%20Switches%20and%20Incident%20Runbook.md) and Design/Operations drafts define a 13-event low-cardinality analytics schema, Roblox event limits/retention, privacy, feature kill switches, rollback metadata and support/refund incident runbook. Design only; no analytics or operations code was implemented.
