@@ -435,7 +435,16 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	local arrived = updated.Arrivals and updated.Arrivals[tostring(player.UserId)] == true
 	if not arrived then return false, "ArrivalRejected" end
 	self._activeByUserId[player.UserId] = nil
-	return true, if updated.State == "Completed" then "Completed" else "Arrived"
+	local rosterEntry = nil
+	for _, entry in ipairs(updated.Roster or {}) do
+		if entry.UserId == player.UserId then rosterEntry = entry break end
+	end
+	if rosterEntry == nil then return false, "ArrivalRejected" end
+	return true, {
+		Status = if updated.State == "Completed" then "Completed" else "Arrived",
+		JoinedAt = rosterEntry.JoinedAt,
+		JoinOrder = rosterEntry.JoinOrder,
+	}
 end
 
 function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateServerId: string)
