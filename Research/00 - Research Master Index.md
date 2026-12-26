@@ -365,3 +365,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Client UI, remote protocol and accessibility — 2026-12-26
 
 92. [[92 - AFTERLIFE Client UI Match Remote Protocol Cross-Platform Input and Accessibility Design]] — current server-only source re-audit; proposed MatchIntent/MatchSnapshot protocol, screen/module graph, Input Action System, mobile/gamepad/keyboard parity, accessibility, streaming and privacy.
+
+
+## Analytics, privacy and operations design — 2026-12-26
+
+93. [[93 - AFTERLIFE Analytics Event Dictionary Privacy Retention Feature Kill Switches and Incident Runbook]] — Roblox custom-event constraints, low-cardinality server event dictionary, cohort KPI guardrails, privacy/retention, feature kill switches, rollback manifest and support/refund incident runbook.
