@@ -88,3 +88,25 @@ Do not:
 - [Roblox Analytics dashboard and benchmark explanation](https://create.roblox.com/docs/production/analytics/analytics-dashboard)
 - [Roblox Analytics overview](https://create.roblox.com/docs/production/analytics)
 - [Roblox discovery measurement update, Oct 12 2026](https://devforum.roblox.com/t/improved-discovery-measurement-in-creator-analytics/4930122)
+
+
+## 7. Cross-platform retention: do not confuse player return with video retention
+
+### Roblox (game retention)
+Use first-play cohorts and report D1, D7 and D30 returning players. Roblox's discovery guidance now considers a 28-day window, including D1, D2–7 and D8–28 behavior. Track play days, play-through, first-play bounce, playtime and intentional co-play. The published similar-game D1 example of 12.11%–18.73% is illustrative only; use the live benchmark for the game's category and audience.
+
+### YouTube (viewer retention)
+Track video-level audience retention curves, average view duration, average percentage viewed, first 30-second intro retention, returning viewers, unique viewers, impressions click-through rate and end-screen/card transitions. Compare Shorts to Shorts and long-form to long-form; video length and intent change the baseline. Use retention curves to find the exact moments viewers leave, rewatch or skip. A high view count with poor average percentage viewed may mean the hook attracted the wrong audience or the payoff arrived too late.
+
+### TikTok (video and audience signals)
+Track average watch time, completion rate, rewatch behavior, shares, saves, comments, profile visits, follows and search-led discovery where available. Interpret these per format and audience. A clip with high reach but few qualified profile actions may be entertaining without creating game demand.
+
+### Cross-platform attribution chain
+For every campaign or creator test, record: content ID → platform → creator/account → link/code or attribution method → Roblox landing experience → new-player cohort → D1/D7/D30. Measure cost per qualified visit and cost per retained player, not just CPM, views or likes. Use a holdout or matched cohort when feasible; attribution is directional if the platform cannot provide user-level linkage.
+
+### Guardrails
+- Do not compare Shorts completion directly with a 12-minute YouTube video average percentage viewed.
+- Do not compare TikTok views with Roblox visits as if one view equals one potential player.
+- Do not infer that a viral creator post caused retention changes without cohort and control analysis.
+- Segment by device, geography, acquisition source, party size and age-appropriate cohort when sample sizes and privacy rules permit.
+- Protect player experience: higher video engagement is not a win if it brings mismatched players who bounce immediately.
