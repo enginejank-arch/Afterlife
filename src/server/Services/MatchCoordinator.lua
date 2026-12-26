@@ -112,7 +112,7 @@ function MatchCoordinator:BeginTransfer(lobbyId: string, startToken: string, pre
 	self._inFlight[key] = true
 
 	local ok, success, outcome = pcall(function()
-		local marked, _, markReason = self._lobbies:MarkTransferring(lobbyId, startToken)
+		local marked, authoritativeSnapshot, markReason = self._lobbies:MarkTransferring(lobbyId, startToken)
 		if not marked then
 			local existingStatus = self._backend:ReconcileTransfer(lobbyId, startToken)
 			if existingStatus == "Completed" then
@@ -138,7 +138,7 @@ function MatchCoordinator:BeginTransfer(lobbyId: string, startToken: string, pre
 			lobbyId,
 			startToken,
 			preparedMatch,
-			snapshot
+			authoritativeSnapshot
 		)
 		if launched and launchStatus == "Completed" then
 			local completed, completeReason = self:_completeLobby(lobbyId, startToken)
