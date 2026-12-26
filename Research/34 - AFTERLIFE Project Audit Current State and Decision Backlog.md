@@ -207,8 +207,8 @@ Continue competitor evidence ranks 41–49, resolve rank 50 from a fresh snapsho
 ## Deep swarm checkpoint — 2026-12-26
 
 - Latest inspected main-branch sequence includes competitor audit batch 8 (ranks 41–49), a new 2018–2026 Roblox/YouTube/TikTok evidence timeline, and a Roblox retention signals update. Rank 50 remains unresolved pending a fresh chart snapshot.
-- Added Research/42, the Roblox production engineering playbook, with verified Creator Hub details on Animator replication, Animation Editor markers/priorities, Input Action System, ScreenGui safe areas, instance streaming, performance and Rojo source-of-truth options.
-- Added Research/43, a broad static source audit of the core server modules and both bootstraps.
+- Added [[AFTERLIFE - Roblox Production Engineering Deep Reference and Implementation Playbook]], with verified Creator Hub details on Animator replication, Animation Editor markers/priorities, Input Action System, ScreenGui safe areas, instance streaming, performance and Rojo source-of-truth options.
+- Added [[AFTERLIFE - Core Server Source Audit Pass 1]], a broad static source audit of the core server modules and both bootstraps.
 - Core modules reviewed include LobbyPolicy, LobbyService, MapVoteService, MatchBackend, MatchCoordinator, WaitingRoomServer, MatchArrivalService, RoleHistoryStore, RoleService, PlayerDataService, PlayerProfileSessionService, RewardService, MonetizationService, MonetizationCatalog, MatchRuntimeService, MatchService, ObjectiveService, MapLoader and MultiplayerConfig.
 - Confirmed again: WaitingRoom has an explicit composition root; MatchPlace does not yet compose/start MatchRuntimeService, MatchService, MapLoader, ObjectiveService, RoleService, RoleHistoryStore or RewardService.
 - Confirmed existing safeguards worth preserving: strict Luau typing, dependency injection, action allowlists, rate limits, durable transfer records, reserved-server admission verification, session leases, idempotent reward/purchase records and single ProcessReceipt ownership.
@@ -217,3 +217,8 @@ Continue competitor evidence ranks 41–49, resolve rank 50 from a fresh snapsho
 
 ### Next work
 Continue the remaining source-level review and design freeze, then plan a scoped MatchPlace composition implementation. Continue title-level Top 50 audits for remaining shop/creator gaps and obtain a fresh chart snapshot for rank 50. Keep research evidence, design approval, code implementation and runtime verification as separate statuses.
+
+
+## Index correction — 2026-12-26
+
+The research index now reserves numbered entries 39–42 for the cross-platform trend timeline, Top 50 competitor batch 8, retention update, and visual/audio evidence quality pass. AFTERLIFE engineering documents use descriptive paths to avoid colliding with those numbered research entries. See [[AFTERLIFE - Roblox Production Engineering Deep Reference and Implementation Playbook]] and [[AFTERLIFE - Core Server Source Audit Pass 1]].
