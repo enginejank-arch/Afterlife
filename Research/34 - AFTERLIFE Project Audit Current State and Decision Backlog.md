@@ -222,3 +222,13 @@ Continue the remaining source-level review and design freeze, then plan a scoped
 ## Index correction — 2026-12-26
 
 The research index now reserves numbered entries 39–42 for the cross-platform trend timeline, Top 50 competitor batch 8, retention update, and visual/audio evidence quality pass. AFTERLIFE engineering documents use descriptive paths to avoid colliding with those numbered research entries. See [[AFTERLIFE - Roblox Production Engineering Deep Reference and Implementation Playbook]] and [[AFTERLIFE - Core Server Source Audit Pass 1]].
+
+
+## Cross-platform trends, Top 50 matrix and retention research — 2026-12-26
+
+- Added [[44 - Roblox YouTube TikTok 8 Year Data Top 50 Matrix and Retention Intelligence]], a concise synthesis of Roblox/YouTube/TikTok trends from 2018–2026, a fixed-time US/computer Top 50 snapshot, title-specific loop and operating fields where previously verified, retention definitions and public-proxy methodology.
+- Confirmed the vault already contains exactly 1,000 numbered visual prompts in Research/23 and 1,000 numbered audio prompts in Research/24. These are design prompts, not empirically validated winners; next step is deduplication, evidence tags and prototype testing.
+- Research/19 contains 50 qualitative experience profiles. Research/43 contains a distinct 50-row Dec 26 2026 US/computer chart snapshot. Research/44 joins these sources where titles match and explicitly flags unmatched title-specific fields as unverified.
+- Public creator views, current CCU, visits, favorites, update recency and estimated session duration remain proxies. Competitor D1/D7/D30/D28, payer conversion and LTV are private unless directly disclosed.
+- Key fresh sources include Roblox Replay 2025/2026, Roblox June 2026 discovery update, Roblox Creator Analytics retention documentation, Newzoo's 2025 top-experience analysis, TikTok's 2023 Gaming Trend Report and YouTube's 2025 year-end trend report.
+- No gameplay code changed. No claims of exhaustive 50-title shop/update/creator audits are made; those remain the next evidence-capture workstream.
