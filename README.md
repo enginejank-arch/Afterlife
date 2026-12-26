@@ -76,3 +76,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 
 
 [Research/53 — Asymmetric Horror and Co-op Survival Community Friction](Research/53%20-%20AFTERLIFE%20Asymmetric%20Horror%20and%20Co-op%20Survival%20Community%20Friction%20Research.md) records a small, dated public community sample and translates anecdotal role-balance, teamwork, skill-gap, repetition and shared-resource friction into AFTERLIFE design hypotheses. It is not representative evidence or telemetry.
+
+
+## Static source re-audit and V1 design update — 2026-12-26
+
+[Research/54 — December 26 Static Source Re-Audit, Persistence Integrity and V1 Research Update](Research/54%20-%20AFTERLIFE%20December%2026%20Static%20Source%20Re-Audit%20Persistence%20Integrity%20and%20V1%20Research%20Update.md) re-inspects PlayerDataService lease fencing, per-user DataStore ordering, MatchPlace composition, profile departure/reward lifecycle, empty monetization catalog and missing V1 content. It adds current Roblox Creator Hub and December 2026 platform evidence plus a prioritized design queue. No Lua source changed; no tests, Studio/runtime execution, publishing or deployment occurred.
