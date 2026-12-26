@@ -130,7 +130,9 @@ function RoleHistoryStore:CommitSelection(expectedVersion: number, selectedUserI
 	end
 	if claimError ~= nil or claim == nil then return false, nil, "PersistencePending" end
 	if not claimAllowed then
-		if claim.State == "Committed" then return true, claim.UserId, nil end
+		if claim.State == "Committed" and claim.UserId == selectedUserId then
+			return true, claim.UserId, nil
+		end
 		return false, nil, "MatchSelectionConflict"
 	end
 	if claim.UserId ~= selectedUserId then return false, nil, "MatchSelectionConflict" end
