@@ -46,6 +46,8 @@ function MapVoteService:StartVote(lobbyId: string, durationSeconds: number)
 	if self._votes[lobbyId] and self._votes[lobbyId].Finalized ~= true then
 		return false, nil, "VoteAlreadyActive"
 	end
+	local cleared, _, clearReason = self._lobbies:ClearMapSelection(lobbyId)
+	if not cleared then return false, nil, clearReason end
 	local state = {
 		LobbyId = lobbyId,
 		StartedAt = self:_now(),
@@ -117,7 +119,12 @@ function MapVoteService:FinalizeVote(lobbyId: string)
 	end
 	local candidates = {}
 	local highest = math.max(counts.ForgottenValley, counts.HollowForest)
-	if highest == 0 then return false, nil, "NoVotes" end
+	if highest == 0 then
+		state.Finalized = true
+		state.FinalizedAt = self:_now()
+		state.SelectedMapId = nil
+		return false, nil, "NoVotes"
+	end
 	if counts.ForgottenValley == highest then table.insert(candidates, "ForgottenValley") end
 	if counts.HollowForest == highest then table.insert(candidates, "HollowForest") end
 	table.sort(candidates)
