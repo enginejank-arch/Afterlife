@@ -17,8 +17,9 @@ local Config = {
 	-- editing service logic.
 	InviteTtlSeconds = 120,
 
-	-- Must be replaced with the published experience's actual MatchPlace ID.
-	-- Zero is an intentional invalid sentinel; production startup must reject it.
+	-- Both IDs are intentional invalid sentinels until the published experience exists.
+	-- Production startup must reject zero and reject equal place IDs.
+	LobbyPlaceId = 0,
 	MatchPlaceId = 0,
 
 	LobbyPrivacy = table.freeze({
@@ -71,6 +72,7 @@ function Config.Validate(config: any?): (boolean, string?)
 		"MaximumPlayers",
 		"ThreatCount",
 		"InviteTtlSeconds",
+		"LobbyPlaceId",
 		"MatchPlaceId",
 	}
 	for _, field in ipairs(numericFields) do
@@ -99,8 +101,14 @@ function Config.Validate(config: any?): (boolean, string?)
 			return false, "InvalidRateLimit"
 		end
 	end
+	if value.LobbyPlaceId <= 0 or value.LobbyPlaceId % 1 ~= 0 then
+		return false, "LobbyPlaceIdRequired"
+	end
 	if value.MatchPlaceId <= 0 or value.MatchPlaceId % 1 ~= 0 then
 		return false, "MatchPlaceIdRequired"
+	end
+	if value.LobbyPlaceId == value.MatchPlaceId then
+		return false, "PlaceIdsMustDiffer"
 	end
 	return true, nil
 end
