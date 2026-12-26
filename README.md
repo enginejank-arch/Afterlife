@@ -152,3 +152,8 @@ Source [Research/69](Research/69%20-%20AFTERLIFE%20Inventory%20Resource%20Crafti
 ## Combat, threat, objective and map runtime design — 2026-12-26
 
 Source [Research/70](Research/70%20-%20AFTERLIFE%20Combat%20Individual%20Escape%20Threat%20Effect%20and%20Map%20Runtime%20Contract%20Deep%20Reconciliation.md) refines CombatService/SurvivorStateService, individual escape, threat effect routing, trusted objective interactions and manifest/runtime alignment. The current source still lacks these modules and both map templates. No implementation or testing was performed.
+
+
+## Client experience and accessibility design — 2026-12-26
+
+Source [Research/71](Research/71%20-%20AFTERLIFE%20Client%20Experience%20Input%20Accessibility%20and%20Server%20UI%20Contract%20Deep%20Design.md) records the current client-source gap and proposed UI/controller graph, lobby and MatchPlace remote requirements, Roblox Input Action System, accessibility and streaming constraints. The source repository still has no client/shared modules. No implementation or testing was performed.
