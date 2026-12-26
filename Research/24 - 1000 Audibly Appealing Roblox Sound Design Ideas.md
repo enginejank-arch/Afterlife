@@ -8,7 +8,7 @@
 - Critical information must not depend on sound alone. Pair audio with visual feedback and captions; support mono playback and volume controls.
 - Use original or properly licensed audio. Maintain an asset register and replacement plan for licensed tracks.
 
-## 1,000 idea prompts
+## 1,020 idea prompts
 
 ### 001–001 · UI confirmation
 0001. soft positive tick, distinct negative thud, toggle click, progress chime, selection pulse for a 10-minute repeat session. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
