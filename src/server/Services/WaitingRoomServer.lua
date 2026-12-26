@@ -8,6 +8,7 @@ WaitingRoomServer.__index = WaitingRoomServer
 local CLIENT_REASONS = table.freeze({
 	InvalidRequest = true,
 	InvalidPlayer = true,
+	ProfileLoading = true,
 	AlreadyInLobby = true,
 	NotInLobby = true,
 	LobbyNotFound = true,
@@ -68,6 +69,7 @@ function WaitingRoomServer.new(dependencies: any)
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.MatchCoordinator ~= nil, "MatchCoordinatorRequired")
 	assert(dependencies.MapVoteService ~= nil, "MapVoteServiceRequired")
+	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, WaitingRoomServer)
@@ -76,6 +78,7 @@ function WaitingRoomServer.new(dependencies: any)
 	self._lobbies = dependencies.LobbyService
 	self._coordinator = dependencies.MatchCoordinator
 	self._mapVotes = dependencies.MapVoteService
+	self._profileSessions = dependencies.ProfileSessionService
 	self._config = dependencies.Config
 	self._clock = dependencies.Clock or os.clock
 	self._rateBuckets = {}
@@ -134,6 +137,9 @@ function WaitingRoomServer:_handle(player: any, request: any)
 	end
 	if typeof(request) ~= "table" or typeof(request.Action) ~= "string" then
 		return response(false, nil, "InvalidRequest")
+	end
+	if not self._profileSessions:IsLoaded(player) then
+		return response(false, nil, "ProfileLoading")
 	end
 	local action = request.Action
 	local allowedFields = {
