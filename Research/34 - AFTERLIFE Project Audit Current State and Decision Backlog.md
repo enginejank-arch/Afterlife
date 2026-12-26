@@ -187,3 +187,18 @@ Newly recorded points:
 - RoleService assigns DisasterController on ForgottenValley and Warden on HollowForest; the corresponding approved ability kits and presentation remain outstanding.
 
 These are static findings, not Studio-confirmed runtime defects. No gameplay source was changed.
+
+
+## Latest repository refresh — 2026-12-26
+
+- Latest inspected main-branch commit: `7f23508e5a46168c998459affa4e74df204eb499` (Top 50 evidence audit batch 7 index update).
+- Competitor evidence batches 1–7 now cover snapshot ranks 1–40. Ranks 41–49 remain, and rank 50 must be resolved from a fresh chart snapshot.
+- Fresh inspection of `src/match/MatchPlaceBootstrap.server.lua` confirms it constructs MatchBackend, PlayerDataService, MatchArrivalService, PlayerProfileSessionService and MonetizationService, then starts arrival handling. It does not construct/start MatchRuntimeService, MatchService, MapLoader, ObjectiveService, RoleService or RewardService.
+- `MatchRuntimeService` exists but is not wired into the MatchPlace composition root. ObjectiveService still needs a trusted server-owned world interaction adapter. MapLoader still requires actual map templates with its declared hierarchy.
+- `default.project.json` maps server source only; `match.project.json` maps the MatchPlace server bootstrap and services. No client/shared source mapping was added.
+- The provisional 8/10/12 player configuration, AllReady status, zero PlaceIds, empty product catalog, and unresolved reward/disconnect/gameplay policies remain unchanged.
+- Added [[39 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] with current official Creator Hub findings and a safe implementation order.
+- No gameplay source changed because unresolved owner decisions and missing runtime dependencies make speculative bootstrap changes unsafe. No Studio or published-server tests were run.
+
+### Next checkpoint
+Continue competitor evidence ranks 41–49, resolve rank 50 from a fresh snapshot, and perform a full module-by-module static audit before proposing a scoped MatchPlace composition change. Preserve the existing README and owner-controlled decision gates.
