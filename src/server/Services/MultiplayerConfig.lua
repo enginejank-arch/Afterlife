@@ -32,6 +32,23 @@ local Config = {
 		Transferring = "Transferring",
 		Closed = "Closed",
 	}),
+
+	-- PROVISIONAL token-bucket limits. Tune only with production telemetry.
+	RateLimits = table.freeze({
+		CreateLobby = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 30 }),
+		JoinLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 5 }),
+		JoinPrivateLobby = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
+		LeaveLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 3 }),
+		UpdateLobbySettings = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 5 }),
+		SetReady = table.freeze({ Capacity = 5, RefillPerSecond = 1 / 2 }),
+		GrantPrivateInvite = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
+		StartMapVote = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 30 }),
+		CastMapVote = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 3 }),
+		GetPublicLobbies = table.freeze({ Capacity = 6, RefillPerSecond = 1 }),
+		GetLobbySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
+		StartLobby = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 20 }),
+		CancelStart = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 10 }),
+	}),
 }
 
 function Config.Validate(config: any?): (boolean, string?)
@@ -57,6 +74,14 @@ function Config.Validate(config: any?): (boolean, string?)
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
+	if typeof(value.RateLimits) ~= "table" then return false, "RateLimitsRequired" end
+	for action, limits in pairs(value.RateLimits) do
+		if typeof(action) ~= "string" or typeof(limits) ~= "table"
+			or typeof(limits.Capacity) ~= "number" or limits.Capacity < 1
+			or typeof(limits.RefillPerSecond) ~= "number" or limits.RefillPerSecond <= 0 then
+			return false, "InvalidRateLimit"
+		end
+	end
 	if value.MatchPlaceId <= 0 or value.MatchPlaceId % 1 ~= 0 then
 		return false, "MatchPlaceIdRequired"
 	end
