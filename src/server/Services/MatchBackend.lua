@@ -623,6 +623,17 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 			end)
 			return false, "Pending"
 		end
+		local launchedRecord = self:_write(lobbyId, function(previous)
+			if previous == nil or previous.StartToken ~= startToken then return previous end
+			if previous.State == "Pending" then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "Launched"
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end
+			return previous
+		end)
+		if launchedRecord == nil then return false, "Pending" end
 		return true, "Launched"
 	end)
 
