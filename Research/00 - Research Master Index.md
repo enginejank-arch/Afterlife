@@ -65,3 +65,5 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 ## December 26, 2026 live intelligence refresh
 35. [[35 - Dec 26 2026 Live Market Signals and Cross Platform Evidence Refresh]] — official Roblox Replay 2026 metrics, updated 28-day discovery-retention signal, current chart snapshot caveats, TikTok gaming trend evidence, YouTube Roblox creator examples, and the next evidence-capture priorities.
+
+37. [[36 - Roblox Top Playing Now Snapshot Dec 26 2026]] — 49-row fixed-time worldwide computer-player snapshot; rank 50 is explicitly unresolved rather than guessed.
