@@ -315,13 +315,37 @@ function LobbyService:LeaveLobby(player: any)
 end
 
 function LobbyService:PlayerRemoving(player: any)
-	if not isPlayer(self._players, player) then return true, nil, nil end
-	local lobbyId = self._playerToLobby[player.UserId]
-	if lobbyId == nil then
-		self._invitations[player.UserId] = nil
+	-- PlayerRemoving is a cleanup path: the Player may already be detached
+	-- from Players, so do not require the normal connected-player predicate.
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return true, nil, nil
 	end
-	return self:LeaveLobby(player)
+	local userId = player.UserId
+	self._invitations[userId] = nil
+	local lobbyId = self._playerToLobby[userId]
+	if lobbyId == nil then return true, nil, nil end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil or lobby.Members[userId] == nil then
+		self._playerToLobby[userId] = nil
+		return true, nil, nil
+	end
+
+	local wasLocked = lobby.State == "Locked"
+	self:_removeMember(lobby, userId)
+	if wasLocked then
+		-- The roster changed before transfer commitment; invalidate this attempt.
+		lobby.State = "Open"
+		lobby.StartToken = nil
+	end
+	local count = 0
+	for _ in pairs(lobby.Members) do count += 1 end
+	if count == 0 and lobby.State == "Open" then
+		lobby.State = "Closed"
+		lobby.HostUserId = nil
+	end
+	self:_touch(lobby)
+	self:_publish(if lobby.State == "Closed" then "Closed" else "MemberLeft", lobby)
+	return true, copySnapshot(lobby), nil
 end
 
 function LobbyService:UpdateLobbySettings(player: any, settings: any)
@@ -428,20 +452,17 @@ end
 function LobbyService:CompleteTransfer(lobbyId: string, startToken: string, backendConfirmed: boolean)
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	if backendConfirmed ~= true then return false, nil, "BackendConfirmationRequired" end
+	local completionKey = lobbyId .. ":" .. tostring(startToken)
+	if self._completedTransfers[completionKey] then return true, nil, nil end
 	local lobby = self._lobbies[lobbyId]
-	if lobby == nil then
-		if self._completedTransfers[lobbyId .. ":" .. tostring(startToken)] then
-			return true, nil, nil
-		end
-		return false, nil, "LobbyNotFound"
-	end
+	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.StartToken ~= startToken then return false, nil, "InvalidStartToken" end
 	if lobby.State == "Closed" then return true, copySnapshot(lobby), nil end
 	if lobby.State ~= "Transferring" then return false, nil, "LobbyNotTransferring" end
 	lobby.State = "Closed"
 	lobby.StartToken = nil
 	self:_touch(lobby)
-	self._completedTransfers[lobbyId .. ":" .. startToken] = true
+	self._completedTransfers[completionKey] = true
 	self:_publish("TransferCompleted", lobby)
 	return true, copySnapshot(lobby), nil
 end
@@ -451,10 +472,7 @@ function LobbyService:Destroy(shutdownAuthorized: boolean?)
 	if shutdownAuthorized ~= true then return false, "ShutdownAuthorizationRequired" end
 	self._destroyed = true
 	table.clear(self._invitations)
-	for _, lobby in pairs(self._lobbies) do
-		-- Do not reinterpret or complete transfers during shutdown.
-		lobby.StartToken = lobby.StartToken
-	end
+	-- Pending transfer records are deliberately not marked complete here.
 	self.LobbyChanged:Destroy()
 	return true
 end
