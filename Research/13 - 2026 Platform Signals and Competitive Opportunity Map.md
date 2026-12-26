@@ -162,3 +162,13 @@ Refresh quarterly:
 3. Capture TikTok hashtag/search growth and 10 representative creator formats per candidate.
 4. Score each opportunity on demand evidence, build cost, differentiation, retention potential, shareability, monetization fit and policy risk.
 5. Preserve dated screenshots/URLs and distinguish observed facts from inference.
+
+
+## 10. December 2026 Roblox Replay: fresh opportunity signals
+- 130M+ daily active users and 90B+ hours on platform (Replay-reported scale; do not substitute for annual-average SEC metrics).
+- Average player tries ~18 new experiences and plays ~26 total per month across 4+ genres. Discovery competition is intense; immediate clarity and repeat value matter.
+- Brookhaven RP led 2026 by total hours; top five also included Steal An Egg, 99 Nights in the Forest, Blox Fruits and Adopt Me! Action, shooter and RPG were fastest-growing genres by playtime.
+- Players spent 3B+ hours monthly playing with friends; 83% of surveyed U.S. Gen Z respondents said socializing/hanging out is important to their community.
+- Players updated avatar looks 476M times daily, up 45% year over year. Cosmetic identity and avatar expression are major opportunity areas, but should remain optional and fair.
+- Horror was the seventh-most-searched term, up 24% YoY; one query associated with a horror game showed 85% search-to-play follow-through. Treat this as a specific case, not a general conversion benchmark.
+- Roblox says >80% of top 100 games by hours used AI tools in Oct 2026 and published games using AI grew >50% quarter-over-quarter. Production speed is rising; originality and execution become stronger differentiators.
