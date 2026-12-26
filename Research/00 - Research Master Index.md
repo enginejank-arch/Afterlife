@@ -42,3 +42,14 @@ The highest-priority work is to collect the actual current shop catalog, dated u
 - Do not combine snapshots with different times, platforms, geographies, or sampling methods into a false single ranking.
 - Keep entrants and exits in the history to avoid survivorship bias.
 - Correlation between updates, creator posts, catalog changes and activity is not causation.
+
+
+## Deep research expansion (2026-12-26)
+23. [[23 - 1000 Visually Appealing Roblox Design Ideas]] — 1,000 numbered visual design prompts across environments, lighting, UI, avatars, animation, maps, effects, accessibility and performance.
+24. [[24 - 1000 Audibly Appealing Roblox Sound Design Ideas]] — 1,000 numbered audio prompts across UI, music, ambience, combat, social cues, spatial audio, accessibility, creator moments and mixing.
+25. [[25 - Roblox YouTube TikTok Eight Year Trend Data Brief]] — concise 2018–2026 timeline, Roblox annual DAU/hours data, YouTube Gaming watch-hour caveats, TikTok gaming signals and cross-platform content funnel.
+26. [[26 - Roblox Player Retention Data and Operating System]] — actual D1/D7/D30 definitions, Roblox discovery signals, public competitor proxies, formulas, failure diagnosis, event instrumentation and experiment discipline.
+27. [[27 - Top 50 Roblox Competitive Evidence Dossier]] — dual ranking methodology, Dec 2026 monthly average-player evidence, first 10 audit priorities, shop taxonomy, update/creator schema and evidence grades.
+
+### Research quality warning
+The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,000 experimentally validated winning treatments. Prototype and test for readability, accessibility, device performance, audio fatigue and actual player outcomes. The Top 50 competitive framework is established, but individual current shop catalogs, full dated update histories and direct creator samples still require title-by-title capture. Public activity measures remain proxies, not private retention cohorts.
