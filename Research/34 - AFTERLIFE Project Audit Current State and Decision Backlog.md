@@ -173,3 +173,17 @@ The vault now includes four focused companion specifications:
 - MatchPlaceBootstrap currently wires arrival/profile/monetization services; README says the complete MatchPlace runtime is not integrated. Verify composition of MapLoader, ObjectiveService, RoleService, MatchService and RewardService before declaring the match playable.
 
 No gameplay code was changed during this research-only vault expansion. No Roblox Studio tests or production tests were run. The README and owner-approved design remain authoritative where this audit identifies unresolved behavior.
+
+
+## Second-pass code review findings — 2026-12-26
+
+A further static pass inspected MultiplayerConfig, both bootstraps, MatchRuntimeService, MapLoader, RoleService, RewardService and PlayerDataService. See [[38 - AFTERLIFE Code Audit Risk Register and Verification Plan]] for detailed evidence and remediation.
+
+Newly recorded points:
+- MultiplayerConfig.Validate hard-codes 8/10/12 player counts, so changing the centralized values alone is insufficient.
+- ReadinessPolicyStatus is marked Provisional, but the current validator checks only the AllReady string and does not enforce an approved status.
+- MatchRuntimeService is present as a source module but is not composed/started by the inspected MatchPlaceBootstrap; MatchService, MapLoader, ObjectiveService, RoleService and RewardService are also not constructed there.
+- MapLoader and ObjectiveService need a complete validated map-template schema and actual authored map assets.
+- RoleService assigns DisasterController on ForgottenValley and Warden on HollowForest; the corresponding approved ability kits and presentation remain outstanding.
+
+These are static findings, not Studio-confirmed runtime defects. No gameplay source was changed.
