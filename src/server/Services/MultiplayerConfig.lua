@@ -49,7 +49,7 @@ local Config = {
 		StartReconcileAttempts = 12,
 		TransferReconcileAttempts = 24,
 		IntervalSeconds = 5,
-		RetryLeaseSeconds = 30,
+		RetryLeaseSeconds = 90,
 		MaxPlayerTransferRetries = 3,
 		MaxFullLaunchAttempts = 2,
 	}),
