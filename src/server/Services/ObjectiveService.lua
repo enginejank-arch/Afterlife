@@ -118,9 +118,9 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 		return false, "InvalidMatchIdentity"
 	end
 	if self._matches[matchId] ~= nil then return false, "ObjectivesAlreadyInitialized" end
-	local map, mapReason = self._mapLoader:GetLoadedMap(matchId)
-	if map == nil then return false, mapReason end
-	local definitionFolder = map:FindFirstChild("ObjectiveDefinitions")
+	local template, mapReason = self._mapLoader:GetTemplate(mapId)
+	if template == nil then return false, mapReason end
+	local definitionFolder = template:FindFirstChild("ObjectiveDefinitions")
 	if definitionFolder == nil or not definitionFolder:IsA("Folder") then
 		return false, "ObjectiveDefinitionsMissing"
 	end
