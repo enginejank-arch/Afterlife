@@ -370,3 +370,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Analytics, privacy and operations design — 2026-12-26
 
 93. [[93 - AFTERLIFE Analytics Event Dictionary Privacy Retention Feature Kill Switches and Incident Runbook]] — Roblox custom-event constraints, low-cardinality server event dictionary, cohort KPI guardrails, privacy/retention, feature kill switches, rollback manifest and support/refund incident runbook.
+
+
+## Direct horror competitor 90-day update and creator sample — 2026-12-26
+
+94. [[94 - AFTERLIFE Direct Horror Competitor 90-Day Update Timelines and Creator Sample 10-Title Deep Pass]] — 90-day update/event timelines and dated creator examples for ten direct horror/survival competitors; confidence caveats and remaining creator/store evidence gaps.
