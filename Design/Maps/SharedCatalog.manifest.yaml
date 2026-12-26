@@ -1,0 +1,66 @@
+# AFTERLIFE Shared Item / Recipe / Buildable Catalog
+# DESIGN DRAFT ONLY. All quantities, weights, costs and yields remain TBD.
+schemaVersion: 1
+catalogStatus: design-only
+runtimeReady: false
+sharedItems:
+  - { itemId: MAT_WOOD, category: Material, stackLimit: TBD }
+  - { itemId: MAT_SCRAP, category: Material, stackLimit: TBD }
+  - { itemId: MAT_METAL, category: Material, stackLimit: TBD }
+  - { itemId: MAT_CLOTH, category: Material, stackLimit: TBD }
+  - { itemId: SUPPLY_FOOD, category: Supply, stackLimit: TBD }
+  - { itemId: SUPPLY_MEDICAL, category: Supply, stackLimit: TBD }
+  - { itemId: MAT_ELECTRICAL, category: Material, stackLimit: TBD }
+  - { itemId: MAT_FUEL, category: Material, stackLimit: TBD }
+  - { itemId: TOOL_REPAIR_KIT, category: Tool, stackLimit: TBD }
+  - { itemId: SUPPLY_MEDKIT, category: Consumable, stackLimit: TBD }
+  - { itemId: POWER_BACKUP_BATTERY, category: Utility, stackLimit: TBD }
+mapSpecificItems:
+  ForgottenValley:
+    - KIT_FLOOD_BARRIER
+    - KIT_SIGNAL_BEACON
+    - KIT_EMERGENCY_LIGHT
+    - KIT_REINFORCED_SHELTER
+  HollowForest:
+    - ITEM_RESEARCH_SAMPLE
+    - ITEM_NOISE_DECOY
+    - KIT_FACILITY_COMPONENT
+    - KIT_NOISE_DAMPENER
+    - KIT_CONCEALED_SHELTER
+recipes:
+  shared:
+    - RECIPE_FV_REPAIR_KIT
+    - RECIPE_FV_BACKUP_BATTERY
+  ForgottenValley:
+    - RECIPE_FV_FLOOD_BARRIER
+    - RECIPE_FV_SIGNAL_BEACON
+    - RECIPE_FV_EMERGENCY_LIGHT
+    - RECIPE_FV_REINFORCED_SHELTER
+  HollowForest:
+    - RECIPE_HF_FACILITY_COMPONENT
+    - RECIPE_HF_NOISE_DECOY
+    - RECIPE_HF_NOISE_DAMPENER
+    - RECIPE_HF_CONCEALED_SHELTER
+recipeFieldsRequired:
+  - recipeId
+  - recipeVersion
+  - inputItems
+  - outputItems
+  - stationRequirement
+  - allowedPhase
+  - roleRequirement
+  - craftDuration
+  - operationSchemaVersion
+allValuesTBD:
+  - stackLimits
+  - weights
+  - capacity
+  - ingredientQuantities
+  - outputQuantities
+  - resourceNodeYields
+  - respawnPolicy
+  - craftDuration
+  - structureHealth
+  - placementLimits
+  - repairCosts
+  - shelterProtectionValues
