@@ -57,3 +57,27 @@ For every forecast, record:
 - Review date.
 
 Do not turn a trend into a feature backlog until player tests show demand.
+
+
+## December 2026 forecast refresh: 2027 creator and discovery signals
+
+### New evidence
+- Roblox Replay reports players sample about 18 new experiences and play about 26 total per month across four or more genres. This strengthens the forecast that immediate clarity and differentiated repeat value matter.
+- Roblox discovery stages evaluation across first-session play-through/bounce, D1, D2–7 and D8–28. New experiences can receive early recommendations before the full 28-day window matures.
+- TikTok Next 2027 explicitly identifies serial stories, creator backstories, recurring characters, familiar references, comfort and nostalgia as emerging cultural forces.
+- YouTube's 2026 creator analysis says most top 100 channels by subscriber growth across 11 markets were new versus the prior two years; many relied heavily on Shorts. Channels with repeat top-100 presence almost all used multiple formats.
+
+### Forecast additions
+19. **Serial creator storytelling becomes a stronger retention mechanism for audiences.** Confidence: medium-high. Test recurring characters and multi-episode game challenges; measure returning viewers, not just episode views.
+20. **Shorts/TikTok remain discovery doors, while long-form/live formats deepen trust.** Confidence: high. Test a Shorts-to-guide-to-live sequence and attribute game sessions.
+21. **Comfort and nostalgia are useful creative entry points when paired with a fresh mechanic.** Confidence: medium. Avoid copying old IP; test familiar rituals and interfaces in original game systems.
+22. **The market rewards recognizable identity and community participation more as AI increases content supply.** Confidence: medium-high. Test player roles, community rituals and creator tools rather than mass-producing generic content.
+
+### 2027 monitoring additions
+- Track creator series return rate, episode-to-episode drop-off and attributable qualified game visits.
+- Track Roblox first-session activation, D1, D2–7, D8–28 and D30 separately.
+- Track search-led TikTok discovery and qualified profile actions.
+- Compare Shorts reach against returning viewers and long-form/live depth.
+- Review the forecasts quarterly; do not convert a trend report directly into a feature backlog.
+
+New sources: [TikTok Next 2027](https://newsroom.tiktok.com/tiktok-next-2027-ca?lang=en-CA); [YouTube 2026 Culture & Trends PDF](https://services.google.com/fh/files/misc/tr26-lists-trends-report.pdf); [Roblox Replay 2026](https://about.roblox.com/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next).
