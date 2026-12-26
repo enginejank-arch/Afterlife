@@ -116,3 +116,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## December 2026 horror competitor research — 2026-12-26
 
 [Research/62 — December 2026 Roblox Horror Competitor Snapshot, Update Cadence and Design Implications](Research/62%20-%20AFTERLIFE%20December%202026%20Roblox%20Horror%20Competitor%20Snapshot%20Update%20Cadence%20and%20Design%20Implications.md) records current Roblox Replay/Spotlight evidence, Dandy's World page snapshot, secondary update-cadence reporting and community limitations. It translates evidence into AFTERLIFE design hypotheses without inferring private competitor retention or revenue.
+
+
+## Map resource, item, recipe and shelter catalogs — 2026-12-26
+
+[Research/63 — Map Resource, Item, Recipe and Shelter Catalog Design](Research/63%20-%20AFTERLIFE%20Map%20Resource%20Item%20Recipe%20and%20Shelter%20Catalog%20Design.md) records candidate shared item IDs, map-specific resource regions, recipe IDs, BuildableKits and objective/resource dependencies. Numeric quantities, weights, costs, yields and map assets remain unapproved; no source modules were added.
