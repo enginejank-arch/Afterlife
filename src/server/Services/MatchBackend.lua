@@ -423,7 +423,7 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string
 		end
 		if allFailed then
 			nextRecord.State = "NotLaunched"
-		elseif previous.State == "LaunchRequested" then
+		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
 			nextRecord.State = "Launched"
 		end
 		nextRecord.UpdatedAt = self:_now()
@@ -467,7 +467,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		end
 		if allArrived then
 			nextRecord.State = "Completed"
-		elseif previous.State == "LaunchRequested" then
+		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
 			-- Any verified arrival proves that the reserved-server launch occurred.
 			nextRecord.State = "Launched"
 		end
