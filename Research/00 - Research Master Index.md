@@ -48,3 +48,13 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - Roblox says Recommended for You expanded its retention evaluation to 28 days, with D1, D2–7 and D8–28 signals.
 - Roblox's dashboard gives an example similar-game D1 benchmark band of 12.11%–18.73% (50th–90th percentile); it is not a universal target.
 - TikTok's 2026 report says 82% of surveyed 16–24-year-olds use TikTok to discover new things; survey cohort caveat applies.
+
+
+13. [[13 - 2026 Platform Signals and Competitive Opportunity Map]] — latest 2026 discovery, TikTok, adult-audience and creator-tooling signals; competitor watchlist; 20 priority experiments; retention operating model; 2027–2030 forecasts.
+
+### Late-2026 additions
+- Roblox's June discovery update explicitly moved RFY evaluation to 28 days and separates D1, D2–7 and D8–28 behavior.
+- Roblox's published discovery signal list includes play-through, first-play bounce, play days, playtime, intentional co-play, qualified sessions and spend.
+- Roblox's September RDC update describes age-aware discovery, Moments video-to-play discovery and prompt-based creation adoption.
+- Roblox reported U.S. 18–34 growth and higher monetization than under-18 cohorts in Q1 2026; methodology is age-checked/extrapolated and not directly comparable with older self-reported cohorts.
+- TikTok's 2026 discovery report highlights hobby discovery and active search behavior among surveyed 16–24-year-olds. Treat its percentages as cohort- and market-specific.
