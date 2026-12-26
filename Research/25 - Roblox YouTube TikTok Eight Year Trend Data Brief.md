@@ -90,3 +90,17 @@ Sources: https://newsroom.tiktok.com/whats-next-gaming-2023?lang=en ; https://ne
 4. Creator samples are selected observations; report sample size and avoid extrapolating one viral creator.
 5. Historical correlation does not prove a platform trend caused a game's growth.
 6. Archive report date, data window, geography, sample and metric definition.
+
+## Evidence expansion — normalized cross-platform data (2026-12-26)
+
+See [[45 - 2018-2026 Roblox YouTube TikTok Normalized Trend Data and Creator Funnel]] for the expanded data tables and methodology.
+
+New verified additions:
+- YouTube Gaming reported 100B gaming watch hours, 40M+ active gaming channels and 75B Roblox views in 2020: https://blog.youtube/news-and-events/youtube-gaming-2020/
+- YouTube reported 800B gaming-related views, 90M live-stream hours and 250M uploads in H1 2021: https://blog.youtube/inside-youtube/innovation-series-gaming/
+- TikTok's 2021 trend report reported +415% gaming video-view growth from Oct 2020 to Oct 2021: https://sf16-sg.tiktokcdn.com/obj/eden-sg/tpslsslojpt/WhatsNext_NA.pdf
+- TikTok reported 3T gaming-content views in 2022 and documented creator edits, humor, remix, community challenges and gaming-as-lifestyle signals in its 2023 report: https://newsroom.tiktok.com/whats-next-gaming-2023?lang=en
+- Roblox Replay 2025 reported 1T all-time Roblox YouTube views and one in five game-related TikTok videos mentioning Roblox globally during July/August 2025: https://about.roblox.com/newsroom/2025/12/roblox-replay-decoded-search-style
+- CreatorIQ's 2020–2025 Roblox-tagged tracking universe reports 1.4K to 32.3K tracked creators and 11.3K to 767.4K posts; this is vendor-defined coverage, not a complete creator census: https://www.creatoriq.com/blog/roblox-creator-marketing
+
+**Caveat:** there is no single comparable 2018–2026 Roblox-only TikTok or YouTube view series. Keep platform-wide gaming views, Roblox-specific mentions, cumulative Roblox views and vendor-tagged creator counts in separate columns.
