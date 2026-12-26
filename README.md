@@ -8,13 +8,14 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 ## Source layout
 
+- `src/server/Services/MultiplayerConfig.lua` — centralized multiplayer limits and startup validation gates.
 - `src/server/Services/LobbyPolicy.lua` — shared lobby constraints and structural validation.
 - `src/server/Services/LobbyService.lua` — authoritative in-memory lobby lifecycle, membership, invitations, readiness, start locking, and transfer-state transitions.
 - `default.project.json` — Rojo mapping for the server source tree.
 
 ## Runtime integration boundary
 
-The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. The next required modules are the durable MatchBackend, MatchCoordinator, WaitingRoomServer adapter, validated configuration, and bootstrap lifecycle.
+The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. The current configuration intentionally uses a provisional `AllReady` policy and an invalid `MatchPlaceId = 0` sentinel; the latter must be replaced with the published MatchPlace ID before operational startup. The next required modules are the durable MatchBackend, MatchCoordinator, WaitingRoomServer adapter, validated configuration, and bootstrap lifecycle.
 
 The service deliberately does not reserve servers, teleport players, assign roles, persist records, award rewards, or claim transfer completion. Those responsibilities belong to separately specified systems.
 
