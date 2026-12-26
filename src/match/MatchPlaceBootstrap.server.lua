@@ -56,6 +56,8 @@ local ok, startupError = pcall(function()
 		PrivateServerId = game.PrivateServerId,
 		PlaceId = game.PlaceId,
 		ExpectedPlaceId = Config.MatchPlaceId,
+		ExpectedSourcePlaceId = Config.LobbyPlaceId,
+		ExpectedGameId = game.GameId,
 		RetryAttempts = 5,
 		RetryBaseDelaySeconds = 1,
 	})
