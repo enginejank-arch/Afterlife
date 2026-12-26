@@ -285,3 +285,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 4 — 2026-12-26
 
 76. [[76 - AFTERLIFE Horror Competitor Title Audit Batch 4 MeepCity Welcome to Bloxburg Work at a Pizza Place Natural Disaster Survival and Arsenal]] — curated ranks 16–20; new audits for MeepCity, Welcome to Bloxburg, Work at a Pizza Place and Arsenal; Natural Disaster Survival cross-references Research/74. Unique title-level audit coverage now 18/50.
+
+
+## Competitor Top 50 title-level audit batch 5 — 2026-12-26
+
+77. [[77 - AFTERLIFE Horror Competitor Title Audit Batch 5 RIVALS Blade Ball Evade Rainbow Friends and The Mimic]] — curated ranks 21–25; new audits for RIVALS, Blade Ball, Evade and Rainbow Friends; The Mimic cross-references Research/74. Unique title-level audit coverage now 22/50.
