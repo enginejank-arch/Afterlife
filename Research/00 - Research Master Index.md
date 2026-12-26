@@ -86,3 +86,6 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 ## Production engineering supplement (2026-12-26)
 39. [[39 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and a refreshed AFTERLIFE source audit and implementation order.
+
+
+40. [[40 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of the core server services and both bootstraps, confirmed MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
