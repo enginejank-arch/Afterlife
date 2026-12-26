@@ -68,6 +68,7 @@ function MatchBackend.new(dependencies: any)
 	assert(validConfig, configReason or "InvalidConfig")
 
 	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
+		if placeId ~= self._config.MatchPlaceId then return end
 		local active = self._activeByUserId[player.UserId]
 		if active ~= nil then
 			task.spawn(function()
