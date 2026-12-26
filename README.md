@@ -142,3 +142,8 @@ These notes are design-only. The current PlayerDataService still lacks acquisiti
 ## MatchPlace lifecycle and policy design — 2026-12-26
 
 See [Research/67](Research/67%20-%20AFTERLIFE%20MatchPlace%20Composition%20Event%20Ordering%20Roster%20Loss%20and%20Shutdown%20Design.md) for the current bootstrap dependency graph, exact arrival event order, pre-start roster-loss recovery and shutdown coordination. See [Research/68](Research/68%20-%20AFTERLIFE%20Provisional%20Reward%20Disconnect%20and%20Survivor%20Victory%20Policy%20Recommendations.md) for provisional versioned policy recommendations. Numeric reward values, grace durations and owner policy approvals remain open. These are design artifacts only; no Lua source or tests were changed.
+
+
+## Inventory and gameplay transaction contract reconciliation — 2026-12-26
+
+Source [Research/69](Research/69%20-%20AFTERLIFE%20Inventory%20Resource%20Crafting%20and%20Shelter%20Exact%20Transaction%20Tuple%20Reconciliation.md) and the Obsidian vault service contracts now define shared mutation statuses and exact public return tuples for InventoryService, ResourceService, CraftingService and ShelterService. These remain proposed contracts; no corresponding gameplay service source modules are tracked or implemented.
