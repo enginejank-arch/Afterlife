@@ -82,3 +82,22 @@ Roblox 2025 SEC annual metrics and Replay 2025 figures differ (SEC annual filing
 32. [TikTok Next 2026](https://newsroom.tiktok.com/tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead) — Reali-TEA, Curiosity Detours and Emotional ROI.
 33. [TikTok Discovery on TikTok 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca) — youth discovery, hobby and search behavior; includes sample/market methodology.
 34. [TikTok What's Next: Gaming Trend Report 2023](https://newsroom.tiktok.com/whats-next-gaming-2023) — gaming culture, community-built ideas and creator participation.
+
+
+## YouTube primary sources (2018–2026)
+35. [Gaming gets a new home on YouTube, Sep 18 2018](https://blog.youtube/news-and-events/gaming-gets-new-home-on-youtube/) — gaming daily audience, annual gaming hours, discovery and creator support.
+36. [YouTube Culture & Trends: The Future of Video, Jun 22 2021](https://blog.youtube/culture-and-trends/youtubes-culture-trends-report-the-future-of-video/) — pandemic shifts, connection and video habits.
+37. [Upping our gaming, Oct 29 2021](https://blog.youtube/inside-youtube/innovation-series-gaming/) — H1 2021 gaming views, live hours and uploads.
+38. [YouTube Culture & Trends 2023, Jun 22 2023](https://blog.youtube/culture-and-trends/youtube-culture-trends-report-2023/) — fandom, multi-format viewing and AI tools.
+39. [Shorts revenue sharing update, Mar 28 2024](https://blog.youtube/inside-youtube/shorts-revenue-sharing-update/) — 70B daily Shorts views and YPP monetization adoption.
+40. [Top YouTube trends to know for 2025](https://business.google.com/uk/think/search-and-video/2025-youtube-trends/) — digital franchises, Shorts music discovery and Roblox/Dress to Impress.
+41. [YouTube Partner Program explained, Feb 3 2025](https://blog.youtube/creator-and-artist-stories/youtube-partner-program-explained/) — creator eligibility and revenue shares; verify current terms.
+42. [YouTube 20th anniversary Culture & Trends report, Jun 20 2025](https://blog.youtube/culture-and-trends/trends-report-20th/) — creator-fan collaboration and global creator economy.
+43. [YouTube 2025 year-end trends, Dec 2 2025](https://blog.youtube/culture-and-trends/end-of-year-summary-2025/) — Roblox UGC hits and creator franchises.
+44. [YouTube CEO: What's coming in 2026, Jan 21 2026](https://blog.google/intl/en-in/products/platforms/from-the-ceo-whats-coming-to-youtube-in-2026/) — 200B daily Shorts views and platform priorities.
+45. [YouTube 2026 Culture & Trends: In Search of Mainstream, Sep 10 2026](https://blog.youtube/culture-and-trends/youtube-culture-trends-modern-mainstream-research/) — niche communities and participation.
+46. [YouTube 2026 top creators and trends, Dec 1 2026](https://blog.youtube/culture-and-trends/youtube-2026-top-creators-songs-podcasts-trends/) — 2026 culture snapshot.
+47. [Stream Hatchet 2025 YouTube Gaming Trends, Mar 5 2026](https://streamhatchet.com/reports/2025-youtube-gaming-live-streaming-trends/) — third-party 8.8B hours watched estimate.
+
+## Cross-platform measurement caveat
+Roblox game retention (D1/D7/D30 returning players), YouTube audience retention (watch-time and video drop-off) and TikTok video metrics (completion, rewatch, shares, saves, search and profile actions) are different measurement systems. Never merge them into one retention percentage. Attribute traffic to each source, then measure the downstream Roblox new-player cohort and D1/D7/D30 return behavior.
