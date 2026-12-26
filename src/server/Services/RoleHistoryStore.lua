@@ -20,14 +20,30 @@ local function defaultRecord()
 	}
 end
 
+local function safeNonNegativeInteger(value: any, fallback: number): number
+	if typeof(value) ~= "number" or value ~= value or value == math.huge
+		or value == -math.huge or value < 0 or value % 1 ~= 0 then
+		return fallback
+	end
+	return value
+end
+
+local function safeTimestamp(value: any): number
+	if typeof(value) ~= "number" or value ~= value or value == math.huge
+		or value == -math.huge or value < 0 then
+		return 0
+	end
+	return value
+end
+
 local function copyRecord(record: any)
 	local source = if typeof(record) == "table" then record else defaultRecord()
 	return {
-		Version = source.Version or 0,
-		ThreatCount = source.ThreatCount or 0,
-		LastThreatAt = source.LastThreatAt or 0,
-		LastThreatMatchId = source.LastThreatMatchId,
-		WaitingSince = source.WaitingSince or 0,
+		Version = safeNonNegativeInteger(source.Version, 0),
+		ThreatCount = safeNonNegativeInteger(source.ThreatCount, 0),
+		LastThreatAt = safeTimestamp(source.LastThreatAt),
+		LastThreatMatchId = if typeof(source.LastThreatMatchId) == "string" then source.LastThreatMatchId else nil,
+		WaitingSince = safeTimestamp(source.WaitingSince),
 	}
 end
 
