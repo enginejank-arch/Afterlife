@@ -1,0 +1,115 @@
+--!strict
+-- AFTERLIFE | WaitingRoomBootstrap
+-- Owns exactly one instance of each Waiting Room service.
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local DataStoreService = game:GetService("DataStoreService")
+
+local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_RUNTIME_LOCK")
+if runtimeLock ~= nil then
+	error("AFTERLIFE runtime is already initialized")
+end
+runtimeLock = Instance.new("Folder")
+runtimeLock.Name = "AFTERLIFE_RUNTIME_LOCK"
+runtimeLock.Parent = ServerScriptService
+
+local Services = script.Parent:WaitForChild("Services")
+local Config = require(Services:WaitForChild("MultiplayerConfig"))
+local LobbyPolicy = require(Services:WaitForChild("LobbyPolicy"))
+local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
+local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
+local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
+local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
+local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
+
+local owned = {}
+local lobbyService = nil
+
+local function cleanup()
+	for index = #owned, 1, -1 do
+		local item = owned[index]
+		pcall(function()
+			if item == lobbyService then
+				item:Destroy(true)
+			else
+				item:Destroy()
+			end
+		end)
+	end
+	table.clear(owned)
+	if runtimeLock.Parent ~= nil then
+		runtimeLock:Destroy()
+	end
+end
+
+local ok, startupError = pcall(function()
+	local validConfig, configReason = Config.Validate(Config)
+	if not validConfig then
+		error("AFTERLIFE configuration blocks startup: " .. tostring(configReason))
+	end
+	if game.PlaceId == Config.MatchPlaceId then
+		error("WaitingRoomBootstrap cannot run in MatchPlace")
+	end
+
+	lobbyService = LobbyServiceModule.new({
+		Players = Players,
+		HttpService = HttpService,
+		Clock = os.clock,
+		InviteTtlSeconds = Config.InviteTtlSeconds,
+		ReadinessPolicy = Config.ReadinessPolicy,
+	})
+	table.insert(owned, lobbyService)
+
+	local mapVoteService = MapVoteServiceModule.new({
+		Players = Players,
+		LobbyService = lobbyService,
+		Clock = os.clock,
+	})
+	table.insert(owned, mapVoteService)
+
+	local backend = MatchBackendModule.new({
+		TeleportService = TeleportService,
+		Players = Players,
+		HttpService = HttpService,
+		DataStoreService = DataStoreService,
+		Config = Config,
+		Clock = os.time,
+	})
+	table.insert(owned, backend)
+
+	local coordinator = MatchCoordinatorModule.new({
+		Players = Players,
+		LobbyService = lobbyService,
+		Backend = backend,
+	})
+	table.insert(owned, coordinator)
+
+	local adapter = WaitingRoomServerModule.new({
+		Players = Players,
+		ReplicatedStorage = ReplicatedStorage,
+		LobbyService = lobbyService,
+		MatchCoordinator = coordinator,
+		MapVoteService = mapVoteService,
+		Config = Config,
+		Clock = os.clock,
+	})
+	table.insert(owned, adapter)
+
+	local started, startReason = adapter:Start()
+	if not started then
+		error("WaitingRoomServer failed to start: " .. tostring(startReason))
+	end
+end)
+
+if not ok then
+	cleanup()
+	error(startupError)
+end
+
+game:BindToClose(function()
+	cleanup()
+end)
