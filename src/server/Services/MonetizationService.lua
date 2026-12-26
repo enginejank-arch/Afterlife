@@ -36,6 +36,7 @@ function MonetizationService.new(dependencies: any)
 	assert(dependencies.MarketplaceService ~= nil, "MarketplaceServiceRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.PlayerDataService ~= nil, "PlayerDataServiceRequired")
+	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(typeof(dependencies.ProductCatalog) == "table", "ProductCatalogRequired")
 	assert(typeof(dependencies.GamePassCatalog) == "table", "GamePassCatalogRequired")
 
@@ -43,6 +44,8 @@ function MonetizationService.new(dependencies: any)
 	self._marketplace = dependencies.MarketplaceService
 	self._players = dependencies.Players
 	self._playerData = dependencies.PlayerDataService
+	self._profileSessions = dependencies.ProfileSessionService
+	self._profileWaitSeconds = dependencies.ProfileWaitSeconds or 90
 	self._products = dependencies.ProductCatalog
 	self._gamePasses = dependencies.GamePassCatalog
 	self._logger = dependencies.Logger
@@ -84,6 +87,15 @@ function MonetizationService:ProcessReceipt(receiptInfo: any)
 		-- Roblox retries unacknowledged receipts when the player is available.
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+	local deadline = os.clock() + self._profileWaitSeconds
+	while not self._profileSessions:IsLoaded(player) do
+		if self._destroyed or player.Parent ~= self._players or os.clock() >= deadline then
+			self:_log("ReceiptWaitingForProfile", { PlayerId = receiptInfo.PlayerId })
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		task.wait(1)
+	end
+
 	local grant = self._products[receiptInfo.ProductId]
 	if grant == nil then
 		self:_log("UnknownDeveloperProduct", { ProductId = receiptInfo.ProductId })
