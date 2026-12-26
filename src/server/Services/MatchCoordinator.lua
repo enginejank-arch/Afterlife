@@ -15,20 +15,102 @@ function MatchCoordinator.new(dependencies: any)
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.Backend ~= nil, "BackendRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, MatchCoordinator)
 	self._lobbies = dependencies.LobbyService
 	self._backend = dependencies.Backend
 	self._players = dependencies.Players
+	self._config = dependencies.Config
+	self._logger = dependencies.Logger
 	self._accepting = {}
 	self._inFlight = {}
 	self._prepared = {}
+	self._snapshots = {}
+	self._watchingStart = {}
+	self._watchingTransfer = {}
 	self._destroyed = false
 	return self
 end
 
 function MatchCoordinator:_isAvailable(): boolean
 	return not self._destroyed
+end
+
+function MatchCoordinator:_log(eventName: string, reason: string?)
+	if typeof(self._logger) == "function" then
+		task.defer(function()
+			pcall(self._logger, eventName, reason)
+		end)
+	end
+end
+
+function MatchCoordinator:_watchStart(player: any, lobbyId: string, startToken: string)
+	local key = operationKey(lobbyId, startToken)
+	if self._watchingStart[key] then return end
+	self._watchingStart[key] = true
+	task.spawn(function()
+		local attempts = self._config.TransferRecovery.StartReconcileAttempts
+		local interval = self._config.TransferRecovery.IntervalSeconds
+		for _ = 1, attempts do
+			task.wait(interval)
+			if not self:_isAvailable() then break end
+			local status, prepared, reason = self:ReconcileStart(lobbyId, startToken)
+			if status == "Accepted" and prepared ~= nil then
+				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				if valid then
+					self._prepared[key] = prepared
+					self._snapshots[key] = snapshot
+					self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
+				end
+				break
+			elseif status == "Rejected" then
+				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				if valid and player.Parent == self._players then
+					self._lobbies:CancelStart(player, snapshot.Revision)
+				end
+				break
+			elseif status ~= "Pending" then
+				self:_log("UnexpectedStartReconcileStatus", tostring(status))
+				break
+			end
+			if reason ~= nil then self:_log("StartReconcilePending", tostring(reason)) end
+		end
+		self._watchingStart[key] = nil
+	end)
+end
+
+function MatchCoordinator:_watchTransfer(lobbyId: string, startToken: string)
+	local key = operationKey(lobbyId, startToken)
+	if self._watchingTransfer[key] then return end
+	self._watchingTransfer[key] = true
+	task.spawn(function()
+		local attempts = self._config.TransferRecovery.TransferReconcileAttempts
+		local interval = self._config.TransferRecovery.IntervalSeconds
+		for _ = 1, attempts do
+			task.wait(interval)
+			if not self:_isAvailable() then break end
+			local status, reason = self._backend:ReconcileTransfer(lobbyId, startToken)
+			if status == "Completed" then
+				local completed, completeReason = self:_completeLobby(lobbyId, startToken)
+				if not completed then self:_log("LobbyCompletionPending", tostring(completeReason)) end
+				break
+			elseif status == "NotLaunched" then
+				local prepared = self._prepared[key]
+				local valid, snapshot = self._lobbies:ValidateStartToken(lobbyId, startToken, nil)
+				if prepared ~= nil and valid then
+					self._snapshots[key] = snapshot
+					self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
+				else
+					break
+				end
+			elseif status ~= "Launched" and status ~= "Pending" then
+				self:_log("UnexpectedTransferReconcileStatus", tostring(reason or status))
+				break
+			end
+		end
+		self._watchingTransfer[key] = nil
+	end)
 end
 
 function MatchCoordinator:AcceptStart(player: any, suppliedSnapshot: any, startToken: string)
@@ -71,10 +153,16 @@ function MatchCoordinator:AcceptStart(player: any, suppliedSnapshot: any, startT
 	end)
 
 	self._accepting[key] = nil
-	if not ok then return "Pending", nil, "StartPreparationUncertain" end
+	if not ok then
+		self:_watchStart(player, lobbyId, startToken)
+		return "Pending", nil, "StartPreparationUncertain"
+	end
 	if result == true then
 		self._prepared[key] = prepared
 		return true, prepared, nil
+	end
+	if result == "Pending" then
+		self:_watchStart(player, lobbyId, startToken)
 	end
 	return result, nil, reason
 end
@@ -123,6 +211,7 @@ function MatchCoordinator:BeginTransfer(lobbyId: string, startToken: string, pre
 			return false, markReason or "TransferNotAuthorized"
 		end
 
+		self._snapshots[key] = authoritativeSnapshot
 		local status, reconcileReason = self._backend:ReconcileTransfer(lobbyId, startToken)
 		if status == "Completed" then
 			local completed, completeReason = self:_completeLobby(lobbyId, startToken)
@@ -150,7 +239,13 @@ function MatchCoordinator:BeginTransfer(lobbyId: string, startToken: string, pre
 	end)
 
 	self._inFlight[key] = nil
-	if not ok then return false, "Pending" end
+	if not ok then
+		self:_watchTransfer(lobbyId, startToken)
+		return false, "Pending"
+	end
+	if (success and outcome ~= "Completed") or (not success and outcome == "Pending") then
+		self:_watchTransfer(lobbyId, startToken)
+	end
 	return success, outcome
 end
 
@@ -168,6 +263,9 @@ function MatchCoordinator:Destroy()
 	self._destroyed = true
 	-- Pending backend records and active guards are not rewritten or marked complete.
 	table.clear(self._prepared)
+	table.clear(self._snapshots)
+	table.clear(self._watchingStart)
+	table.clear(self._watchingTransfer)
 	return true
 end
 
