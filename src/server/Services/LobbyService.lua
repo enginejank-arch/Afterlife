@@ -105,9 +105,9 @@ end
 function LobbyService:_publish(changeType: string, lobby: any)
 	local snapshot = copySnapshot(lobby)
 	task.defer(function()
-		if self.LobbyChanged.Parent ~= nil then
-			self.LobbyChanged:Fire(changeType, lobby.Id, snapshot)
-		end
+		if self._destroyed then return end
+		-- BindableEvents are intentionally unparented private service objects.
+		self.LobbyChanged:Fire(changeType, lobby.Id, snapshot)
 		safeCall(self._onLobbyChanged, changeType, lobby.Id, snapshot)
 	end)
 end
