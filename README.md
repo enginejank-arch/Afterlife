@@ -21,8 +21,8 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
-- `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, and escape state.
-- `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers.
+- `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
+- `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers; all economy mutations require the current server-owned profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
 - `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing and server-side gamepass checks.
