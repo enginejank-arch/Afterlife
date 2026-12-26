@@ -18,6 +18,8 @@ function MatchArrivalService.new(dependencies: any)
 	self._privateServerId = dependencies.PrivateServerId
 	self._placeId = dependencies.PlaceId
 	self._expectedPlaceId = dependencies.ExpectedPlaceId
+	self._retryAttempts = dependencies.RetryAttempts or 5
+	self._retryBaseDelay = dependencies.RetryBaseDelaySeconds or 1
 	self._connection = nil
 	self._started = false
 	self._destroyed = false
@@ -49,12 +51,22 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 
 	-- TeleportData is only a lookup hint. MatchBackend verifies the durable
 	-- roster, MatchId, and actual reserved-server identity before admitting.
-	return self._backend:RecordArrival(
-		transferData.LobbyId,
-		transferData.MatchId,
-		player,
-		self._privateServerId
-	)
+	local lastReason = "Pending"
+	for attempt = 1, self._retryAttempts do
+		local accepted, result = self._backend:RecordArrival(
+			transferData.LobbyId,
+			transferData.MatchId,
+			player,
+			self._privateServerId
+		)
+		if accepted then return true, result end
+		lastReason = result or "Pending"
+		if lastReason ~= "Pending" or attempt == self._retryAttempts then
+			break
+		end
+		task.wait(math.min(8, self._retryBaseDelay * (2 ^ (attempt - 1))))
+	end
+	return false, lastReason
 end
 
 function MatchArrivalService:Start()
