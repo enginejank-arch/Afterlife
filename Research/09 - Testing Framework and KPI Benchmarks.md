@@ -105,3 +105,13 @@ Examples:
 - **Stop:** technical/content costs are incompatible with the team's capacity and evidence remains weak.
 
 Sources: Roblox [Analytics](https://create.roblox.com/docs/production/analytics), [Retention](https://create.roblox.com/docs/production/analytics/retention), [Experiments](https://create.roblox.com/docs/production/experiments), [Discovery](https://create.roblox.com/docs/production/promotion/discovery).
+
+
+## Roblox benchmark data: how to interpret it
+Roblox's Analytics Dashboard documentation says similar-game benchmark scorecards become available when an experience has **100+ DAU**. The dashboard compares relevant KPIs against similar games and can break results down by age group, platform, OS, country and language. Its example shows a D1 retention 50th–90th percentile band of **12.11%–18.73%**. This is an illustrative dashboard example, **not a universal target or a guaranteed current benchmark for every genre**. Use the live scorecard for the actual experience and its comparable category.
+
+Roblox also documents experiments with D1, D7, playtime, ARPU and ARPPU measurements. Treat retention and revenue guardrails together: a change that raises revenue while damaging retention may be a bad long-term trade.
+
+References:
+- [Roblox Analytics Dashboard and benchmark methodology](https://create.roblox.com/docs/production/analytics/analytics-dashboard)
+- [Roblox Experiments and tracked metrics](https://create.roblox.com/docs/production/experiments)
