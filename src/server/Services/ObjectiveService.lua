@@ -69,9 +69,11 @@ function ObjectiveService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
+	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	local self = setmetatable({}, ObjectiveService)
 	self._players = dependencies.Players
 	self._mapLoader = dependencies.MapLoader
+	self._roles = dependencies.RoleService
 	self._clock = dependencies.Clock or os.time
 	self._matches = {}
 	self._destroyed = false
@@ -236,6 +238,8 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 	if objective.State ~= "Available" and objective.State ~= "InProgress" then
 		return false, nil, "ObjectiveNotActive"
 	end
+	local authorizedRole = if objective.ObjectiveType == "Threat" then self._roles:IsThreat(player) else self._roles:IsSurvivor(player)
+	if not authorizedRole then return false, nil, "RoleNotAuthorized" end
 	if objective.ProcessedInteractionIds[interactionId] then
 		return false, safeCopy(objective), "DuplicateInteraction"
 	end
