@@ -202,3 +202,8 @@ Source [Research/79](Research/79%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 8 — 2026-12-26
 
 Source [Research/80](Research/80%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%208%20The%20Forge%20Phantom%20Forces%20Escape%20Tsunami%20for%20Brainrots%20Steal%20An%20Egg%20and%20Forsaken.md) and the vault Top 50 database cover curated ranks 36–40. New audits: The Forge, Phantom Forces, Escape Tsunami for Brainrots and Steal An Egg. Forsaken is reused from Research/73. Unique title-level coverage is 35/50; 15 remain.
+
+
+## Competitor Top 50 audit batch 9 — 2026-12-26
+
+Source [Research/81](Research/81%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%209%20Mining%20Simulator%202%20Murderers%20VS%20Sheriffs%20Hypershot%20Speed%20Run%204%20and%20Restaurant%20Tycoon%202.md) and the vault Top 50 database cover curated ranks 41–45. New audits: Mining Simulator 2, Murderers VS Sheriffs, Hypershot, Speed Run 4 and Restaurant Tycoon 2. Unique title-level coverage is 40/50; 10 remain.
