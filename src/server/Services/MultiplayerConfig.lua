@@ -33,6 +33,16 @@ local Config = {
 		Closed = "Closed",
 	}),
 
+	-- PROVISIONAL initial phase durations, within the design target range.
+	MatchTimings = table.freeze({
+		PreparationSeconds = 75,
+		ActiveSeconds = 720,
+		EscalationSeconds = 180,
+		FinalObjectiveSeconds = 180,
+		ResultsSeconds = 15,
+		ReturningSeconds = 10,
+	}),
+
 	-- PROVISIONAL token-bucket limits. Tune only with production telemetry.
 	RateLimits = table.freeze({
 		CreateLobby = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 30 }),
@@ -75,6 +85,12 @@ function Config.Validate(config: any?): (boolean, string?)
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
+	if typeof(value.MatchTimings) ~= "table" then return false, "MatchTimingsRequired" end
+	for _, duration in pairs(value.MatchTimings) do
+		if typeof(duration) ~= "number" or duration <= 0 or duration % 1 ~= 0 then
+			return false, "InvalidMatchTiming"
+		end
+	end
 	if typeof(value.RateLimits) ~= "table" then return false, "RateLimitsRequired" end
 	for action, limits in pairs(value.RateLimits) do
 		if typeof(action) ~= "string" or typeof(limits) ~= "table"
