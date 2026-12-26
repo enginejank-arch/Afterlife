@@ -336,3 +336,37 @@ F. Define the MatchPlace composition root with event subscription order and reve
 G. Define receipt concurrency/retry operations and a support lookup path before catalog activation.
 
 None of A–G is approved for source implementation in this design-only phase.
+
+
+## 18. Remaining service-level integration inventory
+
+A broader read-only pass of the remaining server modules confirms the following dependency gaps:
+
+- `RewardService` requires an injected `RewardPolicy`, but no RewardPolicy module appears in the tracked source tree. The reward policy must be designed and approved; do not invent currency/XP amounts.
+- `MatchService` requires a DisconnectPolicy function and the RoleService, MapLoader, ObjectiveService and RewardService instances. The policy and service graph must be explicit at the composition root.
+- `MapLoader` requires authored server-owned templates; neither map template is supplied by the source tree. Its returned spawn/definition references point to the server-storage template, while the cloned map model is placed in Workspace. Preserve that distinction in the world adapter design.
+- `ObjectiveService` is a graph/progress owner, not a full resource, crafting, shelter, damage or interaction implementation. The map adapter is the only permitted caller for progress mutations.
+- The contracts for InventoryService, ResourceService, ThreatService, ShelterService and CraftingService do not correspond to tracked source modules in the current tree. Treat them as design contracts only.
+- `MatchArrivalService` emits RosterCompleted from the final successful arrival path, then emits PlayerAdmitted after HandlePlayerAdded returns. ProfileSessionService must already be subscribed to PlayerAdmitted, and MatchRuntimeService must already be subscribed to RosterCompleted before MatchArrivalService starts.
+- `MatchRuntimeService` currently treats non-retryable initialization errors as a roster rejection and kicks connected roster members. The final V1 policy must specify whether the correct recovery is return-to-lobby, reconnectable holding, operator intervention or another owner-approved path.
+- `LobbyPolicy` independently hard-codes the 8–12 capacity envelope and one-threat design assumptions. If those values ever become tunable, both LobbyPolicy and MultiplayerConfig validation must be revised together; changing only one configuration table is insufficient.
+- `WaitingRoomServer` provides strict action allowlists, profile-loaded gating, rate limits and private-lobby snapshot visibility checks. This is a useful existing boundary; the future client should consume only its safe snapshots and reason codes.
+
+### Source inventory status
+
+| Area | Tracked source status |
+|---|---|
+| Lobby, voting and waiting-room adapter | Present |
+| Match transfer and destination admission | Present |
+| Role fairness/history | Present |
+| Match phase/objective/map primitives | Present |
+| Match runtime composition | Incomplete |
+| Reward orchestration | Present; RewardPolicy missing |
+| Inventory/resource/crafting/shelter | Contracts only; source absent |
+| Threat ability gameplay | Contracts/design only; source absent |
+| Client UI/input/camera/audio/animation | Source absent |
+| Map templates and objective content | Assets/content absent |
+| Monetization receipt processor | Primitive present; catalog intentionally empty |
+| Production configuration | Place IDs and provisional policy remain unresolved |
+
+This inventory is the current static design baseline. It must be refreshed after future authorized source changes; it is not a test report.
