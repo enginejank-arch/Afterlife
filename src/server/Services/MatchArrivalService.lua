@@ -11,6 +11,14 @@ function MatchArrivalService.new(dependencies: any)
 	assert(dependencies.Backend ~= nil, "BackendRequired")
 	assert(typeof(dependencies.PrivateServerId) == "string", "PrivateServerIdRequired")
 	assert(typeof(dependencies.PlaceId) == "number", "PlaceIdRequired")
+	assert(typeof(dependencies.ExpectedPlaceId) == "number", "ExpectedPlaceIdRequired")
+	assert(dependencies.PlaceId == dependencies.ExpectedPlaceId, "WrongMatchPlace")
+	assert(typeof(dependencies.RetryAttempts or 5) == "number"
+		and (dependencies.RetryAttempts or 5) % 1 == 0
+		and (dependencies.RetryAttempts or 5) >= 1
+		and (dependencies.RetryAttempts or 5) <= 10, "InvalidRetryAttempts")
+	assert(typeof(dependencies.RetryBaseDelaySeconds or 1) == "number"
+		and (dependencies.RetryBaseDelaySeconds or 1) > 0, "InvalidRetryDelay")
 
 	local self = setmetatable({}, MatchArrivalService)
 	self._players = dependencies.Players
