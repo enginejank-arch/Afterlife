@@ -61,3 +61,7 @@ The highest-priority work is to collect the actual current shop catalog, dated u
 
 ### Research quality warning
 The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,000 experimentally validated winning treatments. Prototype and test for readability, accessibility, device performance, audio fatigue and actual player outcomes. The Top 50 competitive framework is established and evidence-backed batches 1–6 cover snapshot ranks 1–35, with title-specific gaps still open. Ranks 36–49 still require the same title-by-title capture; rank 50 must be resolved from a fresh chart snapshot. Public activity measures remain proxies, not private retention cohorts. The engineering guide and project audit are starting points for implementation, not proof that systems have been built or tested.
+
+
+## December 26, 2026 live intelligence refresh
+35. [[35 - Dec 26 2026 Live Market Signals and Cross Platform Evidence Refresh]] — official Roblox Replay 2026 metrics, updated 28-day discovery-retention signal, current chart snapshot caveats, TikTok gaming trend evidence, YouTube Roblox creator examples, and the next evidence-capture priorities.
