@@ -150,7 +150,19 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	end
 	table.sort(candidateUserIds)
 
-	local threatUserId, selectionReason = self:_selectThreat(candidateUserIds, matchId, waitingSinceByUserId)
+	local effectiveWaitingSince = {}
+	for userId, player in pairs(playerByUserId) do
+		local waitingSince = if typeof(waitingSinceByUserId) == "table"
+			then waitingSinceByUserId[userId]
+			else player:GetAttribute("AfterlifeLobbyJoinedAt")
+		if typeof(waitingSince) == "number"
+			and waitingSince == waitingSince
+			and waitingSince ~= math.huge
+			and waitingSince ~= -math.huge then
+			effectiveWaitingSince[userId] = waitingSince
+		end
+	end
+	local threatUserId, selectionReason = self:_selectThreat(candidateUserIds, matchId, effectiveWaitingSince)
 	if threatUserId == nil or playerByUserId[threatUserId] == nil then
 		return false, nil, selectionReason or "InvalidThreatSelection"
 	end
