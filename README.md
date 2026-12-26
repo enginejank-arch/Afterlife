@@ -91,3 +91,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Objective adapter and map graph design — 2026-12-26
 
 [Research/56 — ObjectiveService Source Alignment, Trusted Interaction Adapter and Candidate Map Graphs](Research/56%20-%20AFTERLIFE%20ObjectiveService%20Source%20Alignment%20Trusted%20Interaction%20Adapter%20and%20Candidate%20Map%20Graphs.md) records the source/API gap between UpdateProgress and the proposed interaction API, missing world/phase validation boundary, fixed interaction-ledger ceilings, and candidate stable objective graphs for both maps. Design only; no Lua source changed.
+
+
+## Resource, crafting and shelter transaction alignment — 2026-12-26
+
+[Research/57 — Resource, Crafting, Shelter Atomic Transaction Integration Design](Research/57%20-%20AFTERLIFE%20Resource%20Crafting%20Shelter%20Atomic%20Transaction%20Integration%20Design.md) records the aligned node-claim/item-grant, atomic craft, BuildableKit placement and linked compensation flows. It is contract research only; no gameplay service source modules were added.
