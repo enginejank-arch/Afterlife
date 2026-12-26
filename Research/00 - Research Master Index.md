@@ -350,3 +350,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Gameplay transaction and trusted interaction boundary — 2026-12-26
 
 89. [[89 - AFTERLIFE Gameplay Transaction Tuple and Trusted Interaction Boundary Reconciliation]] — exact Inventory/Resource/Crafting/Shelter tuples, stable operation envelope, trusted world interaction adapter, domain event ingestion, map manifest compilation and objective ledger retention.
+
+
+## Threat/combat effect ownership and exact tuples — 2026-12-26
+
+90. [[90 - AFTERLIFE Threat Ability Combat Effect and Individual Escape Integration Contract]] — exact ThreatService ability/effect lifecycle, CombatService/SurvivorStateService ownership, MapHazardService boundary and individual EscapeCoordinator API.
