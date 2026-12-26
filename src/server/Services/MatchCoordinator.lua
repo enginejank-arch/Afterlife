@@ -14,6 +14,7 @@ function MatchCoordinator.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.Backend ~= nil, "BackendRequired")
+	assert(dependencies.Players ~= nil, "PlayersRequired")
 
 	local self = setmetatable({}, MatchCoordinator)
 	self._lobbies = dependencies.LobbyService
