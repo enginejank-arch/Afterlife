@@ -200,3 +200,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Resource, crafting and shelter integration — 2026-12-26
 
 57. [[57 - AFTERLIFE Resource Crafting Shelter Atomic Transaction Integration Design]] — aligned InventoryService transaction semantics across ResourceService, CraftingService and ShelterService; includes node-generation idempotency, atomic recipe commit, BuildableKit placement and compensation obligations. Design only; no implementation or testing.
+
+
+## Threat ability design continuation — 2026-12-26
+
+58. [[58 - AFTERLIFE Threat Ability Catalog and Counterplay Design]] — map-specific DisasterController/Warden ability IDs, telegraph and counterplay grammar, accessibility, server authority, anti-snowball constraints and future ideas. Design only; no implementation or testing.
