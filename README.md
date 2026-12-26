@@ -292,3 +292,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## V1 map encounter beat sheets — 2026-12-26
 
 [Research/98](Research/98%20-%20AFTERLIFE%20V1%20Map%20Encounter%20Beat%20Sheets%20Objective%20Pacing%20and%20Threat%20Counterplay.md) and Design/Maps encounter-flow drafts define phase-by-phase V1 flows for Forgotten Valley and Hollow Forest, optional objectives, threat counterplay and resource/shelter regions. Numeric tuning and assets remain TBD; no implementation occurred.
+
+
+## V1 readiness master gate register — 2026-12-26
+
+[Research/99](Research/99%20-%20AFTERLIFE%20Ordered%20V1%20Readiness%20Gates%20Dependency%20Register%20and%20Human%20Playtest%20Entry%20Criteria.md) and Design/Operations/V1ReadinessGate.md consolidate the ordered V1 gates. Current status remains non-functional/non-operational/non-monetized; human playtesting is blocked until all prior gates and explicit owner authorization.
