@@ -90,6 +90,7 @@ local ok, startupError = pcall(function()
 		MarketplaceService = MarketplaceService,
 		Players = Players,
 		PlayerDataService = playerDataService,
+		ProfileSessionService = profileSessionService,
 		ProductCatalog = MonetizationCatalog.DeveloperProducts,
 		GamePassCatalog = MonetizationCatalog.GamePasses,
 	})
