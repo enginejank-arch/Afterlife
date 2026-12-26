@@ -291,3 +291,18 @@ A public active-user counter changes continuously and can show unavailable/zero 
 - No tests, playtests, Studio/runtime execution, publishing, deployment or production operations occurred.
 - All owner-only policies remain unapproved until the owner explicitly decides them.
 - Authored source is not equivalent to tested, operational or monetized V1.
+
+---
+## 11. New profile lease fencing and shutdown findings — 2026-12-26
+
+A deeper static review found a more fundamental persistence risk than the missing per-user queue. Current PlayerDataService SessionLock stores JobId and ExpiresAt only. _updateOwnedSession checks JobId and an expiry timestamp captured before its yielding UpdateAsync call; ReleaseProfile clears a lock when JobId matches. There is no unique token per profile acquisition. A delayed operation or release from an earlier Player instance can potentially be confused with a later same-server acquisition for the same UserId because JobId remains unchanged. A post-write Player-instance check cannot undo a mutation or lock clear already persisted.
+
+Required design: a fresh opaque LeaseToken/acquisition generation on every profile load; compare exact token, JobId, current Player instance and expiry inside every non-yielding UpdateAsync transform. Evaluate current time inside the transform, not before the yielding request. Release must be token-aware. See source [Research/52 — Profile Lease Fencing, Ordered Persistence and Shutdown](52%20-%20AFTERLIFE%20Profile%20Lease%20Fencing%20Ordered%20Persistence%20and%20Shutdown%20Design.md) and vault [[Profile Lease Fencing Ordered Persistence and Shutdown Design]].
+
+The current service has no per-user queue spanning UpdateAsync retries and publication of the returned profile into the in-memory cache. Roblox's official player-data reference explicitly explains how an older retry can overtake a newer mutation and describes a per-key queue that serializes the request and all retries. Current source retry delay is deterministic, while current best practice recommends bounded exponential backoff with jitter. References: https://create.roblox.com/docs/cloud-services/data-stores/player-data-purchasing and https://create.roblox.com/docs/cloud-services/data-stores/best-practices.
+
+PlayerDataService:Destroy and ProfileSessionService:Destroy release profiles sequentially. Current MatchPlaceBootstrap has one cleanup callback but no unified drain state across gameplay, receipts, result/outbox writes and profile leases. Roblox's DataModel documentation says BindToClose callbacks run in parallel and the server waits at most 30 seconds. Design one shutdown coordinator, budget below the hard bound, freeze new mutations, drain per-user queues, preserve unresolved durable obligations and release only matching lease tokens. Reference: https://create.roblox.com/docs/reference/engine/classes/DataModel.
+
+Additional idempotency concern: RewardTransactions and receipt ledgers can grow over time. Do not prune GrantId tombstones while an outbox or result can still replay them. Define replay horizon, archive proof, dispute window and migration guarantees before compaction.
+
+This is static inference only. No same-server race, queue behavior or shutdown path was executed. No Lua source was changed.
