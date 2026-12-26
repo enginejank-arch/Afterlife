@@ -47,3 +47,27 @@
 
 ## Citation hygiene
 When adding a number to a design decision, capture the source URL, publication date, exact metric definition, geography, sample and caveat. Re-check live docs before implementing monetization or platform features because policy and economics change.
+
+
+## Additional 2026 sources and data notes
+- [Roblox 2025 10-K / annual report PDF](https://www.sec.gov/Archives/edgar/data/1315098/000110465926044380/rblx-20251231xars.pdf) — annual average DAUs, hours, per-user engagement and platform/device/geography mix.
+- [Roblox 2026 Replay, Dec 15 2026](https://d3kmd4famnmhh.cloudfront.net/newsroom/2026/12/the-2026-roblox-replay-what-players-searched-wore-and-watched-and-what-comes-next-EN) — top games, genre growth, monthly sampling behavior.
+- [Roblox 2026 discovery update, Jun 15 2026](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox) — 28-day retention view and D1/D2–7/D8–28 signals.
+- [Roblox Q3 2026 8-K presentation](https://s27.q4cdn.com/984876518/files/doc_downloads/2026/11/RBLX-Q3-2026-8-K.pdf) — 138M DAUs; age-aware recommendation; new-game discovery and Moments.
+- [Roblox Creator Hub Retention](https://create.roblox.com/docs/production/analytics/retention) — cohort definitions and retention levers.
+- [Roblox Analytics Dashboard](https://create.roblox.com/docs/production/analytics/analytics-dashboard) — similar-game benchmark example and tiers.
+- [Roblox Analytics overview](https://create.roblox.com/docs/production/analytics) — 100+ DAU scorecard availability and recommended growth sequence.
+- [Roblox Discovery measurement update, Oct 12 2026](https://devforum.roblox.com/t/improved-discovery-measurement-in-creator-analytics/4930122) — metric instrumentation break.
+- [Roblox subscriptions](https://create.roblox.com/docs/production/monetization/subscriptions) — auto-renewal, regional pricing and payout rules.
+- [Roblox price optimization](https://create.roblox.com/docs/production/monetization/price-optimization) — ~60,000 transactions/30 days often needed for meaningful tests.
+- [Roblox Creator Rewards / monetization](https://create.roblox.com/docs/get-started/monetization) — Daily Engagement and Audience Expansion rules.
+- [TikTok Top 100 2019](https://newsroom.tiktok.com/tiktok-top-100-2019?lang=en) — dance, memes, viral videos and creative effects.
+- [TikTok Year on TikTok 2020](https://newsroom.tiktok.com/the-year-on-tiktok-top-100/?lang=en) — community trends, creative effects and challenges.
+- [TikTok Year on TikTok 2021](https://newsroom.tiktok.com/year-on-tiktok-2021-us?lang=en) — platform culture and niche communities.
+- [TikTok What's Next Gaming 2023](https://newsroom.tiktok.com/whats-next-gaming-2023?lang=en) — gaming lifestyle, community-built challenges and creative modes.
+- [TikTok What's Next 2024](https://newsroom.tiktok.com/tiktok-whats-next-2024-trend-report) — Creative Bravery and curiosity.
+- [TikTok Next 2026](https://newsroom.tiktok.com/introducing-tiktok-next-2026-our-trend-forecast-for-marketers-for-the-year-ahead) — Reali-TEA, Curiosity Detours and Emotional ROI.
+- [TikTok Discovery report 2026](https://newsroom.tiktok.com/discovery-on-tiktok-what-young-people-explored-in-2026-ca?lang=en-CA) — discovery survey for ages 16–24.
+
+## Important data comparability note
+Roblox 2025 SEC annual metrics and Replay 2025 figures differ (SEC annual filing reports 123.9B hours; Replay article reports 88.7B hours and different user-period context). Treat these as separate source-defined figures until Roblox publishes a reconciliation. Similarly, Q3 2026 DAU, 2026 Replay DAU and annual-average DAU are not interchangeable. TikTok yearly trend reports are not a single longitudinal survey; preserve geography, cohort and methodology when quoting percentages.
