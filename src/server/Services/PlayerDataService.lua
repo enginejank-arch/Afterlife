@@ -213,7 +213,8 @@ function PlayerDataService:LoadProfile(player: any)
 		end)
 		if profile == nil then
 			lastReason = updateReason or "DataStoreUnavailable"
-		elseif typeof(profile) ~= "table" then
+		elseif typeof(profile) ~= "table"
+			or (profile.SchemaVersion ~= nil and typeof(profile.SchemaVersion) ~= "number") then
 			return false, nil, "CorruptProfile"
 		elseif profile.SchemaVersion > SCHEMA_VERSION then
 			return false, nil, "UnsupportedProfileSchema"
