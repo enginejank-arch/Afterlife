@@ -305,3 +305,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 8 — 2026-12-26
 
 80. [[80 - AFTERLIFE Horror Competitor Title Audit Batch 8 The Forge Phantom Forces Escape Tsunami for Brainrots Steal An Egg and Forsaken]] — curated ranks 36–40; new audits for The Forge, Phantom Forces, Escape Tsunami for Brainrots and Steal An Egg; Forsaken cross-references Research/73. Unique title-level audit coverage now 35/50.
+
+
+## Competitor Top 50 title-level audit batch 9 — 2026-12-26
+
+81. [[81 - AFTERLIFE Horror Competitor Title Audit Batch 9 Mining Simulator 2 Murderers VS Sheriffs Hypershot Speed Run 4 and Restaurant Tycoon 2]] — curated ranks 41–45; new title audits for Mining Simulator 2, Murderers VS Sheriffs, Hypershot, Speed Run 4 and Restaurant Tycoon 2. Unique title-level audit coverage now 40/50.
