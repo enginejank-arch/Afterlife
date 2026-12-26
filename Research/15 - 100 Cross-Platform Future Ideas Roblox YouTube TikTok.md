@@ -138,3 +138,13 @@ Scoring shorthand: **R** = retention potential; **S** = shareability; **M** = mo
 
 ## Decision rule
 Do not build all 100. Score each candidate on: evidence strength, audience fit, implementation cost, expected retention lift, shareability, monetization trust, moderation burden and policy risk. Prototype the top 3–5, measure a complete cohort window, then expand only what improves player outcomes.
+
+
+## Late-2026 signals to add weight to the backlog
+These signals should influence experiment prioritization, not be treated as guarantees:
+- **Social/family play:** Roblox Replay reports 3B+ monthly hours playing with friends; its survey summary says 83% of surveyed U.S. Gen Z players consider socializing/hanging out important to their community. Raise priority for ideas 11, 24, 27, 30 and 34.
+- **Avatar expression:** 476M avatar look updates per day, up 45% year-over-year. Raise priority for ideas 21, 22, 26, 29, 79, 80 and 86, while keeping cosmetics fair and optional.
+- **Discovery abundance:** players try ~18 new games and play ~26 total per month across 4+ genres. Raise priority for first-minute payoff, onboarding, differentiation and retention cohort work (1, 36–43).
+- **Horror demand:** Roblox Replay says horror became the seventh-most-searched query and rose 24% year-over-year; 85% of users searching a particular viral query went on to play the matching horror experience. Treat this as one discovery case study, not a universal search conversion rate.
+- **AI-assisted creation:** Roblox reported over 80% of top 100 games by hours used AI tools to accelerate creation in Oct 2026, with published games using AI growing over 50% quarter-over-quarter. Differentiation, quality and audience fit become more important as supply rises.
+- **TikTok active discovery:** TikTok's 2026 trend report emphasizes curiosity/search and emotional value, not passive scrolling alone. Searchable how-to clips and authentic player stories deserve testing.
