@@ -277,3 +277,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Client screen-by-screen specifications — 2026-12-26
 
 [Research/95](Research/95%20-%20AFTERLIFE%20Screen-by-Screen%20Client%20UX%20State%20Dependencies%20and%20Asset%20Requirements.md) and Design/Client drafts define 17 screens, server state dependencies, pending/recovery behavior and visual/audio/animation/localization asset requirements. Design only; no client source or assets were created.
+
+
+## Direct horror creator discovery sample batch 2 — 2026-12-26
+
+[Research/96](Research/96%20-%20AFTERLIFE%20Direct%20Horror%20Competitor%20Creator%20Discovery%20Sample%20Batch%202%2010%20Titles%20Dated%20Videos%20and%20Reach%20Caveats.md) adds dated creator/video examples across ten direct horror competitors and compares update walkthrough, guide, base-build, ability and challenge formats. It remains a discovery sample, not a top-20 census; no private retention/revenue is inferred.
