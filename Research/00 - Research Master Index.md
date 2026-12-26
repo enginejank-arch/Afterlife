@@ -100,13 +100,16 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 
 
 ## AFTERLIFE engineering continuation (2026-12-26)
-42. [[42 - Roblox Production Engineering Deep Reference and AFTERLIFE Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and refreshed implementation order.
-43. [[43 - AFTERLIFE Core Server Source Audit Pass 1]] — static review of core server services and both bootstraps, MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
 
 ### Current research sequence and quality status
 - 39: eight-year Roblox/YouTube/TikTok trend evidence timeline.
 - 40: Top 50 competitor evidence batch 8, ranks 41–49.
 - 41: Roblox retention signals and 2026 evidence update.
-- 42–43: AFTERLIFE engineering playbook and source audit.
+- AFTERLIFE engineering playbook and source audit are listed in the descriptive-path section below.
 - Top 50 visible snapshot ranks 1–49 are now represented. Rank 50 remains unresolved until a fresh chart snapshot. Ranks 41–49 still have title-specific shop/creator evidence gaps.
 - The existing visual/audio idea libraries exceed 1,000 entries each, but entries are prompts, not validated design outcomes. Prioritize deduplication, evidence tagging and testing over count inflation.
+
+
+## AFTERLIFE engineering references
+- [[AFTERLIFE - Roblox Production Engineering Deep Reference and Implementation Playbook]] — engine-specific animation replication, marker/priority rules, adaptive input and safe areas, streaming-aware interaction, performance/replication budgets, Rojo source-of-truth choices, and the refreshed implementation order.
+- [[AFTERLIFE - Core Server Source Audit Pass 1]] — static review of core server services and both bootstraps, MatchPlace composition blockers, persistence/receipt/transfer safeguards, risk register and next code-review questions.
