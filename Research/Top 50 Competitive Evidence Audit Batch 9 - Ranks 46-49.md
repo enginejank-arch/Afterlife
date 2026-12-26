@@ -1,7 +1,7 @@
 
 # Top 50 Competitive Evidence Audit Batch 9 (Ranks 46–49)
 
-**Research cut-off:** 2026-12-26. Ranking basis: Research/22, Dec 26 Top Playing Now chart snapshot, worldwide/computer, captured 08:41 UTC. The source extract exposed 49 ranked rows only; it did not provide rank 50. This batch therefore audits ranks 46–49 and does not invent a 50th title.
+**Research cut-off:** 2026-12-26. Original ranking basis: Research/22, Dec 26 Top Playing Now chart snapshot, worldwide/computer, captured 08:41 UTC. That extract exposed 49 rows only. **Cross-snapshot warning:** a later Dec 26 US/computer refresh in Research/43 and the updated competitive matrix identifies a different rank 45–50 cohort: untitled monkey game, Mouse Hide & Seek, Anime Crusaders X, Siren: INVASION, Tower Defense Simulator and Half Ragdoll. Therefore this document is a supplemental audit of four titles that appeared at ranks 46–49 in the earlier worldwide extract. Reverse Tower Defense and Sneaky Thief should not be described as members of the later US top-50 snapshot based on this evidence.
 
 **Evidence discipline:** public live-player counts are concurrent-player snapshots, not DAU or retention cohorts. Seven-day average CCU is not D7 retention. Third-party average-playtime/session numbers are estimates. Pass/product scrapes can include off-sale, gift, duplicated, placeholder and sentinel-price records. Update listing edits and Roblox build timestamps are not automatically gameplay patches. Creator collection totals are query-sample totals, not all-platform reach.
 
