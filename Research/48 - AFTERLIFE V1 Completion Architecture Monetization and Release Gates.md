@@ -309,3 +309,30 @@ Each decision should have options, trade-offs, recommendation, owner approval st
 - Tests/playtests/Studio execution: None performed.
 - Deployment/production operations: None performed.
 - Status: Proposed design. Owner approval required for all listed decisions.
+
+
+## 17. Additional static source observations from the continuation review
+
+These are source-reading observations only; they are not execution findings:
+
+- `MatchService.new` requires Players, Config, RoleService, MapLoader, ObjectiveService, RewardService and a DisconnectPolicy. Its phase transition table matches the phase sequence listed above, but the product-level timing and outcomes remain owner-controlled.
+- `MapLoader` requires a ServerStorage folder named `AfterlifeMaps` by default, with a Model for each map and child folders/parts named `SurvivorSpawns`, `ThreatSpawn`, `ObjectiveDefinitions`, `ResourceSpawns` and `ShelterZones`. The actual map templates are not present in the declared source project state.
+- `RoleService` maps ForgottenValley to DisasterController and HollowForest to Warden, and delegates persistent fairness to RoleHistoryStore. The role names and ability kits still require owner approval.
+- `ObjectiveService` requires MapLoader and RoleService and reads ObjectiveDefinitions from the server-owned template. Its documented adapter trust boundary must be enforced by the composition and call graph; a client must never supply authoritative progress.
+- `MatchRuntimeService` is an orchestration primitive, not a self-starting system. It must be constructed with Players, MatchArrivalService, ProfileSessionService and MatchService, then started before arrival completion can be emitted.
+- `PlayerProfileSessionService` in Match mode subscribes to MatchArrivalService.PlayerAdmitted. It must be started before MatchArrivalService starts admitting players.
+- `MultiplayerConfig.Validate` enforces exact 8/10/12 player values and one threat, and checks ReadinessPolicy == AllReady. The separate ReadinessPolicyStatus is currently provisional and is not used by the validator as an approval gate. This is a release governance gap; do not silently convert provisional to approved.
+- `MonetizationCatalog` contains empty DeveloperProducts and GamePasses tables by design. This is correct until real published product IDs and approved grant definitions exist.
+- Roblox's current MarketplaceService documentation warns that a receipt callback for one purchase can run on two servers concurrently and that unresolved receipts do not have a timer-based retry. Receipt grants therefore need durable cross-server idempotency, session ownership and an explicit support/recovery path.
+
+### Design follow-ups (not code changes)
+
+A. Add an explicit `ReadinessPolicyStatus == "Approved"` release gate only after the owner approves AllReady.  
+B. Define a versioned server-owned action catalog and narrow ObjectiveService adapter API.  
+C. Define the exact MapLoader template/manifest schema, including version, required descendants, objective graph and resource/shelter metadata.  
+D. Define MatchService-to-ObjectiveService outcome snapshot ownership and remove or satisfy the currently documented ActiveSurvivorCount shape mismatch.  
+E. Define objective dependency failure propagation and recovery.  
+F. Define the MatchPlace composition root with event subscription order and reverse-order cleanup.  
+G. Define receipt concurrency/retry operations and a support lookup path before catalog activation.
+
+None of A–G is approved for source implementation in this design-only phase.
