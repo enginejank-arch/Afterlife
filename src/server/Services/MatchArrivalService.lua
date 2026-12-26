@@ -34,6 +34,7 @@ function MatchArrivalService.new(dependencies: any)
 	self._retryBaseDelay = dependencies.RetryBaseDelaySeconds or 1
 	self._connection = nil
 	self._admitting = {}
+	self.PlayerAdmitted = Instance.new("BindableEvent")
 	self._started = false
 	self._destroyed = false
 	return self
@@ -106,6 +107,7 @@ function MatchArrivalService:Start()
 		self._admitting[player.UserId] = nil
 		if accepted then
 			player:SetAttribute("AfterlifeMatchAdmission", "Accepted")
+			self.PlayerAdmitted:Fire(player)
 		elseif reason == "Pending" then
 			-- A temporary DataStore outage is not proof of an invalid transfer.
 			-- Keep the player unadmitted and retry; no match gameplay should load
@@ -136,6 +138,7 @@ function MatchArrivalService:Destroy()
 		self._connection:Disconnect()
 		self._connection = nil
 	end
+	self.PlayerAdmitted:Destroy()
 	return true
 end
 
