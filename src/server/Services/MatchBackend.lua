@@ -207,6 +207,8 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		Roster = rosterEntries,
 		Arrivals = {},
 		FailedUserIds = {},
+		RetryingUserIds = {},
+		RetryAttempts = {},
 		State = "Prepared",
 		CreatedAt = self:_now(),
 		UpdatedAt = self:_now(),
@@ -380,6 +382,8 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string
 		local nextRecord = table.clone(previous)
 		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
 		nextRecord.FailedUserIds[tostring(userId)] = true
+		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
+		nextRecord.RetryingUserIds[tostring(userId)] = nil
 		local allFailed = true
 		for _, rosterUserId in ipairs(previous.RosterUserIds) do
 			if nextRecord.FailedUserIds[tostring(rosterUserId)] ~= true
@@ -420,6 +424,10 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		local nextRecord = table.clone(previous)
 		nextRecord.Arrivals = copyMap(previous.Arrivals)
 		nextRecord.Arrivals[tostring(player.UserId)] = true
+		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
+		nextRecord.FailedUserIds[tostring(player.UserId)] = nil
+		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
+		nextRecord.RetryingUserIds[tostring(player.UserId)] = nil
 		local allArrived = true
 		for _, userId in ipairs(previous.RosterUserIds) do
 			if nextRecord.Arrivals[tostring(userId)] ~= true then allArrived = false break end
@@ -469,6 +477,122 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		FailedUserIds = copyMap(record.FailedUserIds),
 		State = record.State,
 	}, nil
+end
+
+function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, prepared: any)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if typeof(prepared) ~= "table" or prepared.MatchId == nil
+		or prepared.ReservedServerId == nil or prepared.PlaceId == nil then
+		return false, "InvalidPreparedMatch"
+	end
+	local key = operationKey(lobbyId, startToken) .. ":retry"
+	if self._inFlight[key] then return false, "Pending" end
+	self._inFlight[key] = true
+
+	local ok, success, outcome = pcall(function()
+		local record, readReason = self:_read(lobbyId)
+		if record == nil then return false, readReason or "Pending" end
+		if record.StartToken ~= startToken or record.MatchId ~= prepared.MatchId
+			or record.ReservedServerId ~= prepared.ReservedServerId
+			or record.PlaceId ~= prepared.PlaceId then
+			return false, "InvalidPreparedMatch"
+		end
+		if record.State == "Completed" then return true, "Completed" end
+		if record.State ~= "Launched" and record.State ~= "Pending" then
+			return false, record.State
+		end
+
+		local candidatePlayers = {}
+		for userIdString, failed in pairs(record.FailedUserIds or {}) do
+			if failed == true and not (record.Arrivals and record.Arrivals[userIdString] == true) then
+				local player = self._players:GetPlayerByUserId(tonumber(userIdString))
+				if player ~= nil and player.Parent == self._players then
+					candidatePlayers[userIdString] = player
+				end
+			end
+		end
+		if next(candidatePlayers) == nil then return false, "Pending" end
+
+		local now = self:_now()
+		local claimed = {}
+		local updated, updateReason = self:_write(lobbyId, function(previous)
+			claimed = {}
+			if previous == nil or previous.StartToken ~= startToken
+				or previous.MatchId ~= prepared.MatchId
+				or (previous.State ~= "Launched" and previous.State ~= "Pending") then
+				return previous
+			end
+			local arrivals = copyMap(previous.Arrivals)
+			local failures = copyMap(previous.FailedUserIds)
+			local retrying = copyMap(previous.RetryingUserIds)
+			local attempts = copyMap(previous.RetryAttempts)
+			for userIdString in pairs(candidatePlayers) do
+				if failures[userIdString] == true and arrivals[userIdString] ~= true then
+					local lease = retrying[userIdString]
+					local leaseUntil = if typeof(lease) == "table" then lease.LeaseUntil or 0 else 0
+					local attemptCount = attempts[userIdString] or 0
+					if attemptCount < self._config.TransferRecovery.MaxPlayerTransferRetries
+						and leaseUntil <= now then
+						attemptCount += 1
+						attempts[userIdString] = attemptCount
+						retrying[userIdString] = {
+							LeaseUntil = now + self._config.TransferRecovery.RetryLeaseSeconds,
+							Attempt = attemptCount,
+						}
+						claimed[userIdString] = true
+					end
+				end
+			end
+			local nextRecord = table.clone(previous)
+			nextRecord.RetryingUserIds = retrying
+			nextRecord.RetryAttempts = attempts
+			nextRecord.UpdatedAt = now
+			return nextRecord
+		end)
+		if updated == nil then return false, updateReason or "Pending" end
+
+		local playersToTeleport = {}
+		for userIdString in pairs(claimed) do
+			local player = candidatePlayers[userIdString]
+			if player ~= nil and player.Parent == self._players then
+				table.insert(playersToTeleport, player)
+			end
+		end
+		if #playersToTeleport == 0 then return false, "Pending" end
+
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerId = prepared.ReservedServerId
+		options:SetTeleportData({
+			MatchId = prepared.MatchId,
+			LobbyId = lobbyId,
+		})
+		for _, player in ipairs(playersToTeleport) do
+			self._activeByUserId[player.UserId] = {
+				LobbyId = lobbyId,
+				StartToken = startToken,
+				MatchId = prepared.MatchId,
+			}
+		end
+
+		local teleportOk = pcall(function()
+			self._teleport:TeleportAsync(prepared.PlaceId, playersToTeleport, options)
+		end)
+		if not teleportOk then
+			self:_write(lobbyId, function(previous)
+				if previous == nil or previous.StartToken ~= startToken then return previous end
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "Pending"
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end)
+			return false, "Pending"
+		end
+		return true, "Launched"
+	end)
+
+	self._inFlight[key] = nil
+	if not ok then return false, "Pending" end
+	return success, outcome
 end
 
 function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
