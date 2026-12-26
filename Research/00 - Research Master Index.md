@@ -238,3 +238,10 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 65. [[65 - AFTERLIFE Profile Lease Fencing Ordered Persistence and Reward Replay Integrity Deep Design]] — direct PlayerDataService audit and detailed acquisition LeaseToken, per-user FIFO queue, unknown-write reconciliation, durable reward fingerprint/outbox, tombstone replay horizon, mixed-version migration and shutdown coordinator design. Design only; no source implementation or testing.
 
 66. [[66 - AFTERLIFE MatchBackend Single-Writer Persistence Ownership and Transfer Recovery Migration Design]] — direct MatchBackend/MatchArrival audit, single-writer repository extraction, compatibility-first migration, staged future indexes, TeleportAsync uncertainty and monotonic per-player arrival/failure recovery. Design only; no source implementation or testing.
+
+
+## MatchPlace lifecycle and policy design — 2026-12-26
+
+67. [[67 - AFTERLIFE MatchPlace Composition Event Ordering Roster Loss and Shutdown Design]] — direct MatchPlace bootstrap/event audit, consumer-before-producer startup, pre-start roster-loss liveness, immutable result/reward/return order and single shutdown coordinator. Design only; no implementation or testing.
+
+68. [[68 - AFTERLIFE Provisional Reward Disconnect and Survivor Victory Policy Recommendations]] — versioned RewardPolicy, DisconnectPolicy and SurvivorVictoryPolicy recommendations; AtLeastOneEscaped is provisional, numeric values and owner approval remain open. Design only; no implementation or testing.
