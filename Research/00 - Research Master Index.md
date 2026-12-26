@@ -390,3 +390,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Roblox safety, content maturity and chat compliance — 2026-12-26
 
 97. [[97 - AFTERLIFE Roblox Content Maturity Horror Safety Chat Compliance and Player Protection Design]] — official chat/text filtering and content maturity requirements, V1 preset-ping recommendation, moderation/report/block UX, horror sensory guardrails and privacy.
+
+
+## V1 map encounter beat sheets — 2026-12-26
+
+98. [[98 - AFTERLIFE V1 Map Encounter Beat Sheets Objective Pacing and Threat Counterplay]] — phase-by-phase encounter flow for Forgotten Valley and Hollow Forest, required/optional objective pacing, threat counterplay and resource/shelter regions.
