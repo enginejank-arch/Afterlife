@@ -121,3 +121,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Map resource, item, recipe and shelter catalogs — 2026-12-26
 
 [Research/63 — Map Resource, Item, Recipe and Shelter Catalog Design](Research/63%20-%20AFTERLIFE%20Map%20Resource%20Item%20Recipe%20and%20Shelter%20Catalog%20Design.md) records candidate shared item IDs, map-specific resource regions, recipe IDs, BuildableKits and objective/resource dependencies. Numeric quantities, weights, costs, yields and map assets remain unapproved; no source modules were added.
+
+
+## Combat state and individual escape design — 2026-12-26
+
+[Research/64 — Combat State, Individual Escape and Match Outcome Ownership Audit](Research/64%20-%20AFTERLIFE%20Combat%20State%20Individual%20Escape%20and%20Match%20Outcome%20Ownership%20Audit.md) records the ObjectiveService final-escape boolean versus individual participant outcome gap, MatchService active-survivor counter ownership gap and missing CombatService/SurvivorStateService. Design only; no Lua source changed.
