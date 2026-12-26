@@ -96,3 +96,8 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 ## Resource, crafting and shelter transaction alignment — 2026-12-26
 
 [Research/57 — Resource, Crafting, Shelter Atomic Transaction Integration Design](Research/57%20-%20AFTERLIFE%20Resource%20Crafting%20Shelter%20Atomic%20Transaction%20Integration%20Design.md) records the aligned node-claim/item-grant, atomic craft, BuildableKit placement and linked compensation flows. It is contract research only; no gameplay service source modules were added.
+
+
+## Threat ability and counterplay design — 2026-12-26
+
+[Research/58 — Threat Ability Catalog and Counterplay Design](Research/58%20-%20AFTERLIFE%20Threat%20Ability%20Catalog%20and%20Counterplay%20Design.md) records candidate DisasterController and Warden ability kits, readable telegraphs, survivor counterplay, accessibility and competitive fairness constraints. Design only; no ThreatService source module exists in this pass.
