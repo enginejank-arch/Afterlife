@@ -124,7 +124,7 @@ status.LayoutOrder = 2
 local content = Instance.new("ScrollingFrame")
 content.Name = "Content"
 content.LayoutOrder = 3
-content.Size = UDim2.new(1, 0, 1, -140)
+content.Size = UDim2.new(1, 0, 1, -168)
 content.BackgroundTransparency = 1
 content.BorderSizePixel = 0
 content.ScrollBarThickness = 3
@@ -138,7 +138,7 @@ contentLayout.Parent = content
 
 local function clearContent()
 	for _, child in ipairs(content:GetChildren()) do
-		child:Destroy()
+		if child ~= contentLayout then child:Destroy() end
 	end
 end
 
@@ -255,7 +255,7 @@ local function renderLobby()
 	local actions = Instance.new("Frame")
 	actions.Name = "Actions"
 	actions.LayoutOrder = 5
-	actions.Size = UDim2.new(1, 0, 0, 178)
+	actions.Size = UDim2.new(1, 0, 0, 340)
 	actions.BackgroundTransparency = 1
 	actions.Parent = content
 	local actionLayout = Instance.new("UIListLayout")
