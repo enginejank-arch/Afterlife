@@ -129,14 +129,22 @@ end
 function PlayerDataService:_update(userId: number, transform: (any) -> any)
 	local lastError = nil
 	for attempt = 1, MAX_RETRIES do
+		local normalizeFailure = nil
 		local ok, result = pcall(function()
 			return self._store:UpdateAsync(userKey(userId), function(previous)
+				normalizeFailure = nil
 				local profile, reason = normalizeProfile(previous)
-				if profile == nil then return previous end
+				if profile == nil then
+					normalizeFailure = reason or "CorruptProfile"
+					return previous
+				end
 				return transform(profile)
 			end)
 		end)
-		if ok then return result, nil end
+		if ok then
+			if normalizeFailure ~= nil then return nil, normalizeFailure end
+			return result, nil
+		end
 		lastError = result
 		if attempt < MAX_RETRIES then task.wait(attempt) end
 	end
