@@ -73,6 +73,11 @@ function MatchService.new(dependencies: any)
 	self._resolving = false
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
+	self._objectiveConnection = self._objectives.ObjectiveChanged.Event:Connect(function(changeType, matchId)
+		if changeType == "Completed" and self._match ~= nil and self._match.MatchId == matchId then
+			self:EvaluateMatchOutcome()
+		end
+	end)
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	local validConfig, reason = self._config.Validate(self._config)
 	assert(validConfig, reason or "InvalidConfig")
@@ -421,6 +426,10 @@ function MatchService:Destroy()
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	end
 	self._match = nil
+	if self._objectiveConnection then
+		self._objectiveConnection:Disconnect()
+		self._objectiveConnection = nil
+	end
 	self.PhaseChanged:Destroy()
 	return true
 end
