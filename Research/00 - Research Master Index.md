@@ -325,3 +325,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## P0 profile persistence protocol deepening — 2026-12-26
 
 84. [[84 - AFTERLIFE Profile Lease Protocol Ordered Persistence Queue Receipt Reward Idempotency and Shutdown Design]] — source-aligned lease acquisition/mutation/renewal/release state machine, per-user FIFO queue, unknown write verification, receipt/reward fingerprints, durable outbox, tombstone retention, mixed-version migration and single shutdown coordinator.
+
+
+## P0 MatchBackend ownership and transfer recovery deepening — 2026-12-26
+
+85. [[85 - AFTERLIFE MatchBackend Single Writer Repository Teleport Attempt Correlation and Partial Arrival Recovery Design]] — current source ownership mismatch, single-writer extraction phases, per-key queue, TeleportInitFailed attempt correlation, monotonic arrivals, LaunchUnknown and partial-transfer recovery.
