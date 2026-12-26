@@ -135,3 +135,17 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 - Research/24 now contains exactly 1,000 numbered audio-design prompts (0001–1000); numbered entries above 1000 were removed.
 - Both remain ideation prompts, not experimentally validated outcomes.
 - Research/26 now includes the June 2026 28-day discovery update and the current official signal hierarchy. Competitor D1/D7/D30 values remain private unless disclosed.
+
+## Deep research swarm continuation — 2026-12-26
+
+45. [[45 - 2018-2026 Roblox YouTube TikTok Normalized Trend Data and Creator Funnel]] — normalized Roblox annual scale series, YouTube Gaming 2020/2021 signals, TikTok 2021/2022 signals, Roblox Replay 2025/2026, CreatorIQ creator sample and cross-platform content funnel.
+46. [[46 - Roblox Retention Measurement and Cohort Experiment Playbook 2026]] — exact D1/D7/D30 cohort logic, distinction from 28-day discovery signals, event instrumentation, segmentation, diagnostics, experiment guardrails and ethical retention.
+47. [[47 - Top 50 Roblox Competitive Evidence Audit Batch 9 Half Ragdoll]] — final rank-50 profile for Half Ragdoll with universe/place identity, loop, sampled monetization, early update cadence, creator evidence gap and public activity proxies.
+
+### Latest research status
+- Roblox annual average DAU/hour series is normalized for 2018–2025; 2026 Replay and Q3 investor metrics are kept separate because their reporting windows differ.
+- YouTube and TikTok metrics are separated by platform, period and measurement type. No invented year-by-year Roblox-only social-view series is presented where public data is unavailable.
+- Visual bank: 1,030 numbered design prompts. Audio bank: 1,020 numbered sound-design prompts. Both exceed 1,000 entries, but neither should be described as 1,000 empirically proven winners; continue deduplication, evidence tagging and prototyping.
+- The Dec 26 2026 US/computer Top 50 cohort now has a corresponding profile for ranks 1–50. This does not mean every title has a complete current shop inventory, 180-day update ledger or five-post creator sample.
+- Competitor D1/D7/D30/D28 retention, payer conversion and LTV remain private unless directly disclosed. Public CCU, visits, likes, badge awards and session estimates are activity proxies only.
+- No AFTERLIFE gameplay code was changed in this research continuation. No Roblox Studio runtime tests were run.
