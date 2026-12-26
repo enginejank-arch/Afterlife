@@ -67,3 +67,17 @@ The 1,000 visual and 1,000 audio entries are structured design prompts, not 2,00
 35. [[35 - Dec 26 2026 Live Market Signals and Cross Platform Evidence Refresh]] — official Roblox Replay 2026 metrics, updated 28-day discovery-retention signal, current chart snapshot caveats, TikTok gaming trend evidence, YouTube Roblox creator examples, and the next evidence-capture priorities.
 
 37. [[36 - Roblox Top Playing Now Snapshot Dec 26 2026]] — 49-row fixed-time worldwide computer-player snapshot; rank 50 is explicitly unresolved rather than guessed.
+
+
+## AFTERLIFE implementation research expansion (2026-12-26)
+35. [[35 - AFTERLIFE Client Architecture UI and HUD Production Bible]] — proposed client source architecture, lobby/match HUD screen inventory, remote/snapshot contract, adaptive input, safe areas, accessibility and UI acceptance criteria. No client implementation is present in the inspected repository tree.
+36. [[36 - AFTERLIFE Animation Audio and Visual Effects Production Bible]] — asset production pipeline, naming/registry schema, animation state/priority matrix, event markers, IK, audio routing, threat cue fairness, VFX and QA.
+37. [[37 - AFTERLIFE Gameplay Mechanics and System Contracts Specification]] — AFTERLIFE-specific backend contracts, missing world adapters, system ownership, mechanic design-card template, map design template and unresolved owner decisions.
+38. [[38 - AFTERLIFE Code Audit Risk Register and Verification Plan]] — static source audit, prioritized integration/security risks, manual verification matrix, definition-of-done statuses and change log template.
+
+### Updated project checkpoint
+- GitHub repository access verified for private `enginejank-arch/Afterlife`, default branch `main`, with admin/push permissions.
+- Latest research expansion adds documents 35–38. These are research/specification documents, not proof of implementation or testing.
+- The source tree contains server and MatchPlace scripts only; no `src/client`, `src/shared`, test directory or automated test suite was found in the inspected recursive tree.
+- Current README remains authoritative for provisional PlaceIds, incomplete MatchPlace runtime, missing map assets, unresolved gameplay rules and empty monetization catalog.
+- Next code audit should inspect every service and bootstrap before any code modification. The current work session is focused on filling the vault; no gameplay source was changed.
