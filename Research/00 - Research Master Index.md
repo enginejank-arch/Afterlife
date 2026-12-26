@@ -280,3 +280,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Competitor Top 50 title-level audit batch 3 — 2026-12-26
 
 75. [[75 - AFTERLIFE Horror Competitor Title Audit Batch 3 Jailbreak Royale High Tower of Hell BedWars and Piggy]] — curated ranks 11–15; new audits for Jailbreak, Royale High, Tower of Hell and BedWars; Piggy cross-references Research/74. Four new titles; unique title-level audit coverage now 14/50.
+
+
+## Competitor Top 50 title-level audit batch 4 — 2026-12-26
+
+76. [[76 - AFTERLIFE Horror Competitor Title Audit Batch 4 MeepCity Welcome to Bloxburg Work at a Pizza Place Natural Disaster Survival and Arsenal]] — curated ranks 16–20; new audits for MeepCity, Welcome to Bloxburg, Work at a Pizza Place and Arsenal; Natural Disaster Survival cross-references Research/74. Unique title-level audit coverage now 18/50.
