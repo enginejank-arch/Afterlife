@@ -259,6 +259,11 @@ function PlayerDataService:ReleaseProfile(player: any)
 	return true, nil
 end
 
+function PlayerDataService:IsLoaded(player: any): boolean
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
+	return self._profiles[player.UserId] ~= nil and self._playersByUserId[player.UserId] == player
+end
+
 function PlayerDataService:GetProfile(userId: number)
 	local profile = self._profiles[userId]
 	if profile == nil then return nil, "ProfileNotLoaded" end
