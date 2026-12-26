@@ -231,3 +231,10 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Combat state and individual escape continuation — 2026-12-26
 
 64. [[64 - AFTERLIFE Combat State Individual Escape and Match Outcome Ownership Audit]] — static MatchService/ObjectiveService audit, proposed CombatService/SurvivorStateService ownership, individual escape validation, disconnect/rejoin semantics and canonical outcome snapshot design. Design only; no implementation or testing.
+
+
+## P0 persistence and transfer ownership deep design — 2026-12-26
+
+65. [[65 - AFTERLIFE Profile Lease Fencing Ordered Persistence and Reward Replay Integrity Deep Design]] — direct PlayerDataService audit and detailed acquisition LeaseToken, per-user FIFO queue, unknown-write reconciliation, durable reward fingerprint/outbox, tombstone replay horizon, mixed-version migration and shutdown coordinator design. Design only; no source implementation or testing.
+
+66. [[66 - AFTERLIFE MatchBackend Single-Writer Persistence Ownership and Transfer Recovery Migration Design]] — direct MatchBackend/MatchArrival audit, single-writer repository extraction, compatibility-first migration, staged future indexes, TeleportAsync uncertainty and monotonic per-player arrival/failure recovery. Design only; no source implementation or testing.
