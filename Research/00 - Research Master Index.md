@@ -221,3 +221,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## December 2026 horror competitor evidence update
 
 62. [[62 - AFTERLIFE December 2026 Roblox Horror Competitor Snapshot Update Cadence and Design Implications]] — dated Roblox Replay/Spotlight/game-page evidence for 99 Nights, Dandy's World, DOORS, Pressure, Forsaken and Violence District; evidence grades, update-cadence notes, design implications and remaining Top 50 gaps.
+
+
+## Map content catalog continuation — 2026-12-26
+
+63. [[63 - AFTERLIFE Map Resource Item Recipe and Shelter Catalog Design]] — candidate shared item IDs, Forgotten Valley/Hollow Forest resource regions, recipe and BuildableKit catalogs, objective dependencies and monetization fairness constraints. Design only; numeric balance and assets remain pending.
