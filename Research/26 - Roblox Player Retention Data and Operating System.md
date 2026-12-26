@@ -95,3 +95,19 @@ These are owner-side analytics signals for organic Recommended For You cohorts. 
 - Roblox, [Optimizing Discovery: How Great Games Reach Millions of Players](https://about.roblox.com/en-nz/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox), 2026-06-15.
 - Roblox Creator Hub, [Discovery](https://create.roblox.com/docs/discovery), accessed 2026-12-26.
 - Roblox Creator Hub, [Retention](https://create.roblox.com/docs/production/analytics/retention).
+
+## Retention measurement expansion — 2026-12-26
+
+See [[46 - Roblox Retention Measurement and Cohort Experiment Playbook 2026]] for the full cohort, instrumentation, experiment and diagnostic framework.
+
+**Critical 2026 distinction:** Roblox expanded Recommended For You from a seven-day view to a 28-day view and says returning over time, bringing friends and spending are meaningful discovery signals. This does not make the platform signal identical to Creator Analytics D28 cohort retention. Source: https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox
+
+The updated playbook adds:
+- a consistent D1/D7/D30 cohort formula table;
+- a first-play-to-return event dictionary;
+- segmentation by device, acquisition source, party entry and update exposure;
+- diagnosis for low D1, D7 and D30;
+- experiment guardrails and ethical retention rules;
+- public competitor proxy formulas with explicit non-equivalence to retention.
+
+**Benchmark warning:** the Creator Analytics D1 12.11%–18.73% band is an illustrative similar-game example, not a universal Roblox target. Use the comparable-game benchmark visible in the experience's own dashboard. Competitor private cohorts remain unavailable unless disclosed.
