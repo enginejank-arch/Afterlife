@@ -207,3 +207,8 @@ Source [Research/80](Research/80%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Competitor Top 50 audit batch 9 — 2026-12-26
 
 Source [Research/81](Research/81%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%209%20Mining%20Simulator%202%20Murderers%20VS%20Sheriffs%20Hypershot%20Speed%20Run%204%20and%20Restaurant%20Tycoon%202.md) and the vault Top 50 database cover curated ranks 41–45. New audits: Mining Simulator 2, Murderers VS Sheriffs, Hypershot, Speed Run 4 and Restaurant Tycoon 2. Unique title-level coverage is 40/50; 10 remain.
+
+
+## Competitor Top 50 audit — all ranked positions complete — 2026-12-26
+
+Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%20Audit%20Batch%2010%20Theme%20Park%20Tycoon%202%20Build%20A%20Boat%20For%20Treasure%20Mad%20City%20Epic%20Minigames%20and%20Survive%20the%20Killer.md) and the vault Top 50 database complete all 50 curated rank positions. New audits: Theme Park Tycoon 2, Build A Boat For Treasure, Mad City: Chapter 2 and Epic Minigames. Survive the Killer is reused from Research/74. Six repeated titles mean 44 distinct experiences. Deeper evidence normalization, full store captures, 90-day update timelines and creator sampling remain open.
