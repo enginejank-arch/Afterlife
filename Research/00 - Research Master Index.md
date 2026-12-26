@@ -250,3 +250,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Inventory and gameplay transaction tuple reconciliation — 2026-12-26
 
 69. [[69 - AFTERLIFE Inventory Resource Crafting and Shelter Exact Transaction Tuple Reconciliation]] — direct review of four API contracts and exact status/return tuple alignment for atomic inventory transactions, resource collection, crafting, shelter placement/repair, BuildableKit consumption and compensation. Design only; no source modules or testing.
+
+
+## Combat, threat, objective and map runtime design — 2026-12-26
+
+70. [[70 - AFTERLIFE Combat Individual Escape Threat Effect and Map Runtime Contract Deep Reconciliation]] — direct ObjectiveService/MapLoader source audit, exact combat/participant tuples, EscapeCoordinator, ThreatService effect routing, objective dependency failure and manifest-to-runtime schema compilation. Design only; no source implementation or testing.
