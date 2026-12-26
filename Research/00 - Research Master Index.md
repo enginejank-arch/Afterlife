@@ -226,3 +226,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Map content catalog continuation — 2026-12-26
 
 63. [[63 - AFTERLIFE Map Resource Item Recipe and Shelter Catalog Design]] — candidate shared item IDs, Forgotten Valley/Hollow Forest resource regions, recipe and BuildableKit catalogs, objective dependencies and monetization fairness constraints. Design only; numeric balance and assets remain pending.
+
+
+## Combat state and individual escape continuation — 2026-12-26
+
+64. [[64 - AFTERLIFE Combat State Individual Escape and Match Outcome Ownership Audit]] — static MatchService/ObjectiveService audit, proposed CombatService/SurvivorStateService ownership, individual escape validation, disconnect/rejoin semantics and canonical outcome snapshot design. Design only; no implementation or testing.
