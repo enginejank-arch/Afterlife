@@ -380,3 +380,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Client screen-by-screen specifications — 2026-12-26
 
 95. [[95 - AFTERLIFE Screen-by-Screen Client UX State Dependencies and Asset Requirements]] — 17 screens, authoritative state dependencies, failure states, cross-device interaction, visual/audio/animation/localization asset checklist and accessibility gates.
+
+
+## Direct horror creator discovery sample batch 2 — 2026-12-26
+
+96. [[96 - AFTERLIFE Direct Horror Competitor Creator Discovery Sample Batch 2 10 Titles Dated Videos and Reach Caveats]] — dated YouTube creator/video sample across ten direct horror competitors, format comparison, snapshot caveats and remaining top-20/TikTok sampling gaps.
