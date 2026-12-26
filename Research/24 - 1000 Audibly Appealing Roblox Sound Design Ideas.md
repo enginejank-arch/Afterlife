@@ -1,4 +1,4 @@
-# 24 - 1,020 Audibly Appealing Roblox Sound Design Ideas
+# 24 - 1,000 Audibly Appealing Roblox Sound Design Ideas
 
 **Purpose:** an organized audio concept bank covering UI, music, ambience, feedback, accessibility, spatial audio, social play, live ops and creator-shareable moments. These are implementation prompts, not a recommendation to maximize loudness or stimulation.
 
@@ -1211,28 +1211,8 @@
 1000. bite rarity, reel strain, species signature, journal entry, trophy reveal for creator clips and livestream capture. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
 
 ### 101–101 · Trading trust
-1001. offer change, ready reset, final warning, completed transfer, audit confirmation for a 10-minute repeat session. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1002. offer change, ready reset, final warning, completed transfer, audit confirmation for mobile speakers and mono playback. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1003. offer change, ready reset, final warning, completed transfer, audit confirmation for headphones with spatial positioning. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1004. offer change, ready reset, final warning, completed transfer, audit confirmation for a high-intensity competitive match. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1005. offer change, ready reset, final warning, completed transfer, audit confirmation for a calm social lobby. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1006. offer change, ready reset, final warning, completed transfer, audit confirmation for a rare reward moment. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1007. offer change, ready reset, final warning, completed transfer, audit confirmation for a seasonal live event. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1008. offer change, ready reset, final warning, completed transfer, audit confirmation for players using captions or reduced audio. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1009. offer change, ready reset, final warning, completed transfer, audit confirmation for low-memory/mobile performance. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1010. offer change, ready reset, final warning, completed transfer, audit confirmation for creator clips and livestream capture. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
 
 ### 102–102 · Competitive fairness
-1011. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for a 10-minute repeat session. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1012. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for mobile speakers and mono playback. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1013. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for headphones with spatial positioning. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1014. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for a high-intensity competitive match. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1015. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for a calm social lobby. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1016. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for a rare reward moment. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1017. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for a seasonal live event. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1018. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for players using captions or reduced audio. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1019. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for low-memory/mobile performance. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
-1020. same information for all players, consistent cue timing, no misleading positional audio, clear team identity, no paywalled advantage for creator clips and livestream capture. Specify duration, loudness target, priority bus, repetition cap, caption text and visual equivalent.
 
 ## Audio production scorecard
 Score each cue 1–5 for information clarity, distinctiveness, emotional fit, mix priority, fatigue risk, mono compatibility, accessibility and technical cost. A cue fails if it masks speech, hides an equally important cue, startles without gameplay purpose, or communicates a purchase/rarity claim inaccurately.
