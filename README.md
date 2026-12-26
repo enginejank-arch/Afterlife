@@ -282,3 +282,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Direct horror creator discovery sample batch 2 — 2026-12-26
 
 [Research/96](Research/96%20-%20AFTERLIFE%20Direct%20Horror%20Competitor%20Creator%20Discovery%20Sample%20Batch%202%2010%20Titles%20Dated%20Videos%20and%20Reach%20Caveats.md) adds dated creator/video examples across ten direct horror competitors and compares update walkthrough, guide, base-build, ability and challenge formats. It remains a discovery sample, not a top-20 census; no private retention/revenue is inferred.
+
+
+## Roblox safety and content maturity design — 2026-12-26
+
+[Research/97](Research/97%20-%20AFTERLIFE%20Roblox%20Content%20Maturity%20Horror%20Safety%20Chat%20Compliance%20and%20Player%20Protection%20Design.md) and Design/Client/CommunicationAndSafety.md define TextChatService-only player chat, preset pings, editable-text filtering/rate limits, content maturity questionnaire, moderation and horror accessibility guardrails. Design only; no custom chat or moderation code was created.
