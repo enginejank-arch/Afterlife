@@ -255,3 +255,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Combat, threat, objective and map runtime design — 2026-12-26
 
 70. [[70 - AFTERLIFE Combat Individual Escape Threat Effect and Map Runtime Contract Deep Reconciliation]] — direct ObjectiveService/MapLoader source audit, exact combat/participant tuples, EscapeCoordinator, ThreatService effect routing, objective dependency failure and manifest-to-runtime schema compilation. Design only; no source implementation or testing.
+
+
+## Client experience and accessibility re-audit — 2026-12-26
+
+71. [[71 - AFTERLIFE Client Experience Input Accessibility and Server UI Contract Deep Design]] — current server-only Rojo/client source audit, lobby remote compatibility, client controller/screen architecture, Input Action System, adaptive mobile/gamepad/keyboard UI, accessibility and streaming constraints. Design only; no client source or testing.
