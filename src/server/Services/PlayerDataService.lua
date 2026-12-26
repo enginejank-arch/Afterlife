@@ -148,7 +148,7 @@ function PlayerDataService:_update(userId: number, transform: (any) -> any)
 		lastError = result
 		if attempt < MAX_RETRIES then task.wait(attempt) end
 	end
-	return nil, lastError or "DataStoreUnavailable"
+	return nil, "DataStoreUnavailable"
 end
 
 function PlayerDataService:_startHeartbeat(player: any)
@@ -221,6 +221,9 @@ function PlayerDataService:LoadProfile(player: any)
 		end)
 		if profile == nil then
 			lastReason = updateReason or "DataStoreUnavailable"
+			if lastReason ~= "DataStoreUnavailable" and lastReason ~= "PersistencePending" then
+				return false, nil, lastReason
+			end
 		elseif typeof(profile) ~= "table"
 			or (profile.SchemaVersion ~= nil and typeof(profile.SchemaVersion) ~= "number") then
 			return false, nil, "CorruptProfile"
