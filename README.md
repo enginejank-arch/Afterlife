@@ -257,3 +257,8 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Versioned map manifest drafts — 2026-12-26
 
 [Research/91](Research/91%20-%20AFTERLIFE%20Forgotten%20Valley%20and%20Hollow%20Forest%20Versioned%20Map%20Manifest%20Drafts.md) and source Design/Maps YAML drafts define candidate objective graphs, resources, shelter zones, interactions, extraction markers and shared item/recipe IDs. They are design-only, not runtime consumed; all numeric and asset values remain TBD.
+
+
+## Client UI, remote protocol and accessibility — 2026-12-26
+
+[Research/92](Research/92%20-%20AFTERLIFE%20Client%20UI%20Match%20Remote%20Protocol%20Cross-Platform%20Input%20and%20Accessibility%20Design.md) and Design/Client drafts define the client module graph, MatchIntent/snapshot protocol, semantic input actions, accessibility, streaming and privacy. No src/client/src/shared code or Rojo mappings were added; no implementation/testing occurred.
