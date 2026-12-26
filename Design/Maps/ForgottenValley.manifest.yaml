@@ -1,0 +1,228 @@
+# AFTERLIFE Map Manifest — Forgotten Valley
+# DESIGN DRAFT ONLY. Not consumed by MapLoader. Do not deploy or interpret TBD as a runtime value.
+schemaVersion: 1
+manifestStatus: design-only
+runtimeReady: false
+map:
+  mapId: ForgottenValley
+  mapVersion: 1
+  contentRevision: 1
+  displayName: "The Forgotten Valley"
+  theme: "Flood-damaged mountain town"
+  threatArchetypeId: DisasterController
+  mapModelName: "ForgottenValley"
+  requiredRuntimeFolders:
+    SurvivorSpawns: Folder
+    ThreatSpawn: BasePart
+    ObjectiveDefinitions: Folder
+    ResourceSpawns: Folder
+    ShelterZones: Folder
+  additionalDesignFolders:
+    InteractionDefinitions: Folder
+    ExtractionMarkers: Folder
+  spawnMarkers:
+    survivor:
+      - FV_SURVIVOR_SPAWN_01
+      - FV_SURVIVOR_SPAWN_02
+      - FV_SURVIVOR_SPAWN_03
+      - FV_SURVIVOR_SPAWN_04
+    threat: FV_THREAT_SPAWN_01
+  regions:
+    - ResidentialDistrict
+    - CivicEmergencyDistrict
+    - UtilityDistrict
+    - FloodCorridor
+    - MountainEvacuationRoute
+    - HighGroundShelterZones
+objectives:
+  required:
+    - objectiveId: FV_RESTORE_POWER
+      objectiveType: Primary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_POWER_PANEL]
+    - objectiveId: FV_RESTORE_COMMS
+      objectiveType: Primary
+      dependencies: [FV_RESTORE_POWER]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_COMMS_CONSOLE]
+    - objectiveId: FV_CLEAR_EVAC_ROUTE
+      objectiveType: Primary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_ROUTE_DEBRIS]
+    - objectiveId: FV_STAGE_EVACUATION
+      objectiveType: Preparation
+      dependencies: [FV_RESTORE_COMMS, FV_CLEAR_EVAC_ROUTE]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_EVAC_STAGING]
+    - objectiveId: FV_FINAL_EVAC
+      objectiveType: FinalEscape
+      dependencies: [FV_STAGE_EVACUATION]
+      isFinalEscape: true
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: []
+      escapeMarkerIds: [FV_EXTRACTION_MARKER_01]
+  optional:
+    - objectiveId: FV_RESCUE_SURVIVORS
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_RESCUE]
+    - objectiveId: FV_RESTORE_BEACONS
+      objectiveType: Secondary
+      dependencies: [FV_RESTORE_POWER]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_FV_BEACON]
+resources:
+  nodes:
+    - nodeId: FV_NODE_WOOD_01
+      itemId: MAT_WOOD
+      regionId: ResidentialDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_SCRAP_01
+      itemId: MAT_SCRAP
+      regionId: ResidentialDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_METAL_01
+      itemId: MAT_METAL
+      regionId: UtilityDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_CLOTH_01
+      itemId: MAT_CLOTH
+      regionId: ResidentialDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_FOOD_01
+      itemId: SUPPLY_FOOD
+      regionId: CivicEmergencyDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_MEDICAL_01
+      itemId: SUPPLY_MEDICAL
+      regionId: CivicEmergencyDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_ELECTRICAL_01
+      itemId: MAT_ELECTRICAL
+      regionId: UtilityDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: FV_NODE_FUEL_01
+      itemId: MAT_FUEL
+      regionId: UtilityDistrict
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+shelters:
+  zones:
+    - zoneId: FV_SHELTER_RESIDENTIAL
+      regionId: ResidentialDistrict
+      footprintBounds: TBD_MAP_ASSET
+      allowedBuildables: [KIT_FLOOD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+    - zoneId: FV_SHELTER_HIGH_GROUND
+      regionId: HighGroundShelterZones
+      footprintBounds: TBD_MAP_ASSET
+      allowedBuildables: [KIT_SIGNAL_BEACON, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+interactions:
+  - interactionId: INT_FV_POWER_PANEL
+    actionType: Repair
+    objectiveId: FV_RESTORE_POWER
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_FV_COMMS_CONSOLE
+    actionType: Interact
+    objectiveId: FV_RESTORE_COMMS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_FV_ROUTE_DEBRIS
+    actionType: Repair
+    objectiveId: FV_CLEAR_EVAC_ROUTE
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_FV_EVAC_STAGING
+    actionType: Deliver
+    objectiveId: FV_STAGE_EVACUATION
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_FV_FINAL_EVAC
+    actionType: IndividualEscape
+    objectiveId: FV_FINAL_EVAC
+    handledBy: EscapeCoordinator
+    progressDelta: FORBIDDEN
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+extraction:
+  markers:
+    - markerId: FV_EXTRACTION_MARKER_01
+      regionId: MountainEvacuationRoute
+      worldInstanceId: TBD_AUTHORED_PART
+      requiresObjective: FV_FINAL_EVAC
+      handledBy: EscapeCoordinator
+threat:
+  abilityCatalogVersion: TBD
+  abilityIds:
+    - FV_PRESSURE_FRONT
+    - FV_FLASH_FLOOD
+    - FV_GRID_BLACKOUT
+    - FV_STRUCTURAL_SHOCK
+  constraints:
+    noPermanentRequiredRouteBlock: true
+    noUnavoidableGlobalWipe: true
+    telegraphAndCounterplayRequired: true
+accessibility:
+  criticalCuesHaveVisualEquivalent: true
+  criticalCuesHaveAudioEquivalent: true
+  captionsForCriticalAudio: REQUIRED
+  lowEffectsPreservesTelegraphReadability: true
+unapproved:
+  - mapCoordinatesAndDimensions
+  - requiredProgressAndRequiredPlayers
+  - resourceYieldsAndRespawn
+  - recipeCostsAndQuantities
+  - shelterBoundsAndLimits
+  - interactionRangeCooldownAndProgressDelta
+  - hazardCostsCooldownsAndDurations
+  - assetIdsLightingAndAudioIds
+  - matchAndPhaseTimings
