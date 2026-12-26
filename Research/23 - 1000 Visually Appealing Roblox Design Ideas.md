@@ -1,4 +1,4 @@
-# 23 - 1,000 Visually Appealing Roblox Design Ideas
+# 23 - 1,030 Visually Appealing Roblox Design Ideas
 
 **Purpose:** a structured visual-design idea bank for Roblox experiences, UI, environments, characters, effects, cosmetics and social spaces. These are design prompts and hypotheses, not claims that every style improves retention. Select by genre, device, readability and performance budget.
 
