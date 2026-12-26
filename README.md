@@ -69,3 +69,7 @@ Key unresolved blockers: MatchPlaceBootstrap does not yet compose MatchRuntimeSe
 [Research/51 — Durable Reward Outbox and MatchPlace Lifecycle Reconciliation](Research/51%20-%20AFTERLIFE%20Durable%20Reward%20Outbox%20and%20MatchPlace%20Lifecycle%20Reconciliation.md) records the current source baseline, disconnected-player reward failure path, proposed durable grant outbox, profile-side payload fingerprinting, MatchPlace composition/startup/shutdown order, platform persistence/security guidance, and a dated public competitor snapshot.
 
 **No Lua source was changed.** The outbox, repository ownership and lifecycle changes are design proposals only. No tests, playtests, Studio/runtime execution, publishing or deployment occurred.
+
+## Profile lease fencing and persistence design — 2026-12-26
+
+[Research/52 — Profile Lease Fencing, Ordered Persistence and Shutdown Design](Research/52%20-%20AFTERLIFE%20Profile%20Lease%20Fencing%20Ordered%20Persistence%20and%20Shutdown%20Design.md) documents a new static-source risk: the current profile lease is JobId-scoped rather than acquisition-token-scoped. It proposes a unique per-acquisition fence, per-user serialized DataStore operations, durable outbox/tombstone retention rules and one bounded shutdown coordinator. This is design research only; no Lua source was changed or executed.
