@@ -98,3 +98,10 @@ Public platform reports do not provide a consistent, comparable annual dataset f
 - Roblox annual hours engaged: 9.4B (2018), 13.7B (2019), 30.6B (2020), 41.4B (2021), 49.3B (2022), 60.0B (2023), 73.5B (2024), 123.9B (2025, SEC annual filing).
 - Activate/Tubular estimates global gaming-video views 2021–24: YouTube 1,143B → 1,715B; TikTok 471B → 1,015B. Third-party estimates, not unique viewers.
 - TikTok ad reach is not monthly active users; the new appendix explicitly flags this common comparison error.
+
+
+## New competitor and future-opportunity research (Dec 26, 2026)
+
+19. [[19 - Top 50 Roblox Experiences Competitive Intelligence]] — 50 experience profiles: core loops, monetization patterns, social mechanics, public update-cadence observations, creator coverage, observable retention hooks and evidence grades.
+20. [[20 - Top 100 Future Viral Roblox Game Concepts and Monetization Experiments]] — 100 future game concepts plus 100 monetization tactics/experiments, with ethical guardrails and prototype priorities.
+21. [[21 - Cross Platform Retention Intelligence and Cohort Operating Manual]] — Roblox D1/D7/D30, discovery signals, YouTube/TikTok native retention metrics, cohort segmentation, event instrumentation and attribution.
