@@ -1,4 +1,4 @@
-# 24 - 1,000 Audibly Appealing Roblox Sound Design Ideas
+# 24 - 1,020 Audibly Appealing Roblox Sound Design Ideas
 
 **Purpose:** an organized audio concept bank covering UI, music, ambience, feedback, accessibility, spatial audio, social play, live ops and creator-shareable moments. These are implementation prompts, not a recommendation to maximize loudness or stimulation.
 
