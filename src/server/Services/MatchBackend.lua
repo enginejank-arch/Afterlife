@@ -349,6 +349,7 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 				if previous and previous.StartToken == startToken and previous.State == "LaunchRequested" then
 					local nextRecord = table.clone(previous)
 					nextRecord.State = "NotLaunched"
+					nextRecord.LaunchAttempts = math.max(0, (previous.LaunchAttempts or 1) - 1)
 					nextRecord.UpdatedAt = self:_now()
 					return nextRecord
 				end
