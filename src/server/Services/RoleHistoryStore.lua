@@ -78,14 +78,63 @@ function RoleHistoryStore:GetSnapshot(candidateUserIds: {number})
 	}, nil
 end
 
+function RoleHistoryStore:GetMatchSelection(matchId: string)
+	if self._destroyed then return nil, "StoreUnavailable" end
+	if typeof(matchId) ~= "string" or matchId == "" then return nil, "InvalidMatchId" end
+	local ok, record = pcall(function()
+		return self._store:GetAsync("M_" .. matchId)
+	end)
+	if not ok then return nil, "RoleHistoryUnavailable" end
+	if typeof(record) ~= "table" then return nil, nil end
+	return {
+		UserId = record.UserId,
+		State = record.State,
+	}, nil
+end
+
 function RoleHistoryStore:CommitSelection(expectedVersion: number, selectedUserId: number, matchId: string, assignedAt: number)
-	if self._destroyed then return false, "StoreUnavailable" end
+	if self._destroyed then return false, nil, "StoreUnavailable" end
 	if typeof(expectedVersion) ~= "number" or expectedVersion < 0 or expectedVersion % 1 ~= 0
 		or typeof(selectedUserId) ~= "number" or selectedUserId <= 0 or selectedUserId % 1 ~= 0
 		or typeof(matchId) ~= "string" or matchId == ""
-		or typeof(assignedAt) ~= "number" then
-		return false, "InvalidSelection"
+		or typeof(assignedAt) ~= "number" or assignedAt ~= assignedAt
+		or assignedAt == math.huge or assignedAt == -math.huge then
+		return false, nil, "InvalidSelection"
 	end
+
+	local matchKey = "M_" .. matchId
+	local claim = nil
+	local claimError = nil
+	local claimAllowed = false
+	local claimOk, claimResult = pcall(function()
+		return self._store:UpdateAsync(matchKey, function(previous)
+			claimAllowed = false
+			if previous == nil or previous.State == "Retryable" then
+				claimAllowed = true
+				return {
+					UserId = selectedUserId,
+					State = "Pending",
+					CreatedAt = assignedAt,
+				}
+			end
+			if previous.UserId == selectedUserId then
+				claimAllowed = true
+			end
+			return previous
+		end)
+	end)
+	if claimOk then
+		claim = claimResult
+	else
+		claimError = claimResult
+	end
+	if claimError ~= nil or claim == nil then return false, nil, "PersistencePending" end
+	if not claimAllowed then
+		if claim.State == "Committed" then return true, claim.UserId, nil end
+		return false, nil, "MatchSelectionConflict"
+	end
+	if claim.UserId ~= selectedUserId then return false, nil, "MatchSelectionConflict" end
+	if claim.State == "Committed" then return true, selectedUserId, nil end
 
 	local latest = nil
 	local lastError = nil
@@ -94,6 +143,7 @@ function RoleHistoryStore:CommitSelection(expectedVersion: number, selectedUserI
 		versionConflict = false
 		local ok, result = pcall(function()
 			return self._store:UpdateAsync(keyFor(selectedUserId), function(previous)
+				versionConflict = false
 				local current = copyRecord(previous)
 				if current.LastThreatMatchId == matchId then
 					return current
@@ -118,10 +168,41 @@ function RoleHistoryStore:CommitSelection(expectedVersion: number, selectedUserI
 		lastError = result
 		if attempt < 3 then task.wait(attempt) end
 	end
-	if lastError ~= nil or latest == nil then return false, "PersistencePending" end
-	if latest.LastThreatMatchId == matchId then return true, nil end
-	if versionConflict then return false, "VersionConflict" end
-	return false, "PersistencePending"
+	if lastError ~= nil or latest == nil then return false, nil, "PersistencePending" end
+	if latest.LastThreatMatchId ~= matchId then
+		if versionConflict then
+			pcall(function()
+				self._store:UpdateAsync(matchKey, function(previous)
+					if previous and previous.UserId == selectedUserId and previous.State == "Pending" then
+						local nextRecord = table.clone(previous)
+						nextRecord.State = "Retryable"
+						return nextRecord
+					end
+					return previous
+				end)
+			end)
+			return false, nil, "VersionConflict"
+		end
+		return false, nil, "PersistencePending"
+	end
+
+	local finalizedOk, finalized = pcall(function()
+		return self._store:UpdateAsync(matchKey, function(previous)
+			if previous and previous.UserId == selectedUserId then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "Committed"
+				nextRecord.CommittedAt = assignedAt
+				return nextRecord
+			end
+			return previous
+		end)
+	end)
+	if finalizedOk and finalized and finalized.UserId == selectedUserId and finalized.State == "Committed" then
+		return true, selectedUserId, nil
+	end
+	-- The per-user history already contains MatchId, so a retry is idempotent
+	-- and can finish the match-selection record without double-incrementing.
+	return false, nil, "PersistencePending"
 end
 
 function RoleHistoryStore:GetHistory(userId: number)
