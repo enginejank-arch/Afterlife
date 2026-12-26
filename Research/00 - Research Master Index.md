@@ -320,3 +320,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Current source static re-audit — 2026-12-26
 
 83. [[83 - AFTERLIFE Current Source Static Re-Audit V1 Readiness Truth and Completed Competitor Top 50]] — current 21-file Luau static audit; confirms V1 persistence, match composition, reward, objective/escape, map, client and monetization blockers; closes the initial 50-rank/44-distinct competitor title scan and records remaining deeper research.
+
+
+## P0 profile persistence protocol deepening — 2026-12-26
+
+84. [[84 - AFTERLIFE Profile Lease Protocol Ordered Persistence Queue Receipt Reward Idempotency and Shutdown Design]] — source-aligned lease acquisition/mutation/renewal/release state machine, per-user FIFO queue, unknown write verification, receipt/reward fingerprints, durable outbox, tombstone retention, mixed-version migration and single shutdown coordinator.
