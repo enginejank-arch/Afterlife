@@ -74,6 +74,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 
 	local clone = template:Clone()
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
+	local objectiveDefinitionsClone = clone:FindFirstChild("ObjectiveDefinitions")
+	if objectiveDefinitionsClone ~= nil then objectiveDefinitionsClone:Destroy() end
 	clone.Parent = self._workspace
 	self._loaded[matchId] = clone
 	return true, {
@@ -82,10 +84,20 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		Model = clone,
 		SurvivorSpawns = clone:FindFirstChild("SurvivorSpawns"),
 		ThreatSpawn = clone:FindFirstChild("ThreatSpawn"),
-		ObjectiveDefinitions = clone:FindFirstChild("ObjectiveDefinitions"),
+		ObjectiveDefinitions = objectiveDefinitions,
 		ResourceSpawns = clone:FindFirstChild("ResourceSpawns"),
 		ShelterZones = clone:FindFirstChild("ShelterZones"),
 	}, nil
+end
+
+function MapLoader:GetTemplate(mapId: string)
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	if not MAP_IDS[mapId] then return nil, "InvalidMap" end
+	local templates = self._serverStorage:FindFirstChild(self._templateFolderName)
+	if templates == nil or not templates:IsA("Folder") then return nil, "MapTemplatesMissing" end
+	local template = templates:FindFirstChild(mapId)
+	if template == nil or not template:IsA("Model") then return nil, "MapTemplateMissing" end
+	return template, nil
 end
 
 function MapLoader:GetLoadedMap(matchId: string)
