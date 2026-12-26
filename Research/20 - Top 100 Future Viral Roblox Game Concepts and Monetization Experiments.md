@@ -705,15 +705,6 @@ Priority combines clip clarity, friend-invite potential, repeatable variation, r
 - **Monetization hypothesis:** Cosmetic identity, emotes, themes, private servers, optional convenience or transparent seasonal cosmetics. Keep competitive power earnable and fair.
 - **Retention hypothesis:** Mastery, collection, social ties, community goals, user-made content or evolving events, selected to fit the loop.
 - **First test:** Prototype one 3–5 minute session; measure first-session completion, voluntary rematch, friend-party requeue and D1 by acquisition cohort.
-
-### 101. The seasonal creature migration
-- **Trend thesis:** Creator-native spectacle and recurring live moments
-- **Core loop hypothesis:** Short, legible premise; one repeatable loop; social moment; persistent collection or mastery.
-- **Monetization hypothesis:** Cosmetic identity, emotes, themes, private servers, optional convenience or transparent seasonal cosmetics. Keep competitive power earnable and fair.
-- **Retention hypothesis:** Mastery, collection, social ties, community goals, user-made content or evolving events, selected to fit the loop.
-- **First test:** Prototype one 3–5 minute session; measure first-session completion, voluntary rematch, friend-party requeue and D1 by acquisition cohort.
-
-
 ## 100 monetization tactics and experiments
 1. Cosmetic starter bundle with no gameplay advantage.
 2. Seasonal cosmetic pass with a free reward track.
