@@ -1,0 +1,90 @@
+# Retention Data Benchmarks and Operating Model
+
+## 1. Definitions that must not be mixed
+Roblox's retention dashboard uses a new-user cohort based on the user's first-play date:
+- **D1:** returned the next day.
+- **D7:** returned after one week (Roblox docs describe return on Day 7 / the 8th day after the initial day in explanatory wording).
+- **D30:** returned after one month.
+The dashboard may not yet show D7/D30 for recent cohorts because the full observation window has not elapsed.
+
+Roblox also provides cumulative cohort measures:
+- 7-day playtime per user.
+- 7-day player conversion.
+- 7-day revenue per user.
+- 30-day revenue per user.
+
+Use cohort retention, not DAU alone. DAU can rise because acquisition rises while new-player retention deteriorates.
+
+## 2. Published benchmark example
+Roblox's Analytics Dashboard documentation gives an **illustrative** similar-game D1 retention band: 50th percentile 12.11%, 90th percentile 18.73%. In that example:
+- 50% of similar games have D1 at or below 12.11%.
+- 10% of similar games have D1 at or above 18.73%.
+
+This is not a universal target, a Roblox-wide average, or a promise that the same band applies to every genre. Use the live dashboard benchmark for the game's actual similar-player cohort.
+
+Roblox says benchmark scorecards are available when an experience has 100+ DAU, and benchmarks can be broken down by age group, platform, OS, country and language. Benchmark tiers for overall game success use the top 1,000 games by total playtime over a rolling 30-day period, excluding experiences younger than 30 days. Read the dashboard's methodology before comparing.
+
+## 3. What Roblox says moves each retention stage
+
+| Metric | Primary design lever | Questions |
+|---|---|---|
+| D1 | Core loop, first-time user experience, performance | Does the player reach fun quickly? Are controls clear? Does it run smoothly? |
+| D7 | Progression, goals, content variety, balanced difficulty | Is there a meaningful next milestone? Is there enough variation? |
+| D30 | Endgame, update cadence, social mechanics | What remains after the main progression? Why return with friends? |
+
+Roblox's documentation suggests smaller updates every 2–4 weeks and larger feature updates every 2–3 months as a common cadence. Treat this as guidance, not a rigid requirement. A small team should choose a sustainable schedule rather than promise updates it cannot ship.
+
+## 4. Retention and monetization must be measured together
+For each first-play cohort, track:
+- D1 / D7 / D30.
+- Average session time and sessions per user.
+- 7D and 30D revenue per user.
+- Payer conversion and ARPPU.
+- Play days per user.
+- New user acquisition source.
+- Platform, OS, country and age-group breakdowns where privacy and sample-size requirements allow.
+
+A monetization change that raises short-term ARPPU but reduces D7/D30 can reduce lifetime value. Track purchaser and non-purchaser cohorts separately, while avoiding causal claims unless an experiment supports them.
+
+## 5. Practical diagnostic tree
+- **Low D1:** onboarding, first-session friction, controls, loading, server population, expectation mismatch, weak core loop.
+- **Good D1 / low D7:** progression is too shallow, too grindy, repetitive or not legible.
+- **Good D7 / low D30:** endgame, content cadence, social mechanics or stale meta.
+- **Good retention / low monetization:** product relevance, value communication, pricing, catalog discovery; do not add pay-to-win to force conversion.
+- **Good views / weak first-play:** content is misleading, wrong audience, title/thumbnail mismatch, or game not available/clear.
+- **High revenue / worsening retention:** monetization pressure, poor perceived value, unfair advantages or overuse of prompts.
+
+## 6. A minimum measurement sheet
+For each weekly cohort record:
+| Field | Definition |
+|---|---|
+| Cohort start | First-play date/week |
+| New users | Unique first-time players |
+| D1 / D7 / D30 | Return rate by elapsed cohort day |
+| First-play bounce | Leave before reaching core loop |
+| Core-loop activation | Reach the primary repeatable action |
+| Average session | Mean session duration; inspect median too |
+| Sessions/user | Number of sessions in observation window |
+| Play days/user | Distinct active days |
+| Payer conversion | Unique payers / eligible cohort users |
+| ARPPU | Revenue / unique payers |
+| Revenue/user | Cohort revenue / cohort users |
+| Acquisition source | Home, search, external, invite, campaign |
+| Device | Mobile, desktop, console |
+| Version | Build/update exposure |
+
+## 7. Measurement breaks and comparability warnings
+Roblox announced an October 12, 2026 change to how impressions, clicks and plays from Home, Search and Charts are recorded. Roblox said counts may rise and play-through rate may fall slightly because more impressions are captured; historical data is not rewritten. When evaluating trend lines, compare pre-Oct 12 periods with each other and post-Oct 12 periods with each other, or annotate the break.
+
+Do not:
+- Compare a game's first 3 days of D7 with a mature game's D7.
+- Compare raw retention across different acquisition channels without segmentation.
+- Treat session duration as a pure good; long sessions can indicate friction or idle time.
+- Use one viral cohort as a representative baseline.
+- confuse retention percentages with daily active users or concurrent players.
+
+## Sources
+- [Roblox Retention documentation](https://create.roblox.com/docs/production/analytics/retention)
+- [Roblox Analytics dashboard and benchmark explanation](https://create.roblox.com/docs/production/analytics/analytics-dashboard)
+- [Roblox Analytics overview](https://create.roblox.com/docs/production/analytics)
+- [Roblox discovery measurement update, Oct 12 2026](https://devforum.roblox.com/t/improved-discovery-measurement-in-creator-analytics/4930122)
