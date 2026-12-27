@@ -121,7 +121,7 @@ function MapVoteService:FinalizeVote(lobbyId: string)
 		eligible[member.UserId] = true
 	end
 
-	local counts = { ForgottenValley = 0, HollowForest = 0 }
+	local counts = newVoteCounts()
 	for userId, mapId in pairs(state.Votes) do
 		if eligible[userId] and counts[mapId] ~= nil then
 			counts[mapId] += 1
