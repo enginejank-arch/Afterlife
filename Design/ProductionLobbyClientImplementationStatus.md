@@ -23,7 +23,8 @@
 - `src/server/Services/MapVoteService.lua`: rejects vote creation when no V1 map is runtime-ready and rejects votes for non-ready maps.
 - `tests/LobbySnapshotStoreTest.server.lua`: eleven self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
 - `tests/MapCatalogRuntimeReadinessTest.server.lua`: asserts the exact five-map V1 catalog, current not-ready baseline, and fail-closed map vote creation.
-- `test.project.json`: registers both new contract suites alongside the existing matchmaking tests.
+- `tests/ShopBridgeTest.client.lua`: verifies ShopBridge fires the existing named BindableEvent and does not create/duplicate a shop panel in an isolated test PlayerGui.
+- `test.project.json`: registers the snapshot-store, map-readiness and client shop-bridge suites alongside the existing matchmaking tests.
 
 ## Wire contracts
 
@@ -59,7 +60,7 @@ Queue enqueue/dequeue/status actions and queue fields remain absent from the cur
 - [x] Map vote UI wired to existing server actions and readiness checks.
 - [x] Server-side runtime-readiness gates implemented for map vote and StartLobby.
 - [x] Shop bridge points at the existing ShopController-owned BindableEvent.
-- [x] Snapshot-store and map readiness self-test sources registered in `test.project.json`.
+- [x] Snapshot-store, map readiness and client shop-bridge self-test sources registered in `test.project.json`.
 - [ ] Luau parser/type-check execution.
 - [ ] Execute all registered self-tests in Roblox Studio.
 - [ ] Studio client/server create, discover, join, private invite, ready, leave, refresh, map vote and start-rejection tests.
