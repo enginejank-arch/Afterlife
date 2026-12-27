@@ -40,7 +40,7 @@ Instance.new("UICorner", openButton).CornerRadius = UDim.new(0, 6)
 
 local panel = Instance.new("Frame")
 panel.Name = "ShopPanel"
-panel.Size = UDim2.new(0.86, 0, 0.78, 0)
+panel.Size = UDim2.new(0.94, 0, 0.82, 0)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.BackgroundColor3 = COLORS.Panel
@@ -97,7 +97,7 @@ body.BackgroundTransparency = 1
 body.Parent = panel
 
 local categories = Instance.new("ScrollingFrame")
-categories.Size = UDim2.new(0, 148, 1, 0)
+categories.Size = UDim2.new(0, 112, 1, 0)
 categories.BackgroundColor3 = COLORS.PanelRaised
 categories.BorderSizePixel = 0
 categories.ScrollBarThickness = 4
@@ -116,8 +116,8 @@ categoryPadding.PaddingRight = UDim.new(0, 7)
 categoryPadding.Parent = categories
 
 local content = Instance.new("ScrollingFrame")
-content.Position = UDim2.new(0, 160, 0, 0)
-content.Size = UDim2.new(1, -160, 1, 0)
+content.Position = UDim2.new(0, 122, 0, 0)
+content.Size = UDim2.new(1, -122, 1, 0)
 content.BackgroundTransparency = 1
 content.BorderSizePixel = 0
 content.ScrollBarThickness = 5
@@ -132,6 +132,22 @@ local contentPadding = Instance.new("UIPadding")
 contentPadding.PaddingBottom = UDim.new(0, 10)
 contentPadding.PaddingRight = UDim.new(0, 8)
 contentPadding.Parent = content
+
+local function updateLayout()
+	local camera = workspace.CurrentCamera
+	local viewportWidth = camera and camera.ViewportSize.X or 800
+	local compact = viewportWidth < 560
+	local categoryWidth = compact and 104 or 148
+	local contentOffset = categoryWidth + 10
+	categories.Size = UDim2.new(0, categoryWidth, 1, 0)
+	content.Position = UDim2.new(0, contentOffset, 0, 0)
+	content.Size = UDim2.new(1, -contentOffset, 1, 0)
+	panel.Size = UDim2.new(compact and 0.96 or 0.86, 0, compact and 0.82 or 0.78, 0)
+end
+updateLayout()
+if workspace.CurrentCamera ~= nil then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
+end
 
 local statusLabel = Instance.new("TextLabel")
 statusLabel.Position = UDim2.new(0, 14, 1, -24)
@@ -188,13 +204,29 @@ local function renderItems()
 	end
 
 	local visibleItems = {}
+	local knownOwned = {}
 	for _, item in ipairs(snapshot.Items or {}) do
+		if item.Owned == true then knownOwned[item.CosmeticId] = true end
 		local include = selectedCategory == "Owned"
 			and item.Owned == true
 			or selectedCategory == "Featured"
 			and item.Status == "Active"
 			or item.Category == selectedCategory
 		if include then table.insert(visibleItems, item) end
+	end
+	if selectedCategory == "Owned" then
+		for cosmeticId in pairs(snapshot.OwnedCosmetics or {}) do
+			if knownOwned[cosmeticId] ~= true then
+				table.insert(visibleItems, {
+					CosmeticId = cosmeticId,
+					DisplayName = "Previously owned cosmetic",
+					Description = "This owned item is not currently in the public catalog.",
+					Status = "OWNED",
+					Owned = true,
+					Equipped = false,
+				})
+			end
+		end
 	end
 
 	if #visibleItems == 0 then
@@ -253,16 +285,19 @@ local function renderItems()
 			action.Size = UDim2.fromOffset(112, 32)
 			action.BackgroundColor3 = COLORS.Accent
 			action.TextColor3 = Color3.fromRGB(25, 25, 24)
-			action.Text = item.Equipped and "EQUIPPED" or "EQUIP"
+			action.Text = item.Equipped and "UNEQUIP" or "EQUIP"
 			action.Font = Enum.Font.GothamBold
 			action.TextSize = 11
-			action.Active = not item.Equipped and not busy
+			action.Active = not busy and item.EquipSlot ~= nil
 			action.AutoButtonColor = action.Active
 			action.Parent = card
 			action.Activated:Connect(function()
-				if busy or item.Equipped then return end
+				if busy or item.EquipSlot == nil then return end
 				busy = true
-				local nextSnapshot, reason = invoke({ Action = "EquipCosmetic", CosmeticId = item.CosmeticId })
+				local request = if item.Equipped
+					then { Action = "UnequipCosmetic", Slot = item.EquipSlot }
+					else { Action = "EquipCosmetic", CosmeticId = item.CosmeticId }
+				local nextSnapshot, reason = invoke(request)
 				if nextSnapshot then snapshot = nextSnapshot end
 				statusLabel.Text = reason or "Cosmetic loadout updated."
 				busy = false
