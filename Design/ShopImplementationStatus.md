@@ -144,3 +144,20 @@ The ShopService snapshot now carries preview image and alt-text fields only for 
 The shop now has an item detail surface. Server snapshots include preview image asset IDs and alt text only for items already public under the catalog visibility rules; missing artwork uses an explicit placeholder. No draft concept, synthetic asset, custom price, cart or custom checkout is exposed. Current catalog items remain Draft and have no preview IDs.
 
 Pass purchase completion is observed on the server only. ShopService listens to the server `PromptGamePassPurchaseFinished` event, rechecks `GetPassOwnershipAsync().Owned`, and sends `ShopRefresh` only after permanent ownership is confirmed. The client does not use prompt completion as authority. Roblox's `OpenShop` API requires `PromptExternalPurchase`; the StarterPlayerScripts LocalScript currently runs outside a sandboxed container. If script sandboxing is introduced, the capability must be explicitly granted and Studio-verified.
+
+
+## Individual Game Pass purchase and live-price flow — 2026-12-27
+
+Implemented a per-cosmetic purchase path using Roblox Game Passes:
+
+- The server snapshot exposes the GamePassId only for a catalog item that is Active, mapped bidirectionally to the exact cosmetic, and visible for sale while commerce is enabled.
+- The client requests current pass information with `MarketplaceService:GetProductInfoAsync(passId, Enum.InfoType.GamePass)` and displays the current `PriceInRobux` for the local player. This is client-side so account-specific price optimization can be reflected. Price lookups are cached per pass for 60 seconds and fail closed when unavailable, off-sale, malformed, or mismatched.
+- The detail view provides an individual purchase CTA, loading/unavailable states, and a truthful handoff message. Roblox's own purchase prompt remains the final price/confirmation surface.
+- The client sends only the stable CosmeticId. The server resolves the PassId from the canonical catalog, checks commerce enablement, Active status, exact game-pass benefit mapping, profile state, and permanent ownership, then confirms the pass is currently for sale before calling `PromptGamePassPurchase`.
+- Server-side purchase requests have the existing remote rate limit plus a separate five-second per-player purchase-prompt cooldown. No client-supplied price or PassId is trusted.
+- The server's existing `PromptGamePassPurchaseFinished` handler still rechecks permanent ownership with `GetPassOwnershipAsync` before refreshing the shop. A free trial is not treated as permanent cosmetic ownership.
+- Cosmetic purchase mapping now uses the explicit `Purchase.PassId` field, avoiding the ambiguous `ProductId` label for a Game Pass identifier.
+
+**Current release gate remains closed:** all 18 cosmetic concepts are Draft, the game-pass catalog is empty, and `CommerceEnabled = false`. The individual purchase implementation is therefore dormant until actual Creator Hub PassIds, final grants, and approved assets are supplied. No prices or product identifiers were invented.
+
+**Verification boundary:** source-level static checks and current Roblox Creator Hub API documentation review. No live pass ID exists to exercise price retrieval, prompt eligibility, personalized price display, or post-purchase ownership reconciliation. No Luau compiler, Roblox Studio, purchase sandbox, or automated CI test ran.
