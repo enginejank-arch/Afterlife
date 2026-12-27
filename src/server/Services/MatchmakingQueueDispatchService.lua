@@ -6,6 +6,14 @@
 local Dispatch = {}
 Dispatch.__index = Dispatch
 
+local function spawn(callback)
+	if task ~= nil and typeof(task.spawn) == "function" then
+		task.spawn(callback)
+	else
+		coroutine.wrap(callback)()
+	end
+end
+
 local function topic(prefix: string, sourceServerId: string): string
 	return prefix .. sourceServerId
 end
@@ -53,7 +61,7 @@ function Dispatch:_handleDispatch(message: any)
 	local operationKey = queueId .. ":" .. outboxId .. ":" .. attemptId
 	if self._inFlight[operationKey] then return end
 	self._inFlight[operationKey] = true
-	task.spawn(function()
+	spawn(function()
 		local ok, reason = pcall(function()
 			local pending, pendingReason = self._repository:GetPendingDispatches(queueId)
 			if pending == nil then error(pendingReason or "OutboxReadPending") end
