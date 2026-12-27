@@ -60,8 +60,12 @@ end
 local function copyGroup(group: any)
 	if typeof(group) ~= "table"
 		or not validId(group.GroupId)
-		or not validId(group.LobbyId) or group.GroupId ~= group.LobbyId
+		or not validId(group.LobbyId)
 		or not isInteger(group.LobbyRevision) or group.LobbyRevision < 1
+		or not isInteger(group.GroupRevision) or group.GroupRevision < 1
+		or not isInteger(group.GroupGeneration) or group.GroupGeneration < 1
+		or (group.GroupKind ~= "Party" and group.GroupKind ~= "Solo")
+		or (group.RoleEligibility ~= "SurvivorOnly" and group.RoleEligibility ~= "ControllerOrSurvivor")
 		or not validId(group.MapId, 64) or not MapCatalog.IsKnown(group.MapId)
 		or not isInteger(group.SourcePlaceId) or group.SourcePlaceId <= 0
 		or not validId(group.SourceJobId)
@@ -70,8 +74,16 @@ local function copyGroup(group: any)
 	end
 	local members = copyMembers(group.Members)
 	if members == nil then return nil end
+	if (group.GroupKind == "Party" and (#members < 2 or #members > 3 or group.RoleEligibility ~= "SurvivorOnly"))
+		or (group.GroupKind == "Solo" and (#members ~= 1 or group.RoleEligibility ~= "ControllerOrSurvivor")) then
+		return nil
+	end
 	return {
 		GroupId = group.GroupId,
+		GroupKind = group.GroupKind,
+		GroupGeneration = group.GroupGeneration,
+		GroupRevision = group.GroupRevision,
+		RoleEligibility = group.RoleEligibility,
 		LobbyId = group.LobbyId,
 		LobbyRevision = group.LobbyRevision,
 		MapId = group.MapId,
@@ -248,6 +260,10 @@ function Repository:EnqueueGroup(groupInput: any)
 		for _, existing in ipairs(state.Groups) do
 			if existing.GroupId == proposed.GroupId then
 				accepted = existing.LobbyId == proposed.LobbyId
+					and existing.GroupKind == proposed.GroupKind
+					and existing.GroupGeneration == proposed.GroupGeneration
+					and existing.GroupRevision == proposed.GroupRevision
+					and existing.RoleEligibility == proposed.RoleEligibility
 					and existing.LobbyRevision == proposed.LobbyRevision
 					and existing.MapId == proposed.MapId
 					and existing.SourcePlaceId == proposed.SourcePlaceId
