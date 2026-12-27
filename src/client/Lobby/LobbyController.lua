@@ -24,7 +24,7 @@ local SUPPORTED_ACTIONS = table.freeze({
 
 function LobbyController.new(gateway: any, store: any, localPlayer: Player)
 	assert(gateway ~= nil and store ~= nil and localPlayer ~= nil, "DependenciesRequired")
-	return setmetatable({
+	local self: any = setmetatable({
 		_gateway = gateway,
 		_store = store,
 		_player = localPlayer,
@@ -38,6 +38,7 @@ function LobbyController.new(gateway: any, store: any, localPlayer: Player)
 		_started = false,
 		_destroyed = false,
 	}, LobbyController)
+	return self
 end
 
 function LobbyController:GetViewModel()
