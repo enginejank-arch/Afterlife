@@ -607,9 +607,50 @@ local function renderItems()
 	end
 end
 
+local function getVisibleCategories()
+	local visibleById = {}
+	local hasOwned = false
+	local hasActive = false
+	for _, item in ipairs(snapshot and snapshot.Items or {}) do
+		if item.Owned == true then hasOwned = true end
+		if item.Status == "Active" then hasActive = true end
+		if typeof(item.Category) == "string"
+			and (item.Status == "Active" or item.Owned == true) then
+			visibleById[item.Category] = true
+		end
+	end
+	for _, isOwned in pairs(snapshot and snapshot.OwnedCosmetics or {}) do
+		if isOwned == true then
+			hasOwned = true
+			break
+		end
+	end
+
+	local visible = {}
+	for _, category in ipairs(snapshot and snapshot.Categories or {}) do
+		local shouldShow = if category.Id == "Featured" then hasActive
+			elseif category.Id == "Owned" then hasOwned
+			else visibleById[category.Id] == true
+		if shouldShow then table.insert(visible, category) end
+	end
+	return visible
+end
+
 local function renderCategories()
 	clearChildren(categories, { [categoryLayout] = true, [categoryPadding] = true })
-	for index, category in ipairs(snapshot and snapshot.Categories or {}) do
+	local visibleCategories = getVisibleCategories()
+	local selectedIsVisible = false
+	for _, category in ipairs(visibleCategories) do
+		if category.Id == selectedCategory then
+			selectedIsVisible = true
+			break
+		end
+	end
+	if not selectedIsVisible and #visibleCategories > 0 then
+		selectedCategory = visibleCategories[1].Id
+	end
+
+	for index, category in ipairs(visibleCategories) do
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
 		button.Size = UDim2.new(1, -2, 0, 38)
