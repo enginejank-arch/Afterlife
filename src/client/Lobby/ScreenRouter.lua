@@ -8,7 +8,7 @@ ScreenRouter.__index = ScreenRouter
 
 function ScreenRouter.new(screenGui: ScreenGui, controller: any, navigation: any, shopBridge: any)
 	assert(screenGui ~= nil, "ScreenGuiRequired")
-	return setmetatable({
+	local self: any = setmetatable({
 		_screenGui = screenGui,
 		_controller = controller,
 		_navigation = navigation,
@@ -16,6 +16,7 @@ function ScreenRouter.new(screenGui: ScreenGui, controller: any, navigation: any
 		_root = nil,
 		_destroyed = false,
 	}, ScreenRouter)
+	return self
 end
 
 function ScreenRouter:Mount()
