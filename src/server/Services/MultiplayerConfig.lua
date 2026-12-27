@@ -3,8 +3,8 @@
 -- Central server-only configuration. Values marked PROVISIONAL require owner review.
 
 local Config = {
-	MinimumPlayers = 8,
-	PreferredPlayers = 10,
+	MinimumPlayers = 2,
+	PreferredPlayers = 12,
 	MaximumPlayers = 12,
 	ThreatCount = 1,
 
@@ -103,7 +103,7 @@ function Config.Validate(config: any?): (boolean, string?)
 			return false, "InvalidConfig:" .. field
 		end
 	end
-	if value.MinimumPlayers ~= 8 or value.PreferredPlayers ~= 10 or value.MaximumPlayers ~= 12 then
+	if value.MinimumPlayers ~= 2 or value.PreferredPlayers ~= 12 or value.MaximumPlayers ~= 12 then
 		return false, "InvalidPlayerConfiguration"
 	end
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
