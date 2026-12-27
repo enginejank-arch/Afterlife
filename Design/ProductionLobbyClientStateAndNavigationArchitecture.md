@@ -19,7 +19,7 @@ The architecture is an adapter and presentation layer over server-authoritative 
 
 - Social lobby membership is 1–24; match roster is 2–12 with exactly one human Threat Controller and 1–11 Survivors.
 - A social lobby is not a match roster. Client code never transfers or constructs a match roster.
-- Server snapshots own membership, host, privacy, capacity, readiness, selected map, queue status, queue timing, and start authorization.
+- Server snapshots own membership, host, privacy, capacity, readiness, selected map, and lobby state. Queue status/timing are not currently included in the sanitized snapshot. Start authorization remains server-owned.
 - The client may hold a display cache, but it may not synthesize authoritative values or optimistic success for domain mutations.
 - All five stable MapIds are displayable: `HollowForest`, `RookeryFairgrounds`, `AshglassFoundry`, `ForgottenValley`, `CinderlineRidge`. Runtime readiness comes from an authoritative readiness source; catalog presence alone is not availability.
 - No map is silently substituted.
@@ -131,7 +131,7 @@ No lobby screen performs direct global lookup of the shop event. No shop state i
 - A response for a different lobby identity cannot be merged into the current lobby.
 - Duplicate user submissions are guarded while the same mutation is in flight; server idempotency remains a server responsibility.
 - A failed request leaves authoritative state unchanged in the client store.
-- A successful mutation without a snapshot triggers a reconciliation read; it does not synthesize a new snapshot.
+- A successful mutation without a snapshot does not synthesize state. The current controller has no generic reconciliation path for this case; add one only where the deployed action semantics require it and the current lobby identity is known.
 - Remote disconnect or malformed payload moves transport status to degraded and preserves the last safe snapshot. The current implementation exposes manual refresh; bounded automatic retry/reconciliation remains a follow-up.
 - Every connection/task is owned by the composition lifecycle and is disconnected/cancelled on teardown.
 - Client validation is UX hardening only; server validation remains mandatory.
