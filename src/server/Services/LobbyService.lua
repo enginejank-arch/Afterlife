@@ -433,9 +433,8 @@ function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 end
 
 
--- Queue state is local to the source waiting-room server. The durable global
--- queue repository stores only sanitized identity snapshots; it never stores
--- Player Instances or assumes it can teleport players owned by another server.
+-- Legacy whole-lobby start is retained only for compatibility and is rejected
+-- by LobbyPolicy.CanStart. Matchmaking must operate on PartyService groups.
 function LobbyService:StartLobby(player: any)
 	if not self:_isAvailable() then return false, nil, nil, "ServiceUnavailable" end
 	local lobby, reason = self:_getLobbyForPlayer(player)
