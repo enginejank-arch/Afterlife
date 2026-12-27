@@ -32,15 +32,16 @@ end
 local function copyMembers(source: any)
 	if typeof(source) ~= "table" then return nil end
 	local result = {}
-	local seen = {}
+	local seenUsers, seenOrders = {}, {}
 	for _, member in ipairs(source) do
 		if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0
 			or not isInteger(member.JoinOrder) or member.JoinOrder < 1
 			or not isInteger(member.JoinedAt) or member.JoinedAt <= 0
-			or seen[member.UserId] then
+			or seenUsers[member.UserId] or seenOrders[member.JoinOrder] then
 			return nil
 		end
-		seen[member.UserId] = true
+		seenUsers[member.UserId] = true
+		seenOrders[member.JoinOrder] = true
 		table.insert(result, {
 			UserId = member.UserId,
 			JoinOrder = member.JoinOrder,
@@ -52,9 +53,7 @@ local function copyMembers(source: any)
 		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
 		return a.JoinOrder < b.JoinOrder
 	end)
-	for index, member in ipairs(result) do
-		if member.JoinOrder ~= index then return nil end
-	end
+
 	return result
 end
 
