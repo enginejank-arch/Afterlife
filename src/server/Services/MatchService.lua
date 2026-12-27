@@ -161,6 +161,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		or typeof(matchRecord.MatchId) ~= "string"
 		or typeof(matchRecord.MapId) ~= "string"
 		or not MapCatalog.IsSupportedMap(matchRecord.MapId)
+		or not MapCatalog.IsRuntimeReady(matchRecord.MapId)
 		or matchRecord.State ~= "Completed"
 		or typeof(matchRecord.RosterUserIds) ~= "table"
 		or typeof(matchRecord.Roster) ~= "table" then
@@ -174,13 +175,44 @@ function MatchService:InitializeMatch(matchRecord: any)
 
 	local players = {}
 	local waitingSince = {}
+	local roleEligibilityByUserId = {}
 	local seen = {}
+	local groups = {}
+	local controllerCandidateCount = 0
 	for _, entry in ipairs(matchRecord.Roster) do
 		if typeof(entry) ~= "table" or not isInteger(entry.UserId) or seen[entry.UserId]
-			or not isInteger(entry.JoinedAt) or entry.JoinedAt <= 0 then
+			or not isInteger(entry.JoinedAt) or entry.JoinedAt <= 0
+			or typeof(entry.GroupId) ~= "string" or entry.GroupId == ""
+			or not isInteger(entry.GroupGeneration) or entry.GroupGeneration < 1
+			or not isInteger(entry.GroupRevision) or entry.GroupRevision < 1
+			or (entry.GroupKind ~= "Party" and entry.GroupKind ~= "Solo")
+			or (entry.RoleEligibility ~= "SurvivorOnly" and entry.RoleEligibility ~= "ControllerOrSurvivor") then
 			return false, nil, "InvalidRoster"
 		end
+		if (entry.GroupKind == "Party" and entry.RoleEligibility ~= "SurvivorOnly")
+			or (entry.GroupKind == "Solo" and entry.RoleEligibility ~= "ControllerOrSurvivor") then
+			return false, nil, "InvalidRoleEligibility"
+		end
+		local group = groups[entry.GroupId]
+		if group == nil then
+			group = {
+				GroupKind = entry.GroupKind,
+				GroupGeneration = entry.GroupGeneration,
+				GroupRevision = entry.GroupRevision,
+				RoleEligibility = entry.RoleEligibility,
+				MemberCount = 0,
+			}
+			groups[entry.GroupId] = group
+		elseif group.GroupKind ~= entry.GroupKind
+			or group.GroupGeneration ~= entry.GroupGeneration
+			or group.GroupRevision ~= entry.GroupRevision
+			or group.RoleEligibility ~= entry.RoleEligibility then
+			return false, nil, "InconsistentPartySnapshot"
+		end
+		group.MemberCount += 1
 		seen[entry.UserId] = true
+		roleEligibilityByUserId[entry.UserId] = entry.RoleEligibility
+		if entry.RoleEligibility == "ControllerOrSurvivor" then controllerCandidateCount += 1 end
 		local player = self._players:GetPlayerByUserId(entry.UserId)
 		if player == nil or player.Parent ~= self._players then
 			return false, nil, "RosterIncomplete"
@@ -188,6 +220,13 @@ function MatchService:InitializeMatch(matchRecord: any)
 		table.insert(players, player)
 		waitingSince[entry.UserId] = entry.JoinedAt
 	end
+	for _, group in pairs(groups) do
+		if (group.GroupKind == "Party" and (group.MemberCount < 2 or group.MemberCount > 3))
+			or (group.GroupKind == "Solo" and group.MemberCount ~= 1) then
+			return false, nil, "InvalidGroupSize"
+		end
+	end
+	if controllerCandidateCount < 1 then return false, nil, "NoEligibleController" end
 	if #players ~= #matchRecord.RosterUserIds then return false, nil, "InvalidRoster" end
 	local seenRosterIds = {}
 	for _, userId in ipairs(matchRecord.RosterUserIds) do
@@ -261,7 +300,8 @@ function MatchService:InitializeMatch(matchRecord: any)
 		players,
 		matchRecord.MapId,
 		matchRecord.MatchId,
-		waitingSince
+		waitingSince,
+		roleEligibilityByUserId
 	)
 	if not rolesAssigned then
 		if typeof(self._objectives.ClearObjectives) == "function" then
