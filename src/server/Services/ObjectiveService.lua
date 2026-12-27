@@ -3,10 +3,10 @@
 -- Server-owned objective graph and progress state. World interaction validation
 -- belongs to trusted map/gameplay adapters before they call UpdateProgress.
 
-local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
-
 local ObjectiveService = {}
 ObjectiveService.__index = ObjectiveService
+
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
 local OBJECTIVE_TYPES = table.freeze({
 	Primary = true,
@@ -110,7 +110,31 @@ function ObjectiveService:_unlockDependents(match: any)
 			end
 			if ready then
 				objective.State = "Available"
+				if objective.IsFinalEscape then
+					match.ExtractionReady = true
+					self.ObjectiveChanged:Fire("ExtractionReady", match.MatchId, safeCopy(objective))
+				end
 				self.ObjectiveChanged:Fire("Unlocked", match.MatchId, safeCopy(objective))
+			end
+		end
+	end
+end
+
+function ObjectiveService:_failDependents(match: any, failedObjectiveId: string, visited: any?)
+	local seen = visited or {}
+	if seen[failedObjectiveId] then return end
+	seen[failedObjectiveId] = true
+	for _, objective in pairs(match.Objectives) do
+		if objective.State == "Locked" then
+			for _, dependencyId in ipairs(objective.Dependencies) do
+				if dependencyId == failedObjectiveId then
+					objective.State = "Failed"
+					objective.FailedAt = self:_now()
+					objective.FailureReason = "DependencyFailed"
+					self.ObjectiveChanged:Fire("Failed", match.MatchId, safeCopy(objective))
+					self:_failDependents(match, objective.ObjectiveId, seen)
+					break
+				end
 			end
 		end
 	end
@@ -118,7 +142,7 @@ end
 
 function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if typeof(mapId) ~= "string" or (mapId ~= "ForgottenValley" and mapId ~= "HollowForest")
+	if not MapCatalog.IsSupportedMap(mapId)
 		or typeof(matchId) ~= "string" or matchId == "" then
 		return false, "InvalidMatchIdentity"
 	end
@@ -133,6 +157,7 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	end
 
 	local objectives = {}
+	local finalEscapeCount = 0
 	for _, definition in ipairs(definitionFolder:GetChildren()) do
 		if not definition:IsA("Folder") and not definition:IsA("Configuration") then
 			return false, "InvalidObjectiveDefinition"
@@ -155,6 +180,10 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 			or dependencies == nil or objectives[objectiveId] ~= nil then
 			return false, "InvalidObjectiveDefinition"
 		end
+		if isFinalEscape or objectiveType == "FinalEscape" then
+			if #dependencies == 0 then return false, "FinalEscapeMustHavePrerequisites" end
+			finalEscapeCount += 1
+		end
 		objectives[objectiveId] = {
 			ObjectiveId = objectiveId,
 			MapId = mapId,
@@ -176,6 +205,7 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 		}
 	end
 	if next(objectives) == nil then return false, "NoObjectivesDefined" end
+	if finalEscapeCount ~= 1 then return false, "ExactlyOneFinalEscapeRequired" end
 
 	for objectiveId, objective in pairs(objectives) do
 		for _, dependencyId in ipairs(objective.Dependencies) do
@@ -208,13 +238,20 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 		Objectives = objectives,
 		RosterUserIds = {},
 		FinalEscapeComplete = false,
+		ExtractionReady = false,
+		SurvivorUserIds = {},
+		EscapedUserIds = {},
+		EscapeOperationIds = {},
+		ActiveSurvivorCount = 0,
+		SurvivorCount = 0,
 	}
 	return true, nil
 end
 
-function ObjectiveService:SetRoster(matchId: string, userIds: {number})
+function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivorUserIds: {number})
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, reason end
+	if typeof(survivorUserIds) ~= "table" then return false, "InvalidSurvivorRoster" end
 	local roster = {}
 	local seen = {}
 	for _, userId in ipairs(userIds) do
@@ -224,7 +261,20 @@ function ObjectiveService:SetRoster(matchId: string, userIds: {number})
 		seen[userId] = true
 		roster[userId] = true
 	end
+	local survivors = {}
+	local survivorSeen = {}
+	for _, userId in ipairs(survivorUserIds) do
+		if typeof(userId) ~= "number" or not roster[userId] or survivorSeen[userId] then
+			return false, "InvalidSurvivorRoster"
+		end
+		survivorSeen[userId] = true
+		survivors[userId] = true
+	end
+	if next(survivors) == nil then return false, "EmptySurvivorRoster" end
 	match.RosterUserIds = roster
+	match.SurvivorUserIds = survivors
+	match.ActiveSurvivorCount = #survivorUserIds
+	match.SurvivorCount = #survivorUserIds
 	return true, nil
 end
 
@@ -243,6 +293,7 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 	if match.RosterUserIds[player.UserId] ~= true then return false, nil, "PlayerNotEligible" end
 	local objective = match.Objectives[objectiveId]
 	if objective == nil then return false, nil, "ObjectiveNotFound" end
+	if objective.IsFinalEscape then return false, safeCopy(objective), "DedicatedEscapePathRequired" end
 	if objective.State ~= "Available" and objective.State ~= "InProgress" then
 		return false, nil, "ObjectiveNotActive"
 	end
@@ -280,7 +331,6 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 		and contributorCount >= objective.RequiredPlayers then
 		objective.State = "Completed"
 		objective.CompletedAt = self:_now()
-		if objective.IsFinalEscape then match.FinalEscapeComplete = true end
 		self.ObjectiveChanged:Fire("Completed", matchId, safeCopy(objective))
 		self:_unlockDependents(match)
 	else
@@ -294,6 +344,7 @@ function ObjectiveService:CompleteObjective(matchId: string, objectiveId: string
 	if match == nil then return false, nil, reason end
 	local objective = match.Objectives[objectiveId]
 	if objective == nil then return false, nil, "ObjectiveNotFound" end
+	if objective.IsFinalEscape then return false, safeCopy(objective), "DedicatedEscapePathRequired" end
 	if objective.State == "Completed" then return true, safeCopy(objective), nil end
 	if objective.State ~= "InProgress" or objective.CurrentProgress < objective.RequiredProgress then
 		return false, nil, "ObjectiveRequirementsNotMet"
@@ -328,6 +379,7 @@ function ObjectiveService:FailObjective(matchId: string, objectiveId: string, re
 	objective.FailedAt = self:_now()
 	objective.FailureReason = reasonCode
 	self.ObjectiveChanged:Fire("Failed", matchId, safeCopy(objective))
+	self:_failDependents(match, objectiveId)
 	return true, safeCopy(objective), nil
 end
 
@@ -350,11 +402,65 @@ function ObjectiveService:GetAllObjectiveSnapshots(matchId: string)
 	return result, nil
 end
 
+function ObjectiveService:MarkEscaped(matchId: string, userId: number, escapeOperationId: string)
+	local match, reason = self:_getMatch(matchId)
+	if match == nil then return "Unavailable", nil, reason end
+	if not match.ExtractionReady then return "Rejected", nil, "ExtractionNotReady" end
+	if typeof(userId) ~= "number" or match.SurvivorUserIds[userId] ~= true
+		or typeof(escapeOperationId) ~= "string" or escapeOperationId == "" or #escapeOperationId > 128 then
+		return "Rejected", nil, "InvalidEscapeRequest"
+	end
+	local previousUser = match.EscapeOperationIds[escapeOperationId]
+	if previousUser ~= nil then
+		if previousUser ~= userId then return "Conflict", nil, "EscapeOperationConflict" end
+		return "AlreadyApplied", {
+			UserId = userId,
+			EscapedCount = (function() local n = 0 for _ in pairs(match.EscapedUserIds) do n += 1 end return n end)(),
+			ActiveSurvivorCount = match.ActiveSurvivorCount,
+		}, nil
+	end
+	if match.EscapedUserIds[userId] then
+		return "AlreadyApplied", { UserId = userId, ActiveSurvivorCount = match.ActiveSurvivorCount }, nil
+	end
+	match.EscapeOperationIds[escapeOperationId] = userId
+	match.EscapedUserIds[userId] = true
+	match.ActiveSurvivorCount = math.max(0, match.ActiveSurvivorCount - 1)
+	local escapedCount = 0
+	for _ in pairs(match.EscapedUserIds) do escapedCount += 1 end
+	if escapedCount >= match.SurvivorCount then
+		match.FinalEscapeComplete = true
+		self.ObjectiveChanged:Fire("Completed", matchId, {
+			ObjectiveId = "FinalEscape",
+			State = "Completed",
+			EscapedCount = escapedCount,
+			ActiveSurvivorCount = match.ActiveSurvivorCount,
+		})
+	else
+		self.ObjectiveChanged:Fire("EscapeUpdated", matchId, {
+			UserId = userId,
+			EscapedCount = escapedCount,
+			ActiveSurvivorCount = match.ActiveSurvivorCount,
+		})
+	end
+	return "Succeeded", {
+		UserId = userId,
+		EscapedCount = escapedCount,
+		ActiveSurvivorCount = match.ActiveSurvivorCount,
+	}, nil
+end
+
 function ObjectiveService:GetOutcomeSnapshot(matchId: string)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return nil, reason end
+	local escapedUserIds = {}
+	for userId in pairs(match.EscapedUserIds) do table.insert(escapedUserIds, userId) end
+	table.sort(escapedUserIds)
 	return {
+		ExtractionReady = match.ExtractionReady,
 		SurvivorEscapeComplete = match.FinalEscapeComplete,
+		ActiveSurvivorCount = match.ActiveSurvivorCount,
+		EscapedUserIds = escapedUserIds,
+		EscapedCount = #escapedUserIds,
 	}, nil
 end
 
