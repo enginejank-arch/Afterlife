@@ -247,6 +247,13 @@ function LobbyController:StartLobby()
 	return false, "MapRuntimeReadinessUnverified"
 end
 
+function LobbyController:CancelStart(expectedRevision: number)
+	if typeof(expectedRevision) ~= "number" or expectedRevision % 1 ~= 0 or expectedRevision < 1 then
+		return false, "InvalidRevision"
+	end
+	return self:_request("CancelStart", { ExpectedRevision = expectedRevision })
+end
+
 function LobbyController:Destroy()
 	if self._destroyed then return end
 	self._destroyed = true
