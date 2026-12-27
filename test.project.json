@@ -1,5 +1,5 @@
 {
-  "name": "RuinedSeason-Matchmaking-Tests",
+  "name": "RuinedSeason-ClientAndMatchmaking-Tests",
   "tree": {
     "$className": "DataModel",
     "ServerScriptService": {
@@ -14,7 +14,16 @@
         },
         "MatchmakingPolicyTest": {
           "$path": "tests/MatchmakingPolicyTest.server.lua"
+        },
+        "LobbySnapshotStoreTest": {
+          "$path": "tests/LobbySnapshotStoreTest.server.lua"
         }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "RuinedSeasonLobbyClient": {
+        "$path": "src/client/Lobby"
       }
     }
   }
