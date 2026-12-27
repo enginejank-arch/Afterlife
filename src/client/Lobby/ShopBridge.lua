@@ -7,7 +7,7 @@ ShopBridge.__index = ShopBridge
 
 function ShopBridge.new(playerGui: PlayerGui)
 	assert(playerGui ~= nil, "PlayerGuiRequired")
-	return setmetatable({ _playerGui = playerGui, _destroyed = false }, ShopBridge)
+	local self: any = setmetatable({ _playerGui = playerGui, _destroyed = false }, ShopBridge)
 end
 
 function ShopBridge:Open(): (boolean, string?)
