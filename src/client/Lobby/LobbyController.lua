@@ -34,6 +34,7 @@ function LobbyController.new(gateway: any, store: any, localPlayer: Player)
 		_status = "Connecting to the waiting room…",
 		_error = nil,
 		_voteSnapshot = nil,
+		_storeUnsubscribe = nil,
 		_started = false,
 		_destroyed = false,
 	}, LobbyController)
@@ -151,6 +152,9 @@ end
 function LobbyController:Start()
 	if self._started or self._destroyed then return end
 	self._started = true
+	self._storeUnsubscribe = self._store:Subscribe(function()
+		self:_emit()
+	end)
 	local connection = self._gateway:Subscribe(function(notification)
 		if typeof(notification.Snapshot) == "table" then
 			-- Notifications are accepted only for the already-active lobby identity.
@@ -250,6 +254,10 @@ function LobbyController:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	if self._storeUnsubscribe then
+		self._storeUnsubscribe()
+		self._storeUnsubscribe = nil
+	end
 	table.clear(self._listeners)
 	self._gateway = nil
 	self._store = nil
