@@ -123,8 +123,13 @@ function MapHazardService:_refreshRegion(match: any, regionId: string)
 	end
 	table.sort(active, function(a, b) return a.EffectId < b.EffectId end)
 	region:SetAttribute("AfterlifeHazardCount", #active)
-	region:SetAttribute("AfterlifeHazardActive", #active > 0)
 	local latest = active[#active]
+	local isActive = false
+	for _, effect in ipairs(active) do
+		if effect.State == "Active" then isActive = true break end
+	end
+	region:SetAttribute("AfterlifeHazardActive", isActive)
+	region:SetAttribute("AfterlifeHazardState", latest and latest.State or nil)
 	region:SetAttribute("AfterlifeHazardType", latest and latest.HazardType or nil)
 	region:SetAttribute("AfterlifeHazardEffectId", latest and latest.EffectId or nil)
 	region:SetAttribute("AfterlifeHazardExpiresAt", latest and latest.ExpiresAt or nil)
