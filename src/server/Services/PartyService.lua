@@ -414,6 +414,7 @@ function PartyService:LockQueueGroup(groupId: string, reservationId: string, exp
 	if group.QueueStatus == "Reserved" and group.ReservationId == reservationId then
 		return true, {
 			GroupId = groupId, GroupKind = kind, ReservationId = reservationId,
+			SourceJobId = self._sourceJobId,
 			StartToken = group.StartToken, ExpectedLobbyRevision = expectedLobbyRevision,
 			LockedLobbyRevision = group.LockedLobbyRevision,
 			ExpectedGroupRevision = expectedGroupRevision, LockedGroupRevision = group.Revision,
@@ -453,6 +454,7 @@ function PartyService:LockQueueGroup(groupId: string, reservationId: string, exp
 	group.Revision += 1
 	return true, {
 		GroupId = groupId, GroupKind = kind, ReservationId = reservationId,
+		SourceJobId = self._sourceJobId,
 		StartToken = group.StartToken, ExpectedLobbyRevision = expectedLobbyRevision,
 		LockedLobbyRevision = lobby.Revision,
 		ExpectedGroupRevision = expectedGroupRevision, LockedGroupRevision = group.Revision,
