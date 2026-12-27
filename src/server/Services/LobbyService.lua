@@ -256,6 +256,7 @@ function LobbyService:CreateLobby(player: any, settings: any)
 		LastReleasedReservationId = nil,
 		LastReleasedStartToken = nil,
 		LastReleasedRevision = nil,
+		LastReleasedShouldRequeue = nil,
 	}
 	self._lobbies[lobbyId] = lobby
 	self._playerToLobby[player.UserId] = lobbyId
@@ -319,9 +320,15 @@ function LobbyService:LeaveLobby(player: any)
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, player.UserId)
 	if wasLocked then
-		-- A departure invalidates the frozen start attempt before transfer commitment.
+		-- A queued composite reservation is invalidated, but its lock identity is
+		-- retained so the worker can release it durably and avoid requeueing a
+		-- stale member snapshot.
 		lobby.State = "Open"
-		lobby.StartToken = nil
+		if lobby.QueueStatus == "Reserved" then
+			lobby.QueueStatus = "Invalidated"
+		else
+			lobby.StartToken = nil
+		end
 	end
 	local count = 0
 	for _ in pairs(lobby.Members) do count += 1 end
@@ -360,9 +367,14 @@ function LobbyService:PlayerRemoving(player: any)
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, userId)
 	if wasLocked then
-		-- The roster changed before transfer commitment; invalidate this attempt.
+		-- A queued composite reservation is invalidated, but its lock identity is
+		-- retained until the durable worker records the unlock.
 		lobby.State = "Open"
-		lobby.StartToken = nil
+		if lobby.QueueStatus == "Reserved" then
+			lobby.QueueStatus = "Invalidated"
+		else
+			lobby.StartToken = nil
+		end
 	end
 	local count = 0
 	for _ in pairs(lobby.Members) do count += 1 end
@@ -609,10 +621,14 @@ function LobbyService:ReleaseQueuedGroup(lobbyId: string, startToken: string, re
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
-	if lobby.State == "Open" and lobby.QueueStatus == "Queued"
+	if lobby.State == "Open" and (lobby.QueueStatus == "Queued" or lobby.QueueStatus == nil)
 		and lobby.LastReleasedReservationId == reservationId
 		and lobby.LastReleasedStartToken == startToken then
-		return true, copySnapshot(lobby), nil
+		return true, {
+			Snapshot = copySnapshot(lobby),
+			UnlockedRevision = lobby.LastReleasedRevision,
+			ShouldRequeue = lobby.LastReleasedShouldRequeue == true,
+		}, nil
 	end
 	if lobby.State ~= "Locked" or lobby.QueueStatus ~= "Reserved"
 		or lobby.StartToken ~= startToken or lobby.QueueReservationId ~= reservationId then
