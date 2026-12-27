@@ -35,6 +35,7 @@ function MapLoader.new(dependencies: any)
 	self._workspace = dependencies.Workspace
 	self._templateFolderName = dependencies.TemplateFolderName or "AfterlifeMaps"
 	self._loaded = {}
+	self._loadedData = {}
 	self._destroyed = false
 	return self
 end
@@ -83,7 +84,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	end
 	clone.Parent = self._workspace
 	self._loaded[matchId] = clone
-	return true, {
+	local mapData = {
 		MatchId = matchId,
 		MapId = mapId,
 		Model = clone,
@@ -92,7 +93,68 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		ObjectiveDefinitions = objectiveDefinitions,
 		ResourceSpawns = resourceSpawns,
 		ShelterZones = shelterZones,
-	}, nil
+	}
+	self._loadedData[matchId] = mapData
+	return true, mapData, nil
+end
+
+function MapLoader:SpawnPlayers(matchId: string, assignments: any)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local mapData = self._loadedData[matchId]
+	if mapData == nil then return false, "MapNotLoaded" end
+	if typeof(assignments) ~= "table" then return false, "InvalidAssignments" end
+
+	local survivors = {}
+	local threat = nil
+	for userId, assignment in pairs(assignments) do
+		if typeof(userId) ~= "number" or typeof(assignment) ~= "table"
+			or typeof(assignment.Player) ~= "Instance"
+			or not assignment.Player:IsA("Player") then
+			return false, "InvalidAssignments"
+		end
+		if assignment.Role == "Threat" then
+			if threat ~= nil then return false, "MultipleThreats" end
+			threat = assignment.Player
+		elseif assignment.Role == "Survivor" then
+			table.insert(survivors, assignment.Player)
+		else
+			return false, "InvalidRole"
+		end
+	end
+	if threat == nil or #survivors < 1 then return false, "InvalidRoster" end
+
+	table.sort(survivors, function(a, b) return a.UserId < b.UserId end)
+	local spawnPoints = {}
+	for _, child in ipairs(mapData.SurvivorSpawns:GetChildren()) do
+		if child:IsA("BasePart") then table.insert(spawnPoints, child) end
+	end
+	table.sort(spawnPoints, function(a, b) return a.Name < b.Name end)
+	if #spawnPoints < #survivors then return false, "InsufficientSurvivorSpawns" end
+
+	local function place(player: Player, spawnPart: BasePart): (boolean, string?)
+		local deadline = os.clock() + 10
+		local character = player.Character
+		while character == nil and player.Parent ~= nil and os.clock() < deadline do
+			task.wait(0.1)
+			character = player.Character
+		end
+		if character == nil or player.Parent == nil then return false, "CharacterUnavailable" end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if humanoid == nil or root == nil or not root:IsA("BasePart") then
+			return false, "CharacterNotReady"
+		end
+		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
+		return true, nil
+	end
+
+	local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
+	if not threatPlaced then return false, threatReason end
+	for index, player in ipairs(survivors) do
+		local placed, reason = place(player, spawnPoints[index])
+		if not placed then return false, reason end
+	end
+	return true, nil
 end
 
 function MapLoader:GetTemplate(mapId: string)
@@ -115,6 +177,7 @@ function MapLoader:DestroyMap(matchId: string)
 	local map = self._loaded[matchId]
 	if map == nil then return true, nil end
 	self._loaded[matchId] = nil
+	self._loadedData[matchId] = nil
 	if map.Parent ~= nil then map:Destroy() end
 	return true, nil
 end
