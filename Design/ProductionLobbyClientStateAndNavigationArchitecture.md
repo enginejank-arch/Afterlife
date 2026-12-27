@@ -50,7 +50,7 @@ The composition root constructs one instance of each stateful owner. No screen c
 
 1. Composition root resolves `ReplicatedStorage.AfterlifeRemotes.LobbyRequest` (RemoteFunction) and `LobbyNotification` (RemoteEvent).
 2. Gateway exposes only the action names and payload contracts actually supported by the deployed server adapter. It does not invent queue endpoints.
-3. Controller requests an initial snapshot using the existing `GetLobbySnapshot` action where the player has a current lobby; public discovery uses the existing `GetPublicLobbies` action.
+3. A successful create/join response establishes the current lobby snapshot; public discovery uses `GetPublicLobbies`. `GetLobbySnapshot` requires a known LobbyId. The deployed protocol has no authenticated GetMyLobby/GetCurrentLobby action, so reconnect restoration cannot be implemented without a separately approved server-protocol extension.
 4. Successful responses are normalized into a safe snapshot and passed to the store.
 5. Notification snapshots are passed through the same revision gate as request responses.
 6. Store accepts a snapshot only if its revision is newer than the current revision for the same lobby identity. A lobby identity change starts a new revision domain. Equal/older revisions cannot overwrite newer state.
@@ -65,14 +65,14 @@ The existing server response envelope is `{ Success, Snapshot, Reason }`. Notifi
 
 The store retains only client-safe data from the server snapshot. Known current LobbyService fields include:
 
-- Lobby: `Id`, `HostUserId`, `Privacy`, `Capacity`, `MapId`, `State`, `Revision`, `Members`, `CreatedAt`, `UpdatedAt`, `QueueStatus`, `QueueQueuedAt`.
+- The actual `LobbyService.copySnapshot` wire payload: `Id`, `HostUserId`, `Privacy`, `Capacity`, `MapId`, `State`, `Revision`, `Members`, `CreatedAt`, `UpdatedAt`. QueueStatus and QueueQueuedAt are internal LobbyService properties in some paths but are not included in the current sanitized snapshot.
 - Member: `UserId`, `JoinOrder`, `JoinedAt`, `Ready`.
 
 The client must tolerate absent optional fields and unknown future fields. It must not infer missing data. Do not rename server fields in transport code; map to presentation names only in a derived view model.
 
 The five-destination view model contains stable MapId, approved display name, pillar, paired threat/controller label, and availability state only when backed by the authoritative catalog/readiness contract. Current source evidence says all five MapCatalog entries have `RuntimeReady=false`; the UI must show truthful unavailable/not-runtime-ready states until server readiness changes. Do not make a queue action appear enabled merely because a destination card is visible.
 
-Queue countdown display is derived from server-authored queue timestamps/status and a synchronized server time value if the server exposes one. Client wall-clock time is never used to decide launch or queue expiry. If no authoritative remaining-time field exists, display queue state without inventing a countdown.
+The current client protocol exposes no queue action and no queue fields in the sanitized lobby snapshot. The client therefore displays no queue countdown or authoritative queue status. Queue controls remain disabled until the server adapter publishes those fields and actions.
 
 ## 6. Navigation lifecycle
 
@@ -113,13 +113,13 @@ Important: the current OD-065 queue implementation explicitly says WaitingRoomSe
 
 ## 8. Shop bridge
 
-The production composition root constructs a ShopBridge and injects `actions.onShop` into the lobby screen.
+The production composition root constructs a ShopBridge and injects it into the lobby screen; the screen calls the bridge only from the user-initiated SHOP action.
 
 ShopBridge:
 1. Resolves `PlayerGui.AfterlifeShop.OpenShopRequest` as a client-local BindableEvent using a bounded wait/availability check.
-2. Exposes one `openShop()` callback to the lobby presentation.
+2. Exposes one `Open()` method to the lobby presentation.
 3. Fires the existing BindableEvent only from a user-initiated shop action.
-4. Reports unavailable bridge state to the controller/view if the event is not present; it does not create a second shop UI or silently open a prototype panel.
+4. Reports unavailable bridge state without creating a second shop UI or silently opening a prototype panel.
 
 No lobby screen performs direct global lookup of the shop event. No shop state is duplicated in the lobby store. The independent persistent shop entry and physical JunctionShopCounter remain intact.
 
@@ -132,13 +132,13 @@ No lobby screen performs direct global lookup of the shop event. No shop state i
 - Duplicate user submissions are guarded while the same mutation is in flight; server idempotency remains a server responsibility.
 - A failed request leaves authoritative state unchanged in the client store.
 - A successful mutation without a snapshot triggers a reconciliation read; it does not synthesize a new snapshot.
-- Remote disconnect or malformed payload moves transport status to degraded and triggers bounded retry/reconciliation; it does not erase the last safe snapshot.
+- Remote disconnect or malformed payload moves transport status to degraded and preserves the last safe snapshot. The current implementation exposes manual refresh; bounded automatic retry/reconciliation remains a follow-up.
 - Every connection/task is owned by the composition lifecycle and is disconnected/cancelled on teardown.
 - Client validation is UX hardening only; server validation remains mandatory.
 
-## 10. Suggested source layout
+## 10. Implemented source layout
 
-Implement only after this architecture is reviewed against the exact deployed source stack:
+The first production implementation tranche now exists under the active `src/client` Rojo mapping:
 
 ```text
 src/client/
@@ -148,27 +148,25 @@ src/client/
     LobbySnapshotStore.lua
     LobbyController.lua
     LobbyNavigationController.lua
-    LobbyViewModel.lua
+    ScreenRouter.lua
     ShopBridge.lua
     Screens/
-      ScreenRouter.lua
       LobbyScreen.lua
-      PublicLobbyScreen.lua
-      DestinationPortfolioScreen.lua
-      QueueStatusScreen.lua
+tests/
+  LobbySnapshotStoreTest.server.lua
 ```
 
-This is a proposed layout, not a statement that any listed module exists. The implementation must reuse the existing prototype presentation where compatible and must not copy the rejected monolithic PR #1 client root.
+The production lobby screen is a new injected presentation, not a direct promotion of the incomplete prototype. The initial UI supports public/private lobby creation, public discovery, joining, readiness and leaving. It displays all five destination identities while explicitly withholding match launch because the current client protocol does not expose an authoritative map-runtime readiness contract. Queue actions/status and map-vote controls are not yet surfaced in this UI.
 
 ## 11. Implementation sequence and gates
 
-1. **Source reconciliation:** verify the exact base branch contains the current server adapter and ShopController; inspect live source files and Rojo mapping before writing modules.
-2. **Gateway and store:** implement protocol wrappers, safe snapshot normalization, identity/revision fencing, subscription cleanup, and tests.
-3. **Controller:** wire only currently supported server actions; add explicit disabled/unavailable handling for unwired queue operations.
-4. **Navigation:** implement one router/controller lifecycle; migrate compatible prototype screens behind injected view models/actions.
-5. **ShopBridge:** inject `actions.onShop` and verify it fires the existing BindableEvent without creating another panel.
-6. **Production mapping:** add modules under the active `src/client` mapping only after all dependencies exist.
-7. **Verification:** Luau/static checks; automated contract tests; Roblox Studio client/server session; join/leave/settings/readiness/map vote; out-of-order notifications; lobby identity switch; remote failure/reconnect; shop open from lobby; mobile/gamepad/keyboard focus; teardown/rejoin.
+1. **Source reconciliation:** completed against the PR #10 shop-compatible base, WaitingRoomServer, LobbyService, MapCatalog, ShopController and active Rojo mapping.
+2. **Gateway and store:** implemented, including safe snapshot normalization and lobby identity/revision fencing. Eight self-test cases were added; they have not yet been executed in Roblox Studio.
+3. **Controller:** implemented for the deployed server action allowlist. Queue actions are not sent because they do not exist in WaitingRoomServer.
+4. **Navigation:** initial single-owner navigation controller, screen router and production lobby screen implemented.
+5. **ShopBridge:** implemented and injected into the production lobby screen; runtime event firing still requires Studio verification.
+6. **Production mapping:** completed by placing the root and modules under the existing `src/client` folder mapping; no Rojo project mapping change was required.
+7. **Verification:** pending Luau/static checks, Studio contract tests, shop event runtime test, touch/gamepad/keyboard checks, multi-client lobby occupancy, disconnect/rejoin behavior and queue integration.
 
 No step is complete merely because files compile or are mapped. End-to-end evidence is required.
 
@@ -188,19 +186,22 @@ These are dependencies for feature completion, not opportunities for client-side
 
 ## 13. Acceptance checklist
 
-- [ ] One production composition root owns all lobby client modules.
-- [ ] Exactly one remote notification subscription exists for the lobby lifecycle.
-- [ ] Request responses and notifications share identity/revision fencing.
-- [ ] UI renders only safe server-derived state and explicit local transport status.
-- [ ] No client-authored membership, readiness, map availability, queue timing, roles, roster, or start authorization.
-- [ ] All five destinations are represented with truthful readiness.
-- [ ] Navigation transitions are serialized and do not recreate the store/remote listener.
-- [ ] Existing prototype screens are reused only where their contract matches this document.
-- [ ] PR #1 monolithic client is not promoted as-is.
-- [ ] Lobby SHOP action invokes the existing `OpenShopRequest` BindableEvent through an injected callback.
-- [ ] ShopController remains the only shop-panel owner.
-- [ ] Queue controls remain disabled until the server queue adapter contract is wired.
-- [ ] Automated and Roblox Studio verification evidence is attached.
+- [x] One production composition root owns all lobby client modules.
+- [x] Exactly one remote notification subscription exists for the lobby lifecycle.
+- [x] Request responses and notifications share lobby-identity/revision fencing.
+- [x] UI renders sanitized server snapshots and local transport status.
+- [x] No client-authored membership, readiness, queue timing, roles, roster or start authorization.
+- [x] All five destinations are represented; launch remains disabled because runtime readiness is not exposed to the client.
+- [x] One navigation controller and screen router own the mounted lobby screen.
+- [x] PR #1 monolithic client is not promoted.
+- [x] Lobby SHOP action calls the existing BindableEvent through the injected ShopBridge.
+- [x] ShopController remains the only shop-panel owner.
+- [x] Queue controls remain absent/disabled until the server queue adapter contract is wired.
+- [x] Snapshot-store self-test source is added (execution pending).
+- [ ] Reconnect restoration via an authenticated current-lobby lookup is implemented.
+- [ ] Map-vote UI and public/private invite UI are integrated.
+- [ ] Luau parser/type checks and automated Studio tests pass.
+- [ ] Roblox Studio shop event, device/input, crowd and teardown verification is attached.
 - [ ] Canonical Obsidian traceability matrix and implementation status are updated.
 
 ## 14. Relationship to other work
