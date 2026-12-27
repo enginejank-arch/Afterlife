@@ -115,3 +115,11 @@ The vault confirms the intended permanent Junction Outfitter & Exchange experien
 The physical shop-area integration exists on the newer `feature/ruined-season-junction-shop-area` branch / PR #7 and is not to be overwritten by changes made against the older shop-only branch. It generates a greybox only when no authored area/counter exists, and its temporary fallback placement still needs review in the actual Junction environment.
 
 See `Design/JunctionShopSpecification.md` for the Codex execution contract and acceptance criteria.
+
+
+## Lobby navigation and category visibility reconciliation — 2026-12-27
+
+- The active `ShopController.client.lua` provides its own persistent Shop entry and uses the same panel for the tagged physical counter event.
+- The separate `prototypes/client/ui/screens/LobbyScreen.lua` contains a callback-injected Shop navigation action, but `prototypes/` is excluded from active Rojo runtime mappings and no production composition root currently injects that callback. Do not count that prototype as completed end-to-end lobby navigation.
+- The active ShopController now derives visible category tabs from the server snapshot and hides categories without approved/public inventory. If a refresh removes the selected category, the UI selects the first remaining visible category. This prevents empty static tabs such as Bundles from appearing as if content is missing.
+- Static source assertions for the current integration branch checked the category filtering/fallback, client CosmeticId-only purchase request, server PassId resolution, trial-vs-permanent ownership, bidirectional publication validation, 18 Draft entries, disabled commerce, duplicate storefront protection, counter tagging, bootstrap order, and handoff/status boundaries: 14/14 passed. These assertions are not a Luau parser, unit test, or runtime test.
