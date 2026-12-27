@@ -32,6 +32,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/CatalogPublicationValidator.lua` — fail-closed validation of active cosmetic listings, preview metadata, platform price source, and exact permanent game-pass benefit mappings before lobby startup.
 - `Design/ShopImplementationStatus.md` — current storefront, catalog, purchase-integrity and verification boundary.
 - `src/server/Services/ShopService.lua` — server-authoritative shop snapshots, owned-cosmetic equip validation, and tagged `JunctionShopCounter` ProximityPrompt integration with server-side distance/line-of-sight checks.
+- `src/server/Services/JunctionShopAreaService.lua` — creates a lightweight Outfitter & Exchange lobby greybox only when no authored shop area/counter exists; supports explicit `JunctionShopAreaAnchor` placement and tags its counter for ShopService.
 - `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state, tagged counter-open event and native Roblox Shop handoff.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
