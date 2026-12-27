@@ -340,3 +340,10 @@ The current shop branch extends the first UI/catalog increment with profile and 
 ## Shop product detail and preview foundation
 
 The Junction shop client includes a detail surface for server-published or already-owned cosmetics. The server snapshot forwards preview image IDs and alt text only after the item passes the existing public visibility rules. Missing artwork is represented by an explicit placeholder; no draft concept, synthetic asset, price, cart, or custom checkout is introduced. Live price and purchase confirmation remain owned by Roblox's native purchase surface. All current catalog entries remain Draft and commerce remains disabled, so this is an implemented UI foundation rather than a live storefront.
+
+
+## Roblox Shop capability and ownership refresh note — 2026-12-27
+
+The custom Shop UI calls `MarketplaceService:OpenShop(LocalPlayer)` from StarterPlayerScripts. Roblox documents `OpenShop` as requiring `PromptExternalPurchase`; the current LocalScript is not placed inside a sandboxed container and this project does not enable experimental script-capability sandboxing. If sandboxing is introduced later, grant only the required PromptExternalPurchase capability to the script/container and verify the Studio configuration before release.
+
+The client does not use `PromptGamePassPurchaseFinished` as purchase authority. ShopService listens to the server-side event, then independently checks `GetPassOwnershipAsync().Owned` before sending `ShopRefresh`. A trial start can fire the event with a success-like signal, but temporary `Active` access never refreshes permanent ownership. Opening the shop after an external pass purchase performs a fresh server ownership check.
