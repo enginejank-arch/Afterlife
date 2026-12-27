@@ -460,21 +460,23 @@ function PartyService:LockQueueGroup(groupId: string, reservationId: string, exp
 	}, nil
 end
 
-function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, startToken: string, expectedLobbyRevision: number, expectedGroupRevision: number)
+function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, startToken: string, expectedLobbyRevision: number, expectedGroupRevision: number, expectedGeneration: number)
 	if not validId(groupId) or not validId(reservationId)
 		or (startToken ~= "" and not validId(startToken))
-		or not isInteger(expectedLobbyRevision) or not isInteger(expectedGroupRevision) then
+		or not isInteger(expectedLobbyRevision) or not isInteger(expectedGroupRevision)
+		or not isInteger(expectedGeneration) then
 		return false, nil, "InvalidQueueUnlock"
 	end
 	local kind, group, soloUserId = self:_getGroup(groupId)
 	if group == nil then
-		return true, { ShouldRequeue = false, UnlockedLobbyRevision = expectedLobbyRevision, UnlockedGroupRevision = expectedGroupRevision }, nil
+		return true, { ShouldRequeue = false, UnlockedLobbyRevision = expectedLobbyRevision, UnlockedGroupRevision = expectedGroupRevision, UnlockedGroupGeneration = expectedGeneration }, nil
 	end
 	if group.LastReleasedReservationId == reservationId then
 		return true, {
 			ShouldRequeue = group.LastReleasedShouldRequeue == true,
 			UnlockedLobbyRevision = group.LastReleasedLobbyRevision,
 			UnlockedGroupRevision = group.LastReleasedGroupRevision,
+			UnlockedGroupGeneration = group.LastReleasedGeneration,
 		}, nil
 	end
 	if group.QueueStatus == "Queued" and group.ReservationId == nil
@@ -500,6 +502,7 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 			ShouldRequeue = shouldRequeue,
 			UnlockedLobbyRevision = if lobby then lobby.Revision else expectedLobbyRevision,
 			UnlockedGroupRevision = group.Revision,
+			UnlockedGroupGeneration = group.Generation,
 		}, nil
 	end
 	if (group.QueueStatus ~= "Reserved" and group.QueueStatus ~= "Invalidated")
@@ -516,11 +519,13 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 			group.LastReleasedStartToken = startToken
 			group.LastReleasedLobbyRevision = expectedLobbyRevision
 			group.LastReleasedGroupRevision = group.Revision
+			group.LastReleasedGeneration = group.Generation
 			group.LastReleasedShouldRequeue = false
 			return true, {
 				ShouldRequeue = false,
 				UnlockedLobbyRevision = expectedLobbyRevision,
 				UnlockedGroupRevision = group.Revision,
+				UnlockedGroupGeneration = group.Generation,
 			}, nil
 		end
 		return false, nil, "QueueLockMismatch"
@@ -574,11 +579,13 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 	group.LastReleasedStartToken = startToken
 	group.LastReleasedLobbyRevision = if lobby then lobby.Revision else expectedLobbyRevision
 	group.LastReleasedGroupRevision = group.Revision
+	group.LastReleasedGeneration = group.Generation
 	group.LastReleasedShouldRequeue = shouldRequeue
 	return true, {
 		ShouldRequeue = shouldRequeue,
 		UnlockedLobbyRevision = group.LastReleasedLobbyRevision,
 		UnlockedGroupRevision = group.LastReleasedGroupRevision,
+		UnlockedGroupGeneration = group.LastReleasedGeneration,
 	}, nil
 end
 
