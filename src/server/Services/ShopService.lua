@@ -249,6 +249,21 @@ function ShopService:_attachCounter(instance: Instance)
 			or not self._profileSessions:IsLoaded(player) then
 			return
 		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root == nil or not root:IsA("BasePart") then return end
+		local direction = host.Position - root.Position
+		if direction.Magnitude > prompt.MaxActivationDistance then return end
+		if prompt.RequiresLineOfSight then
+			local raycastParams = RaycastParams.new()
+			raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+			raycastParams.FilterDescendantsInstances = { character }
+			raycastParams.IgnoreWater = true
+			local hit = workspace:Raycast(root.Position, direction, raycastParams)
+			if hit ~= nil and hit.Instance ~= host and not hit.Instance:IsDescendantOf(instance) then
+				return
+			end
+		end
 		if self._openRemote ~= nil then
 			self._openRemote:FireClient(player)
 		end
