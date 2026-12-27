@@ -135,10 +135,15 @@ contentPadding.PaddingBottom = UDim.new(0, 10)
 contentPadding.PaddingRight = UDim.new(0, 8)
 contentPadding.Parent = content
 
-local detailPanel = Instance.new("Frame")
+local detailPanel = Instance.new("ScrollingFrame")
 detailPanel.Name = "ItemDetails"
 detailPanel.Size = UDim2.fromScale(1, 1)
 detailPanel.BackgroundColor3 = COLORS.PanelRaised
+detailPanel.BorderSizePixel = 0
+detailPanel.ScrollBarThickness = 5
+detailPanel.CanvasSize = UDim2.new()
+detailPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+detailPanel.ScrollingDirection = Enum.ScrollingDirection.Y
 detailPanel.Visible = false
 detailPanel.Parent = body
 Instance.new("UICorner", detailPanel).CornerRadius = UDim.new(0, 6)
@@ -156,7 +161,7 @@ Instance.new("UICorner", detailBack).CornerRadius = UDim.new(0, 4)
 
 local previewFrame = Instance.new("Frame")
 previewFrame.Position = UDim2.fromOffset(12, 54)
-previewFrame.Size = UDim2.new(1, -24, 0.48, 0)
+previewFrame.Size = UDim2.new(1, -24, 0.40, 0)
 previewFrame.BackgroundColor3 = COLORS.Panel
 previewFrame.ClipsDescendants = true
 previewFrame.Parent = detailPanel
@@ -181,7 +186,7 @@ previewFallback.Text = "Preview unavailable. Final approved artwork will appear 
 previewFallback.Parent = previewFrame
 
 local detailName = Instance.new("TextLabel")
-detailName.Position = UDim2.new(0, 14, 0.48, 66)
+detailName.Position = UDim2.new(0, 14, 0.40, 66)
 detailName.Size = UDim2.new(1, -28, 0, 28)
 detailName.BackgroundTransparency = 1
 detailName.TextColor3 = COLORS.Text
@@ -192,7 +197,7 @@ detailName.TextWrapped = true
 detailName.Parent = detailPanel
 
 local detailState = Instance.new("TextLabel")
-detailState.Position = UDim2.new(0, 14, 0.48, 96)
+detailState.Position = UDim2.new(0, 14, 0.40, 96)
 detailState.Size = UDim2.new(1, -28, 0, 20)
 detailState.BackgroundTransparency = 1
 detailState.TextColor3 = COLORS.Accent
@@ -202,7 +207,7 @@ detailState.TextSize = 11
 detailState.Parent = detailPanel
 
 local detailDescription = Instance.new("TextLabel")
-detailDescription.Position = UDim2.new(0, 14, 0.48, 122)
+detailDescription.Position = UDim2.new(0, 14, 0.40, 122)
 detailDescription.Size = UDim2.new(1, -28, 0, 72)
 detailDescription.BackgroundTransparency = 1
 detailDescription.TextColor3 = COLORS.Muted
@@ -214,7 +219,7 @@ detailDescription.TextSize = 13
 detailDescription.Parent = detailPanel
 
 local detailFootnote = Instance.new("TextLabel")
-detailFootnote.Position = UDim2.new(0, 14, 1, -34)
+detailFootnote.Position = UDim2.new(0, 14, 0, 390)
 detailFootnote.Size = UDim2.new(1, -28, 0, 22)
 detailFootnote.BackgroundTransparency = 1
 detailFootnote.TextColor3 = COLORS.Muted
