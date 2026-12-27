@@ -264,7 +264,9 @@ local function buildLocalTryOn(accessory: Accessory): Model?
 		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
+			descendant.Anchored = true
 			descendant.CanCollide = false
+			descendant.Massless = true
 			pcall(function() descendant.CanTouch = false end)
 			pcall(function() descendant.CanQuery = false end)
 		end
