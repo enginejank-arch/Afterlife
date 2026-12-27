@@ -169,12 +169,18 @@ run("abort restores whole groups and emits exact unlock work", function()
 	local aborted, unlocks = repository:AbortReservation(lease.OwnerId, lease.Fence, "RES_ABORT", "SourceRevisionConflict")
 	expect(aborted, true, "abort reservation")
 	expect(#unlocks, 1, "unlock outbox")
-	local queued = repository:GetQueuedGroups()
+	local queuedBeforeUnlock = repository:GetQueuedGroups()
+	local presentBeforeUnlock = false
+	for _, candidate in ipairs(queuedBeforeUnlock) do
+		if candidate.GroupId == "GROUP_ABORT" then presentBeforeUnlock = true end
+	end
+	expect(presentBeforeUnlock, false, "group withheld until source unlock")
+	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT", savedGroup.LobbyRevision + 2), true, "unlock ack")
+	local queuedAfterUnlock = repository:GetQueuedGroups()
 	local restored = nil
-	for _, candidate in ipairs(queued) do if candidate.GroupId == "GROUP_ABORT" then restored = candidate end end
+	for _, candidate in ipairs(queuedAfterUnlock) do if candidate.GroupId == "GROUP_ABORT" then restored = candidate end end
 	expect(restored ~= nil, true, "group restored")
 	expect(restored.QueuedAt, g.QueuedAt, "queue age preserved")
-	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT", savedGroup.LobbyRevision + 2), true, "unlock ack")
 end)
 
 repository:Destroy()
