@@ -50,6 +50,7 @@ function ShopService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.ReplicatedStorage ~= nil, "ReplicatedStorageRequired")
+	assert(dependencies.CollectionService ~= nil, "CollectionServiceRequired")
 	assert(dependencies.PlayerDataService ~= nil, "PlayerDataServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(typeof(dependencies.CosmeticCatalog) == "table", "CosmeticCatalogRequired")
@@ -57,12 +58,15 @@ function ShopService.new(dependencies: any)
 	local self = setmetatable({}, ShopService)
 	self._players = dependencies.Players
 	self._replicatedStorage = dependencies.ReplicatedStorage
+	self._collectionService = dependencies.CollectionService
 	self._playerData = dependencies.PlayerDataService
 	self._profileSessions = dependencies.ProfileSessionService
 	self._catalog = dependencies.CosmeticCatalog
 	self._clock = dependencies.Clock or os.clock
 	self._buckets = {}
 	self._connections = {}
+	self._counterBindings = {}
+	self._createdPrompts = {}
 	self._started = false
 	self._destroyed = false
 	return self
@@ -211,6 +215,61 @@ function ShopService:_handle(player: any, request: any)
 	return response(true, snapshot, nil)
 end
 
+function ShopService:_attachCounter(instance: Instance)
+	local host: Instance? = nil
+	if instance:IsA("BasePart") then
+		host = instance
+	elseif instance:IsA("Model") then
+		host = instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
+	end
+	if host == nil or self._counterBindings[instance] ~= nil then return end
+
+	local existing = host:FindFirstChild("JunctionShopPrompt")
+	if existing ~= nil and not existing:IsA("ProximityPrompt") then
+		warn("JunctionShopCounter has a conflicting JunctionShopPrompt child")
+		return
+	end
+	local prompt = existing
+	if prompt == nil then
+		prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "JunctionShopPrompt"
+		prompt.ActionText = "Browse"
+		prompt.ObjectText = "Outfitter & Exchange"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = true
+		prompt.Parent = host
+		self._createdPrompts[prompt] = true
+	end
+
+	local connection = prompt.Triggered:Connect(function(player)
+		if self._destroyed or not self._started
+			or typeof(player) ~= "Instance" or not player:IsA("Player")
+			or player.Parent ~= self._players
+			or not self._profileSessions:IsLoaded(player) then
+			return
+		end
+		if self._openRemote ~= nil then
+			self._openRemote:FireClient(player)
+		end
+	end)
+	self._counterBindings[instance] = {
+		Prompt = prompt,
+		Connection = connection,
+	}
+end
+
+function ShopService:_detachCounter(instance: Instance)
+	local binding = self._counterBindings[instance]
+	if binding == nil then return end
+	binding.Connection:Disconnect()
+	if self._createdPrompts[binding.Prompt] == true then
+		binding.Prompt:Destroy()
+		self._createdPrompts[binding.Prompt] = nil
+	end
+	self._counterBindings[instance] = nil
+end
+
 function ShopService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._started then return false, "AlreadyStarted" end
@@ -231,16 +290,34 @@ function ShopService:Start()
 	elseif not remote:IsA("RemoteFunction") then
 		return false, "ShopRemoteConflict"
 	end
+	local openRemote = folder:FindFirstChild("ShopOpen")
+	if openRemote == nil then
+		openRemote = Instance.new("RemoteEvent")
+		openRemote.Name = "ShopOpen"
+		openRemote.Parent = folder
+	elseif not openRemote:IsA("RemoteEvent") then
+		return false, "ShopOpenRemoteConflict"
+	end
 
 	self._folder = folder
 	self._remote = remote
+	self._openRemote = openRemote
 	remote.OnServerInvoke = function(player, request)
 		return self:_handle(player, request)
 	end
+	self._started = true
+	for _, counter in ipairs(self._collectionService:GetTagged("JunctionShopCounter")) do
+		self:_attachCounter(counter)
+	end
+	table.insert(self._connections, self._collectionService:GetInstanceAddedSignal("JunctionShopCounter"):Connect(function(counter)
+		self:_attachCounter(counter)
+	end))
+	table.insert(self._connections, self._collectionService:GetInstanceRemovedSignal("JunctionShopCounter"):Connect(function(counter)
+		self:_detachCounter(counter)
+	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		self._buckets[player.UserId] = nil
 	end))
-	self._started = true
 	return true, nil
 end
 
@@ -252,8 +329,16 @@ function ShopService:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	for instance in pairs(self._counterBindings) do
+		self:_detachCounter(instance)
+	end
+	for prompt in pairs(self._createdPrompts) do
+		prompt:Destroy()
+	end
+	table.clear(self._createdPrompts)
 	if self._remote ~= nil then self._remote.OnServerInvoke = nil end
 	self._remote = nil
+	self._openRemote = nil
 	self._folder = nil
 	table.clear(self._buckets)
 	return true
