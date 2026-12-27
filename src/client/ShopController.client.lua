@@ -229,6 +229,34 @@ detailFootnote.Font = Enum.Font.Gotham
 detailFootnote.TextSize = 10
 detailFootnote.Parent = detailPanel
 
+local detailPurchase = Instance.new("TextButton")
+detailPurchase.Position = UDim2.fromOffset(14, 390)
+detailPurchase.Size = UDim2.fromOffset(172, 38)
+detailPurchase.BackgroundColor3 = COLORS.Accent
+detailPurchase.TextColor3 = Color3.fromRGB(25, 25, 24)
+detailPurchase.Text = "BUY"
+detailPurchase.Font = Enum.Font.GothamBold
+detailPurchase.TextSize = 12
+detailPurchase.Visible = false
+detailPurchase.Parent = detailPanel
+Instance.new("UICorner", detailPurchase).CornerRadius = UDim.new(0, 5)
+
+local detailPrice = Instance.new("TextLabel")
+detailPrice.Position = UDim2.fromOffset(198, 390)
+detailPrice.Size = UDim2.new(1, -212, 0, 38)
+detailPrice.BackgroundTransparency = 1
+detailPrice.TextColor3 = COLORS.Text
+detailPrice.TextXAlignment = Enum.TextXAlignment.Left
+detailPrice.TextYAlignment = Enum.TextYAlignment.Center
+detailPrice.TextWrapped = true
+detailPrice.Font = Enum.Font.GothamBold
+detailPrice.TextSize = 13
+detailPrice.Visible = false
+detailPrice.Parent = detailPanel
+Instance.new("UICorner", detailPurchase).CornerRadius = UDim.new(0, 5)
+detailFootnote.Position = UDim2.fromOffset(14, 438)
+detailFootnote.Size = UDim2.new(1, -28, 0, 36)
+
 local function updateLayout()
 	local camera = workspace.CurrentCamera
 	local viewportWidth = camera and camera.ViewportSize.X or 800
@@ -258,6 +286,10 @@ statusLabel.Parent = panel
 
 local snapshot: any = nil
 local selectedCategory = "Featured"
+local selectedDetailCosmeticId: string? = nil
+local detailRequestVersion = 0
+local purchaseBusy = false
+local priceCache: { [number]: { PriceInRobux: number, ExpiresAt: number } } = {}
 local busy = false
 
 local function invoke(request: any)
@@ -274,13 +306,16 @@ local function invoke(request: any)
 end
 
 local function showItemDetails(item: any)
+	detailRequestVersion += 1
+	local requestVersion = detailRequestVersion
+	selectedDetailCosmeticId = item.CosmeticId
 	categories.Visible = false
 	content.Visible = false
 	detailPanel.Visible = true
 	detailName.Text = item.DisplayName or "Cosmetic"
 	detailDescription.Text = item.Description or "No description is available."
 	local availabilityLabels = {
-		ForSale = "AVAILABLE IN ROBLOX SHOP",
+		ForSale = "AVAILABLE",
 		Earnable = "EARNABLE",
 		Owned = item.Equipped and "EQUIPPED" or "OWNED",
 	}
@@ -298,8 +333,54 @@ local function showItemDetails(item: any)
 		previewImage.Image = ""
 		previewImage:SetAttribute("AltText", nil)
 	end
+	detailPurchase.Visible = item.Availability == "ForSale" and typeof(item.GamePassId) == "number"
+	detailPrice.Visible = detailPurchase.Visible
+	detailPurchase.Active = false
+	detailPurchase.AutoButtonColor = false
+	detailPurchase.Text = "CHECKING PRICE"
+	detailPrice.Text = "Checking your current Roblox price…"
+	if detailPurchase.Visible then
+		local passId = item.GamePassId
+		local cached = priceCache[passId]
+		local price = if cached ~= nil and cached.ExpiresAt > os.clock() then cached.PriceInRobux else nil
+		if price ~= nil then
+			detailPrice.Text = tostring(price) .. " Robux"
+			detailPurchase.Text = "BUY FOR " .. tostring(price)
+			detailPurchase.Active = not purchaseBusy
+			detailPurchase.AutoButtonColor = not purchaseBusy
+		else
+			task.spawn(function()
+				local ok, productInfo = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(passId, Enum.InfoType.GamePass)
+				end)
+				local livePrice = nil
+				if ok and typeof(productInfo) == "table"
+					and productInfo.TargetId == passId
+					and productInfo.IsForSale == true
+					and typeof(productInfo.PriceInRobux) == "number"
+					and productInfo.PriceInRobux > 0
+					and productInfo.PriceInRobux % 1 == 0 then
+					livePrice = productInfo.PriceInRobux
+					priceCache[passId] = { PriceInRobux = livePrice, ExpiresAt = os.clock() + 60 }
+				end
+				if requestVersion ~= detailRequestVersion or selectedDetailCosmeticId ~= item.CosmeticId then return end
+				if livePrice ~= nil then
+					detailPrice.Text = tostring(livePrice) .. " Robux"
+					detailPurchase.Text = "BUY FOR " .. tostring(livePrice)
+					detailPurchase.Active = not purchaseBusy
+					detailPurchase.AutoButtonColor = not purchaseBusy
+				else
+					detailPrice.Text = "Current price unavailable. Try again shortly."
+					detailPurchase.Text = "UNAVAILABLE"
+				end
+			end)
+		end
+	else
+		detailPurchase.Visible = false
+		detailPrice.Visible = false
+	end
 	if item.Availability == "ForSale" then
-		detailFootnote.Text = "Price and purchase confirmation are displayed by Roblox."
+		detailFootnote.Text = "Roblox confirms the final price and purchase. Prices may vary by account."
 	elseif item.Availability == "Earnable" then
 		detailFootnote.Text = "Unlock through in-game progression; no purchase is required."
 	elseif item.Owned then
@@ -310,9 +391,57 @@ local function showItemDetails(item: any)
 end
 
 detailBack.Activated:Connect(function()
+	detailRequestVersion += 1
+	selectedDetailCosmeticId = nil
 	detailPanel.Visible = false
 	categories.Visible = true
 	content.Visible = true
+end)
+
+detailPurchase.Activated:Connect(function()
+	if purchaseBusy or selectedDetailCosmeticId == nil then return end
+	local cosmeticId = selectedDetailCosmeticId
+	purchaseBusy = true
+	detailPurchase.Active = false
+	detailPurchase.AutoButtonColor = false
+	detailPurchase.Text = "OPENING ROBLOX…"
+	detailPrice.Text = "Waiting for Roblox purchase confirmation…"
+	local ok, result = pcall(function()
+		return shopRequest:InvokeServer({ Action = "PurchaseCosmetic", CosmeticId = cosmeticId })
+	end)
+	if not ok or typeof(result) ~= "table" then
+		detailPrice.Text = "Purchase service unavailable. Try again."
+	elseif result.Success == true and result.Reason == "AlreadyOwned" then
+		detailPrice.Text = "Ownership confirmed. Refreshing collection…"
+		refresh()
+	elseif result.Success == true and result.Reason == "PurchasePromptOpened" then
+		detailPrice.Text = "Roblox purchase prompt opened. Complete or cancel it in Roblox."
+	else
+		local reasons = {
+			ProductUnavailable = "This pass is not currently for sale.",
+			PurchasePromptCooldown = "Please wait before opening another purchase prompt.",
+			OwnershipUnavailable = "Ownership could not be verified. Try again.",
+			PurchasePromptUnavailable = "Roblox could not open the purchase prompt.",
+			PurchaseMappingUnavailable = "This item is not configured for purchase.",
+			CosmeticUnavailable = "This item is no longer available.",
+		}
+		detailPrice.Text = reasons[result.Reason] or "Purchase could not be started. Try again."
+	end
+	task.delay(5, function()
+		purchaseBusy = false
+		if detailPanel.Visible and selectedDetailCosmeticId == cosmeticId then
+			local itemPassId = nil
+			for _, item in ipairs(snapshot and snapshot.Items or {}) do
+				if item.CosmeticId == cosmeticId then itemPassId = item.GamePassId break end
+			end
+			local cached = itemPassId and priceCache[itemPassId]
+			if cached ~= nil and cached.ExpiresAt > os.clock() then
+				detailPurchase.Text = "BUY FOR " .. tostring(cached.PriceInRobux)
+				detailPurchase.Active = true
+				detailPurchase.AutoButtonColor = true
+			end
+		end
+	end)
 end)
 
 local function clearChildren(container: Instance, keep: { [Instance]: boolean })
@@ -530,6 +659,17 @@ shopButton.Activated:Connect(function()
 end)
 
 shopRefresh.OnClientEvent:Connect(function()
-	if panel.Visible then refresh() end
+	if panel.Visible then
+		local detailId = selectedDetailCosmeticId
+		refresh()
+		if detailId ~= nil then
+			for _, item in ipairs(snapshot and snapshot.Items or {}) do
+				if item.CosmeticId == detailId then
+					showItemDetails(item)
+					break
+				end
+			end
+		end
+	end
 end)
 
