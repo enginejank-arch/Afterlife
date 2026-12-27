@@ -204,7 +204,7 @@ function LobbyController:Start()
 	local connection = self._gateway:Subscribe(function(notification)
 		if typeof(notification.Snapshot) == "table" then
 			-- Notifications are accepted only for the already-active lobby identity.
-			self._store:Apply(notification.Snapshot, false)
+			self._store:Apply(notification.Snapshot, false, true)
 		end
 	end)
 	if connection then table.insert(self._connections, connection) end
