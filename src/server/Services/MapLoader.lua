@@ -151,7 +151,15 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		if character == nil or player.Parent == nil then return false, "CharacterUnavailable" end
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local root = character:FindFirstChild("HumanoidRootPart")
-		if humanoid == nil or root == nil or not root:IsA("BasePart") then
+		while (humanoid == nil or root == nil or not root:IsA("BasePart"))
+			and player.Parent ~= nil and os.clock() < deadline do
+			task.wait(0.1)
+			character = player.Character
+			if character == nil then break end
+			humanoid = character:FindFirstChildOfClass("Humanoid")
+			root = character:FindFirstChild("HumanoidRootPart")
+		end
+		if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
 			return false, "CharacterNotReady"
 		end
 		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
