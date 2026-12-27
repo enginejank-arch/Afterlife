@@ -628,10 +628,14 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 				self:_publish("PartyInvalidated", lobbyId, party)
 			elseif (party.QueueStatus == "Queued" or party.QueueStatus == "Reserved")
 				and party.QueueMapId ~= lobbySnapshot.MapId then
-				party.QueueStatus = nil
-				party.QueuedAt = nil
-				party.QueueLobbyRevision = nil
-				party.QueueMapId = nil
+				if party.QueueStatus == "Reserved" then
+					party.QueueStatus = "Invalidated"
+				else
+					party.QueueStatus = nil
+					party.QueuedAt = nil
+					party.QueueLobbyRevision = nil
+					party.QueueMapId = nil
+				end
 				party.Generation += 1
 				party.Revision += 1
 				self:_publish("PartyQueueInvalidated", lobbyId, party)
