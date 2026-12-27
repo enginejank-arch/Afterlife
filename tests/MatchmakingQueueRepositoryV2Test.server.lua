@@ -127,8 +127,8 @@ run("exact group lock acknowledgements permit a valid 1v1 commit", function()
 	expect(ackA, true, "ack group A")
 	expect(ackB, true, "ack group B")
 	local roster = {
-		{ UserId = a.Members[1].UserId, GroupId = a.GroupId, Role = "Threat", ThreatRole = "Warden", JoinOrder = 1, JoinedAt = a.Members[1].JoinedAt },
-		{ UserId = b.Members[1].UserId, GroupId = b.GroupId, Role = "Survivor", JoinOrder = 1, JoinedAt = b.Members[1].JoinedAt },
+		{ UserId = a.Members[1].UserId, GroupId = a.GroupId, JoinOrder = 1, JoinedAt = a.Members[1].JoinedAt },
+		{ UserId = b.Members[1].UserId, GroupId = b.GroupId, JoinOrder = 1, JoinedAt = b.Members[1].JoinedAt },
 	}
 	local committed, saved = repository:CommitReservation(lease.OwnerId, lease.Fence, "RES_1", roster)
 	expect(committed, true, "commit reservation")
