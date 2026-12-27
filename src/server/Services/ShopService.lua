@@ -11,6 +11,16 @@ local function isBoundedString(value: any, maximum: number): boolean
 	return typeof(value) == "string" and value ~= "" and #value <= maximum
 end
 
+local function isInteger(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value > 0
+		and value < math.huge
+		and value % 1 == 0
+end
+
+local PURCHASE_PROMPT_COOLDOWN = 5
+
 local function response(success: boolean, snapshot: any?, reason: string?)
 	return {
 		Success = success,
@@ -72,6 +82,7 @@ function ShopService.new(dependencies: any)
 	self._catalog = dependencies.CosmeticCatalog
 	self._clock = dependencies.Clock or os.clock
 	self._buckets = {}
+	self._purchasePromptAt = {}
 	self._connections = {}
 	self._counterBindings = {}
 	self._createdPrompts = {}
@@ -110,7 +121,7 @@ function ShopService:_buildSnapshot(player: any)
 		if typeof(cosmeticId) == "string" and typeof(definition) == "table" then
 			local purchase = definition.Purchase
 			local passId = if typeof(purchase) == "table"
-				and purchase.Type == "Pass" then purchase.ProductId else nil
+				and purchase.Type == "Pass" then purchase.PassId else nil
 			local passBenefit = if isInteger(passId)
 				then self._gamePassCatalog[passId] else nil
 			local mappedPass = typeof(passBenefit) == "table"
@@ -155,6 +166,7 @@ function ShopService:_buildSnapshot(player: any)
 					PreviewAltText = if typeof(definition.Preview) == "table"
 						and isBoundedString(definition.Preview.AltText, 160)
 						then definition.Preview.AltText else nil,
+					GamePassId = if hasLivePurchase then passId else nil,
 				})
 			end
 		end
@@ -200,6 +212,7 @@ function ShopService:_handle(player: any, request: any)
 		GetSnapshot = { Action = true },
 		EquipCosmetic = { Action = true, CosmeticId = true },
 		UnequipCosmetic = { Action = true, Slot = true },
+		PurchaseCosmetic = { Action = true, CosmeticId = true },
 	}
 	local schema = allowedFields[action]
 	if schema == nil then return response(false, nil, "UnknownAction") end
@@ -212,6 +225,54 @@ function ShopService:_handle(player: any, request: any)
 		local snapshot, reason = self:_buildSnapshot(player)
 		if snapshot == nil then return response(false, nil, reason) end
 		return response(true, snapshot, nil)
+	end
+
+	if action == "PurchaseCosmetic" then
+		if not self._commerceEnabled or not isBoundedString(request.CosmeticId, 64) then
+			return response(false, nil, "CosmeticUnavailable")
+		end
+		local now = self._clock()
+		local lastPromptAt = self._purchasePromptAt[player.UserId]
+		if lastPromptAt ~= nil and now - lastPromptAt < PURCHASE_PROMPT_COOLDOWN then
+			return response(false, nil, "PurchasePromptCooldown")
+		end
+		local definition = self._catalog.Items[request.CosmeticId]
+		if typeof(definition) ~= "table" or definition.Status ~= "Active" then
+			return response(false, nil, "CosmeticUnavailable")
+		end
+		local purchase = definition.Purchase
+		local passId = if typeof(purchase) == "table" and purchase.Type == "Pass"
+			then purchase.PassId else nil
+		local benefit = if isInteger(passId) then self._gamePassCatalog[passId] else nil
+		if not isInteger(passId) or typeof(benefit) ~= "table"
+			or benefit.CosmeticId ~= request.CosmeticId then
+			return response(false, nil, "PurchaseMappingUnavailable")
+		end
+		local profile, profileReason = self._playerData:GetProfile(player.UserId)
+		if profile == nil then return response(false, nil, profileReason or "ProfileUnavailable") end
+		if profile.OwnedCosmetics[request.CosmeticId] == true then
+			if self._refreshRemote ~= nil then self._refreshRemote:FireClient(player) end
+			return response(true, nil, "AlreadyOwned")
+		end
+		local ownership, ownershipReason = self._monetization:GetGamePassOwnership(player, passId)
+		if ownership == nil then return response(false, nil, ownershipReason or "OwnershipUnavailable") end
+		if ownership.Owned == true then
+			if self._refreshRemote ~= nil then self._refreshRemote:FireClient(player) end
+			return response(true, nil, "AlreadyOwned")
+		end
+		local infoOk, productInfo = pcall(function()
+			return self._marketplace:GetProductInfoAsync(passId, Enum.InfoType.GamePass)
+		end)
+		if not infoOk or typeof(productInfo) ~= "table"
+			or productInfo.TargetId ~= passId or productInfo.IsForSale ~= true then
+			return response(false, nil, "ProductUnavailable")
+		end
+		local promptOk = pcall(function()
+			self._marketplace:PromptGamePassPurchase(player, passId)
+		end)
+		if not promptOk then return response(false, nil, "PurchasePromptUnavailable") end
+		self._purchasePromptAt[player.UserId] = now
+		return response(true, nil, "PurchasePromptOpened")
 	end
 
 	if action == "EquipCosmetic" then
@@ -232,7 +293,7 @@ function ShopService:_handle(player: any, request: any)
 		if profile.OwnedCosmetics[request.CosmeticId] ~= true then
 			local purchase = definition.Purchase
 			local passId = if typeof(purchase) == "table"
-				and purchase.Type == "Pass" then purchase.ProductId else nil
+				and purchase.Type == "Pass" then purchase.PassId else nil
 			local passBenefit = if isInteger(passId)
 				then self._gamePassCatalog[passId] else nil
 			if not isInteger(passId)
@@ -404,6 +465,7 @@ function ShopService:Start()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		self._buckets[player.UserId] = nil
+		self._purchasePromptAt[player.UserId] = nil
 	end))
 	-- This server-side event is authoritative. A free-trial start also fires
 	-- PromptGamePassPurchaseFinished, so refresh only after Owned == true.
@@ -447,6 +509,7 @@ function ShopService:Destroy()
 	self._refreshRemote = nil
 	self._folder = nil
 	table.clear(self._buckets)
+	table.clear(self._purchasePromptAt)
 	return true
 end
 
