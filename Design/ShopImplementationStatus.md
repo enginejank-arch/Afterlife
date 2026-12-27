@@ -130,6 +130,11 @@ See `Design/JunctionShopSpecification.md` for the Codex execution contract and a
 - Active ShopController exposes `PlayerGui.AfterlifeShop.OpenShopRequest`, a client-local BindableEvent that opens the existing panel; no second panel or server authority is created.
 - Prototype LobbyScreen prefers injected `actions.onShop`, then falls back to the BindableEvent bridge when mounted beneath PlayerGui alongside the active shop controller.
 - `default.project.json` now creates `ReplicatedStorage.ShopPreviewAssets` for approved local 3D preview Models keyed by stable CosmeticId.
-- Item detail now prefers a local ViewportFrame preview cloned from that folder. Clones are sanitized (scripts removed, parts anchored and collision/touch/query disabled where available) and remain inside a local WorldModel; they are never parented to Workspace or applied to the player's character. If no Model exists, the approved preview image is used; otherwise an explicit unavailable state is shown.
-- This is a static local 3D preview, not character try-on. No preview models or final compatible rig/accessory assets are currently approved. Character try-on remains blocked pending those assets and attachment/cleanup QA.
+- Item detail now prefers a local ViewportFrame preview from that folder. Model assets are cloned into a local WorldModel; scripts and interactive prompt/click descendants are removed and parts are anchored with collision/touch/query disabled where available. Accessory assets may be attached to a sanitized clone of the current avatar only when the catalog marks Survivor compatibility and a matching attachment exists. The live character is never changed. Image and explicit unavailable fallbacks remain.
+- Local accessory try-on is now implemented as a preview-only operation against a cloned local avatar. It does not equip or mutate the live character/profile. Full outfit replacement, threat rig try-on, emote animation preview, and runtime asset/attachment verification remain incomplete. No approved preview Models or Accessories are currently supplied.
 - The prototype LobbyScreen remains outside active Rojo mappings and there is no production lobby composition root in the active runtime tree. The live persistent Shop button and physical counter are active; the BindableEvent is the integration seam for the future production lobby controller. Do not mark the prototype as production navigation.
+
+
+### Preview asset authoring guide
+
+See `Design/ShopPreviewAssetAuthoring.md` for exact Model/Accessory asset structure and review requirements. No preview assets are approved yet, so all existing Draft concepts remain hidden and use no preview asset in production.
