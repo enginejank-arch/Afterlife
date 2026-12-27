@@ -9,6 +9,7 @@ local SCHEMA_VERSION = 2
 local LEASE_SECONDS = 120
 local MAX_RETRIES = 3
 local MAX_QUEUE_WAITERS = 32
+local MAX_SHUTDOWN_DRAIN_SECONDS = 10
 
 local STAT_KEYS = table.freeze({
 	MatchesPlayed = true,
@@ -139,6 +140,7 @@ function PlayerDataService.new(dependencies: any)
 	self._leaseTokens = {}
 	self._sessionGenerations = {}
 	self._mutationQueues = {}
+	self._closing = false
 	self._destroyed = false
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	assert(typeof(self._jobId) == "string" and self._jobId ~= "", "InvalidJobId")
@@ -150,8 +152,10 @@ function PlayerDataService:_now(): number
 	return self._clock()
 end
 
-function PlayerDataService:_enqueue(userId: number, operation: any)
-	if self._destroyed then return nil, "ServiceUnavailable" end
+function PlayerDataService:_enqueue(userId: number, operation: any, allowClosing: boolean?)
+	if self._destroyed or (self._closing and allowClosing ~= true) then
+		return nil, "ServiceUnavailable"
+	end
 	local queue = self._mutationQueues[userId]
 	if queue == nil then
 		queue = { Busy = false, Waiters = {} }
@@ -258,11 +262,11 @@ function PlayerDataService:_startHeartbeat(player: any)
 	task.spawn(function()
 		local lastSuccessfulRenewal = self:_now()
 		local waitSeconds = self._leaseSeconds / 3
-		while not self._destroyed
+		while not self._destroyed and not self._closing
 			and player.Parent == self._players
 			and self._sessionGenerations[userId] == generation do
 			task.wait(waitSeconds)
-			if self._destroyed or player.Parent ~= self._players
+			if self._destroyed or self._closing or player.Parent ~= self._players
 				or self._sessionGenerations[userId] ~= generation then
 				break
 			end
@@ -285,13 +289,13 @@ function PlayerDataService:_startHeartbeat(player: any)
 end
 
 function PlayerDataService:LoadProfile(player: any)
-	if self._destroyed then return false, nil, "ServiceUnavailable" end
+	if self._destroyed or self._closing then return false, nil, "ServiceUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, nil, "InvalidPlayer"
 	end
 	local userId = player.UserId
 	local queued = table.pack(self:_enqueue(userId, function()
-		if self._destroyed then return false, nil, "ServiceUnavailable" end
+		if self._destroyed or self._closing then return false, nil, "ServiceUnavailable" end
 		if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
 		if self._profiles[userId] ~= nil then
 			if self._playersByUserId[userId] == player then
@@ -333,6 +337,22 @@ function PlayerDataService:LoadProfile(player: any)
 				current.LastUpdatedAt = now
 				return current
 			end)
+
+			if self._closing or self._destroyed then
+				-- If acquisition committed with an unknown response, reconcile and
+				-- release only this exact token. Otherwise let any unknown lease expire.
+				self:_updateUnqueued(userId, function(current)
+					local currentLock = current.SessionLock
+					if currentLock ~= nil and currentLock.JobId == self._jobId
+						and currentLock.LeaseToken == leaseToken then
+						current.SessionLock = nil
+						current.Revision += 1
+						current.LastUpdatedAt = self:_now()
+					end
+					return current
+				end)
+				return false, nil, "ServiceUnavailable"
+			end
 
 			if profile == nil then
 				lastReason = updateReason or "DataStoreUnavailable"
@@ -467,7 +487,7 @@ function PlayerDataService:ReleaseProfile(player: any)
 		if profile == nil then return false, updateReason or "PersistencePending" end
 		if releaseConflict then return false, "SessionLost" end
 		return true, nil
-	end)
+	end, true)
 	if released == nil and reason == "QueueFull"
 		and self._playersByUserId[userId] == player and self._leaseTokens[userId] == leaseToken then
 		-- Do not hold local authority when release could not enter the bounded queue.
@@ -645,12 +665,20 @@ end
 
 function PlayerDataService:Destroy()
 	if self._destroyed then return true end
+	self._closing = true
 	local loadedPlayers = {}
 	for _, player in pairs(self._playersByUserId) do
 		table.insert(loadedPlayers, player)
 	end
 	for _, player in ipairs(loadedPlayers) do
 		self:ReleaseProfile(player)
+	end
+
+	-- Allow accepted per-user work to finish or remain safely fenced before
+	-- destroying the service. Unresolved leases are left to expire naturally.
+	local deadline = os.clock() + MAX_SHUTDOWN_DRAIN_SECONDS
+	while next(self._mutationQueues) ~= nil and os.clock() < deadline do
+		task.wait(0.05)
 	end
 	self._destroyed = true
 	table.clear(self._profiles)
