@@ -42,6 +42,8 @@ local function copySnapshot(lobby: any): any
 		Members = members,
 		CreatedAt = lobby.CreatedAt,
 		UpdatedAt = lobby.UpdatedAt,
+		QueueStatus = lobby.QueueStatus,
+		QueueQueuedAt = lobby.QueueQueuedAt,
 	}
 end
 
@@ -69,6 +71,8 @@ function LobbyService.new(dependencies: any)
 	self._onLobbyChanged = dependencies.OnLobbyChanged
 	self._inviteTtl = dependencies.InviteTtlSeconds or 120
 	self._readinessPolicy = dependencies.ReadinessPolicy
+	self._sourcePlaceId = dependencies.SourcePlaceId
+	self._sourceJobId = dependencies.SourceJobId
 	self._lobbies = {}
 	self._playerToLobby = {}
 	self._invitations = {}
@@ -79,6 +83,8 @@ function LobbyService.new(dependencies: any)
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	assert(typeof(self._wallClock) == "function", "InvalidWallClock")
 	assert(typeof(self._inviteTtl) == "number" and self._inviteTtl > 0, "InvalidInviteTtl")
+	assert(typeof(self._sourcePlaceId) == "number" and self._sourcePlaceId > 0, "SourcePlaceIdRequired")
+	assert(typeof(self._sourceJobId) == "string" and self._sourceJobId ~= "", "SourceJobIdRequired")
 	assert(self._readinessPolicy == nil or self._readinessPolicy == "AllReady", "InvalidReadinessPolicy")
 
 	local event = Instance.new("BindableEvent")
@@ -243,6 +249,9 @@ function LobbyService:CreateLobby(player: any, settings: any)
 		CreatedAt = now,
 		UpdatedAt = now,
 		StartToken = nil,
+		QueueStatus = nil,
+		QueueQueuedAt = nil,
+		QueueReservationId = nil,
 	}
 	self._lobbies[lobbyId] = lobby
 	self._playerToLobby[player.UserId] = lobbyId
@@ -258,6 +267,7 @@ function LobbyService:_join(player: any, lobbyId: string, requireInvite: boolean
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	if requireInvite then
 		if lobby.Privacy ~= "Private" then return false, nil, "InvalidPrivacy" end
 		local invite = self._invitations[player.UserId]
@@ -300,6 +310,7 @@ function LobbyService:LeaveLobby(player: any)
 	local lobby, reason = self:_getLobbyForPlayer(player)
 	if lobby == nil then return false, nil, reason end
 	if lobby.State == "Closed" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, player.UserId)
@@ -366,6 +377,7 @@ function LobbyService:UpdateLobbySettings(player: any, settings: any)
 	if lobby == nil then return false, nil, reason end
 	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	local valid, validationReason = LobbyPolicy.ValidateSettings(settings)
 	if not valid then return false, nil, validationReason end
 	local count = 0
@@ -384,6 +396,7 @@ function LobbyService:SetReady(player: any, ready: boolean)
 	local lobby, reason = self:_getLobbyForPlayer(player)
 	if lobby == nil then return false, nil, reason end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.Members[player.UserId].Ready = ready
 	self:_touch(lobby)
 	self:_publish("ReadinessUpdated", lobby)
@@ -398,6 +411,7 @@ function LobbyService:GrantPrivateInvite(player: any, targetPlayer: any)
 	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
 	if lobby.Privacy ~= "Private" then return false, nil, "InvalidPrivacy" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	if self._playerToLobby[targetPlayer.UserId] ~= nil then return false, nil, "TargetAlreadyInLobby" end
 	self._invitations[targetPlayer.UserId] = {
 		LobbyId = lobby.Id,
@@ -412,6 +426,7 @@ function LobbyService:ClearMapSelection(lobbyId: string)
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.MapId = nil
 	self:_touch(lobby)
 	self:_publish("MapSelectionCleared", lobby)
@@ -421,15 +436,164 @@ end
 function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	if typeof(lobbyId) ~= "string" then return false, nil, "InvalidLobbyId" end
-	if mapId ~= "ForgottenValley" and mapId ~= "HollowForest" then
-		return false, nil, "InvalidMapId"
-	end
+	local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+	if not MapCatalog.IsKnown(mapId) then return false, nil, "InvalidMapId" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.MapId = mapId
 	self:_touch(lobby)
 	self:_publish("MapSelected", lobby)
+	return true, copySnapshot(lobby), nil
+end
+
+
+-- Queue state is local to the source waiting-room server. The durable global
+-- queue repository stores only sanitized identity snapshots; it never stores
+-- Player Instances or assumes it can teleport players owned by another server.
+function LobbyService:QueueLobby(player: any)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	local lobby, reason = self:_getLobbyForPlayer(player)
+	if lobby == nil then return false, nil, reason end
+	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
+	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
+	if lobby.QueueStatus ~= nil then return false, nil, "AlreadyQueued" end
+	if lobby.MapId == nil then return false, nil, "MapSelectionRequired" end
+	local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+	if not MapCatalog.IsKnown(lobby.MapId) then return false, nil, "InvalidMapId" end
+	local members = {}
+	for userId, member in pairs(lobby.Members) do
+		if member.Ready ~= true then return false, nil, "NotReady" end
+		if not isPlayer(self._players, member.Player) then return false, nil, "PlayerUnavailable" end
+		table.insert(members, {
+			UserId = userId,
+			JoinOrder = member.JoinOrder,
+			JoinedAt = member.JoinedAt,
+		})
+	end
+	table.sort(members, function(a, b)
+		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+		return a.JoinOrder < b.JoinOrder
+	end)
+	lobby.QueueStatus = "Queued"
+	lobby.QueueQueuedAt = self._wallClock()
+	self:_touch(lobby)
+	self:_publish("QueueEntered", lobby)
+	return true, {
+		GroupId = lobby.Id,
+		LobbyId = lobby.Id,
+		LobbyRevision = lobby.Revision,
+		MapId = lobby.MapId,
+		SourcePlaceId = self._sourcePlaceId,
+		SourceJobId = self._sourceJobId,
+		QueuedAt = lobby.QueueQueuedAt,
+		Members = members,
+	}, nil
+end
+
+function LobbyService:GetQueuedSnapshots()
+	if not self:_isAvailable() then return nil, "ServiceUnavailable" end
+	local result = {}
+	for _, lobby in pairs(self._lobbies) do
+		if lobby.QueueStatus == "Queued" and lobby.State == "Open" then
+			local members = {}
+			for userId, member in pairs(lobby.Members) do
+				table.insert(members, {
+					UserId = userId,
+					JoinOrder = member.JoinOrder,
+					JoinedAt = member.JoinedAt,
+				})
+			end
+			table.sort(members, function(a, b)
+				if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+				return a.JoinOrder < b.JoinOrder
+			end)
+			table.insert(result, {
+				GroupId = lobby.Id,
+				LobbyId = lobby.Id,
+				LobbyRevision = lobby.Revision,
+				MapId = lobby.MapId,
+				SourcePlaceId = self._sourcePlaceId,
+				SourceJobId = self._sourceJobId,
+				QueuedAt = lobby.QueueQueuedAt,
+				Members = members,
+			})
+		end
+	end
+	table.sort(result, function(a, b)
+		if a.QueuedAt == b.QueuedAt then return a.GroupId < b.GroupId end
+		return a.QueuedAt < b.QueuedAt
+	end)
+	return result, nil
+end
+
+function LobbyService:UnqueueLobby(player: any)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	local lobby, reason = self:_getLobbyForPlayer(player)
+	if lobby == nil then return false, nil, reason end
+	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
+	if lobby.State ~= "Open" or lobby.QueueStatus ~= "Queued" then
+		return false, nil, "LobbyNotQueued"
+	end
+	lobby.QueueStatus = nil
+	lobby.QueueQueuedAt = nil
+	self:_touch(lobby)
+	self:_publish("QueueLeft", lobby)
+	return true, copySnapshot(lobby), nil
+end
+
+function LobbyService:LockQueuedGroup(lobbyId: string, expectedRevision: number, reservationId: string)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	if typeof(lobbyId) ~= "string" or typeof(reservationId) ~= "string" or reservationId == ""
+		or typeof(expectedRevision) ~= "number" then return false, nil, "InvalidQueueLock" end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State ~= "Open" or lobby.QueueStatus ~= "Queued" then return false, nil, "LobbyNotQueued" end
+	if lobby.Revision ~= expectedRevision then return false, nil, "StaleRevision" end
+	local members = {}
+	for userId, member in pairs(lobby.Members) do
+		if member.Ready ~= true or not isPlayer(self._players, member.Player) then
+			return false, nil, "GroupMemberUnavailable"
+		end
+		table.insert(members, { UserId = userId, JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt })
+	end
+	table.sort(members, function(a, b)
+		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+		return a.JoinOrder < b.JoinOrder
+	end)
+	lobby.State = "Locked"
+	lobby.QueueStatus = "Reserved"
+	lobby.QueueReservationId = reservationId
+	lobby.StartToken = self:_newToken()
+	self:_touch(lobby)
+	self:_publish("QueueGroupLocked", lobby)
+	return true, {
+		LobbyId = lobby.Id,
+		GroupId = lobby.Id,
+		ReservationId = reservationId,
+		StartToken = lobby.StartToken,
+		ExpectedLobbyRevision = expectedRevision,
+		LockedRevision = lobby.Revision,
+		Members = members,
+		Snapshot = copySnapshot(lobby),
+	}, nil
+end
+
+function LobbyService:ReleaseQueuedGroup(lobbyId: string, startToken: string, reservationId: string)
+	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
+	local lobby = self._lobbies[lobbyId]
+	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State ~= "Locked" or lobby.QueueStatus ~= "Reserved"
+		or lobby.StartToken ~= startToken or lobby.QueueReservationId ~= reservationId then
+		return false, nil, "QueueLockMismatch"
+	end
+	lobby.State = "Open"
+	lobby.QueueStatus = "Queued"
+	lobby.QueueReservationId = nil
+	lobby.StartToken = nil
+	self:_touch(lobby)
+	self:_publish("QueueGroupReleased", lobby)
 	return true, copySnapshot(lobby), nil
 end
 
