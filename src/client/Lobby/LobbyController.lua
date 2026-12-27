@@ -266,9 +266,6 @@ function LobbyController:Destroy()
 		self._storeUnsubscribe = nil
 	end
 	table.clear(self._listeners)
-	self._gateway = nil
-	self._store = nil
-	self._player = nil
 end
 
 return LobbyController
