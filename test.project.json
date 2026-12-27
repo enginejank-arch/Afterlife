@@ -28,6 +28,15 @@
       "RuinedSeasonLobbyClient": {
         "$path": "src/client/Lobby"
       }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "ShopBridgeTest": {
+          "$path": "tests/ShopBridgeTest.client.lua"
+        }
+      }
     }
   }
 }
