@@ -226,6 +226,9 @@ function Repository:EnqueueGroup(groupInput: any)
 		end
 		for _, reservation in pairs(state.Reservations) do
 			if reservationActive(reservation) then
+				for _, group in ipairs(reservation.SelectedGroups or {}) do
+					for _, member in ipairs(group.Members or {}) do users[member.UserId] = true end
+				end
 				for _, member in ipairs(reservation.Roster or {}) do users[member.UserId] = true end
 			end
 		end
@@ -435,7 +438,10 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 		local expected = nil
 		for _, group in ipairs(reservation.SelectedGroups) do if group.GroupId == groupId then expected = group break end end
 		if expected == nil or expected.SourceJobId ~= lock.SourceJobId
-			or expected.LobbyRevision ~= lock.ExpectedLobbyRevision
+			or not isInteger(lock.ExpectedLobbyRevision)
+			or lock.ExpectedLobbyRevision ~= expected.LobbyRevision
+			or lock.LockedRevision <= expected.LobbyRevision
+			or not copyMembers(lock.Members)
 			or not sameMembers(expected.Members, lock.Members) then return state end
 		local existing = reservation.LockAcks[groupId]
 		if existing ~= nil then
@@ -483,12 +489,21 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 		end
 		local expected = {}
 		for _, group in ipairs(reservation.SelectedGroups) do
-			for _, member in ipairs(group.Members) do expected[member.UserId] = group.GroupId end
+			for _, member in ipairs(group.Members) do
+				if expected[member.UserId] ~= nil then return state end
+				expected[member.UserId] = {
+					GroupId = group.GroupId,
+					JoinOrder = member.JoinOrder,
+					JoinedAt = member.JoinedAt,
+				}
+			end
 		end
 		local roster, seen, roles = {}, {}, { Threat = 0, Survivor = 0 }
 		for _, entry in ipairs(rosterInput) do
+			local expectedMember = if typeof(entry) == "table" then expected[entry.UserId] else nil
 			if typeof(entry) ~= "table" or not isInteger(entry.UserId) or seen[entry.UserId]
-				or expected[entry.UserId] == nil or entry.GroupId ~= expected[entry.UserId]
+				or expectedMember == nil or entry.GroupId ~= expectedMember.GroupId
+				or entry.JoinOrder ~= expectedMember.JoinOrder or entry.JoinedAt ~= expectedMember.JoinedAt
 				or (entry.Role ~= "Threat" and entry.Role ~= "Survivor") then return state end
 			seen[entry.UserId] = true
 			roles[entry.Role] += 1
