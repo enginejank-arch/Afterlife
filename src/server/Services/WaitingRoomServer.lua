@@ -141,9 +141,6 @@ function WaitingRoomServer:_handle(player: any, request: any)
 	if typeof(request) ~= "table" or typeof(request.Action) ~= "string" then
 		return response(false, nil, "InvalidRequest")
 	end
-	if not self._profileSessions:IsLoaded(player) then
-		return response(false, nil, "ProfileLoading")
-	end
 	local action = request.Action
 	local allowedFields = {
 		CreateLobby = { Action = true, Settings = true },
@@ -166,6 +163,16 @@ function WaitingRoomServer:_handle(player: any, request: any)
 	local schema = allowedFields[action]
 	if schema == nil or not hasOnlyKeys(request, schema) then
 		return response(false, nil, "InvalidRequest")
+	end
+	local readOnlyActions = {
+		GetPublicLobbies = true,
+		GetLobbySnapshot = true,
+		GetMyLobby = true,
+		GetMapCatalog = true,
+		GetMapVote = true,
+	}
+	if readOnlyActions[action] ~= true and not self._profileSessions:IsLoaded(player) then
+		return response(false, nil, "ProfileLoading")
 	end
 	if not self:_consumeRateLimit(player, action) then
 		return response(false, nil, "RateLimited")
