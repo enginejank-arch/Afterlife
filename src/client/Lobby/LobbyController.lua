@@ -6,6 +6,8 @@ local LobbyController = {}
 LobbyController.__index = LobbyController
 
 local SUPPORTED_ACTIONS = table.freeze({
+	GetMyLobby = true,
+	GetMapCatalog = true,
 	CreateLobby = true,
 	JoinLobby = true,
 	JoinPrivateLobby = true,
@@ -34,6 +36,7 @@ function LobbyController.new(gateway: any, store: any, localPlayer: Player)
 		_status = "Connecting to the waiting room…",
 		_error = nil,
 		_voteSnapshot = nil,
+		_mapCatalog = {},
 		_storeUnsubscribe = nil,
 		_started = false,
 		_destroyed = false,
@@ -64,6 +67,7 @@ function LobbyController:GetViewModel()
 		Status = self._status,
 		Error = self._error,
 		Vote = self._voteSnapshot,
+		MapCatalog = table.clone(self._mapCatalog),
 	}
 end
 
@@ -128,6 +132,37 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 			self:_setStatus("Public lobby response could not be validated.", listReason)
 			return false, listReason
 		end
+	elseif action == "GetMapCatalog" then
+		if typeof(response.Snapshot) ~= "table" then
+			self:_setStatus("Map catalog response could not be validated.", "InvalidMapCatalog")
+			return false, "InvalidMapCatalog"
+		end
+		local safeCatalog = {}
+		for _, entry in ipairs(response.Snapshot) do
+			if typeof(entry) ~= "table"
+				or typeof(entry.MapId) ~= "string"
+				or typeof(entry.DisplayName) ~= "string"
+				or typeof(entry.Pillar) ~= "string"
+				or typeof(entry.ThreatArchetypeId) ~= "string"
+				or typeof(entry.ControllerMode) ~= "string"
+				or typeof(entry.RuntimeReady) ~= "boolean" then
+				self:_setStatus("Map catalog response could not be validated.", "InvalidMapCatalog")
+				return false, "InvalidMapCatalog"
+			end
+			table.insert(safeCatalog, {
+				MapId = entry.MapId,
+				DisplayName = entry.DisplayName,
+				Pillar = entry.Pillar,
+				ThreatArchetypeId = entry.ThreatArchetypeId,
+				ControllerMode = entry.ControllerMode,
+				RuntimeReady = entry.RuntimeReady,
+			})
+		end
+		table.sort(safeCatalog, function(a, b) return a.MapId < b.MapId end)
+		self._mapCatalog = safeCatalog
+		self:_emit()
+	elseif action == "GetMyLobby" and response.Snapshot == nil then
+		self._store:ClearCurrent()
 	elseif action == "LeaveLobby" then
 		local current = self._store:GetState().Current
 		self._store:ClearCurrent(current and current.Id or nil)
@@ -136,6 +171,7 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 			or action == "JoinLobby"
 			or action == "JoinPrivateLobby"
 			or action == "GetLobbySnapshot"
+			or action == "GetMyLobby"
 		local accepted, snapshotReason = self._store:Apply(response.Snapshot, allowIdentityChange)
 		if not accepted and snapshotReason ~= "StaleRevision" then
 			self:_setStatus("Server response did not match the active lobby session.", snapshotReason)
@@ -165,8 +201,20 @@ function LobbyController:Start()
 	if connection then table.insert(self._connections, connection) end
 	self:_setStatus("Connected. Refresh public lobbies or create a social lobby.", nil)
 	task.defer(function()
+		self:RefreshMyLobby()
+		if self._destroyed then return end
 		self:RefreshPublicLobbies()
+		if self._destroyed then return end
+		self:RefreshMapCatalog()
 	end)
+end
+
+function LobbyController:RefreshMyLobby()
+	return self:_request("GetMyLobby", nil)
+end
+
+function LobbyController:RefreshMapCatalog()
+	return self:_request("GetMapCatalog", nil)
 end
 
 function LobbyController:RefreshPublicLobbies()
@@ -225,11 +273,24 @@ function LobbyController:StartMapVote(durationSeconds: number)
 		or durationSeconds < 5 or durationSeconds > 120 then
 		return false, "InvalidVoteDuration"
 	end
+	local hasReadyMap = false
+	for _, entry in ipairs(self._mapCatalog) do
+		if entry.RuntimeReady then hasReadyMap = true break end
+	end
+	if not hasReadyMap then return false, "MapNotRuntimeReady" end
 	return self:_request("StartMapVote", { VoteDurationSeconds = durationSeconds })
 end
 
 function LobbyController:CastMapVote(mapId: string)
 	if typeof(mapId) ~= "string" or mapId == "" then return false, "InvalidMapId" end
+	local isReady = false
+	for _, entry in ipairs(self._mapCatalog) do
+		if entry.MapId == mapId then
+			isReady = entry.RuntimeReady
+			break
+		end
+	end
+	if not isReady then return false, "MapNotRuntimeReady" end
 	return self:_request("CastMapVote", { MapId = mapId })
 end
 
@@ -242,10 +303,20 @@ function LobbyController:GetLobbySnapshot(lobbyId: string)
 	return self:_request("GetLobbySnapshot", { LobbyId = lobbyId })
 end
 
--- Launch is intentionally unavailable until the client receives a trusted map-runtime
--- readiness contract. The current server catalog marks all five V1 maps not ready.
+-- Launch requires the server-published readiness snapshot; WaitingRoomServer and
+-- LobbyService independently revalidate the map and all start authorization.
 function LobbyController:StartLobby()
-	return false, "MapRuntimeReadinessUnverified"
+	local current = self._store:GetState().Current
+	if current == nil or current.MapId == nil then return false, "MapSelectionRequired" end
+	local isReady = false
+	for _, entry in ipairs(self._mapCatalog) do
+		if entry.MapId == current.MapId then
+			isReady = entry.RuntimeReady
+			break
+		end
+	end
+	if not isReady then return false, "MapNotRuntimeReady" end
+	return self:_request("StartLobby", nil)
 end
 
 function LobbyController:CancelStart(expectedRevision: number)
