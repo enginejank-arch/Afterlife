@@ -56,6 +56,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		return false, nil, "MapTemplateMissing"
 	end
 
+	local mapVersion = template:GetAttribute("MapVersion")
+	local hazardZones = template:FindFirstChild("HazardZones")
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
 	local objectiveDefinitions = template:FindFirstChild("ObjectiveDefinitions")
@@ -66,7 +69,10 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or threatSpawn == nil or not threatSpawn:IsA("BasePart")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
-		or shelterZones == nil or not shelterZones:IsA("Folder") then
+		or shelterZones == nil or not shelterZones:IsA("Folder")
+		or typeof(mapVersion) ~= "string" or mapVersion == ""
+		or (mapDefinition.Pillar == "Disaster"
+			and (hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0)) then
 		return false, nil, "InvalidMapTemplate"
 	end
 
@@ -87,6 +93,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local mapData = {
 		MatchId = matchId,
 		MapId = mapId,
+		MapVersion = mapVersion,
+		HazardZones = clone:FindFirstChild("HazardZones"),
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
@@ -173,6 +181,12 @@ function MapLoader:GetLoadedMap(matchId: string)
 	local map = self._loaded[matchId]
 	if map == nil then return nil, "MapNotLoaded" end
 	return map, nil
+end
+
+function MapLoader:GetLoadedMapData(matchId: string)
+	local mapData = self._loadedData[matchId]
+	if mapData == nil then return nil, "MapNotLoaded" end
+	return mapData, nil
 end
 
 function MapLoader:DestroyMap(matchId: string)
