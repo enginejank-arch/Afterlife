@@ -20,6 +20,7 @@ local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfile
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
+local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublicationValidator"))
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
@@ -60,6 +61,14 @@ local ok, startupError = pcall(function()
 	end
 	if game.PlaceId ~= Config.LobbyPlaceId then
 		error("WaitingRoomBootstrap is running in the wrong PlaceId")
+	end
+
+	local validCatalog, catalogReason = CatalogPublicationValidator.Validate(
+		CosmeticCatalog,
+		MonetizationCatalog.GamePasses
+	)
+	if not validCatalog then
+		error("Cosmetic catalog blocks startup: " .. tostring(catalogReason))
 	end
 
 	lobbyService = LobbyServiceModule.new({
