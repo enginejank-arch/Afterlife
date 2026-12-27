@@ -479,9 +479,26 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 	end
 	if group.QueueStatus == "Queued" and group.ReservationId == nil
 		and group.Revision == expectedGroupRevision then
+		local lobby = self._lobbies:GetSnapshot(group.LobbyId)
+		local shouldRequeue = lobby ~= nil and lobby.State == "Open"
+			and lobby.MapId == group.QueueMapId
+		local members = if kind == "Party" then group.Members else { { UserId = soloUserId } }
+		if shouldRequeue then
+			for _, member in ipairs(members) do
+				local current = memberInLobby(lobby, member.UserId)
+				if current == nil or current.Ready ~= true then shouldRequeue = false break end
+			end
+		end
+		if not shouldRequeue then
+			group.QueueStatus = nil
+			group.QueuedAt = nil
+			group.QueueLobbyRevision = nil
+			group.QueueMapId = nil
+			group.Revision += 1
+		end
 		return true, {
-			ShouldRequeue = true,
-			UnlockedLobbyRevision = expectedLobbyRevision,
+			ShouldRequeue = shouldRequeue,
+			UnlockedLobbyRevision = if lobby then lobby.Revision else expectedLobbyRevision,
 			UnlockedGroupRevision = group.Revision,
 		}, nil
 	end
@@ -531,6 +548,26 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 		group.QueuedAt = nil
 		group.QueueLobbyRevision = nil
 		group.QueueMapId = nil
+		if kind == "Party" and lobby ~= nil then
+			local remaining = {}
+			local present = {}
+			for _, member in ipairs(lobby.Members) do present[member.UserId] = true end
+			for _, member in ipairs(group.Members) do
+				if present[member.UserId] then
+					table.insert(remaining, member)
+				else
+					self._partyByUser[member.UserId] = nil
+				end
+			end
+			group.Members = remaining
+			if #remaining < MIN_PARTY_MEMBERS then
+				for _, member in ipairs(remaining) do self._partyByUser[member.UserId] = nil end
+				group.State = "Closed"
+				self._parties[group.PartyId] = nil
+			elseif not present[group.LeaderUserId] then
+				group.LeaderUserId = remaining[1].UserId
+			end
+		end
 	end
 	group.Revision += 1
 	group.LastReleasedReservationId = reservationId
@@ -589,8 +626,8 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 					end
 				end
 				self:_publish("PartyInvalidated", lobbyId, party)
-			elseif party.QueueStatus == "Queued"
-				and (party.QueueLobbyRevision ~= lobbySnapshot.Revision or party.QueueMapId ~= lobbySnapshot.MapId) then
+			elseif (party.QueueStatus == "Queued" or party.QueueStatus == "Reserved")
+				and party.QueueMapId ~= lobbySnapshot.MapId then
 				party.QueueStatus = nil
 				party.QueuedAt = nil
 				party.QueueLobbyRevision = nil
@@ -604,9 +641,9 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 	for userId, state in pairs(self._soloStates) do
 		if state.LobbyId == lobbyId then
 			local member = if lobbySnapshot then memberInLobby(lobbySnapshot, userId) else nil
-			if member == nil or (member.Ready ~= true and state.QueueStatus ~= nil)
-				or ((state.QueueStatus == "Queued" or state.QueueStatus == "Reserved")
-					and state.QueueMapId ~= lobbySnapshot.MapId) then
+			local mapChanged = state.QueueStatus ~= nil
+				and (lobbySnapshot == nil or state.QueueMapId ~= lobbySnapshot.MapId)
+			if member == nil or (member.Ready ~= true and state.QueueStatus ~= nil) or mapChanged then
 				state.Generation += 1
 				state.Revision += 1
 				if state.QueueStatus == "Reserved" or state.QueueStatus == "Invalidated" then
