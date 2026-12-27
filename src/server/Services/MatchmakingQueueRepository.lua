@@ -495,8 +495,13 @@ end
 function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reservationId: string, groupId: string, lock: any)
 	if not validId(workerId) or not validId(reservationId) or not validId(groupId)
 		or typeof(lock) ~= "table" or not validId(lock.SourceJobId)
-		or not validId(lock.StartToken) or not isInteger(lock.LockedRevision)
-		or lock.LockedRevision < 1 then return false, "InvalidGroupLockAck" end
+		or not validId(lock.StartToken)
+		or not isInteger(lock.LockedLobbyRevision) or lock.LockedLobbyRevision < 1
+		or not isInteger(lock.ExpectedGroupRevision) or lock.ExpectedGroupRevision < 1
+		or not isInteger(lock.LockedGroupRevision) or lock.LockedGroupRevision < 1
+		or not isInteger(lock.GroupGeneration) or lock.GroupGeneration < 1 then
+		return false, "InvalidGroupLockAck"
+	end
 	local acknowledged = false
 	local result, reason = self:_update(function(previous, now)
 		acknowledged = false
@@ -510,12 +515,17 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 		if expected == nil or expected.SourceJobId ~= lock.SourceJobId
 			or not isInteger(lock.ExpectedLobbyRevision)
 			or lock.ExpectedLobbyRevision ~= expected.LobbyRevision
-			or lock.LockedRevision <= expected.LobbyRevision
+			or lock.LockedLobbyRevision < expected.LobbyRevision
+			or lock.ExpectedGroupRevision ~= expected.GroupRevision
+			or lock.LockedGroupRevision <= expected.GroupRevision
+			or lock.GroupGeneration ~= expected.GroupGeneration
 			or not copyMembers(lock.Members)
 			or not sameMembers(expected.Members, lock.Members) then return state end
 		local existing = reservation.LockAcks[groupId]
 		if existing ~= nil then
-			acknowledged = existing.StartToken == lock.StartToken and existing.LockedRevision == lock.LockedRevision
+			acknowledged = existing.StartToken == lock.StartToken
+				and existing.LockedGroupRevision == lock.LockedGroupRevision
+				and existing.LockedLobbyRevision == lock.LockedLobbyRevision
 			return state
 		end
 		reservation.LockAcks[groupId] = {
@@ -523,7 +533,10 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 			SourceJobId = lock.SourceJobId,
 			StartToken = lock.StartToken,
 			ExpectedLobbyRevision = lock.ExpectedLobbyRevision,
-			LockedRevision = lock.LockedRevision,
+			LockedLobbyRevision = lock.LockedLobbyRevision,
+			ExpectedGroupRevision = lock.ExpectedGroupRevision,
+			LockedGroupRevision = lock.LockedGroupRevision,
+			GroupGeneration = lock.GroupGeneration,
 			Members = cloneMembers(lock.Members),
 			AcknowledgedAt = now,
 		}
