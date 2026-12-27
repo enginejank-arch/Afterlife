@@ -6,6 +6,8 @@
 local ObjectiveService = {}
 ObjectiveService.__index = ObjectiveService
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local OBJECTIVE_TYPES = table.freeze({
 	Primary = true,
 	Secondary = true,
@@ -116,14 +118,7 @@ end
 
 function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	local supportedMaps = table.freeze({
-		HollowForest = true,
-		ForgottenValley = true,
-		RookeryFairgrounds = true,
-		AshglassFoundry = true,
-		CinderlineRidge = true,
-	})
-	if typeof(mapId) ~= "string" or not supportedMaps[mapId]
+	if not MapCatalog.IsSupportedMap(mapId)
 		or typeof(matchId) ~= "string" or matchId == "" then
 		return false, "InvalidMatchIdentity"
 	end
