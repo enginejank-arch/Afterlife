@@ -123,3 +123,13 @@ See `Design/JunctionShopSpecification.md` for the Codex execution contract and a
 - The separate `prototypes/client/ui/screens/LobbyScreen.lua` contains a callback-injected Shop navigation action, but `prototypes/` is excluded from active Rojo runtime mappings and no production composition root currently injects that callback. Do not count that prototype as completed end-to-end lobby navigation.
 - The active ShopController now derives visible category tabs from the server snapshot and hides categories without approved/public inventory. If a refresh removes the selected category, the UI selects the first remaining visible category. This prevents empty static tabs such as Bundles from appearing as if content is missing.
 - Static source assertions for the current integration branch checked the category filtering/fallback, client CosmeticId-only purchase request, server PassId resolution, trial-vs-permanent ownership, bidirectional publication validation, 18 Draft entries, disabled commerce, duplicate storefront protection, counter tagging, bootstrap order, and handoff/status boundaries: 14/14 passed. These assertions are not a Luau parser, unit test, or runtime test.
+
+
+## Local preview and lobby navigation bridge — 2026-12-27
+
+- Active ShopController exposes `PlayerGui.AfterlifeShop.OpenShopRequest`, a client-local BindableEvent that opens the existing panel; no second panel or server authority is created.
+- Prototype LobbyScreen prefers injected `actions.onShop`, then falls back to the BindableEvent bridge when mounted beneath PlayerGui alongside the active shop controller.
+- `default.project.json` now creates `ReplicatedStorage.ShopPreviewAssets` for approved local 3D preview Models keyed by stable CosmeticId.
+- Item detail now prefers a local ViewportFrame preview cloned from that folder. Clones are sanitized (scripts removed, parts anchored and collision/touch/query disabled where available) and remain inside a local WorldModel; they are never parented to Workspace or applied to the player's character. If no Model exists, the approved preview image is used; otherwise an explicit unavailable state is shown.
+- This is a static local 3D preview, not character try-on. No preview models or final compatible rig/accessory assets are currently approved. Character try-on remains blocked pending those assets and attachment/cleanup QA.
+- The prototype LobbyScreen remains outside active Rojo mappings and there is no production lobby composition root in the active runtime tree. The live persistent Shop button and physical counter are active; the BindableEvent is the integration seam for the future production lobby controller. Do not mark the prototype as production navigation.
