@@ -21,7 +21,7 @@ local function copySnapshot(source: any)
 		return nil
 	end
 
-	local result = {}
+	local result: {[string]: any} = {}
 	for _, field in ipairs(SNAPSHOT_FIELDS) do
 		result[field] = source[field]
 	end
@@ -34,7 +34,7 @@ local function copySnapshot(source: any)
 		return nil
 	end
 
-	local members = {}
+	local members: {any} = {}
 	for _, member in ipairs(source.Members) do
 		if typeof(member) ~= "table"
 			or typeof(member.UserId) ~= "number"
@@ -58,7 +58,7 @@ local function copyPublicSnapshots(snapshots: any)
 	if typeof(snapshots) ~= "table" then
 		return nil
 	end
-	local result = {}
+	local result: {any} = {}
 	for _, snapshot in ipairs(snapshots) do
 		local safe = copySnapshot(snapshot)
 		if safe == nil then
@@ -70,11 +70,12 @@ local function copyPublicSnapshots(snapshots: any)
 end
 
 function LobbySnapshotStore.new()
-	return setmetatable({
+	local self: any = setmetatable({
 		_current = nil,
 		_public = {},
 		_listeners = {},
 	}, LobbySnapshotStore)
+	return self
 end
 
 function LobbySnapshotStore:_emit()
