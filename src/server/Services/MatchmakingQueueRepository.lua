@@ -4,6 +4,8 @@
 -- DataStore UpdateAsync is the sole authority. MessagingService is only a wake-up
 -- transport; every operation is recoverable by reading this ledger after restart.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local Repository = {}
 Repository.__index = Repository
 
@@ -59,7 +61,7 @@ local function copyGroup(group: any)
 		or not validId(group.GroupId)
 		or not validId(group.LobbyId)
 		or not isInteger(group.LobbyRevision) or group.LobbyRevision < 1
-		or not validId(group.MapId, 64)
+		or not validId(group.MapId, 64) or not MapCatalog.IsKnown(group.MapId)
 		or not isInteger(group.SourcePlaceId) or group.SourcePlaceId <= 0
 		or not validId(group.SourceJobId)
 		or not isInteger(group.QueuedAt) or group.QueuedAt <= 0 then
@@ -498,28 +500,23 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 				}
 			end
 		end
-		local roster, seen, roles = {}, {}, { Threat = 0, Survivor = 0 }
+		local roster, seen = {}, {}
 		for _, entry in ipairs(rosterInput) do
 			local expectedMember = if typeof(entry) == "table" then expected[entry.UserId] else nil
 			if typeof(entry) ~= "table" or not isInteger(entry.UserId) or seen[entry.UserId]
 				or expectedMember == nil or entry.GroupId ~= expectedMember.GroupId
-				or entry.JoinOrder ~= expectedMember.JoinOrder or entry.JoinedAt ~= expectedMember.JoinedAt
-				or (entry.Role ~= "Threat" and entry.Role ~= "Survivor") then return state end
+				or entry.JoinOrder ~= expectedMember.JoinOrder or entry.JoinedAt ~= expectedMember.JoinedAt then return state end
 			seen[entry.UserId] = true
-			roles[entry.Role] += 1
-			if entry.Role == "Threat" and (typeof(entry.ThreatRole) ~= "string" or entry.ThreatRole == "") then return state end
 			table.insert(roster, {
 				UserId = entry.UserId,
 				GroupId = entry.GroupId,
-				Role = entry.Role,
-				ThreatRole = entry.ThreatRole,
 				JoinOrder = entry.JoinOrder,
 				JoinedAt = entry.JoinedAt,
 			})
 		end
 		local expectedCount = 0
 		for _ in pairs(expected) do expectedCount += 1 end
-		if #roster ~= expectedCount or roles.Threat ~= 1 or roles.Survivor < 1
+		if #roster ~= expectedCount
 			or #roster < self._config.MinimumPlayers or #roster > self._config.MaximumPlayers then return state end
 		for _, group in ipairs(reservation.SelectedGroups) do
 			local ack = reservation.LockAcks[group.GroupId]
