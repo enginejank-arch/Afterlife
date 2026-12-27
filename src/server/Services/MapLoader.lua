@@ -6,8 +6,11 @@ local MapLoader = {}
 MapLoader.__index = MapLoader
 
 local MAP_IDS = table.freeze({
-	ForgottenValley = true,
 	HollowForest = true,
+	ForgottenValley = true,
+	RookeryFairgrounds = true,
+	AshglassFoundry = true,
+	CinderlineRidge = true,
 })
 
 local function isFolder(parent: Instance, name: string): boolean
