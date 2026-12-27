@@ -55,8 +55,8 @@ The listed locomotion, interaction, attack, telegraph, reaction, escape, result,
 1. A player opens the shop from the persistent UI entry or a server-bound `JunctionShopCounter` prompt.
 2. The client requests a snapshot; the server requires a loaded profile and returns only public saleable entries plus owned inventory.
 3. Owned cosmetics can be equipped/unequipped through server-validated requests.
-4. When an approved pass-backed catalog entry exists and the canonical MonetizationCatalog commerce switch is enabled, the client can hand the player to Roblox's native Shop surface.
-5. The server remains responsible for permanent ownership checks and equip eligibility; a client prompt-completion event is not proof of a durable grant.
+4. For an approved pass-backed listing, the detail panel fetches the local player's current Game Pass price on the client; the purchase button sends only the CosmeticId to the server, which resolves the approved PassId and opens Roblox's individual Game Pass purchase prompt after validating the listing, sale state, profile, and permanent ownership.
+5. The header's native Roblox OpenShop entry remains available for broader platform discovery. The server remains responsible for permanent ownership checks and equip eligibility; client prompt-completion state is never treated as proof of a durable grant.
 
 The current integration is a native Roblox Shop handoff, not a custom multi-item checkout. No custom cart or order service exists. Do not create a cart that implies bundled checkout, reserve stock, or an order confirmation state without an approved product model and a supported purchase flow. For pass purchases, refresh server-owned entitlement state after the platform prompt and show ownership only when the server confirms it.
 
