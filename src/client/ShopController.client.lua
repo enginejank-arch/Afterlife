@@ -241,7 +241,8 @@ local function buildLocalTryOn(accessory: Accessory): Model?
 
 	local humanoid = clone:FindFirstChildOfClass("Humanoid")
 	local handle = accessory:FindFirstChild("Handle")
-	local accessoryAttachment = handle and handle:FindFirstChildWhichIsA("Attachment")
+	local accessoryAttachment = if handle ~= nil and handle:IsA("BasePart")
+		then handle:FindFirstChildWhichIsA("Attachment") else nil
 	if humanoid == nil or accessoryAttachment == nil then
 		clone:Destroy()
 		return nil
