@@ -126,3 +126,14 @@ Current 18 cosmetic entries remain Draft and contain no purchase mappings. The c
 **Not included in this increment:** product detail UI, image rendering, live price retrieval/display, cart, checkout, purchase prompts, or animation sales. Those require approved product IDs/assets and a supported customer purchase flow.
 
 No Luau runtime, automated test runner, Roblox Studio session, or CI workflow was available/executed for this increment. GitHub source presence and startup wiring can be inspected, but this is not runtime verification.
+
+
+## Product detail and preview experience — 2026-12-27
+
+The shop client now supports an item-detail view for entries already returned by the server-authoritative snapshot. Each visible item can open a detail surface with its name, description, availability/ownership state, and a large preview region. The preview uses only the server-supplied catalog image asset ID and alt-text metadata; when no approved preview exists, the UI shows an explicit unavailable placeholder instead of fabricating artwork. The view returns to the selected category without another network request.
+
+The ShopService snapshot now carries preview image and alt-text fields only for items that have already passed the server's public visibility rules (owned, active paid listing, or active earnable entry). It does not expose unpublished Draft/Approved concepts, purchase IDs, or hard-coded prices. ForSale detail copy directs players to Roblox's native purchase surface for current pricing and confirmation; the custom panel does not represent a custom checkout or cart.
+
+**Current catalog state:** all 18 planning entries remain Draft, commerce remains disabled, and there are no approved preview assets or saleable products. Therefore the new detail/preview path is implemented but has no live product entries to display yet. The fallback is expected until real, approved preview metadata is supplied.
+
+**Verification boundary:** source-level static checks only. Roblox Studio UI rendering, touch/controller layout, image loading, marketplace price display, and live purchase flows have not been executed in this increment.
