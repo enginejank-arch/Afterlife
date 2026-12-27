@@ -1,0 +1,237 @@
+--!strict
+-- Ruined Season | Server-authoritative shop snapshot and cosmetic equip boundary.
+
+local ShopService = {}
+ShopService.__index = ShopService
+
+local MAX_REQUEST_TOKENS = 10
+local REFILL_PER_SECOND = 2
+
+local function isBoundedString(value: any, maximum: number): boolean
+	return typeof(value) == "string" and value ~= "" and #value <= maximum
+end
+
+local function response(success: boolean, snapshot: any?, reason: string?)
+	return {
+		Success = success,
+		Snapshot = snapshot,
+		Reason = reason,
+	}
+end
+
+local function isPublicItemStatus(status: any): boolean
+	return status == "Active" or status == "Retired"
+end
+
+function ShopService.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.ReplicatedStorage ~= nil, "ReplicatedStorageRequired")
+	assert(dependencies.PlayerDataService ~= nil, "PlayerDataServiceRequired")
+	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
+	assert(typeof(dependencies.CosmeticCatalog) == "table", "CosmeticCatalogRequired")
+
+	local self = setmetatable({}, ShopService)
+	self._players = dependencies.Players
+	self._replicatedStorage = dependencies.ReplicatedStorage
+	self._playerData = dependencies.PlayerDataService
+	self._profileSessions = dependencies.ProfileSessionService
+	self._catalog = dependencies.CosmeticCatalog
+	self._clock = dependencies.Clock or os.clock
+	self._buckets = {}
+	self._connections = {}
+	self._started = false
+	self._destroyed = false
+	return self
+end
+
+function ShopService:_consumeRateLimit(player: any): boolean
+	local userId = player.UserId
+	local now = self._clock()
+	local bucket = self._buckets[userId]
+	if bucket == nil then
+		bucket = { Tokens = MAX_REQUEST_TOKENS, UpdatedAt = now }
+		self._buckets[userId] = bucket
+	end
+	local elapsed = math.max(0, now - bucket.UpdatedAt)
+	bucket.Tokens = math.min(MAX_REQUEST_TOKENS, bucket.Tokens + elapsed * REFILL_PER_SECOND)
+	bucket.UpdatedAt = now
+	if bucket.Tokens < 1 then return false end
+	bucket.Tokens -= 1
+	return true
+end
+
+function ShopService:_buildSnapshot(player: any)
+	if not self._profileSessions:IsLoaded(player) then
+		return nil, "ProfileLoading"
+	end
+	local profile, profileReason = self._playerData:GetProfile(player.UserId)
+	if profile == nil then return nil, profileReason or "ProfileUnavailable" end
+
+	local items = {}
+	local liveProductCount = 0
+	for cosmeticId, definition in pairs(self._catalog.Items) do
+		if typeof(cosmeticId) == "string" and typeof(definition) == "table"
+			and isPublicItemStatus(definition.Status) then
+			local purchase = definition.Purchase
+			local hasLivePurchase = definition.Status == "Active"
+				and typeof(purchase) == "table"
+				and (purchase.Type == "Pass" or purchase.Type == "DeveloperProduct")
+				and typeof(purchase.ProductId) == "number"
+				and purchase.ProductId > 0
+				and purchase.ProductId % 1 == 0
+			if hasLivePurchase then liveProductCount += 1 end
+			table.insert(items, {
+				CosmeticId = cosmeticId,
+				DisplayName = definition.DisplayName or cosmeticId,
+				Description = definition.Description or "",
+				Category = definition.Category or "Featured",
+				EquipSlot = definition.EquipSlot,
+				Compatibility = definition.Compatibility,
+				Status = definition.Status,
+				Owned = profile.OwnedCosmetics[cosmeticId] == true,
+				Equipped = definition.EquipSlot ~= nil
+					and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
+			})
+		end
+	end
+	table.sort(items, function(a, b)
+		return a.DisplayName < b.DisplayName
+	end)
+
+	local owned = {}
+	for cosmeticId, isOwned in pairs(profile.OwnedCosmetics) do
+		if typeof(cosmeticId) == "string" and isOwned == true then
+			owned[cosmeticId] = true
+		end
+	end
+	local equipped = {}
+	for slot, cosmeticId in pairs(profile.EquippedCosmetics) do
+		if typeof(slot) == "string" and typeof(cosmeticId) == "string" then
+			equipped[slot] = cosmeticId
+		end
+	end
+
+	return {
+		CatalogVersion = self._catalog.Version,
+		Categories = self._catalog.Categories,
+		Items = items,
+		OwnedCosmetics = owned,
+		EquippedCosmetics = equipped,
+		HasLiveProducts = liveProductCount > 0,
+	}, nil
+end
+
+function ShopService:_handle(player: any, request: any)
+	if self._destroyed or not self._started then return response(false, nil, "ServiceUnavailable") end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return response(false, nil, "InvalidPlayer")
+	end
+	if typeof(request) ~= "table" or typeof(request.Action) ~= "string" then
+		return response(false, nil, "InvalidRequest")
+	end
+	if not self:_consumeRateLimit(player) then return response(false, nil, "RateLimited") end
+
+	local action = request.Action
+	local allowedFields = {
+		GetSnapshot = { Action = true },
+		EquipCosmetic = { Action = true, CosmeticId = true },
+		UnequipCosmetic = { Action = true, Slot = true },
+	}
+	local schema = allowedFields[action]
+	if schema == nil then return response(false, nil, "UnknownAction") end
+	for key in pairs(request) do
+		if schema[key] ~= true then return response(false, nil, "InvalidRequest") end
+	end
+	if not self._profileSessions:IsLoaded(player) then return response(false, nil, "ProfileLoading") end
+
+	if action == "GetSnapshot" then
+		local snapshot, reason = self:_buildSnapshot(player)
+		if snapshot == nil then return response(false, nil, reason) end
+		return response(true, snapshot, nil)
+	end
+
+	if action == "EquipCosmetic" then
+		if not isBoundedString(request.CosmeticId, 64) then
+			return response(false, nil, "InvalidCosmetic")
+		end
+		local definition = self._catalog.Items[request.CosmeticId]
+		if typeof(definition) ~= "table"
+			or not isPublicItemStatus(definition.Status)
+			or not isBoundedString(definition.EquipSlot, 32)
+			or self._catalog.EquipSlots[definition.EquipSlot] ~= true then
+			return response(false, nil, "CosmeticUnavailable")
+		end
+		local profile, profileReason = self._playerData:GetProfile(player.UserId)
+		if profile == nil then return response(false, nil, profileReason or "ProfileUnavailable") end
+		if profile.OwnedCosmetics[request.CosmeticId] ~= true then
+			return response(false, nil, "CosmeticNotOwned")
+		end
+		local equipped, equipReason = self._playerData:EquipCosmetic(
+			player.UserId,
+			definition.EquipSlot,
+			request.CosmeticId
+		)
+		if not equipped then return response(false, nil, equipReason or "EquipFailed") end
+	elseif action == "UnequipCosmetic" then
+		if not isBoundedString(request.Slot, 32) or self._catalog.EquipSlots[request.Slot] ~= true then
+			return response(false, nil, "InvalidEquipSlot")
+		end
+		local unequipped, unequipReason = self._playerData:EquipCosmetic(player.UserId, request.Slot, nil)
+		if not unequipped then return response(false, nil, unequipReason or "UnequipFailed") end
+	end
+
+	local snapshot, reason = self:_buildSnapshot(player)
+	if snapshot == nil then return response(false, nil, reason) end
+	return response(true, snapshot, nil)
+end
+
+function ShopService:Start()
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._started then return false, "AlreadyStarted" end
+
+	local folder = self._replicatedStorage:FindFirstChild("AfterlifeRemotes")
+	if folder == nil then
+		folder = Instance.new("Folder")
+		folder.Name = "AfterlifeRemotes"
+		folder.Parent = self._replicatedStorage
+	elseif not folder:IsA("Folder") then
+		return false, "RemoteFolderConflict"
+	end
+	local remote = folder:FindFirstChild("ShopRequest")
+	if remote == nil then
+		remote = Instance.new("RemoteFunction")
+		remote.Name = "ShopRequest"
+		remote.Parent = folder
+	elseif not remote:IsA("RemoteFunction") then
+		return false, "ShopRemoteConflict"
+	end
+
+	self._folder = folder
+	self._remote = remote
+	remote.OnServerInvoke = function(player, request)
+		return self:_handle(player, request)
+	end
+	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
+		self._buckets[player.UserId] = nil
+	end))
+	self._started = true
+	return true, nil
+end
+
+function ShopService:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	self._started = false
+	for _, connection in ipairs(self._connections) do
+		connection:Disconnect()
+	end
+	table.clear(self._connections)
+	if self._remote ~= nil then self._remote.OnServerInvoke = nil end
+	self._remote = nil
+	self._folder = nil
+	table.clear(self._buckets)
+	return true
+end
+
+return ShopService
