@@ -1,0 +1,162 @@
+--!strict
+-- Ruined Season | Safe client-side lobby snapshot cache.
+-- The server remains authoritative; this store only accepts sanitized snapshots.
+
+local LobbySnapshotStore = {}
+LobbySnapshotStore.__index = LobbySnapshotStore
+
+local SNAPSHOT_FIELDS = {
+	"Id", "HostUserId", "Privacy", "Capacity", "MapId", "State",
+	"Revision", "CreatedAt", "UpdatedAt",
+}
+
+local function copySnapshot(source: any)
+	if typeof(source) ~= "table"
+		or typeof(source.Id) ~= "string"
+		or source.Id == ""
+		or typeof(source.Revision) ~= "number"
+		or source.Revision % 1 ~= 0
+		or source.Revision < 1
+		or typeof(source.Members) ~= "table" then
+		return nil
+	end
+
+	local result = {}
+	for _, field in ipairs(SNAPSHOT_FIELDS) do
+		result[field] = source[field]
+	end
+	if result.HostUserId ~= nil and typeof(result.HostUserId) ~= "number" then
+		return nil
+	end
+	if typeof(result.Privacy) ~= "string"
+		or typeof(result.Capacity) ~= "number"
+		or typeof(result.State) ~= "string" then
+		return nil
+	end
+
+	local members = {}
+	for _, member in ipairs(source.Members) do
+		if typeof(member) ~= "table"
+			or typeof(member.UserId) ~= "number"
+			or typeof(member.JoinOrder) ~= "number"
+			or typeof(member.JoinedAt) ~= "number"
+			or typeof(member.Ready) ~= "boolean" then
+			return nil
+		end
+		table.insert(members, {
+			UserId = member.UserId,
+			JoinOrder = member.JoinOrder,
+			JoinedAt = member.JoinedAt,
+			Ready = member.Ready,
+		})
+	end
+	result.Members = members
+	return result
+end
+
+local function copyPublicSnapshots(snapshots: any)
+	if typeof(snapshots) ~= "table" then
+		return nil
+	end
+	local result = {}
+	for _, snapshot in ipairs(snapshots) do
+		local safe = copySnapshot(snapshot)
+		if safe == nil then
+			return nil
+		end
+		table.insert(result, safe)
+	end
+	return result
+end
+
+function LobbySnapshotStore.new()
+	return setmetatable({
+		_current = nil,
+		_public = {},
+		_listeners = {},
+	}, LobbySnapshotStore)
+end
+
+function LobbySnapshotStore:_emit()
+	for listener in pairs(self._listeners) do
+		task.defer(function()
+			if self._listeners[listener] then
+				listener(self:GetState())
+			end
+		end)
+	end
+end
+
+function LobbySnapshotStore:GetState()
+	return {
+		Current = self._current and copySnapshot(self._current) or nil,
+		PublicLobbies = copyPublicSnapshots(self._public) or {},
+	}
+end
+
+function LobbySnapshotStore:Subscribe(callback: (any) -> ())
+	assert(typeof(callback) == "function", "CallbackRequired")
+	self._listeners[callback] = true
+	callback(self:GetState())
+	local connected = true
+	return function()
+		if not connected then return end
+		connected = false
+		self._listeners[callback] = nil
+	end
+end
+
+-- Identity changes are allowed only after an explicit successful create/join/read request.
+-- Notifications and ordinary updates can never replace the active lobby identity.
+function LobbySnapshotStore:Apply(snapshot: any, allowIdentityChange: boolean?)
+	local safe = copySnapshot(snapshot)
+	if safe == nil then
+		return false, "InvalidSnapshot"
+	end
+
+	local current = self._current
+	if current ~= nil then
+		if current.Id ~= safe.Id then
+			if allowIdentityChange ~= true then
+				return false, "LobbyIdentityMismatch"
+			end
+		elseif safe.Revision <= current.Revision then
+			return false, "StaleRevision"
+		end
+	end
+
+	self._current = safe
+	self:_emit()
+	return true, nil
+end
+
+function LobbySnapshotStore:SetPublicLobbies(snapshots: any)
+	local safe = copyPublicSnapshots(snapshots)
+	if safe == nil then
+		return false, "InvalidPublicLobbyList"
+	end
+	table.sort(safe, function(a, b)
+		return a.Id < b.Id
+	end)
+	self._public = safe
+	self:_emit()
+	return true, nil
+end
+
+function LobbySnapshotStore:ClearCurrent(expectedLobbyId: string?)
+	if self._current == nil then return false end
+	if expectedLobbyId ~= nil and self._current.Id ~= expectedLobbyId then
+		return false
+	end
+	self._current = nil
+	self:_emit()
+	return true
+end
+
+function LobbySnapshotStore:Destroy()
+	table.clear(self._listeners)
+	self._current = nil
+	table.clear(self._public)
+end
+
+return LobbySnapshotStore
