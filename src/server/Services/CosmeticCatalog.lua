@@ -21,6 +21,7 @@ local equipSlots = {
 
 return table.freeze({
 	Version = 1,
+	CommerceEnabled = false, -- Enable only after receipt/entitlement integrity and product QA gates pass.
 	Categories = table.freeze(categories),
 	EquipSlots = table.freeze(equipSlots),
 
