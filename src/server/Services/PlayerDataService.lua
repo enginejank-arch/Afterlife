@@ -5,9 +5,10 @@
 local PlayerDataService = {}
 PlayerDataService.__index = PlayerDataService
 
-local SCHEMA_VERSION = 1
+local SCHEMA_VERSION = 2
 local LEASE_SECONDS = 120
 local MAX_RETRIES = 3
+local MAX_QUEUE_WAITERS = 32
 
 local STAT_KEYS = table.freeze({
 	MatchesPlayed = true,
@@ -71,15 +72,25 @@ local function normalizeProfile(source: any)
 	profile.Experience = if isNonNegative(source.Experience) then source.Experience else 0
 	profile.Level = if isFinite(source.Level) and source.Level >= 1 then math.floor(source.Level) else 1
 	profile.LastUpdatedAt = if isFinite(source.LastUpdatedAt) then source.LastUpdatedAt else os.time()
-	if typeof(source.SessionLock) == "table"
-		and typeof(source.SessionLock.JobId) == "string"
-		and isFinite(source.SessionLock.ExpiresAt) then
+	if source.SessionLock ~= nil then
+		if typeof(source.SessionLock) ~= "table"
+			or typeof(source.SessionLock.JobId) ~= "string"
+			or source.SessionLock.JobId == ""
+			or not isFinite(source.SessionLock.ExpiresAt) then
+			return nil, "CorruptProfile"
+		end
+		local leaseToken = source.SessionLock.LeaseToken
+		if leaseToken ~= nil
+			and (typeof(leaseToken) ~= "string" or leaseToken == "" or #leaseToken > 128) then
+			return nil, "CorruptProfile"
+		end
+		-- A missing token is a legacy v1 lock. Preserve it as occupied until
+		-- expiry; never infer ownership from JobId alone.
 		profile.SessionLock = {
 			JobId = source.SessionLock.JobId,
+			LeaseToken = leaseToken,
 			ExpiresAt = source.SessionLock.ExpiresAt,
 		}
-	else
-		profile.SessionLock = nil
 	end
 
 	if typeof(source.Stats) == "table" then
@@ -115,15 +126,19 @@ function PlayerDataService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.DataStoreService ~= nil, "DataStoreServiceRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	local self = setmetatable({}, PlayerDataService)
 	self._players = dependencies.Players
+	self._httpService = dependencies.HttpService
 	self._clock = dependencies.Clock or os.time
 	self._jobId = dependencies.JobId or game.JobId
 	self._leaseSeconds = dependencies.LeaseSeconds or LEASE_SECONDS
 	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_PlayerProfiles_v1")
 	self._profiles = {}
 	self._playersByUserId = {}
+	self._leaseTokens = {}
 	self._sessionGenerations = {}
+	self._mutationQueues = {}
 	self._destroyed = false
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	assert(typeof(self._jobId) == "string" and self._jobId ~= "", "InvalidJobId")
@@ -135,8 +150,44 @@ function PlayerDataService:_now(): number
 	return self._clock()
 end
 
-function PlayerDataService:_update(userId: number, transform: (any) -> any)
-	local lastError = nil
+function PlayerDataService:_enqueue(userId: number, operation: () -> ...any)
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	local queue = self._mutationQueues[userId]
+	if queue == nil then
+		queue = { Busy = false, Waiters = {} }
+		self._mutationQueues[userId] = queue
+	end
+
+	if queue.Busy then
+		if #queue.Waiters >= MAX_QUEUE_WAITERS then
+			return nil, "QueueFull"
+		end
+		local gate = Instance.new("BindableEvent")
+		table.insert(queue.Waiters, gate)
+		gate.Event:Wait()
+		gate:Destroy()
+	else
+		queue.Busy = true
+	end
+
+	local packed = table.pack(pcall(operation))
+	local nextGate = table.remove(queue.Waiters, 1)
+	if nextGate ~= nil then
+		-- Keep Busy true while transferring ownership to the next FIFO waiter.
+		nextGate:Fire()
+	else
+		queue.Busy = false
+		self._mutationQueues[userId] = nil
+	end
+
+	if not packed[1] then
+		return nil, "DataStoreUnavailable"
+	end
+	return table.unpack(packed, 2, packed.n)
+end
+
+-- Caller must already own the UserId queue. Retries remain inside that slot.
+function PlayerDataService:_updateUnqueued(userId: number, transform: (any) -> any)
 	for attempt = 1, MAX_RETRIES do
 		local normalizeFailure = nil
 		local ok, result = pcall(function()
@@ -154,35 +205,50 @@ function PlayerDataService:_update(userId: number, transform: (any) -> any)
 			if normalizeFailure ~= nil then return nil, normalizeFailure end
 			return result, nil
 		end
-		lastError = result
 		if attempt < MAX_RETRIES then task.wait(attempt) end
 	end
 	return nil, "DataStoreUnavailable"
 end
 
 function PlayerDataService:_updateOwnedSession(userId: number, transform: (any) -> any)
-	local player = self._playersByUserId[userId]
-	if player == nil or player.Parent ~= self._players or self._profiles[userId] == nil then
-		return nil, "ProfileNotLoaded"
-	end
-	local now = self:_now()
-	local sessionLost = false
-	local profile, reason = self:_update(userId, function(current)
-		sessionLost = false
-		local lock = current.SessionLock
-		if lock == nil or lock.JobId ~= self._jobId
-			or not isFinite(lock.ExpiresAt) or lock.ExpiresAt <= now then
-			sessionLost = true
-			return current
+	return self:_enqueue(userId, function()
+		if self._destroyed then return nil, "ServiceUnavailable" end
+		local player = self._playersByUserId[userId]
+		local leaseToken = self._leaseTokens[userId]
+		local generation = self._sessionGenerations[userId]
+		if player == nil or player.Parent ~= self._players
+			or self._profiles[userId] == nil or leaseToken == nil then
+			return nil, "ProfileNotLoaded"
 		end
-		return transform(current)
+
+		local sessionLost = false
+		local profile, reason = self:_updateUnqueued(userId, function(current)
+			sessionLost = false
+			local lock = current.SessionLock
+			local now = self:_now()
+			if lock == nil or lock.JobId ~= self._jobId
+				or lock.LeaseToken ~= leaseToken
+				or not isFinite(lock.ExpiresAt) or lock.ExpiresAt <= now then
+				sessionLost = true
+				return current
+			end
+			return transform(current)
+		end)
+		if profile == nil then return nil, reason or "PersistencePending" end
+		if sessionLost then return nil, "SessionLost" end
+		if self._playersByUserId[userId] ~= player
+			or self._leaseTokens[userId] ~= leaseToken
+			or self._sessionGenerations[userId] ~= generation
+			or player.Parent ~= self._players then
+			return nil, "SessionLost"
+		end
+
+		local normalized, normalizeReason = normalizeProfile(profile)
+		if normalized == nil then return nil, normalizeReason or "CorruptProfile" end
+		-- Publish the committed snapshot before this UserId queue advances.
+		self._profiles[userId] = normalized
+		return normalized, nil
 	end)
-	if profile == nil then return nil, reason or "PersistencePending" end
-	if sessionLost then return nil, "SessionLost" end
-	if self._playersByUserId[userId] ~= player or player.Parent ~= self._players then
-		return nil, "SessionLost"
-	end
-	return profile, nil
 end
 
 function PlayerDataService:_startHeartbeat(player: any)
@@ -224,101 +290,187 @@ function PlayerDataService:LoadProfile(player: any)
 		return false, nil, "InvalidPlayer"
 	end
 	local userId = player.UserId
-	if self._profiles[userId] ~= nil then
-		if self._playersByUserId[userId] == player then
-			return true, safeProfile(self._profiles[userId]), nil
+	return self:_enqueue(userId, function()
+		if self._destroyed then return false, nil, "ServiceUnavailable" end
+		if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
+		if self._profiles[userId] ~= nil then
+			if self._playersByUserId[userId] == player then
+				return true, safeProfile(self._profiles[userId]), nil
+			end
+			return false, nil, "ProfileAlreadyLoaded"
 		end
-		return false, nil, "ProfileAlreadyLoaded"
-	end
 
-	local lastReason = "ProfileLocked"
-	for attempt = 1, 8 do
-		local blocked = false
-		local now = self:_now()
-		local profile, updateReason = self:_update(userId, function(current)
-			blocked = false
+		-- Generate once per acquisition and reuse across every retry/reconciliation.
+		local leaseToken = self._httpService:GenerateGUID(false)
+		if typeof(leaseToken) ~= "string" or leaseToken == "" then
+			return false, nil, "LeaseTokenUnavailable"
+		end
+		local lastReason = "ProfileLocked"
+		for attempt = 1, 8 do
+			if self._destroyed then return false, nil, "ServiceUnavailable" end
+			if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
+			local blocked = false
+			local profile, updateReason = self:_updateUnqueued(userId, function(current)
+				blocked = false
+				local lock = current.SessionLock
+				local now = self:_now()
+				if lock ~= nil and isFinite(lock.ExpiresAt) and lock.ExpiresAt > now then
+					-- A retry after an unknown write outcome may observe our own token.
+					if lock.JobId == self._jobId and lock.LeaseToken == leaseToken then
+						return current
+					end
+					-- Includes legacy v1 locks without a LeaseToken, even for this JobId.
+					blocked = true
+					return current
+				end
+				current.SessionLock = {
+					JobId = self._jobId,
+					LeaseToken = leaseToken,
+					ExpiresAt = now + self._leaseSeconds,
+				}
+				current.Revision += 1
+				current.LastUpdatedAt = now
+				return current
+			end)
+
+			if profile == nil then
+				lastReason = updateReason or "DataStoreUnavailable"
+				if lastReason ~= "DataStoreUnavailable" and lastReason ~= "PersistencePending" then
+					return false, nil, lastReason
+				end
+			elseif typeof(profile) ~= "table"
+				or (profile.SchemaVersion ~= nil and typeof(profile.SchemaVersion) ~= "number") then
+				return false, nil, "CorruptProfile"
+			elseif profile.SchemaVersion > SCHEMA_VERSION then
+				return false, nil, "UnsupportedProfileSchema"
+			else
+				local lock = profile.SessionLock
+				local ownsReturnedLock = not blocked
+					and lock ~= nil
+					and lock.JobId == self._jobId
+					and lock.LeaseToken == leaseToken
+					and isFinite(lock.ExpiresAt)
+					and lock.ExpiresAt > self:_now()
+				if ownsReturnedLock then
+					if player.Parent ~= self._players then
+						self:_updateUnqueued(userId, function(current)
+							local currentLock = current.SessionLock
+							if currentLock ~= nil and currentLock.JobId == self._jobId
+								and currentLock.LeaseToken == leaseToken then
+								current.SessionLock = nil
+								current.Revision += 1
+								current.LastUpdatedAt = self:_now()
+							end
+							return current
+						end)
+						return false, nil, "InvalidPlayer"
+					end
+					local normalized, normalizeReason = normalizeProfile(profile)
+					if normalized == nil then return false, nil, normalizeReason end
+					self._profiles[userId] = normalized
+					self._playersByUserId[userId] = player
+					self._leaseTokens[userId] = leaseToken
+					self:_startHeartbeat(player)
+					return true, safeProfile(normalized), nil
+				end
+				lastReason = "ProfileLocked"
+			end
+			if attempt < 8 then task.wait(math.min(8, attempt)) end
+		end
+		return false, nil, lastReason
+	end)
+end
+
+function PlayerDataService:RenewSession(player: any)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
+	local userId = player.UserId
+	return self:_enqueue(userId, function()
+		local leaseToken = self._leaseTokens[userId]
+		local generation = self._sessionGenerations[userId]
+		if leaseToken == nil or self._playersByUserId[userId] ~= player
+			or player.Parent ~= self._players then
+			return false, "SessionLost"
+		end
+
+		local lost = false
+		local profile, reason = self:_updateUnqueued(userId, function(current)
+			lost = false
 			local lock = current.SessionLock
-			if lock ~= nil
-				and lock.JobId ~= self._jobId
-				and isFinite(lock.ExpiresAt)
-				and lock.ExpiresAt > now then
-				blocked = true
+			local now = self:_now()
+			if lock == nil or lock.JobId ~= self._jobId
+				or lock.LeaseToken ~= leaseToken
+				or not isFinite(lock.ExpiresAt) or lock.ExpiresAt <= now then
+				lost = true
 				return current
 			end
 			current.SessionLock = {
 				JobId = self._jobId,
+				LeaseToken = leaseToken,
 				ExpiresAt = now + self._leaseSeconds,
 			}
 			current.Revision += 1
 			current.LastUpdatedAt = now
 			return current
 		end)
-		if profile == nil then
-			lastReason = updateReason or "DataStoreUnavailable"
-			if lastReason ~= "DataStoreUnavailable" and lastReason ~= "PersistencePending" then
-				return false, nil, lastReason
-			end
-		elseif typeof(profile) ~= "table"
-			or (profile.SchemaVersion ~= nil and typeof(profile.SchemaVersion) ~= "number") then
-			return false, nil, "CorruptProfile"
-		elseif profile.SchemaVersion > SCHEMA_VERSION then
-			return false, nil, "UnsupportedProfileSchema"
-		elseif not blocked and profile.SessionLock ~= nil and profile.SessionLock.JobId == self._jobId then
-			if player.Parent ~= self._players then
-				self:ReleaseProfile(player)
-				return false, nil, "InvalidPlayer"
-			end
-			local normalized, normalizeReason = normalizeProfile(profile)
-			if normalized == nil then return false, nil, normalizeReason end
-			self._profiles[userId] = normalized
-			self._playersByUserId[userId] = player
-			self:_startHeartbeat(player)
-			return true, safeProfile(normalized), nil
+		if profile == nil then return false, reason or "PersistencePending" end
+		if lost then return false, "SessionLost" end
+		if self._playersByUserId[userId] ~= player
+			or self._leaseTokens[userId] ~= leaseToken
+			or self._sessionGenerations[userId] ~= generation
+			or player.Parent ~= self._players then
+			return false, "SessionLost"
 		end
-		if attempt < 8 then task.wait(math.min(8, attempt)) end
-	end
-	return false, nil, lastReason
-end
-
-function PlayerDataService:RenewSession(player: any)
-	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
-	local userId = player.UserId
-	local now = self:_now()
-	local lost = false
-	local profile, reason = self:_update(userId, function(current)
-		lost = false
-		if current.SessionLock == nil or current.SessionLock.JobId ~= self._jobId then
-			lost = true
-			return current
-		end
-		current.SessionLock = { JobId = self._jobId, ExpiresAt = now + self._leaseSeconds }
-		current.Revision += 1
-		current.LastUpdatedAt = now
-		return current
+		local normalized, normalizeReason = normalizeProfile(profile)
+		if normalized == nil then return false, normalizeReason or "CorruptProfile" end
+		self._profiles[userId] = normalized
+		return true, nil
 	end)
-	if profile == nil then return false, reason or "PersistencePending" end
-	if lost then return false, "SessionLost" end
-	local normalized = normalizeProfile(profile)
-	if normalized ~= nil then self._profiles[userId] = normalized end
-	return true, nil
 end
 
 function PlayerDataService:ReleaseProfile(player: any)
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
 	local userId = player.UserId
+	local leaseToken = self._leaseTokens[userId]
+	if leaseToken == nil or self._playersByUserId[userId] ~= player then
+		return false, "SessionLost"
+	end
+	-- Invalidate an in-flight heartbeat/mutation's local publication immediately.
 	self._sessionGenerations[userId] = (self._sessionGenerations[userId] or 0) + 1
-	local profile, reason = self:_update(userId, function(current)
-		if current.SessionLock ~= nil and current.SessionLock.JobId == self._jobId then
-			current.SessionLock = nil
-			current.Revision += 1
-			current.LastUpdatedAt = self:_now()
+	local released, reason = self:_enqueue(userId, function()
+		local releaseConflict = false
+		local profile, updateReason = self:_updateUnqueued(userId, function(current)
+			local lock = current.SessionLock
+			if lock == nil then
+				-- Idempotent retry after an unknown successful release.
+				return current
+			end
+			if lock.JobId == self._jobId and lock.LeaseToken == leaseToken then
+				current.SessionLock = nil
+				current.Revision += 1
+				current.LastUpdatedAt = self:_now()
+			else
+				releaseConflict = true
+			end
+			return current
+		end)
+
+		if self._playersByUserId[userId] == player and self._leaseTokens[userId] == leaseToken then
+			self._profiles[userId] = nil
+			self._playersByUserId[userId] = nil
+			self._leaseTokens[userId] = nil
 		end
-		return current
+		if profile == nil then return false, updateReason or "PersistencePending" end
+		if releaseConflict then return false, "SessionLost" end
+		return true, nil
 	end)
-	self._profiles[userId] = nil
-	self._playersByUserId[userId] = nil
-	if profile == nil then return false, reason or "PersistencePending" end
-	return true, nil
+	if released == nil and reason == "QueueFull"
+		and self._playersByUserId[userId] == player and self._leaseTokens[userId] == leaseToken then
+		-- Do not hold local authority when release could not enter the bounded queue.
+		self._profiles[userId] = nil
+		self._playersByUserId[userId] = nil
+		self._leaseTokens[userId] = nil
+	end
+	return released, reason
 end
 
 function PlayerDataService:IsLoaded(player: any): boolean
@@ -377,8 +529,6 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 	end)
 	if profile == nil then return false, reason or "PersistencePending" end
 	if transactionConflict then return false, "TransactionConflict" end
-	local normalized = normalizeProfile(profile)
-	if normalized ~= nil and self._profiles[userId] ~= nil then self._profiles[userId] = normalized end
 	return true, nil
 end
 
@@ -417,8 +567,6 @@ function PlayerDataService:GrantPurchase(userId: number, purchaseId: string, pro
 	end)
 	if profile == nil then return false, reason or "PersistencePending" end
 	if purchaseConflict then return false, "PurchaseIdConflict" end
-	local normalized = normalizeProfile(profile)
-	if normalized ~= nil and self._profiles[userId] ~= nil then self._profiles[userId] = normalized end
 	return true, nil
 end
 
@@ -457,8 +605,6 @@ function PlayerDataService:SpendCurrency(userId: number, transactionId: string, 
 	if profile == nil then return false, reason or "PersistencePending" end
 	if insufficient then return false, "InsufficientCurrency" end
 	if conflict then return false, "TransactionConflict" end
-	local normalized = normalizeProfile(profile)
-	if normalized ~= nil and self._profiles[userId] ~= nil then self._profiles[userId] = normalized end
 	return true, nil
 end
 
@@ -487,8 +633,6 @@ function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticI
 	end)
 	if profile == nil then return false, reason or "PersistencePending" end
 	if invalidOwnership then return false, "CosmeticNotOwned" end
-	local normalized = normalizeProfile(profile)
-	if normalized ~= nil and self._profiles[userId] ~= nil then self._profiles[userId] = normalized end
 	return true, nil
 end
 
@@ -504,7 +648,9 @@ function PlayerDataService:Destroy()
 	self._destroyed = true
 	table.clear(self._profiles)
 	table.clear(self._playersByUserId)
+	table.clear(self._leaseTokens)
 	table.clear(self._sessionGenerations)
+	table.clear(self._mutationQueues)
 	return true
 end
 
