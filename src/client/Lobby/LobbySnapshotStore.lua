@@ -73,6 +73,7 @@ function LobbySnapshotStore.new()
 	local self: any = setmetatable({
 		_current = nil,
 		_public = {},
+		_pendingNotifications = {},
 		_listeners = {},
 	}, LobbySnapshotStore)
 	return self
@@ -109,7 +110,7 @@ end
 
 -- Identity changes are allowed only after an explicit successful create/join/read request.
 -- Notifications and ordinary updates can never replace the active lobby identity.
-function LobbySnapshotStore:Apply(snapshot: any, allowIdentityChange: boolean?)
+function LobbySnapshotStore:Apply(snapshot: any, allowIdentityChange: boolean?, isNotification: boolean?)
 	local safe = copySnapshot(snapshot)
 	if safe == nil then
 		return false, "InvalidSnapshot"
@@ -117,7 +118,20 @@ function LobbySnapshotStore:Apply(snapshot: any, allowIdentityChange: boolean?)
 
 	local current = self._current
 	if current == nil and allowIdentityChange ~= true then
+		if isNotification == true then
+			local pending = self._pendingNotifications[safe.Id]
+			if pending == nil or safe.Revision > pending.Revision then
+				self._pendingNotifications[safe.Id] = safe
+			end
+		end
 		return false, "NoActiveLobbyIdentity"
+	end
+	if allowIdentityChange == true then
+		local pending = self._pendingNotifications[safe.Id]
+		if pending ~= nil and pending.Revision > safe.Revision then
+			safe = pending
+		end
+		table.clear(self._pendingNotifications)
 	end
 	if current ~= nil then
 		if current.Id ~= safe.Id then
@@ -148,19 +162,21 @@ function LobbySnapshotStore:SetPublicLobbies(snapshots: any)
 end
 
 function LobbySnapshotStore:ClearCurrent(expectedLobbyId: string?)
-	if self._current == nil then return false end
-	if expectedLobbyId ~= nil and self._current.Id ~= expectedLobbyId then
+	if expectedLobbyId ~= nil and self._current ~= nil and self._current.Id ~= expectedLobbyId then
 		return false
 	end
+	local hadCurrent = self._current ~= nil
 	self._current = nil
-	self:_emit()
-	return true
+	table.clear(self._pendingNotifications)
+	if hadCurrent then self:_emit() end
+	return hadCurrent
 end
 
 function LobbySnapshotStore:Destroy()
 	table.clear(self._listeners)
 	self._current = nil
 	table.clear(self._public)
+	table.clear(self._pendingNotifications)
 end
 
 return LobbySnapshotStore
