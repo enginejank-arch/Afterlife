@@ -160,7 +160,10 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 			or dependencies == nil or objectives[objectiveId] ~= nil then
 			return false, "InvalidObjectiveDefinition"
 		end
-		if isFinalEscape or objectiveType == "FinalEscape" then finalEscapeCount += 1 end
+		if isFinalEscape or objectiveType == "FinalEscape" then
+			if #dependencies == 0 then return false, "FinalEscapeMustHavePrerequisites" end
+			finalEscapeCount += 1
+		end
 		objectives[objectiveId] = {
 			ObjectiveId = objectiveId,
 			MapId = mapId,
@@ -306,7 +309,6 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 		and contributorCount >= objective.RequiredPlayers then
 		objective.State = "Completed"
 		objective.CompletedAt = self:_now()
-		if objective.IsFinalEscape then match.FinalEscapeComplete = true end
 		self.ObjectiveChanged:Fire("Completed", matchId, safeCopy(objective))
 		self:_unlockDependents(match)
 	else
@@ -402,7 +404,7 @@ function ObjectiveService:MarkEscaped(matchId: string, userId: number, escapeOpe
 	match.ActiveSurvivorCount = math.max(0, match.ActiveSurvivorCount - 1)
 	local escapedCount = 0
 	for _ in pairs(match.EscapedUserIds) do escapedCount += 1 end
-	if escapedCount >= #match.SurvivorUserIds then
+	if escapedCount >= match.SurvivorCount then
 		match.FinalEscapeComplete = true
 		self.ObjectiveChanged:Fire("Completed", matchId, {
 			ObjectiveId = "FinalEscape",
