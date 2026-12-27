@@ -513,6 +513,7 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 		local expected = nil
 		for _, group in ipairs(reservation.SelectedGroups) do if group.GroupId == groupId then expected = group break end end
 		if expected == nil or expected.SourceJobId ~= lock.SourceJobId
+			or lock.SourceJobId ~= expected.SourceJobId
 			or not isInteger(lock.ExpectedLobbyRevision)
 			or lock.ExpectedLobbyRevision ~= expected.LobbyRevision
 			or lock.LockedLobbyRevision < expected.LobbyRevision
@@ -526,6 +527,7 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 			acknowledged = existing.StartToken == lock.StartToken
 				and existing.LockedGroupRevision == lock.LockedGroupRevision
 				and existing.LockedLobbyRevision == lock.LockedLobbyRevision
+				and existing.GroupGeneration == lock.GroupGeneration
 			return state
 		end
 		reservation.LockAcks[groupId] = {
