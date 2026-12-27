@@ -2,7 +2,59 @@
 -- RUINED_SEASON | MatchArrivalService
 -- Validates incoming players against the durable MatchBackend record.
 
+local function buildRuntimeMatchRecord(reservation: any, queueId: string)
+	if typeof(reservation) ~= "table" or typeof(reservation.Roster) ~= "table"
+		or typeof(reservation.MatchId) ~= "string" or typeof(reservation.MapId) ~= "string" then
+		return nil
+	end
+	local roster = {}
+	local rosterUserIds = {}
+	local roleAssignments = {}
+	local seen = {}
+	for _, sourceEntry in ipairs(reservation.Roster) do
+		if typeof(sourceEntry) ~= "table" or typeof(sourceEntry.UserId) ~= "number"
+			or sourceEntry.UserId <= 0 or seen[sourceEntry.UserId]
+			or typeof(sourceEntry.JoinedAt) ~= "number"
+			or typeof(sourceEntry.JoinOrder) ~= "number"
+			or (sourceEntry.Role ~= "Threat" and sourceEntry.Role ~= "Survivor") then
+			return nil
+		end
+		seen[sourceEntry.UserId] = true
+		local entry = {
+			UserId = sourceEntry.UserId,
+			JoinedAt = sourceEntry.JoinedAt,
+			JoinOrder = sourceEntry.JoinOrder,
+			PartyId = sourceEntry.PartyId,
+			TicketId = sourceEntry.TicketId,
+			Role = sourceEntry.Role,
+			ThreatRole = sourceEntry.ThreatRole,
+		}
+		table.insert(roster, entry)
+		table.insert(rosterUserIds, entry.UserId)
+		roleAssignments[tostring(entry.UserId)] = {
+			UserId = entry.UserId,
+			Role = entry.Role,
+			ThreatRole = entry.ThreatRole,
+		}
+	end
+	table.sort(roster, function(a, b) return a.JoinOrder < b.JoinOrder end)
+	table.clear(rosterUserIds)
+	for _, entry in ipairs(roster) do table.insert(rosterUserIds, entry.UserId) end
+	return {
+		State = "Completed",
+		MatchId = reservation.MatchId,
+		MapId = reservation.MapId,
+		QueueId = queueId,
+		ReservationId = reservation.ReservationId,
+		Roster = roster,
+		RosterUserIds = rosterUserIds,
+		RoleAssignments = roleAssignments,
+		TransferCompletedAt = reservation.ArrivedAt or os.time(),
+	}
+end
+
 local MatchArrivalService = {}
+MatchArrivalService.BuildRuntimeMatchRecord = buildRuntimeMatchRecord
 MatchArrivalService.__index = MatchArrivalService
 
 function MatchArrivalService.new(dependencies: any)
@@ -111,7 +163,11 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 				task.wait(1)
 			end
 		end
-		if result.RosterComplete then self.RosterCompleted:Fire(result.Reservation) end
+		if result.RosterComplete then
+			local matchRecord = buildRuntimeMatchRecord(result.Reservation, transferData.QueueId)
+			if matchRecord == nil then return false, "FrozenRosterInvalid" end
+			self.RosterCompleted:Fire(matchRecord)
+		end
 		return true, result
 	end
 	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
