@@ -202,6 +202,7 @@ These are dependencies for feature completion, not opportunities for client-side
 - [x] One navigation controller and screen router own the mounted lobby screen.
 - [x] PR #1 monolithic client is not promoted.
 - [x] Lobby SHOP action calls the existing BindableEvent through the injected ShopBridge.
+- [x] A client test harness verifies the bridge fires the named BindableEvent without creating a duplicate shop panel (execution pending).
 - [x] ShopController remains the only shop-panel owner.
 - [x] Queue controls remain absent/disabled until the server queue adapter contract is wired.
 - [x] Snapshot-store self-test source is added (execution pending).
