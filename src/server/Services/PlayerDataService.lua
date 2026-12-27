@@ -462,7 +462,7 @@ function PlayerDataService:SpendCurrency(userId: number, transactionId: string, 
 	return true, nil
 end
 
-function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticId: string?)
+function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticId: string?, allowVerifiedEntitlement: boolean?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if typeof(userId) ~= "number" or userId <= 0 or userId % 1 ~= 0
 		or typeof(slot) ~= "string" or slot == "" or #slot > 32
@@ -472,7 +472,7 @@ function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticI
 	local invalidOwnership = false
 	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		invalidOwnership = false
-		if cosmeticId ~= nil and current.OwnedCosmetics[cosmeticId] ~= true then
+		if cosmeticId ~= nil and current.OwnedCosmetics[cosmeticId] ~= true and allowVerifiedEntitlement ~= true then
 			invalidOwnership = true
 			return current
 		end
