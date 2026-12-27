@@ -39,3 +39,8 @@ This workstream owns lobby navigation composition only. The other agent remains 
 The prototype LobbyScreen now resolves the active shop panel through `PlayerGui.AfterlifeShop.OpenShopRequest` when no explicit `actions.onShop` callback is injected. The active ShopController creates and listens to this client-local BindableEvent. This avoids a second shop panel and does not expose any server/purchase authority.
 
 **Production status remains incomplete:** `prototypes/` is excluded from active Rojo mappings and no production LobbyScreen composition root exists in the current runtime tree. The existing ShopController persistent entry and physical counter are active; this bridge is ready for the eventual production lobby host. Studio integration is still required.
+
+
+## Preview implementation update — 27 December 2026
+
+The active shop now supports local 3D Model preview and optional Accessory try-on. Accessory try-on is allowed only for catalog entries with `Compatibility.Survivor == true` and only when the cloned local avatar contains a matching Attachment. It is a preview-only clone; no live character or server state is changed. No final preview assets exist yet. The prototype lobby navigation bridge remains non-runtime until a production lobby composition root is added to the active Rojo tree.
