@@ -47,6 +47,7 @@ function DisasterControllerService.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
+	assert(typeof(dependencies.DisasterEffectCatalog) == "table", "DisasterEffectCatalogRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	local self = setmetatable({}, DisasterControllerService)
 	self._players = dependencies.Players
@@ -54,6 +55,7 @@ function DisasterControllerService.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._hazards = dependencies.MapHazardService
+	self._effectCatalog = dependencies.DisasterEffectCatalog
 	self._http = dependencies.HttpService
 	self._clock = dependencies.Clock or os.time
 	self._monotonicClock = dependencies.MonotonicClock or os.clock
@@ -89,6 +91,8 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 		return false, nil, "ThreatAbilityDefinitionsMissing"
 	end
 
+	local effectDefinitions = self._effectCatalog.GetForMap(matchContext.MapId)
+	if typeof(effectDefinitions) ~= "table" then return false, nil, "DisasterEffectCatalogMissing" end
 	local abilities = {}
 	for _, definition in ipairs(definitionsFolder:GetChildren()) do
 		if not definition:IsA("Folder") and not definition:IsA("Configuration") then
@@ -102,7 +106,7 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 		local allowedPhases = splitIds(definition:GetAttribute("AllowedPhases"))
 		local allowedRegions = splitIds(definition:GetAttribute("AllowedRegionIds"))
 		if typeof(abilityId) ~= "string" or abilityId == "" or #abilityId > 64
-			or typeof(effectDefinitionId) ~= "string" or effectDefinitionId == ""
+			or typeof(effectDefinitionId) ~= "string" or effectDefinitions[effectDefinitionId] == nil
 			or not finite(cooldownSeconds) or cooldownSeconds <= 0
 			or not finite(warningSeconds) or warningSeconds < 0
 			or not finite(activeSeconds) or activeSeconds <= 0
@@ -113,6 +117,14 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 		end
 		for _, phase in ipairs(allowedPhases) do
 			if not VALID_PHASES[phase] then return false, nil, "InvalidAbilityPhase" end
+		end
+		for _, regionId in ipairs(allowedRegions) do
+			local regionStatus = self._hazards:GetRegionHazardSnapshot(
+				matchContext.MatchId,
+				mapContext.MapVersion,
+				regionId
+			)
+			if regionStatus ~= "Succeeded" then return false, nil, "AbilityRegionNotFound:" .. regionId end
 		end
 		abilities[abilityId] = {
 			AbilityId = abilityId,
@@ -211,6 +223,15 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 	local function applyActive()
 		local current = self._matchContexts[matchId]
 		if self._destroyed or current == nil or current.Pending[requestId] ~= effectId then return end
+		local latestMatch = self._matches:GetMatchSnapshot()
+		if latestMatch == nil or latestMatch.MatchId ~= matchId
+			or not contains(ability.AllowedPhases, latestMatch.Phase) then
+			current.Pending[requestId] = nil
+			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "MatchPhaseChangedDuringWarning" }
+			self._requestLedger[ledgerKey].Result = rejected
+			self._resultEvent:FireClient(player, rejected)
+			return
+		end
 		current.Pending[requestId] = nil
 		local createdAt = self._clock()
 		local expiresAt = createdAt + ability.ActiveSeconds
@@ -223,7 +244,7 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 			"Active",
 			expiresAt
 		)
-		self._hazards:ApplyHazard(matchId, {
+		local effectStatus = self._hazards:ApplyHazard(matchId, {
 			EffectId = effectId,
 			MatchId = matchId,
 			MapId = context.MapId,
@@ -234,6 +255,16 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 			ExpiresAt = expiresAt,
 			PayloadFingerprint = fingerprint,
 		})
+		local applied = {
+			Status = if effectStatus == "Succeeded" then "Applied" else "Rejected",
+			RequestId = requestId,
+			AbilityId = abilityId,
+			RegionId = regionId,
+			EffectId = effectId,
+			Reason = if effectStatus == "Succeeded" then nil else "HazardEffectFailed",
+		}
+		self._requestLedger[ledgerKey].Result = applied
+		self._resultEvent:FireClient(player, applied)
 	end
 
 	context.Pending[requestId] = effectId
