@@ -20,15 +20,6 @@ local VALID_EQUIP_SLOTS = table.freeze({
 	ProfileBanner = true,
 })
 
-local VALID_CATEGORIES = table.freeze({
-	Survivors = true,
-	Threats = true,
-	Emotes = true,
-	Profiles = true,
-	Featured = true,
-	Bundles = true,
-})
-
 local VALID_THREATS = table.freeze({
 	Warden = true,
 	Bellman = true,
@@ -148,9 +139,21 @@ function CatalogPublicationValidator.Validate(cosmeticCatalog: any, gamePassCata
 	for passId, benefit in pairs(gamePassCatalog) do
 		if not isInteger(passId)
 			or typeof(benefit) ~= "table"
-			or not isText(benefit.CosmeticId, 64)
-			or typeof(cosmeticCatalog.Items[benefit.CosmeticId]) ~= "table" then
+			or not isText(benefit.CosmeticId, 64) then
+			return fail("InvalidGamePassBenefit")
+		end
+		local definition = cosmeticCatalog.Items[benefit.CosmeticId]
+		if typeof(definition) ~= "table"
+			or (definition.Status ~= "Active"
+				and definition.Status ~= "Retired"
+				and definition.Status ~= "RecoveryOnly") then
 			return fail("OrphanGamePassBenefit")
+		end
+		local purchase = definition.Purchase
+		if typeof(purchase) ~= "table"
+			or purchase.Type ~= "Pass"
+			or purchase.ProductId ~= passId then
+			return fail("GamePassBenefitMappingMismatch")
 		end
 	end
 
