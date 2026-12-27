@@ -366,7 +366,6 @@ function LobbyService:UpdateLobbySettings(player: any, settings: any)
 	if lobby == nil then return false, nil, reason end
 	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	local valid, validationReason = LobbyPolicy.ValidateSettings(settings)
 	if not valid then return false, nil, validationReason end
 	local count = 0
@@ -385,7 +384,6 @@ function LobbyService:SetReady(player: any, ready: boolean)
 	local lobby, reason = self:_getLobbyForPlayer(player)
 	if lobby == nil then return false, nil, reason end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.Members[player.UserId].Ready = ready
 	self:_touch(lobby)
 	self:_publish("ReadinessUpdated", lobby)
@@ -400,7 +398,6 @@ function LobbyService:GrantPrivateInvite(player: any, targetPlayer: any)
 	if lobby.HostUserId ~= player.UserId then return false, nil, "NotHost" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
 	if lobby.Privacy ~= "Private" then return false, nil, "InvalidPrivacy" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	if self._playerToLobby[targetPlayer.UserId] ~= nil then return false, nil, "TargetAlreadyInLobby" end
 	self._invitations[targetPlayer.UserId] = {
 		LobbyId = lobby.Id,
@@ -415,7 +412,6 @@ function LobbyService:ClearMapSelection(lobbyId: string)
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.MapId = nil
 	self:_touch(lobby)
 	self:_publish("MapSelectionCleared", lobby)
@@ -430,7 +426,6 @@ function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 	lobby.MapId = mapId
 	self:_touch(lobby)
 	self:_publish("MapSelected", lobby)
