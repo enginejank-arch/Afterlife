@@ -111,4 +111,14 @@ run("clear-current is identity guarded", function()
 	store:Destroy()
 end)
 
-print(string.format("LobbySnapshotStore self-test: %d/8 passed", passed))
+
+run("notification cannot establish an identity after the lobby was cleared", function()
+	local store = Store.new()
+	local accepted, reason = store:Apply(snapshot("STALE", 1), false)
+	expect(accepted, false, "notification bootstrap accepted")
+	expect(reason, "NoActiveLobbyIdentity", "no identity reason")
+	expect(store:GetState().Current, nil, "current lobby remains empty")
+	store:Destroy()
+end)
+
+print(string.format("LobbySnapshotStore self-test: %d/9 passed", passed))
