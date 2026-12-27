@@ -13,11 +13,12 @@ function LobbyRemoteGateway.new(replicatedStorage: ReplicatedStorage)
 	assert(requestRemote:IsA("RemoteFunction"), "LobbyRequestMustBeRemoteFunction")
 	assert(notificationRemote:IsA("RemoteEvent"), "LobbyNotificationMustBeRemoteEvent")
 
-	return setmetatable({
+	local self: any = setmetatable({
 		_request = requestRemote,
 		_notifications = notificationRemote,
 		_destroyed = false,
 	}, LobbyRemoteGateway)
+	return self
 end
 
 function LobbyRemoteGateway:Request(action: string, fields: {[string]: any}?)
