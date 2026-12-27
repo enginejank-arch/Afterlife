@@ -353,3 +353,10 @@ The client does not use `PromptGamePassPurchaseFinished` as purchase authority. 
 ## Individual Game Pass purchase flow
 
 The shop detail view supports current, local-player Game Pass pricing through `MarketplaceService:GetProductInfoAsync(..., Enum.InfoType.GamePass)` and an individual purchase CTA. The client sends only the CosmeticId; the server resolves and validates the active PassId, checks permanent ownership and current sale state, then opens Roblox's `PromptGamePassPurchase`. The server refreshes collection state only after permanent ownership is confirmed. Price lookup failure, off-sale products, invalid mappings, and purchase prompt errors fail closed. All catalog entries remain Draft, the pass catalog remains empty, and commerce remains disabled until approved Creator Hub IDs/assets are added.
+
+
+## Lobby Shop navigation integration — 2026-12-27
+
+The lobby composition prototype now exposes a first-class `Shop` destination through `LobbyScreen.Mount(..., actions)`. The host injects `actions.onShop`; the screen owns only the navigation affordance and delegates opening to the existing ShopController panel. The separate StarterPlayerScripts ShopController continues to provide its existing persistent Shop entry and physical-counter `ShopOpen` event path. No catalog, product, price, entitlement, purchase or inventory logic was changed.
+
+The lobby screen and ScreenRouter remain under `prototypes/` and are not included in the active Rojo runtime mapping. Therefore this is implemented prototype navigation, not a verified live lobby-menu callback. Runtime composition must supply `actions.onShop` and route it to the existing shop panel before the prototype can be considered end-to-end integrated.
