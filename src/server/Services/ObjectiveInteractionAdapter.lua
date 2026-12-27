@@ -60,7 +60,7 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 		local amount = marker:GetAttribute("ProgressAmount")
 		local cooldownSeconds = marker:GetAttribute("InteractionCooldownSeconds")
 		local objectiveType = objectiveTypes[objectiveId]
-		local prompt = marker:FindFirstChildOfClass("ProximityPrompt")
+		local prompt = marker:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if typeof(objectiveId) ~= "string" or objectiveId == ""
 			or objectiveType == nil or prompt == nil
 			or not finite(amount) or amount <= 0
@@ -88,7 +88,7 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 				params.FilterDescendantsInstances = { character }
 				local direction = marker.Position - root.Position
 				local hit = workspace:Raycast(root.Position, direction, params)
-				if hit ~= nil and not hit.Instance:IsDescendantOf(marker) then return end
+				if hit ~= nil and hit.Instance ~= marker and not hit.Instance:IsDescendantOf(marker) then return end
 
 				local cooldownKey = tostring(player.UserId) .. ":" .. objectiveId
 				local now = self._clock()
