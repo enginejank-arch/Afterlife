@@ -120,6 +120,26 @@ function ObjectiveService:_unlockDependents(match: any)
 	end
 end
 
+function ObjectiveService:_failDependents(match: any, failedObjectiveId: string, visited: any?)
+	local seen = visited or {}
+	if seen[failedObjectiveId] then return end
+	seen[failedObjectiveId] = true
+	for _, objective in pairs(match.Objectives) do
+		if objective.State == "Locked" then
+			for _, dependencyId in ipairs(objective.Dependencies) do
+				if dependencyId == failedObjectiveId then
+					objective.State = "Failed"
+					objective.FailedAt = self:_now()
+					objective.FailureReason = "DependencyFailed"
+					self.ObjectiveChanged:Fire("Failed", match.MatchId, safeCopy(objective))
+					self:_failDependents(match, objective.ObjectiveId, seen)
+					break
+				end
+			end
+		end
+	end
+end
+
 function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if not MapCatalog.IsSupportedMap(mapId)
@@ -359,6 +379,7 @@ function ObjectiveService:FailObjective(matchId: string, objectiveId: string, re
 	objective.FailedAt = self:_now()
 	objective.FailureReason = reasonCode
 	self.ObjectiveChanged:Fire("Failed", matchId, safeCopy(objective))
+	self:_failDependents(match, objectiveId)
 	return true, safeCopy(objective), nil
 end
 
