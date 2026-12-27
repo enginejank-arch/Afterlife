@@ -107,7 +107,7 @@ function ShopService:_buildSnapshot(player: any)
 			local purchase = definition.Purchase
 			local passId = if typeof(purchase) == "table"
 				and purchase.Type == "Pass" then purchase.ProductId else nil
-			local passBenefit = if typeof(passId) == "number"
+			local passBenefit = if isInteger(passId)
 				then self._gamePassCatalog[passId] else nil
 			local mappedPass = typeof(passBenefit) == "table"
 				and passBenefit.CosmeticId == cosmeticId
@@ -213,7 +213,7 @@ function ShopService:_handle(player: any, request: any)
 			local purchase = definition.Purchase
 			local passId = if typeof(purchase) == "table"
 				and purchase.Type == "Pass" then purchase.ProductId else nil
-			local passBenefit = if typeof(passId) == "number"
+			local passBenefit = if isInteger(passId)
 				then self._gamePassCatalog[passId] else nil
 			if not isInteger(passId)
 				or typeof(passBenefit) ~= "table"
