@@ -137,3 +137,10 @@ The ShopService snapshot now carries preview image and alt-text fields only for 
 **Current catalog state:** all 18 planning entries remain Draft, commerce remains disabled, and there are no approved preview assets or saleable products. Therefore the new detail/preview path is implemented but has no live product entries to display yet. The fallback is expected until real, approved preview metadata is supplied.
 
 **Verification boundary:** source-level static checks only. Roblox Studio UI rendering, touch/controller layout, image loading, marketplace price display, and live purchase flows have not been executed in this increment.
+
+
+## Server-authoritative purchase refresh and detail preview — 2026-12-27
+
+The shop now has an item detail surface. Server snapshots include preview image asset IDs and alt text only for items already public under the catalog visibility rules; missing artwork uses an explicit placeholder. No draft concept, synthetic asset, custom price, cart or custom checkout is exposed. Current catalog items remain Draft and have no preview IDs.
+
+Pass purchase completion is observed on the server only. ShopService listens to the server `PromptGamePassPurchaseFinished` event, rechecks `GetPassOwnershipAsync().Owned`, and sends `ShopRefresh` only after permanent ownership is confirmed. The client does not use prompt completion as authority. Roblox's `OpenShop` API requires `PromptExternalPurchase`; the StarterPlayerScripts LocalScript currently runs outside a sandboxed container. If script sandboxing is introduced, the capability must be explicitly granted and Studio-verified.
