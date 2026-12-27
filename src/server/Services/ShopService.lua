@@ -149,6 +149,12 @@ function ShopService:_buildSnapshot(player: any)
 					Owned = isOwned,
 					Equipped = isOwned and definition.EquipSlot ~= nil
 						and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
+					PreviewImageAssetId = if typeof(definition.Preview) == "table"
+						and isInteger(definition.Preview.ImageAssetId)
+						then definition.Preview.ImageAssetId else nil,
+					PreviewAltText = if typeof(definition.Preview) == "table"
+						and isBoundedString(definition.Preview.AltText, 160)
+						then definition.Preview.AltText else nil,
 				})
 			end
 		end
