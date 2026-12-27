@@ -7,8 +7,11 @@ local RoleService = {}
 RoleService.__index = RoleService
 
 local THREAT_ROLE_BY_MAP = table.freeze({
-	ForgottenValley = "DisasterController",
 	HollowForest = "Warden",
+	ForgottenValley = "Tempest",
+	RookeryFairgrounds = "Bellman",
+	AshglassFoundry = "Breaker",
+	CinderlineRidge = "Wildfire",
 })
 
 local function isPlayer(players: any, player: any): boolean
