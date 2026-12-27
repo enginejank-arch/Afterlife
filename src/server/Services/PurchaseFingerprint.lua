@@ -29,9 +29,9 @@ function PurchaseFingerprint.Compute(
 		return nil
 	end
 
-	local currency = grant.Currency or 0
-	local experience = grant.Experience or 0
-	local cosmeticId = grant.CosmeticId or ""
+	local currency = if grant.Currency == nil then 0 else grant.Currency
+	local experience = if grant.Experience == nil then 0 else grant.Experience
+	local cosmeticId = if grant.CosmeticId == nil then "" else grant.CosmeticId
 	if not isFinite(currency) or currency < 0
 		or not isFinite(experience) or experience < 0
 		or typeof(cosmeticId) ~= "string" or #cosmeticId > 64 then
