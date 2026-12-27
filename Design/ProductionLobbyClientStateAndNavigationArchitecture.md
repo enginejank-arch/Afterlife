@@ -65,7 +65,7 @@ The existing server response envelope is `{ Success, Snapshot, Reason }`. Notifi
 
 ## 5. Snapshot model and view model
 
-The store retains only client-safe data from the server snapshot. Known current LobbyService fields include:
+The store retains only client-safe data from the server snapshot. It validates capacity/state/privacy, finite timestamps, member identity uniqueness, member bounds, and host/member consistency before accepting any snapshot. Known current LobbyService fields include:
 
 - The actual `LobbyService.copySnapshot` wire payload: `Id`, `HostUserId`, `Privacy`, `Capacity`, `MapId`, `State`, `Revision`, `Members`, `CreatedAt`, `UpdatedAt`. QueueStatus and QueueQueuedAt are internal LobbyService properties in some paths but are not included in the current sanitized snapshot.
 - Member: `UserId`, `JoinOrder`, `JoinedAt`, `Ready`.
