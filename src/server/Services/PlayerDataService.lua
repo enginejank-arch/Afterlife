@@ -5,6 +5,8 @@
 local PlayerDataService = {}
 PlayerDataService.__index = PlayerDataService
 
+local PurchaseFingerprint = require(script.Parent:WaitForChild("PurchaseFingerprint"))
+
 local SCHEMA_VERSION = 2
 local LEASE_SECONDS = 120
 local MAX_RETRIES = 3
@@ -559,37 +561,81 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 	return true, nil
 end
 
-function PlayerDataService:GrantPurchase(userId: number, purchaseId: string, productId: number, grant: any)
-	if self._destroyed then return false, "ServiceUnavailable" end
+function PlayerDataService:GrantPurchase(
+	userId: number,
+	purchaseId: string,
+	productId: number,
+	grant: any,
+	metadata: any
+)
+	if self._destroyed or self._closing then return false, "ServiceUnavailable" end
 	if typeof(userId) ~= "number" or userId <= 0 or userId % 1 ~= 0
 		or typeof(purchaseId) ~= "string" or purchaseId == "" or #purchaseId > 128
 		or typeof(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0
 		or typeof(grant) ~= "table"
 		or not isNonNegative(grant.Currency or 0)
 		or not isNonNegative(grant.Experience or 0)
-		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64)) then
+		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64))
+		or typeof(metadata) ~= "table"
+		or typeof(metadata.ProductKey) ~= "string" or metadata.ProductKey == "" or #metadata.ProductKey > 64
+		or not isFinite(metadata.CatalogVersion) or metadata.CatalogVersion <= 0 or metadata.CatalogVersion % 1 ~= 0
+		or not isFinite(metadata.GrantDefinitionVersion) or metadata.GrantDefinitionVersion <= 0
+		or metadata.GrantDefinitionVersion % 1 ~= 0
+		or typeof(metadata.PayloadFingerprint) ~= "string"
+		or metadata.PayloadFingerprint == "" or #metadata.PayloadFingerprint > 1024 then
 		return false, "InvalidPurchaseGrant"
 	end
-	local now = self:_now()
+	for key in pairs(grant) do
+		if key ~= "Currency" and key ~= "Experience" and key ~= "CosmeticId" then
+			return false, "InvalidPurchaseGrant"
+		end
+	end
+	local expectedFingerprint = PurchaseFingerprint.Compute(
+		self._httpService,
+		productId,
+		metadata.ProductKey,
+		metadata.CatalogVersion,
+		metadata.GrantDefinitionVersion,
+		grant
+	)
+	if expectedFingerprint == nil or expectedFingerprint ~= metadata.PayloadFingerprint then
+		return false, "InvalidPurchaseGrant"
+	end
+
 	local purchaseConflict = false
 	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		purchaseConflict = false
 		local existing = current.Receipts[purchaseId]
 		if existing ~= nil then
-			if existing.ProductId ~= productId then purchaseConflict = true end
+			if typeof(existing) ~= "table"
+				or existing.ProductId ~= productId
+				or existing.ProductKey ~= metadata.ProductKey
+				or existing.CatalogVersion ~= metadata.CatalogVersion
+				or existing.GrantDefinitionVersion ~= metadata.GrantDefinitionVersion
+				or existing.PayloadFingerprint ~= metadata.PayloadFingerprint then
+				-- Legacy tombstones without fingerprints are conflicts until
+				-- explicitly reconciled; never assume an old payload matches.
+				purchaseConflict = true
+			end
 			return current
 		end
+
 		current.Currency += grant.Currency or 0
 		current.Experience += grant.Experience or 0
 		if typeof(grant.CosmeticId) == "string" and grant.CosmeticId ~= "" then
 			current.OwnedCosmetics[grant.CosmeticId] = true
 		end
+		current.Revision += 1
 		current.Receipts[purchaseId] = {
 			ProductId = productId,
-			GrantedAt = now,
+			ProductKey = metadata.ProductKey,
+			CatalogVersion = metadata.CatalogVersion,
+			GrantDefinitionVersion = metadata.GrantDefinitionVersion,
+			PayloadFingerprint = metadata.PayloadFingerprint,
+			GrantedAt = self:_now(),
+			AppliedProfileRevision = current.Revision,
 		}
-		current.Revision += 1
-		current.LastUpdatedAt = now
+		current.LastUpdatedAt = self:_now()
 		return current
 	end)
 	if profile == nil then return false, reason or "PersistencePending" end
