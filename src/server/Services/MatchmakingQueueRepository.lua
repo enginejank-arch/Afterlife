@@ -143,7 +143,7 @@ local function cloneState(source: any)
 end
 
 local function reservationActive(reservation: any): boolean
-	return reservation.State == "Reserving" or reservation.State == "Committed" or reservation.State == "Dispatched"
+	return reservation.State == "Reserving" or reservation.State == "Aborting" or reservation.State == "Committed" or reservation.State == "Dispatched"
 end
 
 local function compactTerminalRecords(state: any, now: number)
@@ -620,7 +620,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
 		local reservation = state.Reservations[reservationId]
 		if reservation == nil then return state end
-		if reservation.State == "Aborted" then aborted = true return state end
+		if reservation.State == "Aborting" or reservation.State == "Aborted" then aborted = true return state end
 		if reservation.State ~= "Reserving" then return state end
 		local requiredUnlocks = 0
 		for _, group in ipairs(reservation.SelectedGroups) do
@@ -642,15 +642,16 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 				}
 				table.insert(state.UnlockOutbox, unlock)
 				table.insert(unlocks, table.clone(unlock))
+			else
+				table.insert(state.Groups, cloneGroup(group))
 			end
-			table.insert(state.Groups, cloneGroup(group))
 		end
 		table.sort(state.Groups, function(a, b)
 			if a.QueuedAt == b.QueuedAt then return a.GroupId < b.GroupId end
 			return a.QueuedAt < b.QueuedAt
 		end)
-		reservation.State = "Aborted"
-		reservation.AbortedAt = now
+		reservation.State = if requiredUnlocks > 0 then "Aborting" else "Aborted"
+		if requiredUnlocks == 0 then reservation.AbortedAt = now end
 		reservation.AbortReason = reasonCode
 		reservation.Revision += 1
 		state.Revision += 1
@@ -780,10 +781,35 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 					item.State = "Completed"
 					item.CompletedAt = now
 					item.UnlockedRevision = unlockedRevision
-					for _, group in ipairs(state.Groups) do
-						if group.GroupId == item.GroupId and group.SourceJobId == sourceJobId then
-							group.LobbyRevision = unlockedRevision
-							break
+					local reservation = state.Reservations[item.ReservationId]
+					if reservation ~= nil then
+						for _, selectedGroup in ipairs(reservation.SelectedGroups) do
+							if selectedGroup.GroupId == item.GroupId and selectedGroup.SourceJobId == sourceJobId then
+								local restored = cloneGroup(selectedGroup)
+								restored.LobbyRevision = unlockedRevision
+								local alreadyRestored = false
+								for _, queued in ipairs(state.Groups) do
+									if queued.GroupId == restored.GroupId then
+										queued.LobbyRevision = unlockedRevision
+										alreadyRestored = true
+										break
+									end
+								end
+								if not alreadyRestored then table.insert(state.Groups, restored) end
+								break
+							end
+						end
+						local allUnlocked = true
+						for _, candidate in ipairs(state.UnlockOutbox) do
+							if candidate.ReservationId == item.ReservationId and candidate.State ~= "Completed" then
+								allUnlocked = false
+								break
+							end
+						end
+						if allUnlocked then
+							reservation.State = "Aborted"
+							reservation.AbortedAt = now
+							reservation.Revision += 1
 						end
 					end
 					acked = true
