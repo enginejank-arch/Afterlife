@@ -71,14 +71,46 @@ end
 
 local function rootSnare()
 	return staged("RootSnare",
-		function(region)
-			return captureParts(region, "RootSnareTraps", function(part)
-				part.Transparency = 0.15
-				part.CanTouch = true
-				part.CanCollide = false
-			end)
+		function(region, envelope)
+			local targetSpeed = envelope.TargetWalkSpeed
+			if typeof(targetSpeed) ~= "number" or targetSpeed <= 0 then error("RootSnareTuningMissing") end
+			local folder = findRequired(region, "RootSnareTraps")
+			local snapshot = { Parts = {}, Connections = {}, Slowed = {} }
+			for _, instance in ipairs(folder:GetDescendants()) do
+				if instance:IsA("BasePart") then
+					table.insert(snapshot.Parts, {
+						Instance = instance,
+						Transparency = instance.Transparency,
+						CanCollide = instance.CanCollide,
+						CanTouch = instance.CanTouch,
+						CanQuery = instance.CanQuery,
+					})
+					instance.Transparency = 0.15
+					instance.CanTouch = true
+					instance.Touched:Connect(function(hit)
+						local character = hit:FindFirstAncestorOfClass("Model")
+						local player = character and Players:GetPlayerFromCharacter(character)
+						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+						if player == nil or player:GetAttribute("AfterlifeRole") ~= "Survivor"
+							or humanoid == nil or humanoid.Health <= 0 or snapshot.Slowed[humanoid] ~= nil then
+							return
+						end
+						snapshot.Slowed[humanoid] = humanoid.WalkSpeed
+						humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
+					end)
+					table.insert(snapshot.Connections, instance.Touched:Connect(function() end))
+				end
+			end
+			if #snapshot.Parts == 0 then error("RootSnareTrapsEmpty") end
+			return snapshot
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot)
+			for _, connection in ipairs(snapshot.Connections or {}) do connection:Disconnect() end
+			restoreParts(snapshot.Parts)
+			for humanoid, walkSpeed in pairs(snapshot.Slowed or {}) do
+				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = walkSpeed end
+			end
+		end
 	)
 end
 
@@ -196,13 +228,13 @@ end
 local function shatterGrip()
 	return staged("ShatterGrip",
 		function(region)
-			local previous = region:GetAttribute("AfterlifeBarrierWeakened")
-			region:SetAttribute("AfterlifeBarrierWeakened", true)
-			return { Previous = previous }
+			return captureParts(region, "ReinforcedBarriers", function(part)
+				part.CanCollide = false
+				part.CanTouch = false
+				part.Transparency = math.max(part.Transparency, 0.65)
+			end)
 		end,
-		function(region, snapshot)
-			region:SetAttribute("AfterlifeBarrierWeakened", snapshot and snapshot.Previous or nil)
-		end
+		function(_region, snapshot) restoreParts(snapshot) end
 	)
 end
 
