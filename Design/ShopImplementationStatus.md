@@ -1,23 +1,41 @@
 # Junction Outfitter & Exchange — Shop Implementation Status
 
 **As of:** 2026-12-27  
-**Repository branch:** `feature/ruined-season-junction-shop-v1`  
-**Status:** Shop UI/catalog and purchase-integrity source increments implemented; physical storefront, runtime verification and live commerce remain gated.
+**Implementation branch:** `feature/ruined-season-junction-shop-area-sync` (physical storefront integration PR #7)  
+**Status:** Structural shop and purchase-integrity source implemented; physical greybox integration present; design-to-source reconciliation recorded; runtime verification and commercial release remain gated.
 
-This document is a source-side implementation boundary. It does not approve products, prices, assets, animation sales, or purchase behavior.
+**Authoritative implementation handoff:** [`Design/JunctionShopSpecification.md`](JunctionShopSpecification.md)  
+**Canonical product/design authority:** Obsidian vault documents linked from that handoff. The vault remains canonical for product decisions; this repository records executable implementation.
+
+## Readiness verdict
+
+The shop is **not production-ready** and paid V1 commerce is **not approved by this document**. The current state is a Codex-ready structural baseline once the latest PR branch is reviewed. The V1 GDD still lists monetization policy and whether V1 includes a store as an open decision. Keep the commerce kill switch off until the owner explicitly closes that decision and supplies complete product definitions.
 
 ## Current implementation
 
-- `src/client/ShopController.client.lua` provides a persistent shop entry, responsive category browser, owned-cosmetic presentation, equip/unequip requests, tagged-counter opening, and a native Roblox Shop handoff.
-- `src/server/Services/ShopService.lua` provides profile-gated snapshots, strict request schemas, rate limiting, compatibility-checked equip/unequip, permanent game-pass ownership checks, and server-validated `JunctionShopCounter` interactions.
-- `src/server/Services/CosmeticCatalog.lua` defines 18 stable internal planning CosmeticIds. All 18 are `Draft`; draft entries are not public inventory.
-- `src/server/Services/MonetizationCatalog.lua` has empty DeveloperProducts and GamePasses and keeps `CommerceEnabled = false`.
-- `WaitingRoomBootstrap.server.lua` constructs and starts the shop with the canonical monetization commerce switch.
-- `default.project.json` maps the client shop controller into StarterPlayerScripts.
+- `src/client/ShopController.client.lua`: persistent shop entry, responsive category browser, owned-cosmetic presentation, equip/unequip requests, item details/previews with explicit placeholder behavior, live local Game Pass price lookup, individual native purchase prompt request, tagged-counter open event, and optional Roblox Shop handoff.
+- `src/server/Services/ShopService.lua`: profile-gated snapshots, strict request schemas, rate limiting, compatibility-checked equip/unequip, permanent game-pass ownership checks, server-validated `JunctionShopCounter` interactions, server-resolved pass purchase authorization, and permanent-ownership refresh.
+- `src/server/Services/CosmeticCatalog.lua`: 18 stable internal planning CosmeticIds. All remain `Draft`; they are not public listings or approved sale SKUs.
+- `src/server/Services/MonetizationCatalog.lua`: empty DeveloperProducts and GamePasses; `CommerceEnabled = false`.
+- `src/server/Services/CatalogPublicationValidator.lua`: fail-closed publication validation, preview metadata, lifecycle checks, and exact bidirectional Game Pass mappings.
+- `src/server/Services/JunctionShopAreaService.lua`: physical storefront greybox fallback, authored-area/counter reuse, optional designer anchor, and `JunctionShopCounter` tagging. This is not final art and placement still requires review in the actual Junction greybox.
+- `WaitingRoomBootstrap.server.lua`: constructs and starts monetization, shop, and physical-area services.
+- `default.project.json`: maps the client controller into StarterPlayerScripts.
 
-## Cosmetic planning inventory (not for sale)
+## Structural product baseline
 
-These entries are draft concepts only. They have no approved Robux prices, Creator Hub product/pass IDs, published preview assets, final grant definitions, or sale availability.
+- Permanent Junction lobby service, not a sixth destination or game mode.
+- Persistent UI entry and optional physical counter open the same shop panel.
+- UI must remain accessible in a 1–24 player social lobby; physical access is optional and must not block circulation, party/communications, dispatch/matchmaking, destination sightlines, or spawn.
+- Product philosophy: deterministic cosmetic identity/expression only; no gameplay power or paid access to core gameplay.
+- Product families are candidates only: Survivor cosmetics, all five Threat identity cosmetics, lobby emotes/gestures, profile presentation, and fixed-content bundles only if separately approved.
+- Categories: Featured, Survivors, Threats, Emotes & Gestures, Profiles, Bundles, Owned; render only categories with applicable approved content.
+- PlayerDataService owns durable inventory. ShopService authorizes requests. MonetizationService remains the single receipt authority. Client signals never prove ownership.
+- No custom cart or multi-item checkout exists. Roblox native purchase surfaces are used for any future approved pass-backed listing.
+
+## Catalog planning inventory — not for sale
+
+The 18 stable planning IDs and draft names remain recorded below. They are not approved SKUs, sale listings, assets, or Creator Hub products.
 
 | CosmeticId | Draft display name | Category |
 |---|---|---|
@@ -40,127 +58,60 @@ These entries are draft concepts only. They have no approved Robux prices, Creat
 | RS-COS-PROFILE-BANNER-05 | Forgotten Valley Banner | Profiles |
 | RS-COS-PROFILE-BANNER-06 | Cinderline Ridge Banner | Profiles |
 
-Do not display these as purchasable listings or convert planning capacity into approved SKU count.
-
-## Animation and presentation inventory boundary
-
-The animation production bible (Research/36) describes gameplay/presentation animation families for Survivors, the Warden/Disaster Controller, and shared lobby/result flows. It explicitly states that no animation IDs, sound IDs, or VFX assets are approved. It requires rig, ownership, published asset ID, metadata, version, and test evidence before an animation is production-ready.
-
-The listed locomotion, interaction, attack, telegraph, reaction, escape, result, and spawn animations are game-production requirements or candidates—not shop products. Optional social emotes are not approved for sale merely because an emote category exists in the cosmetic planning catalog.
-
-**Current approved saleable animation count: zero.** No published animation asset IDs, sale prices, licensing/ownership approvals, preview assets, or cosmetic grant mappings were found in the active source catalog.
+Approved saleable animation count remains zero. Gameplay locomotion, interaction, attack, telegraph, reaction, escape, result and spawn animations are production requirements/candidates, not shop products. Social emotes are not sale-approved merely because an Emotes category exists.
 
 ## Customer journey and platform boundary
 
-1. A player opens the shop from the persistent UI entry or a server-bound `JunctionShopCounter` prompt.
-2. The client requests a snapshot; the server requires a loaded profile and returns only public saleable entries plus owned inventory.
-3. Owned cosmetics can be equipped/unequipped through server-validated requests.
-4. For an approved pass-backed listing, the detail panel fetches the local player's current Game Pass price on the client; the purchase button sends only the CosmeticId to the server, which resolves the approved PassId and opens Roblox's individual Game Pass purchase prompt after validating the listing, sale state, profile, and permanent ownership.
-5. The header's native Roblox OpenShop entry remains available for broader platform discovery. The server remains responsible for permanent ownership checks and equip eligibility; client prompt-completion state is never treated as proof of a durable grant.
+1. Open from persistent Shop navigation or the server-validated `JunctionShopCounter`.
+2. Request a profile-gated server snapshot containing only safe public catalog data and the player's own safe ownership/equip state.
+3. Inspect details and preview only approved assets; missing art uses an explicit placeholder.
+4. For a future approved pass listing, the client retrieves the local player's current platform price and submits only the stable CosmeticId.
+5. The server resolves the canonical PassId, validates active catalog status, exact benefit mapping, profile readiness, permanent ownership and live sale eligibility, then opens Roblox's native prompt.
+6. The server confirms permanent ownership before refreshing owned inventory. Temporary trial access is not permanent ownership.
+7. Roblox native Shop/OpenShop is an optional broader discovery surface, not a custom cart/checkout.
 
-The current integration is a native Roblox Shop handoff, not a custom multi-item checkout. No custom cart or order service exists. Do not create a cart that implies bundled checkout, reserve stock, or an order confirmation state without an approved product model and a supported purchase flow. For pass purchases, refresh server-owned entitlement state after the platform prompt and show ownership only when the server confirms it.
+No price, platform ID, grant, final asset, or live SKU may be invented.
 
-## Required gates before a real listing can be activated
+## Commercial policy and launch gate
 
-For each SKU, supply and review:
-- stable CosmeticId and immutable ProductKey/Pass mapping;
-- actual Creator Hub PassId or Developer ProductId and current platform price;
-- approved cosmetic benefit and grant-definition version;
-- final asset, preview, rig/compatibility, creator ownership, and licensing/provenance;
-- category, customer-facing name and description, availability state, and retirement/recovery behavior;
-- support/refund/revocation handling and product kill-switch behavior.
+**OPEN OWNER DECISION:** whether V1 includes paid commerce remains unresolved in the V1 GDD. The shop shell and inventory service can be built and tested without enabling paid commerce. Do not interpret the design recommendation for cosmetic-only direct purchases as approval.
 
-The Research/65 and Research/72 purchase-integrity source blockers have now been addressed in this branch (source implementation only):
-- PlayerDataService profiles are schema v2 with a unique per-acquisition LeaseToken.
-- Mutation, renewal and release compare the exact JobId + LeaseToken pair and validate expiry inside UpdateAsync.
-- Per-user DataStore operations are serialized by a bounded FIFO queue; retries and cache publication remain inside the queue.
-- Shutdown rejects new work, releases known sessions and drains accepted queues for a bounded period.
-- Developer-product definitions require ProductKey, CatalogVersion, GrantDefinitionVersion and an exact grant payload. A deterministic canonical payload fingerprint is recomputed by MonetizationService and PlayerDataService.
-- Receipt tombstones store ProductId, ProductKey, CatalogVersion, GrantDefinitionVersion, PayloadFingerprint, GrantedAt and AppliedProfileRevision. A repeated PurchaseId with mismatched metadata—or a legacy tombstone without a fingerprint—is a conflict, not a second grant.
-- The canonical MonetizationCatalog commerce switch is false. ProcessReceipt remains able to resolve already-issued receipts for Active/Retired/RecoveryOnly definitions.
+Until explicit owner approval and a complete per-SKU packet exist:
+- `CommerceEnabled = false`.
+- `DeveloperProducts = {}` and `GamePasses = {}`.
+- All 18 planning entries remain Draft.
+- No Robux prices, Creator Hub IDs, preview assets, grant definitions, or sale states are fabricated.
+- No premium currency, paid random items, subscriptions, trading, consumable power, or competitive advantage is implemented.
 
-Remaining purchase gates: real Creator Hub product/pass IDs and approved immutable definitions; legacy receipt conflict support/reconciliation; controlled rollout so old schema-v1 servers are drained before schema-v2 profiles are written; Studio and purchase-sandbox validation; and operational refund/revocation/support procedures. The monetization catalog is empty, so no checkout can be completed from this shop today.
+Per-SKU activation requires stable CosmeticId, final asset and provenance, preview/alt text, compatibility, exact immutable grant definition/version, actual Creator Hub PassId/ProductId, current platform pricing mode, exact mapping, retirement/recovery behavior, support/refund/revocation handling, localization/accessibility review and QA evidence.
 
-## Implementation verification boundary
+## Outstanding work and release blockers
 
-The current branch contains source implementation and static review records. The latest recorded shop increment explicitly reports no Luau analysis, automated test execution, Roblox Studio execution, purchase sandbox test, runtime verification, or publishing. GitHub Actions/status lookups for the previously inspected shop PR head returned no workflow runs or status checks. Do not describe these as passed.
+1. Explicitly resolve whether paid commerce is part of V1; separately approve any proposed SKU family and assortment.
+2. Supply final cosmetic assets, preview metadata, rights/provenance, immutable grants, real Creator Hub IDs and support policy.
+3. Review the physical storefront greybox placement against the actual Junction; replace temporary spawn/origin placement with an authored anchor and approved environment art.
+4. Resolve legacy receipt tombstone conflicts and define support/reconciliation operations.
+5. Plan controlled schema-v1 to schema-v2 rollout, old-server drain barrier and compatible rollback.
+6. Complete remaining reward transaction fingerprint/outbox work in its own approved workstream.
+7. Select and approve a Luau test runner; add catalog, shop, entitlement, remote, queue, receipt and migration tests.
+8. Run static/lint/type checks, integration/fault tests, Roblox Studio, 24-player crowd/circulation, touch/gamepad/keyboard, live-price and purchase-sandbox verification.
+9. Obtain explicit owner release approval before publishing or enabling commerce.
 
-The repository has no approved Luau test runner or automated test workflow. Before adding one, identify and approve a runner that can execute Luau in CI. At minimum, cover catalog visibility, owned/retired visibility, permanent pass ownership versus trial access, profile gating, remote schema rejection, rate limits, equip compatibility, same-UserId queue ordering, queue saturation, stale-token write/renew/release rejection, legacy-lock migration, unknown receipt write retry, duplicate receipt replay, changed-payload conflict, and shutdown drain.
+## Verification boundary
 
-## Remaining implementation and release gates
+Static source inspection and repository comparisons are not Roblox runtime proof. No Luau compiler/type check, approved automated test runner, Studio execution, device test, 24-player crowd test, purchase sandbox, published transaction or live release verification is claimed by this status document.
 
-1. Supply approved final cosmetic assets, preview metadata, immutable grant definitions, and real Creator Hub Game Pass IDs that belong to this experience.
-2. Populate `CosmeticCatalog.Purchase.PassId` and `MonetizationCatalog.GamePasses` with exact bidirectional mappings; keep the commerce switch false until all active entries are reviewed.
-3. Resolve the legacy receipt conflict/reconciliation and schema-v1 to schema-v2 controlled rollout gates documented above.
-4. Add an approved Luau test runner and automated tests for publication validation, purchase mapping, request schema/rate limits, permanent ownership versus trials, and post-prompt refresh.
-5. Run Roblox Studio, device-layout, live-price, pass-ownership, and purchase-sandbox verification before enabling commerce.
+## Reconciliation record — 2026-12-27
 
+Compared the Afterlife implementation branch and open shop PRs against the Obsidian vault's:
+- `Ruined Season Shop Experience Design`
+- `Ruined Season Shop and Monetization Architecture`
+- `Ruined Season Shop Catalog Proposal`
+- `OD-067 Five-Map Social Lobby and Matchmaking Architecture`
+- `Implementation Traceability and Release Readiness Matrix`
 
-## Purchase-integrity implementation update — 2026-12-27
+The vault confirms the intended permanent Junction Outfitter & Exchange experience and cosmetic-only product philosophy, but the V1 GDD leaves paid monetization/store inclusion open. This handoff preserves that distinction: structural shop is an implementation target; commercial activation is owner-gated.
 
-Source branch head at update: https://github.com/enginejank-arch/Afterlife/tree/feature/ruined-season-junction-shop-v1. Draft PR: https://github.com/enginejank-arch/Afterlife/pull/5.
+The physical shop-area integration exists on the newer `feature/ruined-season-junction-shop-area` branch / PR #7 and is not to be overwritten by changes made against the older shop-only branch. It generates a greybox only when no authored area/counter exists, and its temporary fallback placement still needs review in the actual Junction environment.
 
-The purchase-integrity slice now includes acquisition-token fencing, bounded per-user FIFO profile persistence, cache publication within queue ownership, bounded shutdown draining, and canonical developer-product receipt payload fingerprints. Legacy schema-v1 locks without a token are preserved unchanged and treated as occupied until expiry. Existing receipt tombstones without fingerprints are treated as conflicts and require an explicit support/reconciliation path.
-
-**Rollout warning:** schema-v2 profiles are not readable by the old schema-v1 code. Do not publish this branch while old servers can still accept new joins unless a controlled drain/rollout barrier and rollback plan are in place. Commerce remains disabled and no products are configured.
-
-**Still not verified:** no Luau compiler, automated tests, Studio runtime, purchase sandbox, device test or published transaction has been run. Source presence is not runtime proof.
-
-
-## Catalog publication validator implementation — 2026-12-27
-
-Implemented `src/server/Services/CatalogPublicationValidator.lua` and wired it into `WaitingRoomBootstrap.server.lua` before profile or shop services start.
-
-The validator:
-- accepts only the explicit Draft, Approved, Active, Retired, and RecoveryOnly lifecycle states;
-- validates category definitions and equip-slot/role compatibility;
-- requires every Active listing to have customer-facing name/description/category, a preview image asset ID and accessible alt text;
-- requires an Active purchase mapping to be a real positive integer PassId, an exact matching `GamePassCatalog[PassId].CosmeticId`, and `PriceSource = "MarketplaceService"`;
-- rejects duplicate active pass mappings and orphan pass benefits;
-- rejects purchase mappings attached to Draft or Approved concepts.
-
-Prices are deliberately not stored as authored numeric values. The declared source is Roblox MarketplaceService; a later storefront integration must retrieve and display the current platform price and handle lookup failures as unavailable, never substitute a guessed amount.
-
-Current 18 cosmetic entries remain Draft and contain no purchase mappings. The current game-pass catalog remains empty and `CommerceEnabled` remains false, so the validator accepts the existing planning catalog while making future incomplete Active listings fail startup.
-
-**Not included in this increment:** product detail UI, image rendering, live price retrieval/display, cart, checkout, purchase prompts, or animation sales. Those require approved product IDs/assets and a supported customer purchase flow.
-
-No Luau runtime, automated test runner, Roblox Studio session, or CI workflow was available/executed for this increment. GitHub source presence and startup wiring can be inspected, but this is not runtime verification.
-
-
-## Product detail and preview experience — 2026-12-27
-
-The shop client now supports an item-detail view for entries already returned by the server-authoritative snapshot. Each visible item can open a detail surface with its name, description, availability/ownership state, and a large preview region. The preview uses only the server-supplied catalog image asset ID and alt-text metadata; when no approved preview exists, the UI shows an explicit unavailable placeholder instead of fabricating artwork. The view returns to the selected category without another network request.
-
-The ShopService snapshot now carries preview image and alt-text fields only for items that have already passed the server's public visibility rules (owned, active paid listing, or active earnable entry). It does not expose unpublished Draft/Approved concepts, purchase IDs, or hard-coded prices. ForSale detail copy directs players to Roblox's native purchase surface for current pricing and confirmation; the custom panel does not represent a custom checkout or cart.
-
-**Current catalog state:** all 18 planning entries remain Draft, commerce remains disabled, and there are no approved preview assets or saleable products. Therefore the new detail/preview path is implemented but has no live product entries to display yet. The fallback is expected until real, approved preview metadata is supplied.
-
-**Verification boundary:** source-level static checks only. Roblox Studio UI rendering, touch/controller layout, image loading, marketplace price display, and live purchase flows have not been executed in this increment.
-
-
-## Server-authoritative purchase refresh and detail preview — 2026-12-27
-
-The shop now has an item detail surface. Server snapshots include preview image asset IDs and alt text only for items already public under the catalog visibility rules; missing artwork uses an explicit placeholder. No draft concept, synthetic asset, custom price, cart or custom checkout is exposed. Current catalog items remain Draft and have no preview IDs.
-
-Pass purchase completion is observed on the server only. ShopService listens to the server `PromptGamePassPurchaseFinished` event, rechecks `GetPassOwnershipAsync().Owned`, and sends `ShopRefresh` only after permanent ownership is confirmed. The client does not use prompt completion as authority. Roblox's `OpenShop` API requires `PromptExternalPurchase`; the StarterPlayerScripts LocalScript currently runs outside a sandboxed container. If script sandboxing is introduced, the capability must be explicitly granted and Studio-verified.
-
-
-## Individual Game Pass purchase and live-price flow — 2026-12-27
-
-Implemented a per-cosmetic purchase path using Roblox Game Passes:
-
-- The server snapshot exposes the GamePassId only for a catalog item that is Active, mapped bidirectionally to the exact cosmetic, and published for sale while commerce is enabled. The client then verifies live sale status and retrieves the local player's current price; the server independently rechecks sale status immediately before opening the purchase prompt.
-- The client requests current pass information with `MarketplaceService:GetProductInfoAsync(passId, Enum.InfoType.GamePass)` and displays the current `PriceInRobux` for the local player. This is client-side so account-specific price optimization can be reflected. Price lookups are cached per pass for 60 seconds and fail closed when unavailable, off-sale, malformed, or mismatched.
-- The detail view provides an individual purchase CTA, loading/unavailable states, and a truthful handoff message. Roblox's own purchase prompt remains the final price/confirmation surface.
-- The client sends only the stable CosmeticId. The server resolves the PassId from the canonical catalog, checks commerce enablement, Active status, exact game-pass benefit mapping, profile state, and permanent ownership, then confirms the pass is currently for sale before calling `PromptGamePassPurchase`.
-- Server-side purchase requests have the existing remote rate limit plus a separate five-second per-player purchase-prompt cooldown. No client-supplied price or PassId is trusted.
-- The server's existing `PromptGamePassPurchaseFinished` handler still rechecks permanent ownership with `GetPassOwnershipAsync` before refreshing the shop. A free trial is not treated as permanent cosmetic ownership.
-- Cosmetic purchase mapping now uses the explicit `Purchase.PassId` field, avoiding the ambiguous `ProductId` label for a Game Pass identifier.
-
-**Current release gate remains closed:** all 18 cosmetic concepts are Draft, the game-pass catalog is empty, and `CommerceEnabled = false`. The individual purchase implementation is therefore dormant until actual Creator Hub PassIds, final grants, and approved assets are supplied. No prices or product identifiers were invented.
-
-**Verification boundary:** source-level static checks and current Roblox Creator Hub API documentation review. No live pass ID exists to exercise price retrieval, prompt eligibility, personalized price display, or post-purchase ownership reconciliation. No Luau compiler, Roblox Studio, purchase sandbox, or automated CI test ran.
-
-
-**Follow-up hardening:** purchase prompt cooldown is reserved before yielding to MarketplaceService, preventing concurrent purchase requests from racing through the prompt gate. Active temporary pass access (for example, a free trial) is explicitly rejected as a permanent cosmetic purchase entitlement; the player must obtain permanent ownership before the item is marked owned.
+See `Design/JunctionShopSpecification.md` for the Codex execution contract and acceptance criteria.
