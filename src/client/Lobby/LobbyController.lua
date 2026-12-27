@@ -137,7 +137,7 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 			self:_setStatus("Map catalog response could not be validated.", "InvalidMapCatalog")
 			return false, "InvalidMapCatalog"
 		end
-		local safeCatalog = {}
+		local safeCatalog: {any} = {}
 		for _, entry in ipairs(response.Snapshot) do
 			if typeof(entry) ~= "table"
 				or typeof(entry.MapId) ~= "string"
