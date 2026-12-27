@@ -29,6 +29,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MonetizationCatalog.lua` — versioned catalog and commerce kill switch; product/pass tables remain empty until real Creator Hub IDs and approved grants exist.
 - `src/server/Services/PurchaseFingerprint.lua` — deterministic canonical purchase grant payload identity shared by receipt processing and durable profile grants.
 - `src/server/Services/CosmeticCatalog.lua` — versioned cosmetic catalog contract; no unapproved or placeholder products are exposed.
+- `src/server/Services/CatalogPublicationValidator.lua` — fail-closed validation of active cosmetic listings, preview metadata, platform price source, and exact permanent game-pass benefit mappings before lobby startup.
 - `Design/ShopImplementationStatus.md` — current storefront, catalog, purchase-integrity and verification boundary.
 - `src/server/Services/ShopService.lua` — server-authoritative shop snapshots, owned-cosmetic equip validation, and tagged `JunctionShopCounter` ProximityPrompt integration with server-side distance/line-of-sight checks.
 - `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state, tagged counter-open event and native Roblox Shop handoff.
