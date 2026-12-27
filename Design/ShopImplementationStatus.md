@@ -87,13 +87,13 @@ The current branch contains source implementation and static review records. The
 
 The repository has no approved Luau test runner or automated test workflow. Before adding one, identify and approve a runner that can execute Luau in CI. At minimum, cover catalog visibility, owned/retired visibility, permanent pass ownership versus trial access, profile gating, remote schema rejection, rate limits, equip compatibility, same-UserId queue ordering, queue saturation, stale-token write/renew/release rejection, legacy-lock migration, unknown receipt write retry, duplicate receipt replay, changed-payload conflict, and shutdown drain.
 
-## Next implementation increments
+## Remaining implementation and release gates
 
-1. Add a tested catalog publication validator and explicit product metadata contract (including preview and price sourced from approved platform data).
-2. Add item detail/preview presentation once final preview assets exist.
-3. Select a supported purchase UX: native Roblox Shop/pass prompts or a separately approved product flow. Do not promise a cart unless that flow supports one.
-4. Add post-prompt server entitlement reconciliation and truthful pending/success/error messaging.
-5. Add and run Luau tests, then Studio/device and purchase-sandbox verification before opening the commerce gate.
+1. Supply approved final cosmetic assets, preview metadata, immutable grant definitions, and real Creator Hub Game Pass IDs that belong to this experience.
+2. Populate `CosmeticCatalog.Purchase.PassId` and `MonetizationCatalog.GamePasses` with exact bidirectional mappings; keep the commerce switch false until all active entries are reviewed.
+3. Resolve the legacy receipt conflict/reconciliation and schema-v1 to schema-v2 controlled rollout gates documented above.
+4. Add an approved Luau test runner and automated tests for publication validation, purchase mapping, request schema/rate limits, permanent ownership versus trials, and post-prompt refresh.
+5. Run Roblox Studio, device-layout, live-price, pass-ownership, and purchase-sandbox verification before enabling commerce.
 
 
 ## Purchase-integrity implementation update — 2026-12-27
@@ -161,3 +161,6 @@ Implemented a per-cosmetic purchase path using Roblox Game Passes:
 **Current release gate remains closed:** all 18 cosmetic concepts are Draft, the game-pass catalog is empty, and `CommerceEnabled = false`. The individual purchase implementation is therefore dormant until actual Creator Hub PassIds, final grants, and approved assets are supplied. No prices or product identifiers were invented.
 
 **Verification boundary:** source-level static checks and current Roblox Creator Hub API documentation review. No live pass ID exists to exercise price retrieval, prompt eligibility, personalized price display, or post-purchase ownership reconciliation. No Luau compiler, Roblox Studio, purchase sandbox, or automated CI test ran.
+
+
+**Follow-up hardening:** purchase prompt cooldown is reserved before yielding to MarketplaceService, preventing concurrent purchase requests from racing through the prompt gate. Active temporary pass access (for example, a free trial) is explicitly rejected as a permanent cosmetic purchase entitlement; the player must obtain permanent ownership before the item is marked owned.
