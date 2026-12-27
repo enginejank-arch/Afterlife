@@ -74,6 +74,12 @@ function WildfireSpreadService:Initialize(matchContext: any, mapContext: any)
 			and effect.MapId == "CinderlineRidge"
 			and effect.HazardType == "SpotIgnition"
 			and effect.State == "Active" then
+			local match = self._matches[matchId]
+			local region = match and match.Regions[effect.RegionId]
+			if region ~= nil then
+				region.Instance:SetAttribute("AfterlifeFuelConsumed", true)
+				match.SpreadLedger[effect.RegionId] = true
+			end
 			self:_scheduleNeighbors(matchId, effect)
 		end
 	end)
@@ -99,6 +105,7 @@ function WildfireSpreadService:_scheduleNeighbors(matchId: string, sourceEffect:
 		local target = match.Regions[targetId]
 		if target ~= nil and target.FuelLoad > 0
 			and target.Instance:GetAttribute("FirebreakActive") ~= true
+			and target.Instance:GetAttribute("AfterlifeFuelConsumed") ~= true
 			and match.SpreadLedger[targetId] ~= true then
 			match.SpreadLedger[targetId] = true
 			local delaySeconds = target.SpreadDelaySeconds
