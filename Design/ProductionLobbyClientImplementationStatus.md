@@ -21,7 +21,7 @@
 - `src/server/Services/MultiplayerConfig.lua`: adds rate limits for the two read actions.
 - `src/server/Services/LobbyService.lua`: `StartLobby` checks `MapCatalog.IsRuntimeReady` before locking a lobby.
 - `src/server/Services/MapVoteService.lua`: rejects vote creation when no V1 map is runtime-ready and rejects votes for non-ready maps.
-- `tests/LobbySnapshotStoreTest.server.lua`: eight self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
+- `tests/LobbySnapshotStoreTest.server.lua`: nine self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
 - `tests/MapCatalogRuntimeReadinessTest.server.lua`: asserts the exact five-map V1 catalog, current not-ready baseline, and fail-closed map vote creation.
 - `test.project.json`: registers both new contract suites alongside the existing matchmaking tests.
 
