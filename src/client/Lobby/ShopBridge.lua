@@ -7,12 +7,12 @@ ShopBridge.__index = ShopBridge
 
 function ShopBridge.new(playerGui: PlayerGui)
 	assert(playerGui ~= nil, "PlayerGuiRequired")
-	return setmetatable({ _playerGui = playerGui }, ShopBridge)
+	return setmetatable({ _playerGui = playerGui, _destroyed = false }, ShopBridge)
 end
 
 function ShopBridge:Open(): (boolean, string?)
 	local playerGui = self._playerGui
-	if playerGui == nil then
+	if self._destroyed or playerGui == nil then
 		return false, "PlayerGuiUnavailable"
 	end
 
@@ -37,7 +37,7 @@ function ShopBridge:Open(): (boolean, string?)
 end
 
 function ShopBridge:Destroy()
-	self._playerGui = nil
+	self._destroyed = true
 end
 
 return ShopBridge
