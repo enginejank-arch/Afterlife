@@ -44,3 +44,15 @@ The prototype LobbyScreen now resolves the active shop panel through `PlayerGui.
 ## Preview implementation update — 27 December 2026
 
 The active shop now supports local 3D Model preview and optional Accessory try-on. Accessory try-on is allowed only for catalog entries with `Compatibility.Survivor == true` and only when the cloned local avatar contains a matching Attachment. It is a preview-only clone; no live character or server state is changed. No final preview assets exist yet. The prototype lobby navigation bridge remains non-runtime until a production lobby composition root is added to the active Rojo tree.
+
+
+## Production composition-root audit — 27 December 2026
+
+The requested production lobby bridge integration is **blocked on the production lobby root**, not on the shop bridge:
+
+- The active shop-area branch maps `src/client/ShopController.client.lua` through `default.project.json`; it creates and listens to `PlayerGui.AfterlifeShop.OpenShopRequest`. This remains the single-panel, client-local bridge.
+- The only located lobby UI root is `src/client/AfterlifeClient.client.lua` on draft PR #1 / `feature/client-lobby-ui-v1`. It is not present in the active shop-area branch or canonical main. Its current source still requests a 10-slot lobby and exposes only two map-vote choices, so it is not reconciled with the current 1–24 social-lobby / five-map contract.
+- Do not port that draft root as production or create a replacement state store/router. The next valid integration is to inject a callback from the accepted, contract-reconciled production lobby composition root to the existing `OpenShopRequest` BindableEvent.
+- Until then, the existing ShopController persistent entry and physical JunctionShopCounter remain the active shop access paths. End-to-end lobby-navigation integration is not complete.
+
+Tracking: https://github.com/enginejank-arch/Afterlife/issues/3 and draft lobby UI PR https://github.com/enginejank-arch/Afterlife/pull/1. No source code was changed by this audit; no Luau, Studio, device, crowd-flow or runtime verification was performed.
