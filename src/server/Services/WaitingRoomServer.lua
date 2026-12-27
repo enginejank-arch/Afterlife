@@ -2,6 +2,8 @@
 -- AFTERLIFE | WaitingRoomServer
 -- Strict client adapter. All lobby state and authorization remain in server services.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local WaitingRoomServer = {}
 WaitingRoomServer.__index = WaitingRoomServer
 
@@ -32,6 +34,7 @@ local CLIENT_REASONS = table.freeze({
 	TargetAlreadyInLobby = true,
 	CapacityBelowMembership = true,
 	MapSelectionRequired = true,
+	MapNotRuntimeReady = true,
 	InvalidMapId = true,
 	VoteAlreadyActive = true,
 	VoteNotActive = true,
@@ -138,9 +141,6 @@ function WaitingRoomServer:_handle(player: any, request: any)
 	if typeof(request) ~= "table" or typeof(request.Action) ~= "string" then
 		return response(false, nil, "InvalidRequest")
 	end
-	if not self._profileSessions:IsLoaded(player) then
-		return response(false, nil, "ProfileLoading")
-	end
 	local action = request.Action
 	local allowedFields = {
 		CreateLobby = { Action = true, Settings = true },
@@ -155,12 +155,24 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		GetMapVote = { Action = true },
 		GetPublicLobbies = { Action = true },
 		GetLobbySnapshot = { Action = true, LobbyId = true },
+		GetMyLobby = { Action = true },
+		GetMapCatalog = { Action = true },
 		StartLobby = { Action = true },
 		CancelStart = { Action = true, ExpectedRevision = true },
 	}
 	local schema = allowedFields[action]
 	if schema == nil or not hasOnlyKeys(request, schema) then
 		return response(false, nil, "InvalidRequest")
+	end
+	local readOnlyActions = {
+		GetPublicLobbies = true,
+		GetLobbySnapshot = true,
+		GetMyLobby = true,
+		GetMapCatalog = true,
+		GetMapVote = true,
+	}
+	if readOnlyActions[action] ~= true and not self._profileSessions:IsLoaded(player) then
+		return response(false, nil, "ProfileLoading")
 	end
 	if not self:_consumeRateLimit(player, action) then
 		return response(false, nil, "RateLimited")
@@ -229,6 +241,26 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		elseif action == "GetPublicLobbies" then
 			local success, snapshots, reason = self._lobbies:GetPublicSnapshots()
 			return response(success, snapshots, reason)
+		elseif action == "GetMyLobby" then
+			local lobbyId = self._lobbies:GetPlayerLobbyId(player)
+			if lobbyId == nil then return response(true, nil, nil) end
+			local snapshot, reason = self._lobbies:GetSnapshot(lobbyId)
+			if snapshot == nil then return response(false, nil, reason) end
+			return response(true, snapshot, nil)
+		elseif action == "GetMapCatalog" then
+			local snapshots = {}
+			for mapId, definition in pairs(MapCatalog.GetAll()) do
+				table.insert(snapshots, {
+					MapId = mapId,
+					DisplayName = definition.DisplayName,
+					Pillar = definition.Pillar,
+					ThreatArchetypeId = definition.ThreatArchetypeId,
+					ControllerMode = definition.ControllerMode,
+					RuntimeReady = definition.RuntimeReady == true,
+				})
+			end
+			table.sort(snapshots, function(a, b) return a.MapId < b.MapId end)
+			return response(true, snapshots, nil)
 		elseif action == "GetLobbySnapshot" then
 			if typeof(request.LobbyId) ~= "string" or #request.LobbyId > 48 then
 				return response(false, nil, "InvalidLobbyId")

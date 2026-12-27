@@ -4,6 +4,7 @@
 -- Transfer durability/recovery belongs to MatchCoordinator + MatchBackend.
 
 local LobbyPolicy = require(script.Parent.LobbyPolicy)
+local MapCatalog = require(script.Parent.MapCatalog)
 
 local LobbyService = {}
 LobbyService.__index = LobbyService
@@ -707,6 +708,9 @@ function LobbyService:StartLobby(player: any)
 	if lobby == nil then return false, nil, nil, reason end
 	if lobby.HostUserId ~= player.UserId then return false, nil, nil, "NotHost" end
 	if lobby.MapId == nil then return false, nil, nil, "MapSelectionRequired" end
+	if not MapCatalog.IsRuntimeReady(lobby.MapId) then
+		return false, nil, nil, "MapNotRuntimeReady"
+	end
 	local canStart, startReason = LobbyPolicy.CanStart(lobby, self._readinessPolicy)
 	if not canStart then return false, nil, nil, startReason end
 

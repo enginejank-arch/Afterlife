@@ -1,5 +1,5 @@
 {
-  "name": "RuinedSeason-Matchmaking-Tests",
+  "name": "RuinedSeason-ClientAndMatchmaking-Tests",
   "tree": {
     "$className": "DataModel",
     "ServerScriptService": {
@@ -14,6 +14,27 @@
         },
         "MatchmakingPolicyTest": {
           "$path": "tests/MatchmakingPolicyTest.server.lua"
+        },
+        "LobbySnapshotStoreTest": {
+          "$path": "tests/LobbySnapshotStoreTest.server.lua"
+        },
+        "MapCatalogRuntimeReadinessTest": {
+          "$path": "tests/MapCatalogRuntimeReadinessTest.server.lua"
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "RuinedSeasonLobbyClient": {
+        "$path": "src/client/Lobby"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "ShopBridgeTest": {
+          "$path": "tests/ShopBridgeTest.client.lua"
         }
       }
     }

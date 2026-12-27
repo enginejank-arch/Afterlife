@@ -50,6 +50,14 @@ function MapVoteService:StartVote(lobbyId: string, durationSeconds: number)
 		or durationSeconds > 120 then
 		return false, nil, "InvalidVoteDuration"
 	end
+	local hasRuntimeReadyMap = false
+	for _, mapId in ipairs(getMapIds()) do
+		if MapCatalog.IsRuntimeReady(mapId) then
+			hasRuntimeReadyMap = true
+			break
+		end
+	end
+	if not hasRuntimeReadyMap then return false, nil, "MapNotRuntimeReady" end
 	local snapshot, reason = self._lobbies:GetSnapshot(lobbyId)
 	if snapshot == nil then return false, nil, reason end
 	if snapshot.State ~= "Open" then return false, nil, "LobbyNotOpen" end
@@ -75,6 +83,7 @@ function MapVoteService:CastVote(player: any, lobbyId: string, mapId: string)
 		return false, nil, "InvalidPlayer"
 	end
 	if not MapCatalog.IsKnown(mapId) then return false, nil, "InvalidMapId" end
+	if not MapCatalog.IsRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
 	local state = self._votes[lobbyId]
 	if state == nil or state.Finalized then return false, nil, "VoteNotActive" end
 	if self:_now() >= state.EndsAt then return false, nil, "VoteClosed" end
