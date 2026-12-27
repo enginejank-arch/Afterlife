@@ -105,3 +105,24 @@ The purchase-integrity slice now includes acquisition-token fencing, bounded per
 **Rollout warning:** schema-v2 profiles are not readable by the old schema-v1 code. Do not publish this branch while old servers can still accept new joins unless a controlled drain/rollout barrier and rollback plan are in place. Commerce remains disabled and no products are configured.
 
 **Still not verified:** no Luau compiler, automated tests, Studio runtime, purchase sandbox, device test or published transaction has been run. Source presence is not runtime proof.
+
+
+## Catalog publication validator implementation — 2026-12-27
+
+Implemented `src/server/Services/CatalogPublicationValidator.lua` and wired it into `WaitingRoomBootstrap.server.lua` before profile or shop services start.
+
+The validator:
+- accepts only the explicit Draft, Approved, Active, Retired, and RecoveryOnly lifecycle states;
+- validates category definitions and equip-slot/role compatibility;
+- requires every Active listing to have customer-facing name/description/category, a preview image asset ID and accessible alt text;
+- requires an Active purchase mapping to be a real positive integer PassId, an exact matching `GamePassCatalog[PassId].CosmeticId`, and `PriceSource = "MarketplaceService"`;
+- rejects duplicate active pass mappings and orphan pass benefits;
+- rejects purchase mappings attached to Draft or Approved concepts.
+
+Prices are deliberately not stored as authored numeric values. The declared source is Roblox MarketplaceService; a later storefront integration must retrieve and display the current platform price and handle lookup failures as unavailable, never substitute a guessed amount.
+
+Current 18 cosmetic entries remain Draft and contain no purchase mappings. The current game-pass catalog remains empty and `CommerceEnabled` remains false, so the validator accepts the existing planning catalog while making future incomplete Active listings fail startup.
+
+**Not included in this increment:** product detail UI, image rendering, live price retrieval/display, cart, checkout, purchase prompts, or animation sales. Those require approved product IDs/assets and a supported customer purchase flow.
+
+No Luau runtime, automated test runner, Roblox Studio session, or CI workflow was available/executed for this increment. GitHub source presence and startup wiring can be inspected, but this is not runtime verification.
