@@ -192,6 +192,18 @@ previewCamera.Parent = previewViewport
 previewViewport.CurrentCamera = previewCamera
 
 local currentPreviewModel: Model? = nil
+local previewModeLabel = Instance.new("TextLabel")
+previewModeLabel.Name = "PreviewMode"
+previewModeLabel.Position = UDim2.fromOffset(8, 7)
+previewModeLabel.Size = UDim2.fromOffset(190, 20)
+previewModeLabel.BackgroundColor3 = COLORS.Panel
+previewModeLabel.BackgroundTransparency = 0.18
+previewModeLabel.TextColor3 = COLORS.Accent
+previewModeLabel.TextSize = 10
+previewModeLabel.Font = Enum.Font.GothamBold
+previewModeLabel.TextXAlignment = Enum.TextXAlignment.Left
+previewModeLabel.Visible = false
+previewModeLabel.Parent = previewFrame
 
 local function clearLocalPreview()
 	if currentPreviewModel ~= nil then
@@ -201,18 +213,13 @@ local function clearLocalPreview()
 	previewViewport.Visible = false
 	previewImage.Visible = false
 	previewImage.Image = ""
+	previewModeLabel.Visible = false
 end
 
-local function renderLocalModelPreview(cosmeticId: string): boolean
-	clearLocalPreview()
-	local assetFolder = ReplicatedStorage:FindFirstChild("ShopPreviewAssets")
-	if assetFolder == nil then return false end
-	local source = assetFolder:FindFirstChild(cosmeticId)
-	if source == nil or not source:IsA("Model") then return false end
-
-	local clone = source:Clone()
-	for _, descendant in ipairs(clone:GetDescendants()) do
-		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+local function sanitizePreviewModel(model: Model)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript")
+			or descendant:IsA("ProximityPrompt") or descendant:IsA("ClickDetector") then
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			descendant.Anchored = true
@@ -221,6 +228,73 @@ local function renderLocalModelPreview(cosmeticId: string): boolean
 			pcall(function() descendant.CanQuery = false end)
 		end
 	end
+end
+
+local function buildLocalTryOn(accessory: Accessory): Model?
+	local character = player.Character
+	if character == nil then return nil end
+	local wasArchivable = character.Archivable
+	character.Archivable = true
+	local ok, clone = pcall(function() return character:Clone() end)
+	character.Archivable = wasArchivable
+	if not ok or clone == nil or not clone:IsA("Model") then return nil end
+
+	local humanoid = clone:FindFirstChildOfClass("Humanoid")
+	local handle = accessory:FindFirstChild("Handle")
+	local accessoryAttachment = handle and handle:FindFirstChildWhichIsA("Attachment")
+	if humanoid == nil or accessoryAttachment == nil then
+		clone:Destroy()
+		return nil
+	end
+	local hasMatchingAttachment = false
+	for _, descendant in ipairs(clone:GetDescendants()) do
+		if descendant:IsA("Attachment") and descendant.Name == accessoryAttachment.Name then
+			hasMatchingAttachment = true
+			break
+		end
+	end
+	if not hasMatchingAttachment then
+		clone:Destroy()
+		return nil
+	end
+
+	sanitizePreviewModel(clone)
+	local accessoryClone = accessory:Clone()
+	for _, descendant in ipairs(accessoryClone:GetDescendants()) do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+			pcall(function() descendant.CanTouch = false end)
+			pcall(function() descendant.CanQuery = false end)
+		end
+	end
+	local attached = pcall(function() humanoid:AddAccessory(accessoryClone) end)
+	if not attached then
+		accessoryClone:Destroy()
+		clone:Destroy()
+		return nil
+	end
+	return clone
+end
+
+local function renderLocalModelPreview(cosmeticId: string): (boolean, boolean)
+	clearLocalPreview()
+	local assetFolder = ReplicatedStorage:FindFirstChild("ShopPreviewAssets")
+	if assetFolder == nil then return false, false end
+	local source = assetFolder:FindFirstChild(cosmeticId)
+	if source == nil then return false, false end
+
+	local clone: Model? = nil
+	local isTryOn = false
+	if source:IsA("Accessory") then
+		clone = buildLocalTryOn(source)
+		isTryOn = clone ~= nil
+	elseif source:IsA("Model") then
+		clone = source:Clone()
+		sanitizePreviewModel(clone)
+	end
+	if clone == nil then return false, false end
 	clone.Parent = previewWorld
 
 	local ok, boundsCFrame, boundsSize = pcall(function()
@@ -229,7 +303,7 @@ local function renderLocalModelPreview(cosmeticId: string): boolean
 	if not ok or typeof(boundsCFrame) ~= "CFrame" or typeof(boundsSize) ~= "Vector3"
 		or boundsSize.Magnitude <= 0 then
 		clone:Destroy()
-		return false
+		return false, false
 	end
 
 	local focus = boundsCFrame.Position
@@ -240,7 +314,9 @@ local function renderLocalModelPreview(cosmeticId: string): boolean
 	)
 	currentPreviewModel = clone
 	previewViewport.Visible = true
-	return true
+	previewModeLabel.Text = if isTryOn then "LOCAL TRY-ON  /  NOT EQUIPPED" else "3D PREVIEW  /  LOCAL ONLY"
+	previewModeLabel.Visible = true
+	return true, isTryOn
 end
 
 local previewFallback = Instance.new("TextLabel")
@@ -392,7 +468,7 @@ local function showItemDetails(item: any)
 		Owned = item.Equipped and "EQUIPPED" or "OWNED",
 	}
 	detailState.Text = availabilityLabels[item.Availability] or string.upper(item.Status or "UNAVAILABLE")
-	local hasModelPreview = renderLocalModelPreview(item.CosmeticId)
+	local hasModelPreview, isLocalTryOn = renderLocalModelPreview(item.CosmeticId)
 	local imageAssetId = item.PreviewImageAssetId
 	local hasImagePreview = typeof(imageAssetId) == "number"
 		and imageAssetId > 0 and imageAssetId % 1 == 0
@@ -460,7 +536,9 @@ local function showItemDetails(item: any)
 		detailPurchase.Visible = false
 		detailPrice.Visible = false
 	end
-	if item.Availability == "ForSale" then
+	if isLocalTryOn then
+		detailFootnote.Text = "Local preview only. Your character, inventory and equipped items are unchanged."
+	elseif item.Availability == "ForSale" then
 		detailFootnote.Text = "Roblox confirms the final price and purchase. Prices may vary by account."
 	elseif item.Availability == "Earnable" then
 		detailFootnote.Text = "Unlock through in-game progression; no purchase is required."
