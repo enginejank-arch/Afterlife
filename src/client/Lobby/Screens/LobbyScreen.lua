@@ -181,8 +181,8 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 	}, scroll)
 
 	local destroyed = false
-	local unsubscribeController = nil
-	local unsubscribeNavigation = nil
+	local unsubscribeController: (() -> ())? = nil
+	local unsubscribeNavigation: (() -> ())? = nil
 	local currentViewModel = controller:GetViewModel()
 	local currentDestination = navigation:GetDestination()
 
