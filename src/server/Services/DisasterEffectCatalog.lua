@@ -143,7 +143,18 @@ local BY_MAP = table.freeze({
 })
 
 function DisasterEffectCatalog.GetForMap(mapId: string)
-	return BY_MAP[mapId]
+	local source = BY_MAP[mapId]
+	if source == nil then return nil end
+	local result = {}
+	for effectDefinitionId, definition in pairs(source) do
+		result[effectDefinitionId] = table.freeze({
+			MapId = mapId,
+			HazardType = definition.HazardType,
+			Apply = definition.Apply,
+			Clear = definition.Clear,
+		})
+	end
+	return table.freeze(result)
 end
 
 return table.freeze(DisasterEffectCatalog)
