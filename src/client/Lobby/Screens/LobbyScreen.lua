@@ -41,7 +41,7 @@ local function addStroke(instance: Instance)
 	make("UIStroke", { Color = COLORS.Edge, Transparency = 0.25, Thickness = 1 }, instance)
 end
 
-local function button(parent: Instance, name: string, text: string, callback: (() -> ())?, width: number?)
+local function button(parent: Instance, name: string, text: string, callback: (() -> ())?, width: number?): TextButton
 	local item = make("TextButton", {
 		Name = name,
 		Size = UDim2.new(0, width or 150, 0, 44),
@@ -54,14 +54,14 @@ local function button(parent: Instance, name: string, text: string, callback: ((
 		Text = text,
 		TextColor3 = COLORS.Text,
 		TextSize = 13,
-	}, parent)
+	}, parent) :: TextButton
 	addCorner(item, 5)
 	addStroke(item)
 	if callback then item.Activated:Connect(callback) end
 	return item
 end
 
-local function textInput(parent: Instance, name: string, placeholder: string, width: number?)
+local function textInput(parent: Instance, name: string, placeholder: string, width: number?): TextBox
 	local item = make("TextBox", {
 		Name = name,
 		Size = UDim2.new(0, width or 220, 0, 42),
@@ -74,13 +74,13 @@ local function textInput(parent: Instance, name: string, placeholder: string, wi
 		Text = "",
 		TextColor3 = COLORS.Text,
 		TextSize = 13,
-	}, parent)
+	}, parent) :: TextBox
 	addCorner(item, 5)
 	addStroke(item)
 	return item
 end
 
-local function label(parent: Instance, name: string, text: string, height: number, color: Color3?, size: number?)
+local function label(parent: Instance, name: string, text: string, height: number, color: Color3?, size: number?): TextLabel
 	return make("TextLabel", {
 		Name = name,
 		Size = UDim2.new(1, 0, 0, height),
@@ -92,17 +92,17 @@ local function label(parent: Instance, name: string, text: string, height: numbe
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-	}, parent)
+	}, parent) :: TextLabel
 end
 
-local function panel(parent: Instance, name: string)
+local function panel(parent: Instance, name: string): Frame
 	local item = make("Frame", {
 		Name = name,
 		Size = UDim2.new(1, -8, 0, 10),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = COLORS.Surface,
 		BorderSizePixel = 0,
-	}, parent)
+	}, parent) :: Frame
 	addCorner(item, 8)
 	addStroke(item)
 	make("UIPadding", {
