@@ -621,7 +621,8 @@ function LobbyService:ReleaseQueuedGroup(lobbyId: string, startToken: string, re
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
-	if lobby.State == "Open" and (lobby.QueueStatus == "Queued" or lobby.QueueStatus == nil)
+	if (lobby.State == "Open" or lobby.State == "Closed")
+		and (lobby.QueueStatus == "Queued" or lobby.QueueStatus == nil)
 		and lobby.LastReleasedReservationId == reservationId
 		and lobby.LastReleasedStartToken == startToken then
 		return true, {
@@ -630,21 +631,30 @@ function LobbyService:ReleaseQueuedGroup(lobbyId: string, startToken: string, re
 			ShouldRequeue = lobby.LastReleasedShouldRequeue == true,
 		}, nil
 	end
-	if lobby.State ~= "Locked" or lobby.QueueStatus ~= "Reserved"
+	local invalidated = lobby.QueueStatus == "Invalidated"
+	if not ((lobby.State == "Locked" and lobby.QueueStatus == "Reserved")
+		or (invalidated and (lobby.State == "Open" or lobby.State == "Closed")))
 		or lobby.StartToken ~= startToken or lobby.QueueReservationId ~= reservationId then
 		return false, nil, "QueueLockMismatch"
 	end
-	lobby.State = "Open"
-	lobby.QueueStatus = "Queued"
-	lobby.LastReleasedReservationId = reservationId
-	lobby.LastReleasedStartToken = startToken
+	local shouldRequeue = not invalidated and lobby.State == "Locked"
+	if lobby.State ~= "Closed" then lobby.State = "Open" end
+	lobby.QueueStatus = if shouldRequeue then "Queued" else nil
+	if not shouldRequeue then lobby.QueueQueuedAt = nil end
 	lobby.QueueReservationId = nil
 	lobby.QueueExpectedRevision = nil
 	lobby.StartToken = nil
 	self:_touch(lobby)
+	lobby.LastReleasedReservationId = reservationId
+	lobby.LastReleasedStartToken = startToken
 	lobby.LastReleasedRevision = lobby.Revision
-	self:_publish("QueueGroupReleased", lobby)
-	return true, copySnapshot(lobby), nil
+	lobby.LastReleasedShouldRequeue = shouldRequeue
+	self:_publish(if shouldRequeue then "QueueGroupReleased" else "QueueGroupInvalidated", lobby)
+	return true, {
+		Snapshot = copySnapshot(lobby),
+		UnlockedRevision = lobby.Revision,
+		ShouldRequeue = shouldRequeue,
+	}, nil
 end
 
 function LobbyService:StartLobby(player: any)
