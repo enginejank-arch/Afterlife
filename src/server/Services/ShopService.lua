@@ -120,10 +120,14 @@ function ShopService:_buildSnapshot(player: any)
 				isOwned = ownership ~= nil and ownership.Owned == true
 			end
 
-			if isPublicItemStatus(definition.Status, isOwned) then
-				local hasLivePurchase = definition.Status == "Active"
-					and mappedPass == true
-					and isInteger(passId)
+			local isPublishedForSale = self._commerceEnabled == true
+				and definition.Status == "Active"
+				and mappedPass == true
+				and isInteger(passId)
+			-- Draft/unmapped Active entries must never leak into the public storefront.
+			-- Previously owned cosmetics remain visible even while commerce is disabled.
+			if isOwned or isPublishedForSale then
+				local hasLivePurchase = isPublishedForSale
 				if hasLivePurchase then liveProductCount += 1 end
 				if isOwned then owned[cosmeticId] = true end
 				table.insert(items, {
