@@ -32,6 +32,7 @@ local CLIENT_REASONS = table.freeze({
 	TargetAlreadyInLobby = true,
 	CapacityBelowMembership = true,
 	MapSelectionRequired = true,
+	MapNotRuntimeReady = true,
 	InvalidMapId = true,
 	VoteAlreadyActive = true,
 	VoteNotActive = true,
