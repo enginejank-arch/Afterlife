@@ -277,7 +277,7 @@ local function renderItems()
 		state.TextColor3 = item.Owned and COLORS.Accent or COLORS.Muted
 		state.Font = Enum.Font.GothamBold
 		state.TextSize = 11
-		state.Text = item.Equipped and "EQUIPPED" or (item.Owned and "OWNED" or string.upper(item.Status))
+		state.Text = item.Equipped and "EQUIPPED" or string.upper(item.Availability or item.Status)
 		state.Parent = card
 
 		if item.Owned and item.EquipSlot then
