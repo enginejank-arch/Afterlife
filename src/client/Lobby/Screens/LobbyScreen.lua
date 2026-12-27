@@ -4,6 +4,14 @@
 
 local LobbyScreen = {}
 
+local MAPS = {
+	{ Id = "HollowForest", Name = "The Hollow Forest", Pillar = "Monster", Threat = "Warden" },
+	{ Id = "RookeryFairgrounds", Name = "Rookery Fairgrounds", Pillar = "Monster", Threat = "Bellman" },
+	{ Id = "AshglassFoundry", Name = "Ashglass Foundry", Pillar = "Monster", Threat = "Breaker" },
+	{ Id = "ForgottenValley", Name = "The Forgotten Valley", Pillar = "Disaster", Threat = "Tempest" },
+	{ Id = "CinderlineRidge", Name = "Cinderline Ridge", Pillar = "Disaster", Threat = "Wildfire" },
+}
+
 local COLORS = {
 	Canvas = Color3.fromRGB(11, 17, 25),
 	Surface = Color3.fromRGB(20, 29, 39),
@@ -247,9 +255,14 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 		local destination = panel(scroll, "DestinationStatus")
 		label(destination, "Heading", "FIVE-MAP PORTFOLIO", 24, COLORS.Text, 16)
 		label(destination, "MapReadiness",
-			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId .. ". Runtime readiness is not confirmed.")
-			else "No destination is selected. Map voting and match launch are not exposed until a trusted runtime-readiness contract is available.",
-			54, COLORS.Amber, 12)
+			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId .. ". It is not currently runtime-ready.")
+			else "No destination is selected. The five V1 entries below are catalogued but not runtime-ready.",
+			48, COLORS.Amber, 12)
+		for _, map in ipairs(MAPS) do
+			label(destination, "Map_" .. map.Id,
+				string.format("%s  •  %s / %s  •  NOT RUNTIME-READY", map.Name, map.Pillar, map.Threat),
+				28, COLORS.Muted, 11)
+		end
 		label(destination, "MatchBoundary",
 			"Social lobby membership is not the match roster. Match admission and launch authorization remain server-owned.",
 			48, COLORS.Muted, 11)
