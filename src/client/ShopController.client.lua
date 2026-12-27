@@ -288,6 +288,7 @@ local selectedCategory = "Featured"
 local selectedDetailCosmeticId: string? = nil
 local detailRequestVersion = 0
 local purchaseBusy = false
+local purchaseBlocked = false
 local priceCache: { [number]: { PriceInRobux: number, ExpiresAt: number } } = {}
 local busy = false
 
@@ -310,6 +311,7 @@ local function showItemDetails(item: any)
 	detailRequestVersion += 1
 	local requestVersion = detailRequestVersion
 	selectedDetailCosmeticId = item.CosmeticId
+	purchaseBlocked = false
 	categories.Visible = false
 	content.Visible = false
 	detailPanel.Visible = true
@@ -420,6 +422,10 @@ detailPurchase.Activated:Connect(function()
 		end
 	elseif result.Success == true and result.Reason == "PurchasePromptOpened" then
 		detailPrice.Text = "Roblox purchase prompt opened. Complete or cancel it in Roblox."
+	elseif result.Success ~= true and result.Reason == "PassTrialActive" then
+		purchaseBlocked = true
+		detailPurchase.Text = "TRIAL ACTIVE"
+		detailPrice.Text = "Temporary trial access is active. Permanent ownership is not confirmed."
 	else
 		local reasons = {
 			ProductUnavailable = "This pass is not currently for sale.",
@@ -439,7 +445,7 @@ detailPurchase.Activated:Connect(function()
 				if item.CosmeticId == cosmeticId then itemPassId = item.GamePassId break end
 			end
 			local cached = itemPassId and priceCache[itemPassId]
-			if cached ~= nil and cached.ExpiresAt > os.clock() then
+			if cached ~= nil and cached.ExpiresAt > os.clock() and not purchaseBlocked then
 				detailPurchase.Text = "BUY FOR " .. tostring(cached.PriceInRobux)
 				detailPurchase.Active = true
 				detailPurchase.AutoButtonColor = true
