@@ -32,3 +32,10 @@ The eventual lobby composition root must inject `actions.onShop` and route it to
 ## Ownership boundary
 
 This workstream owns lobby navigation composition only. The other agent remains owner of shop UI/catalog/items/prices/purchase/entitlement/inventory logic. The existing shop UI is reused.
+
+
+## Shop bridge integration — 27 December 2026
+
+The prototype LobbyScreen now resolves the active shop panel through `PlayerGui.AfterlifeShop.OpenShopRequest` when no explicit `actions.onShop` callback is injected. The active ShopController creates and listens to this client-local BindableEvent. This avoids a second shop panel and does not expose any server/purchase authority.
+
+**Production status remains incomplete:** `prototypes/` is excluded from active Rojo mappings and no production LobbyScreen composition root exists in the current runtime tree. The existing ShopController persistent entry and physical counter are active; this bridge is ready for the eventual production lobby host. Studio integration is still required.
