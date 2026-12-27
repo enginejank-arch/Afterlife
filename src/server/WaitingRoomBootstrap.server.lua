@@ -113,6 +113,8 @@ local ok, startupError = pcall(function()
 		CollectionService = CollectionService,
 		PlayerDataService = playerDataService,
 		ProfileSessionService = profileSessionService,
+		MonetizationService = monetizationService,
+		GamePassCatalog = MonetizationCatalog.GamePasses,
 		CosmeticCatalog = CosmeticCatalog,
 		Clock = os.clock,
 	})
