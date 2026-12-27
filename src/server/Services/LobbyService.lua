@@ -14,6 +14,11 @@ local function isPlayer(players: any, player: any): boolean
 		and player.Parent == players
 end
 
+local function isInteger(value: any): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge
+		and value ~= -math.huge and value % 1 == 0
+end
+
 local function copySnapshot(lobby: any): any
 	local members = {}
 	for userId, member in pairs(lobby.Members) do
