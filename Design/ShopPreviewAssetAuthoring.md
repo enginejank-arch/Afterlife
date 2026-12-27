@@ -83,3 +83,8 @@ Before an asset is placed in the runtime folder, record:
 ## 7. Current state
 
 The runtime folder is mapped by `default.project.json`, but no final Model or Accessory assets are currently approved or supplied. All 18 planning catalog entries remain Draft and hidden. This guide is a future asset-authoring contract, not a statement that assets or production QA are complete.
+
+
+### Runtime attachment verification
+
+The current client implementation validates that the Accessory Handle is a BasePart and that a same-named Attachment exists on the cloned avatar. It calls `Humanoid:AddAccessory()` on the clone, verifies that the accessory is parented to the clone and has an Accessory Weld, and attempts `Humanoid:BuildRigFromAttachments()` if the client-side weld is missing. If a valid weld still cannot be confirmed, the preview clone is destroyed and the image/placeholder fallback is used. This is a defensive runtime path; Studio testing on each approved rig remains mandatory.
