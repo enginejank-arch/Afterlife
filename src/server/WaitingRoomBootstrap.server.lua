@@ -66,6 +66,8 @@ local ok, startupError = pcall(function()
 		WallClock = os.time,
 		InviteTtlSeconds = Config.InviteTtlSeconds,
 		ReadinessPolicy = Config.ReadinessPolicy,
+		SourcePlaceId = game.PlaceId,
+		SourceJobId = game.JobId,
 	})
 	table.insert(owned, lobbyService)
 
