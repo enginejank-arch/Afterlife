@@ -9,6 +9,7 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local CollectionService = game:GetService("CollectionService")
 
 local Services = script.Parent:WaitForChild("Services")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
@@ -109,6 +110,7 @@ local ok, startupError = pcall(function()
 	local shopService = ShopServiceModule.new({
 		Players = Players,
 		ReplicatedStorage = ReplicatedStorage,
+		CollectionService = CollectionService,
 		PlayerDataService = playerDataService,
 		ProfileSessionService = profileSessionService,
 		CosmeticCatalog = CosmeticCatalog,
