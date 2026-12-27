@@ -177,6 +177,24 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
 
+	local playersByUserId = {}
+	for _, player in ipairs(players) do
+		playersByUserId[player.UserId] = player
+	end
+	local spawned, spawnReason = self._mapLoader:SpawnPlayers(
+		matchRecord.MatchId,
+		assignments,
+		playersByUserId
+	)
+	if not spawned then
+		self._roles:ClearAssignments(matchRecord.MatchId)
+		if typeof(self._objectives.ClearObjectives) == "function" then
+			self._objectives:ClearObjectives(matchRecord.MatchId)
+		end
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, spawnReason or "RosterSpawnFailed"
+	end
+
 	local rosterSet, rosterReason = self._objectives:SetRoster(
 		matchRecord.MatchId,
 		matchRecord.RosterUserIds
