@@ -347,3 +347,8 @@ The Junction shop client includes a detail surface for server-published or alrea
 The custom Shop UI calls `MarketplaceService:OpenShop(LocalPlayer)` from StarterPlayerScripts. Roblox documents `OpenShop` as requiring `PromptExternalPurchase`; the current LocalScript is not placed inside a sandboxed container and this project does not enable experimental script-capability sandboxing. If sandboxing is introduced later, grant only the required PromptExternalPurchase capability to the script/container and verify the Studio configuration before release.
 
 The client does not use `PromptGamePassPurchaseFinished` as purchase authority. ShopService listens to the server-side event, then independently checks `GetPassOwnershipAsync().Owned` before sending `ShopRefresh`. A trial start can fire the event with a success-like signal, but temporary `Active` access never refreshes permanent ownership. Opening the shop after an external pass purchase performs a fresh server ownership check.
+
+
+## Individual Game Pass purchase flow
+
+The shop detail view supports current, local-player Game Pass pricing through `MarketplaceService:GetProductInfoAsync(..., Enum.InfoType.GamePass)` and an individual purchase CTA. The client sends only the CosmeticId; the server resolves and validates the active PassId, checks permanent ownership and current sale state, then opens Roblox's `PromptGamePassPurchase`. The server refreshes collection state only after permanent ownership is confirmed. Price lookup failure, off-sale products, invalid mappings, and purchase prompt errors fail closed. All catalog entries remain Draft, the pass catalog remains empty, and commerce remains disabled until approved Creator Hub IDs/assets are added.
