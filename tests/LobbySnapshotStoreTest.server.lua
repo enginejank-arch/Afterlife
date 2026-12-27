@@ -134,4 +134,21 @@ run("newer notification received during restore wins over older restore response
 	store:Destroy()
 end)
 
-print(string.format("LobbySnapshotStore self-test: %d/10 passed", passed))
+
+run("duplicate member identities are rejected", function()
+	local store = Store.new()
+	local malformed = snapshot("DUPLICATE", 1)
+	table.insert(malformed.Members, {
+		UserId = 101,
+		JoinOrder = 2,
+		JoinedAt = 1002,
+		Ready = false,
+	})
+	local accepted, reason = store:Apply(malformed, true)
+	expect(accepted, false, "duplicate accepted")
+	expect(reason, "InvalidSnapshot", "duplicate reason")
+	expect(store:GetState().Current, nil, "store unchanged")
+	store:Destroy()
+end)
+
+print(string.format("LobbySnapshotStore self-test: %d/11 passed", passed))
