@@ -17,7 +17,7 @@
 - `src/client/Lobby/LobbyNavigationController.lua` and `ScreenRouter.lua`: one navigation owner and one mounted production lobby screen.
 - `src/client/Lobby/ShopBridge.lua`: bounded lookup of `PlayerGui.AfterlifeShop.OpenShopRequest`; fires the existing client-local BindableEvent. It does not create or own a shop panel.
 - `src/client/Lobby/Screens/LobbyScreen.lua`: public/private lobby creation, public discovery/join, private join by supplied lobby ID, member/readiness display, set-ready, leave, explicit lobby refresh, host private invite grant by online UserId, server map catalog refresh, map vote start/cast/status refresh, and host start action when the selected map is server-reported runtime-ready.
-- `src/server/Services/WaitingRoomServer.lua`: adds authenticated `GetMyLobby` and safe `GetMapCatalog` read actions; adds the sanitized `MapNotRuntimeReady` reason.
+- `src/server/Services/WaitingRoomServer.lua`: adds authenticated `GetMyLobby` and safe `GetMapCatalog` read actions; permits these and other read-only lobby/catalog queries before profile loading completes; adds the sanitized `MapNotRuntimeReady` reason.
 - `src/server/Services/MultiplayerConfig.lua`: adds rate limits for the two read actions.
 - `src/server/Services/LobbyService.lua`: `StartLobby` checks `MapCatalog.IsRuntimeReady` before locking a lobby.
 - `src/server/Services/MapVoteService.lua`: rejects vote creation when no V1 map is runtime-ready and rejects votes for non-ready maps.
