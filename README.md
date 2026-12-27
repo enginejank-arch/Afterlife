@@ -307,3 +307,10 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Expandable prototype library
 
 Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
+
+
+## Ruined Season durable matchmaking implementation — 2026-12-27
+
+This branch synchronizes the canonical Obsidian source for map-scoped global matchmaking: DataStore-backed party tickets and fenced queue leases; whole-party roster packing; RoleHistoryStore-backed Threat assignment; immutable reserved-server destinations; per-source-server outbox and MessagingService wake-ups; MatchBackend queue-party teleport validation; and MatchPlace frozen-roster arrival admission. It includes repository, worker and source-dispatch contract tests plus an isolated Rojo test project.
+
+**Current boundary:** source and tests are synchronized from the canonical vault branch. GitHub Actions compiles Luau and builds Waiting Room, MatchPlace and test projects; a green workflow is still required. The contract scripts have not yet been executed in Roblox Studio, and live DataStore/MessagingService/TeleportService/multi-server fault tests remain outstanding. MatchPlace gameplay composition after RosterCompleted remains incomplete. See [Research/102 — Matchmaking Queue Services API Contract](Research/102%20-%20Matchmaking%20Queue%20Services%20API%20Contract.md) and [Research/101 — Durable Global Matchmaking Queue Implementation Record](Research/101%20-%20Durable%20Global%20Matchmaking%20Queue%20Implementation%20Record.md).
