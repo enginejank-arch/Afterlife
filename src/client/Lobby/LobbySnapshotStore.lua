@@ -76,6 +76,15 @@ local function copySnapshot(source: any)
 	if #members > 0 and result.HostUserId ~= nil and not seenUserIds[result.HostUserId] then
 		return nil
 	end
+	if #members > 0 and result.HostUserId == nil and result.State ~= "Transferring" then
+		return nil
+	end
+	if #members == 0 and result.State ~= "Closed" and result.State ~= "Transferring" then
+		return nil
+	end
+	if #members == 0 and result.HostUserId ~= nil then
+		return nil
+	end
 	result.Members = members
 	return result
 end
