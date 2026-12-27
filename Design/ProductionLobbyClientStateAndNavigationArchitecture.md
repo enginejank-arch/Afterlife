@@ -21,6 +21,7 @@ The architecture is an adapter and presentation layer over server-authoritative 
 - A social lobby is not a match roster. Client code never transfers or constructs a match roster.
 - Server snapshots own membership, host, privacy, capacity, readiness, selected map, and lobby state. Queue status/timing are not currently included in the sanitized snapshot. Start authorization remains server-owned.
 - The client may hold a display cache, but it may not synthesize authoritative values or optimistic success for domain mutations.
+- Server-side `LobbyService:StartLobby` now rejects any selected map for which `MapCatalog.IsRuntimeReady` is false, returning `MapNotRuntimeReady` through the sanitized adapter reason allowlist.
 - All five stable MapIds are displayable: `HollowForest`, `RookeryFairgrounds`, `AshglassFoundry`, `ForgottenValley`, `CinderlineRidge`. Runtime readiness comes from an authoritative readiness source; catalog presence alone is not availability.
 - No map is silently substituted.
 - No tie-break, no-vote, readiness, role preference, party-size, or controller-disconnect policy is defined here.
