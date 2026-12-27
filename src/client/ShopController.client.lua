@@ -135,6 +135,95 @@ contentPadding.PaddingBottom = UDim.new(0, 10)
 contentPadding.PaddingRight = UDim.new(0, 8)
 contentPadding.Parent = content
 
+local detailPanel = Instance.new("Frame")
+detailPanel.Name = "ItemDetails"
+detailPanel.Size = UDim2.fromScale(1, 1)
+detailPanel.BackgroundColor3 = COLORS.PanelRaised
+detailPanel.Visible = false
+detailPanel.Parent = body
+Instance.new("UICorner", detailPanel).CornerRadius = UDim.new(0, 6)
+
+local detailBack = Instance.new("TextButton")
+detailBack.Position = UDim2.fromOffset(12, 10)
+detailBack.Size = UDim2.fromOffset(94, 32)
+detailBack.BackgroundColor3 = COLORS.Panel
+detailBack.TextColor3 = COLORS.Text
+detailBack.Text = "BACK"
+detailBack.Font = Enum.Font.GothamBold
+detailBack.TextSize = 12
+detailBack.Parent = detailPanel
+Instance.new("UICorner", detailBack).CornerRadius = UDim.new(0, 4)
+
+local previewFrame = Instance.new("Frame")
+previewFrame.Position = UDim2.fromOffset(12, 54)
+previewFrame.Size = UDim2.new(1, -24, 0.48, 0)
+previewFrame.BackgroundColor3 = COLORS.Panel
+previewFrame.ClipsDescendants = true
+previewFrame.Parent = detailPanel
+Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 5)
+
+local previewImage = Instance.new("ImageLabel")
+previewImage.Size = UDim2.fromScale(1, 1)
+previewImage.BackgroundTransparency = 1
+previewImage.ScaleType = Enum.ScaleType.Fit
+previewImage.Visible = false
+previewImage.Parent = previewFrame
+
+local previewFallback = Instance.new("TextLabel")
+previewFallback.Size = UDim2.new(1, -32, 1, -24)
+previewFallback.Position = UDim2.fromOffset(16, 12)
+previewFallback.BackgroundTransparency = 1
+previewFallback.TextColor3 = COLORS.Muted
+previewFallback.TextWrapped = true
+previewFallback.TextSize = 13
+previewFallback.Font = Enum.Font.Gotham
+previewFallback.Text = "Preview unavailable. Final approved artwork will appear here."
+previewFallback.Parent = previewFrame
+
+local detailName = Instance.new("TextLabel")
+detailName.Position = UDim2.new(0, 14, 0.48, 66)
+detailName.Size = UDim2.new(1, -28, 0, 28)
+detailName.BackgroundTransparency = 1
+detailName.TextColor3 = COLORS.Text
+detailName.TextXAlignment = Enum.TextXAlignment.Left
+detailName.Font = Enum.Font.GothamBold
+detailName.TextSize = 18
+detailName.TextWrapped = true
+detailName.Parent = detailPanel
+
+local detailState = Instance.new("TextLabel")
+detailState.Position = UDim2.new(0, 14, 0.48, 96)
+detailState.Size = UDim2.new(1, -28, 0, 20)
+detailState.BackgroundTransparency = 1
+detailState.TextColor3 = COLORS.Accent
+detailState.TextXAlignment = Enum.TextXAlignment.Left
+detailState.Font = Enum.Font.GothamBold
+detailState.TextSize = 11
+detailState.Parent = detailPanel
+
+local detailDescription = Instance.new("TextLabel")
+detailDescription.Position = UDim2.new(0, 14, 0.48, 122)
+detailDescription.Size = UDim2.new(1, -28, 0, 72)
+detailDescription.BackgroundTransparency = 1
+detailDescription.TextColor3 = COLORS.Muted
+detailDescription.TextXAlignment = Enum.TextXAlignment.Left
+detailDescription.TextYAlignment = Enum.TextYAlignment.Top
+detailDescription.TextWrapped = true
+detailDescription.Font = Enum.Font.Gotham
+detailDescription.TextSize = 13
+detailDescription.Parent = detailPanel
+
+local detailFootnote = Instance.new("TextLabel")
+detailFootnote.Position = UDim2.new(0, 14, 1, -34)
+detailFootnote.Size = UDim2.new(1, -28, 0, 22)
+detailFootnote.BackgroundTransparency = 1
+detailFootnote.TextColor3 = COLORS.Muted
+detailFootnote.TextXAlignment = Enum.TextXAlignment.Left
+detailFootnote.TextWrapped = true
+detailFootnote.Font = Enum.Font.Gotham
+detailFootnote.TextSize = 10
+detailFootnote.Parent = detailPanel
+
 local function updateLayout()
 	local camera = workspace.CurrentCamera
 	local viewportWidth = camera and camera.ViewportSize.X or 800
@@ -179,6 +268,48 @@ local function invoke(request: any)
 	return result.Snapshot, nil
 end
 
+local function showItemDetails(item: any)
+	categories.Visible = false
+	content.Visible = false
+	detailPanel.Visible = true
+	detailName.Text = item.DisplayName or "Cosmetic"
+	detailDescription.Text = item.Description or "No description is available."
+	local availabilityLabels = {
+		ForSale = "AVAILABLE IN ROBLOX SHOP",
+		Earnable = "EARNABLE",
+		Owned = item.Equipped and "EQUIPPED" or "OWNED",
+	}
+	detailState.Text = availabilityLabels[item.Availability] or string.upper(item.Status or "UNAVAILABLE")
+	local imageAssetId = item.PreviewImageAssetId
+	local hasPreview = typeof(imageAssetId) == "number"
+		and imageAssetId > 0 and imageAssetId % 1 == 0
+	previewImage.Visible = hasPreview
+	previewFallback.Visible = not hasPreview
+	if hasPreview then
+		previewImage.Image = "rbxassetid://" .. tostring(imageAssetId)
+		previewImage.ImageTransparency = 0
+		previewImage:SetAttribute("AltText", item.PreviewAltText or item.DisplayName or "Cosmetic preview")
+	else
+		previewImage.Image = ""
+		previewImage:SetAttribute("AltText", nil)
+	end
+	if item.Availability == "ForSale" then
+		detailFootnote.Text = "Price and purchase confirmation are displayed by Roblox."
+	elseif item.Availability == "Earnable" then
+		detailFootnote.Text = "Unlock through in-game progression; no purchase is required."
+	elseif item.Owned then
+		detailFootnote.Text = "This item is in your collection. Equip availability depends on its slot."
+	else
+		detailFootnote.Text = "Availability details are not currently published."
+	end
+end
+
+detailBack.Activated:Connect(function()
+	detailPanel.Visible = false
+	categories.Visible = true
+	content.Visible = true
+end)
+
 local function clearChildren(container: Instance, keep: { [Instance]: boolean })
 	for _, child in ipairs(container:GetChildren()) do
 		if keep[child] ~= true then child:Destroy() end
@@ -199,6 +330,9 @@ local function addMessage(message: string)
 end
 
 local function renderItems()
+	detailPanel.Visible = false
+	categories.Visible = true
+	content.Visible = true
 	clearChildren(content, { [contentLayout] = true, [contentPadding] = true })
 	if snapshot == nil then
 		addMessage("The shop catalogue is temporarily unavailable. Please try again.")
@@ -270,6 +404,20 @@ local function renderItems()
 		description.TextSize = 12
 		description.Text = item.Description
 		description.Parent = card
+
+		local detailsButton = Instance.new("TextButton")
+		detailsButton.Position = UDim2.fromOffset(12, 78)
+		detailsButton.Size = UDim2.fromOffset(112, 20)
+		detailsButton.BackgroundColor3 = COLORS.Panel
+		detailsButton.TextColor3 = COLORS.Text
+		detailsButton.Text = "VIEW DETAILS"
+		detailsButton.Font = Enum.Font.GothamBold
+		detailsButton.TextSize = 9
+		detailsButton.Parent = card
+		Instance.new("UICorner", detailsButton).CornerRadius = UDim.new(0, 3)
+		detailsButton.Activated:Connect(function()
+			showItemDetails(item)
+		end)
 
 		local state = Instance.new("TextLabel")
 		state.Position = UDim2.new(1, -126, 0, 12)
