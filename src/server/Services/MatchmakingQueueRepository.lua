@@ -636,6 +636,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 					GroupId = group.GroupId,
 					LobbyId = group.LobbyId,
 					SourceJobId = group.SourceJobId,
+					ExpectedLobbyRevision = group.LobbyRevision,
 					StartToken = ack.StartToken,
 					State = "Pending",
 					CreatedAt = now,
@@ -773,7 +774,8 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 		local state = cloneState(previous)
 		for _, item in ipairs(state.UnlockOutbox) do
 			if item.UnlockId == unlockId then
-				if item.SourceJobId == sourceJobId and item.StartToken == startToken then
+				if item.SourceJobId == sourceJobId and item.StartToken == startToken
+					and unlockedRevision > (item.ExpectedLobbyRevision or 0) then
 					if item.State == "Completed" then
 						acked = item.UnlockedRevision == unlockedRevision
 						return state
