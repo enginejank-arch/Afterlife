@@ -27,6 +27,7 @@ local WildfireSpreadServiceModule = require(Services:WaitForChild("WildfireSprea
 local MonsterControllerServiceModule = require(Services:WaitForChild("MonsterControllerService"))
 local MonsterEffectCatalog = require(Services:WaitForChild("MonsterEffectCatalog"))
 local ObjectiveInteractionAdapterModule = require(Services:WaitForChild("ObjectiveInteractionAdapter"))
+local EscapeCoordinatorModule = require(Services:WaitForChild("EscapeCoordinator"))
 local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
@@ -85,6 +86,7 @@ local objectiveService = nil
 local rewardService = nil
 local matchService = nil
 local objectiveInteractionAdapter = nil
+local escapeCoordinator = nil
 local disasterControllerService = nil
 local monsterControllerService = nil
 local matchRuntimeService = nil
@@ -93,6 +95,7 @@ local function cleanup()
 	-- Stop event producers before destroying the services they can call.
 	if matchRuntimeService then pcall(function() matchRuntimeService:Destroy() end) end
 	if matchService then pcall(function() matchService:Destroy() end) end
+	if escapeCoordinator then pcall(function() escapeCoordinator:Destroy() end) end
 	if objectiveInteractionAdapter then pcall(function() objectiveInteractionAdapter:Destroy() end) end
 	if disasterControllerService then pcall(function() disasterControllerService:Destroy() end) end
 	if monsterControllerService then pcall(function() monsterControllerService:Destroy() end) end
@@ -213,6 +216,16 @@ local ok, startupError = pcall(function()
 	})
 	local interactionsAttached, interactionsAttachReason = matchService:SetObjectiveInteractionAdapter(objectiveInteractionAdapter)
 	if not interactionsAttached then error("Objective interaction adapter attachment failed: " .. tostring(interactionsAttachReason)) end
+	escapeCoordinator = EscapeCoordinatorModule.new({
+		Players = Players,
+		ObjectiveService = objectiveService,
+		RoleService = roleService,
+		MatchService = matchService,
+		HttpService = HttpService,
+		MonotonicClock = os.clock,
+	})
+	local escapeAttached, escapeAttachReason = matchService:SetEscapeCoordinator(escapeCoordinator)
+	if not escapeAttached then error("Escape coordinator attachment failed: " .. tostring(escapeAttachReason)) end
 
 	disasterControllerService = DisasterControllerServiceModule.new({
 		Players = Players,
