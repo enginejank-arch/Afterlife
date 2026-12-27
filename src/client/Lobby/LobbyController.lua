@@ -163,10 +163,15 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 		self:_emit()
 	elseif action == "GetMyLobby" and response.Snapshot == nil then
 		self._store:ClearCurrent()
+		self._voteSnapshot = nil
 	elseif action == "LeaveLobby" then
 		local current = self._store:GetState().Current
 		self._store:ClearCurrent(current and current.Id or nil)
+		self._voteSnapshot = nil
 	elseif typeof(response.Snapshot) == "table" and typeof(response.Snapshot.Id) == "string" then
+		local previous = self._store:GetState().Current
+		local identityWillChange = previous ~= nil and previous.Id ~= response.Snapshot.Id
+		if identityWillChange then self._voteSnapshot = nil end
 		local allowIdentityChange = action == "CreateLobby"
 			or action == "JoinLobby"
 			or action == "JoinPrivateLobby"
@@ -182,7 +187,11 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 	if action == "StartMapVote" or action == "CastMapVote" or action == "GetMapVote" then
 		self._voteSnapshot = response.Snapshot
 	end
-	self:_setStatus(action .. " completed on the server.", nil)
+	local successStatus = action .. " completed on the server."
+	if typeof(response.Reason) == "string" then
+		successStatus = action .. " accepted; server status: " .. response.Reason
+	end
+	self:_setStatus(successStatus, nil)
 	return true, response.Snapshot
 end
 
