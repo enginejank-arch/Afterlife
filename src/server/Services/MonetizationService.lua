@@ -123,7 +123,7 @@ function MonetizationService:ProcessReceipt(receiptInfo: any)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
-function MonetizationService:HasGamePass(player: any, passId: number)
+function MonetizationService:GetGamePassOwnership(player: any, passId: number)
 	if self._destroyed then return nil, "ServiceUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return nil, "InvalidPlayer"
@@ -131,11 +131,26 @@ function MonetizationService:HasGamePass(player: any, passId: number)
 	if not isInteger(passId) or self._gamePasses[passId] == nil then
 		return nil, "UnknownGamePass"
 	end
-	local ok, owns = pcall(function()
-		return self._marketplace:UserOwnsGamePassAsync(player.UserId, passId)
+	-- UserOwnsGamePassAsync also returns true during a free trial. This method
+	-- separates permanent ownership from temporary access so trials can never
+	-- become durable cosmetic entitlements.
+	local ok, ownership = pcall(function()
+		return self._marketplace:GetPassOwnershipAsync(player, passId)
 	end)
-	if not ok then return nil, "OwnershipUnavailable" end
-	return owns == true, nil
+	if not ok or typeof(ownership) ~= "table" then
+		return nil, "OwnershipUnavailable"
+	end
+	return {
+		Owned = ownership.Owned == true,
+		Active = ownership.Active == true,
+	}, nil
+end
+
+function MonetizationService:HasGamePass(player: any, passId: number)
+	local ownership, reason = self:GetGamePassOwnership(player, passId)
+	if ownership == nil then return nil, reason end
+	-- Backward-compatible method now means permanent ownership only.
+	return ownership.Owned == true, nil
 end
 
 function MonetizationService:GetGamePassBenefit(passId: number)
