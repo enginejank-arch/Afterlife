@@ -223,6 +223,7 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 		EscapedUserIds = {},
 		EscapeOperationIds = {},
 		ActiveSurvivorCount = 0,
+		SurvivorCount = 0,
 	}
 	return true, nil
 end
@@ -253,6 +254,7 @@ function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivor
 	match.RosterUserIds = roster
 	match.SurvivorUserIds = survivors
 	match.ActiveSurvivorCount = #survivorUserIds
+	match.SurvivorCount = #survivorUserIds
 	return true, nil
 end
 
