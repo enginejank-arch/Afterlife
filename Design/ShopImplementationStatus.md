@@ -138,3 +138,6 @@ See `Design/JunctionShopSpecification.md` for the Codex execution contract and a
 ### Preview asset authoring guide
 
 See `Design/ShopPreviewAssetAuthoring.md` for exact Model/Accessory asset structure and review requirements. No preview assets are approved yet, so all existing Draft concepts remain hidden and use no preview asset in production.
+
+
+- Accessory try-on attachment path validates a BasePart Handle and matching named Attachment, calls `Humanoid:AddAccessory()` on the cloned avatar, verifies an Accessory Weld, and attempts `Humanoid:BuildRigFromAttachments()` if the client-side weld is absent. Failure destroys the clone and uses the safe image/placeholder fallback. This is source-level defensive handling; Studio rig tests remain required.
