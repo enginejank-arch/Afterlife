@@ -681,6 +681,8 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 				LobbyId = group.LobbyId,
 				SourceJobId = group.SourceJobId,
 				ExpectedLobbyRevision = group.LobbyRevision,
+				ExpectedGroupRevision = group.GroupRevision,
+				GroupGeneration = group.GroupGeneration,
 				StartToken = if ack ~= nil then ack.StartToken else nil,
 				State = "Pending",
 				CreatedAt = now,
@@ -799,10 +801,14 @@ function Repository:GetPendingUnlocks()
 	return pending, nil
 end
 
-function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string, unlockedRevision: number, shouldRequeue: boolean)
+function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string,
+	unlockedLobbyRevision: number, unlockedGroupRevision: number, unlockedGroupGeneration: number, shouldRequeue: boolean)
 	if not validId(sourceJobId) or not validId(unlockId)
 		or (startToken ~= "" and not validId(startToken))
-		or not isInteger(unlockedRevision) or unlockedRevision < 1 or typeof(shouldRequeue) ~= "boolean" then
+		or not isInteger(unlockedLobbyRevision) or unlockedLobbyRevision < 1
+		or not isInteger(unlockedGroupRevision) or unlockedGroupRevision < 1
+		or not isInteger(unlockedGroupGeneration) or unlockedGroupGeneration < 1
+		or typeof(shouldRequeue) ~= "boolean" then
 		return false, "InvalidUnlockAcknowledgement"
 	end
 	local acked = false
@@ -813,25 +819,38 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 			if item.UnlockId == unlockId then
 				if item.SourceJobId == sourceJobId
 					and (item.StartToken == nil or item.StartToken == startToken)
-					and unlockedRevision >= (item.ExpectedLobbyRevision or 0) then
+					and unlockedLobbyRevision >= (item.ExpectedLobbyRevision or 0)
+					and unlockedGroupRevision >= (item.ExpectedGroupRevision or 0)
+					and unlockedGroupGeneration >= (item.GroupGeneration or 0)
+					and (not shouldRequeue or unlockedGroupGeneration == item.GroupGeneration) then
 					if item.State == "Completed" then
-						acked = item.UnlockedRevision == unlockedRevision
+						acked = item.UnlockedLobbyRevision == unlockedLobbyRevision
+							and item.UnlockedGroupRevision == unlockedGroupRevision
+							and item.UnlockedGroupGeneration == unlockedGroupGeneration
+							and item.ShouldRequeue == shouldRequeue
 						return state
 					end
 					item.State = "Completed"
 					item.CompletedAt = now
-					item.UnlockedRevision = unlockedRevision
+					item.UnlockedLobbyRevision = unlockedLobbyRevision
+					item.UnlockedGroupRevision = unlockedGroupRevision
+					item.UnlockedGroupGeneration = unlockedGroupGeneration
+					item.ShouldRequeue = shouldRequeue
 					local reservation = state.Reservations[item.ReservationId]
 					if reservation ~= nil then
 						if shouldRequeue then
 							for _, selectedGroup in ipairs(reservation.SelectedGroups) do
 								if selectedGroup.GroupId == item.GroupId and selectedGroup.SourceJobId == sourceJobId then
 									local restored = cloneGroup(selectedGroup)
-									restored.LobbyRevision = unlockedRevision
+									restored.LobbyRevision = unlockedLobbyRevision
+									restored.GroupRevision = unlockedGroupRevision
+									restored.GroupGeneration = unlockedGroupGeneration
 									local alreadyRestored = false
 									for _, queued in ipairs(state.Groups) do
 										if queued.GroupId == restored.GroupId then
-											queued.LobbyRevision = unlockedRevision
+											queued.LobbyRevision = unlockedLobbyRevision
+											queued.GroupRevision = unlockedGroupRevision
+											queued.GroupGeneration = unlockedGroupGeneration
 											alreadyRestored = true
 											break
 										end
