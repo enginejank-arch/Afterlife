@@ -30,13 +30,21 @@ function LobbyScreen.Mount(screenGui: ScreenGui, viewModel: {[string]: any}, act
     -- Shop is a first-class lobby destination. The composition root injects the
     -- local action that opens ShopController's existing panel; this screen owns
     -- navigation only, never catalog, pricing, entitlement or purchase behavior.
-    local shopAction = UI.ActionButton(root, "ShopNavigation", "SHOP", actions and actions.onShop, "secondary")
+    local shopGui = screenGui.Parent and screenGui.Parent:FindFirstChild("AfterlifeShop")
+    local shopRequest = shopGui and shopGui:FindFirstChild("OpenShopRequest")
+    local openShop = actions and actions.onShop
+    if typeof(openShop) ~= "function" and shopRequest and shopRequest:IsA("BindableEvent") then
+        openShop = function()
+            shopRequest:Fire()
+        end
+    end
+    local shopAction = UI.ActionButton(root, "ShopNavigation", "SHOP", openShop, "secondary")
     shopAction.Size = UDim2.fromOffset(116, Theme.Layout.MinimumTouchTarget)
     shopAction.Position = UDim2.new(1, -140, 0, 18)
     shopAction.LayoutOrder = 4
     shopAction.Selectable = true
     shopAction.SelectionOrder = 4
-    if not (actions and actions.onShop) then
+    if not openShop then
         shopAction.Active = false
         shopAction.AutoButtonColor = false
         shopAction.BackgroundTransparency = 0.35
