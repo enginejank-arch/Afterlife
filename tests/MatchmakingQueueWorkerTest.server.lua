@@ -1,8 +1,7 @@
 --!strict
 -- MatchmakingQueueWorker contract test with deterministic service doubles.
 
-local ServerScriptService = game:GetService("ServerScriptService")
-local WorkerModule = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchmakingQueueWorker"))
+local WorkerModule = require("../src/server/Services/MatchmakingQueueWorker")
 
 local now = 130
 local tickets = {
@@ -131,3 +130,5 @@ for _, item in ipairs(published) do
 end
 worker:Destroy()
 print("MatchmakingQueueWorker self-test: 1/1 passed")
+
+return true
