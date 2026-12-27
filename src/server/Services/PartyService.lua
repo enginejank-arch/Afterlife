@@ -382,7 +382,7 @@ function PartyService:GetQueuedGroups(lobbyId: string)
 	local groups = {}
 	for _, party in pairs(self._parties) do
 		if party.LobbyId == lobbyId and party.QueueStatus == "Queued"
-			and party.QueueLobbyRevision == lobby.Revision and party.QueueMapId == lobby.MapId then
+			and party.QueueMapId == lobby.MapId then
 			local ticket = self:_groupSnapshot("Party", party, nil, lobby)
 			if ticket ~= nil then table.insert(groups, ticket) end
 		end
@@ -391,7 +391,7 @@ function PartyService:GetQueuedGroups(lobbyId: string)
 		if state.QueueStatus == "Queued" then
 			local player = self._players:GetPlayerByUserId(userId)
 			if player ~= nil and self._lobbies:GetPlayerLobbyId(player) == lobbyId
-				and state.QueueLobbyRevision == lobby.Revision and state.QueueMapId == lobby.MapId then
+				and state.QueueMapId == lobby.MapId then
 				local ticket = self:_groupSnapshot("Solo", state, userId, lobby)
 				if ticket ~= nil then table.insert(groups, ticket) end
 			end
@@ -424,7 +424,7 @@ function PartyService:LockQueueGroup(groupId: string, reservationId: string, exp
 	local lobbyId = if kind == "Party" then group.LobbyId else self._lobbies:GetPlayerLobbyId(self._players:GetPlayerByUserId(soloUserId))
 	if lobbyId == nil then return false, nil, "NotInLobby" end
 	local lobby = self._lobbies:GetSnapshot(lobbyId)
-	if lobby == nil or lobby.State ~= "Open" or lobby.Revision ~= expectedLobbyRevision
+	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < expectedLobbyRevision
 		or lobby.MapId ~= group.QueueMapId or not self._mapCatalog.IsRuntimeReady(lobby.MapId) then
 		return false, nil, "StaleLobbyRevision"
 	end
@@ -477,14 +477,24 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 			UnlockedGroupRevision = group.Revision,
 		}, nil
 	end
-	if group.QueueStatus ~= "Reserved" or group.ReservationId ~= reservationId
+	if (group.QueueStatus ~= "Reserved" and group.QueueStatus ~= "Invalidated")
+		or group.ReservationId ~= reservationId
 		or (startToken ~= "" and group.StartToken ~= startToken) then
+		-- A selected group may have been invalidated before its source lock
+		-- reached this server. Acknowledge a safe no-requeue unlock.
+		if group.ReservationId == nil and group.QueueStatus == nil then
+			return true, {
+				ShouldRequeue = false,
+				UnlockedLobbyRevision = expectedLobbyRevision,
+				UnlockedGroupRevision = group.Revision,
+			}, nil
+		end
 		return false, nil, "QueueLockMismatch"
 	end
 	local shouldRequeue = group.Generation == group.LockedGeneration and group.QueueStatus ~= "Invalidated"
 	local lobbyId = if kind == "Party" then group.LobbyId else self._lobbies:GetPlayerLobbyId(self._players:GetPlayerByUserId(soloUserId))
 	local lobby = if lobbyId then self._lobbies:GetSnapshot(lobbyId) else nil
-	if lobby == nil or lobby.State ~= "Open" or lobby.Revision ~= expectedLobbyRevision
+	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < expectedLobbyRevision
 		or lobby.MapId ~= group.QueueMapId then shouldRequeue = false end
 	group.QueueStatus = if shouldRequeue then "Queued" else nil
 	group.ReservationId = nil
@@ -566,7 +576,7 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 		if player ~= nil and self._lobbies:GetPlayerLobbyId(player) == lobbyId then
 			local member = if lobbySnapshot then memberInLobby(lobbySnapshot, userId) else nil
 			if member == nil or (state.QueueStatus == "Queued"
-				and (state.QueueLobbyRevision ~= lobbySnapshot.Revision or state.QueueMapId ~= lobbySnapshot.MapId)) then
+				and state.QueueMapId ~= lobbySnapshot.MapId) then
 				state.Generation += 1
 				state.Revision += 1
 				if state.QueueStatus == "Reserved" then
@@ -580,6 +590,23 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 			end
 		end
 	end
+end
+
+function PartyService:PlayerRemoving(player: any)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
+	local state = self._soloStates[player.UserId]
+	if state == nil then return true end
+	state.Generation += 1
+	state.Revision += 1
+	if state.QueueStatus == "Reserved" then
+		state.QueueStatus = "Invalidated"
+	else
+		state.QueueStatus = nil
+		state.QueuedAt = nil
+		state.QueueLobbyRevision = nil
+		state.QueueMapId = nil
+	end
+	return true
 end
 
 function PartyService:Destroy()
