@@ -17,6 +17,9 @@
         },
         "LobbySnapshotStoreTest": {
           "$path": "tests/LobbySnapshotStoreTest.server.lua"
+        },
+        "MapCatalogRuntimeReadinessTest": {
+          "$path": "tests/MapCatalogRuntimeReadinessTest.server.lua"
         }
       }
     },
