@@ -27,6 +27,12 @@ screen.DisplayOrder = 30
 screen.IgnoreGuiInset = false
 screen.Parent = player:WaitForChild("PlayerGui")
 
+-- Public client-local navigation bridge. Lobby composition may fire this event
+-- to open the one authoritative shop panel; it grants no server or purchase authority.
+local openShopRequest = Instance.new("BindableEvent")
+openShopRequest.Name = "OpenShopRequest"
+openShopRequest.Parent = screen
+
 local openButton = Instance.new("TextButton")
 openButton.Name = "OpenShop"
 openButton.Size = UDim2.fromOffset(116, 42)
@@ -167,12 +173,75 @@ previewFrame.ClipsDescendants = true
 previewFrame.Parent = detailPanel
 Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 5)
 
-local previewImage = Instance.new("ImageLabel")
-previewImage.Size = UDim2.fromScale(1, 1)
-previewImage.BackgroundTransparency = 1
-previewImage.ScaleType = Enum.ScaleType.Fit
-previewImage.Visible = false
-previewImage.Parent = previewFrame
+local previewViewport = Instance.new("ViewportFrame")
+previewViewport.Name = "LocalModelPreview"
+previewViewport.Size = UDim2.fromScale(1, 1)
+previewViewport.BackgroundTransparency = 1
+previewViewport.Visible = false
+previewViewport.Ambient = Color3.fromRGB(170, 170, 170)
+previewViewport.LightColor = Color3.fromRGB(255, 238, 210)
+previewViewport.LightDirection = Vector3.new(-1, -1, -1)
+previewViewport.Parent = previewFrame
+
+local previewWorld = Instance.new("WorldModel")
+previewWorld.Parent = previewViewport
+
+local previewCamera = Instance.new("Camera")
+previewCamera.FieldOfView = 35
+previewCamera.Parent = previewViewport
+previewViewport.CurrentCamera = previewCamera
+
+local currentPreviewModel: Model? = nil
+
+local function clearLocalPreview()
+	if currentPreviewModel ~= nil then
+		currentPreviewModel:Destroy()
+		currentPreviewModel = nil
+	end
+	previewViewport.Visible = false
+	previewImage.Visible = false
+	previewImage.Image = ""
+end
+
+local function renderLocalModelPreview(cosmeticId: string): boolean
+	clearLocalPreview()
+	local assetFolder = ReplicatedStorage:FindFirstChild("ShopPreviewAssets")
+	if assetFolder == nil then return false end
+	local source = assetFolder:FindFirstChild(cosmeticId)
+	if source == nil or not source:IsA("Model") then return false end
+
+	local clone = source:Clone()
+	for _, descendant in ipairs(clone:GetDescendants()) do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			pcall(function() descendant.CanTouch = false end)
+			pcall(function() descendant.CanQuery = false end)
+		end
+	end
+	clone.Parent = previewWorld
+
+	local ok, boundsCFrame, boundsSize = pcall(function()
+		return clone:GetBoundingBox()
+	end)
+	if not ok or typeof(boundsCFrame) ~= "CFrame" or typeof(boundsSize) ~= "Vector3"
+		or boundsSize.Magnitude <= 0 then
+		clone:Destroy()
+		return false
+	end
+
+	local focus = boundsCFrame.Position
+	local distance = math.max(boundsSize.Magnitude * 0.9, 4)
+	previewCamera.CFrame = CFrame.lookAt(
+		focus + Vector3.new(distance * 0.65, distance * 0.22, distance),
+		focus
+	)
+	currentPreviewModel = clone
+	previewViewport.Visible = true
+	return true
+end
 
 local previewFallback = Instance.new("TextLabel")
 previewFallback.Size = UDim2.new(1, -32, 1, -24)
@@ -323,18 +392,27 @@ local function showItemDetails(item: any)
 		Owned = item.Equipped and "EQUIPPED" or "OWNED",
 	}
 	detailState.Text = availabilityLabels[item.Availability] or string.upper(item.Status or "UNAVAILABLE")
+	local hasModelPreview = renderLocalModelPreview(item.CosmeticId)
 	local imageAssetId = item.PreviewImageAssetId
-	local hasPreview = typeof(imageAssetId) == "number"
+	local hasImagePreview = typeof(imageAssetId) == "number"
 		and imageAssetId > 0 and imageAssetId % 1 == 0
-	previewImage.Visible = hasPreview
-	previewFallback.Visible = not hasPreview
-	if hasPreview then
+	if not hasModelPreview and hasImagePreview then
 		previewImage.Image = "rbxassetid://" .. tostring(imageAssetId)
 		previewImage.ImageTransparency = 0
 		previewImage:SetAttribute("AltText", item.PreviewAltText or item.DisplayName or "Cosmetic preview")
-	else
+		previewImage.Visible = true
+		previewFallback.Visible = false
+	elseif hasModelPreview then
+		previewImage.Visible = false
 		previewImage.Image = ""
 		previewImage:SetAttribute("AltText", nil)
+		previewFallback.Visible = false
+	else
+		previewImage.Visible = false
+		previewImage.Image = ""
+		previewImage:SetAttribute("AltText", nil)
+		previewFallback.Visible = true
+		previewFallback.Text = "Preview unavailable. An approved preview image or local model asset has not been published."
 	end
 	detailPurchase.Visible = item.Availability == "ForSale" and typeof(item.GamePassId) == "number"
 	detailPrice.Visible = detailPurchase.Visible
@@ -691,6 +769,8 @@ local function openShopPanel()
 	panel.Visible = true
 	refresh()
 end
+
+openShopRequest.Event:Connect(openShopPanel)
 
 openButton.Activated:Connect(function()
 	if panel.Visible then
