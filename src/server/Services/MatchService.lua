@@ -52,6 +52,7 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
+	assert(dependencies.DisasterControllerService ~= nil, "DisasterControllerServiceRequired")
 	assert(typeof(dependencies.DisasterEffectCatalog) == "table", "DisasterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
@@ -63,6 +64,7 @@ function MatchService.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._mapLoader = dependencies.MapLoader
 	self._hazards = dependencies.MapHazardService
+	self._disasterController = dependencies.DisasterControllerService
 	self._disasterEffectCatalog = dependencies.DisasterEffectCatalog
 	self._objectives = dependencies.ObjectiveService
 	self._rewards = dependencies.RewardService
@@ -102,6 +104,7 @@ function MatchService:_snapshot()
 	return {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
+		MapVersion = match.MapData and match.MapData.MapVersion or nil,
 		Phase = match.Phase,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
@@ -196,8 +199,23 @@ function MatchService:InitializeMatch(matchRecord: any)
 		if typeof(self._objectives.ClearObjectives) == "function" then
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 		end
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, roleReason or "RoleAssignmentFailed"
+	end
+
+	if mapDefinition.Pillar == "Disaster" then
+		local controllerReady, _, controllerReason = self._disasterController:Initialize({
+			MatchId = matchRecord.MatchId,
+			MapId = matchRecord.MapId,
+		}, mapData)
+		if not controllerReady then
+			self._roles:ClearAssignments(matchRecord.MatchId)
+			self._objectives:ClearObjectives(matchRecord.MatchId)
+			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+			self._mapLoader:DestroyMap(matchRecord.MatchId)
+			return false, nil, controllerReason or "DisasterControllerInitializationFailed"
+		end
 	end
 
 	local playersByUserId = {}
@@ -482,6 +500,7 @@ function MatchService:_cleanupMatch()
 	end
 	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
+	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchCleanup") end)
 	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	return true
@@ -498,6 +517,7 @@ function MatchService:Destroy()
 		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 		-- Preserve the durable match selection if shutdown interrupts an active
 		-- match. Only the Closed phase calls FinalizeMatch and removes it.
+		pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchDestroyed") end)
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	end
