@@ -71,6 +71,7 @@ function MatchService.new(dependencies: any)
 	self._monsterEffectCatalog = dependencies.MonsterEffectCatalog
 	self._monsterController = dependencies.MonsterControllerService
 	self._objectives = dependencies.ObjectiveService
+	self._objectiveInteractions = dependencies.ObjectiveInteractionAdapter
 	self._rewards = dependencies.RewardService
 	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
@@ -105,6 +106,13 @@ function MatchService:SetMonsterControllerService(service: any)
 	if service == nil then return false, "MonsterControllerServiceRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
 	self._monsterController = service
+	return true, nil
+end
+
+function MatchService:SetObjectiveInteractionAdapter(adapter: any)
+	if adapter == nil then return false, "ObjectiveInteractionAdapterRequired" end
+	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
+	self._objectiveInteractions = adapter
 	return true, nil
 end
 
@@ -288,9 +296,26 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._roles:ClearAssignments(matchRecord.MatchId)
 		self._objectives:ClearObjectives(matchRecord.MatchId)
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, rosterReason or "ObjectiveRosterFailed"
+	end
+	local interactionsReady, _, interactionReason = self._objectiveInteractions:Initialize({
+		MatchId = matchRecord.MatchId,
+		MapId = matchRecord.MapId,
+	}, mapData)
+	if not interactionsReady then
+		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
+		self._roles:ClearAssignments(matchRecord.MatchId)
+		self._objectives:ClearObjectives(matchRecord.MatchId)
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, interactionReason or "ObjectiveInteractionsInitializationFailed"
 	end
 
 	local threatUserId = nil
@@ -548,6 +573,7 @@ function MatchService:_cleanupMatch()
 	if typeof(self._objectives.ClearObjectives) == "function" then
 		pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
 	end
+	pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
 	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
@@ -566,6 +592,7 @@ function MatchService:Destroy()
 		if typeof(self._objectives.ClearObjectives) == "function" then
 			pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
 		end
+		pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 		-- Preserve the durable match selection if shutdown interrupts an active
 		-- match. Only the Closed phase calls FinalizeMatch and removes it.
