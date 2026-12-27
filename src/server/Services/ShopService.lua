@@ -279,6 +279,12 @@ function ShopService:_attachCounter(instance: Instance)
 		self._createdPrompts[prompt] = true
 	end
 
+	prompt.ActionText = "Browse"
+	prompt.ObjectText = "Outfitter & Exchange"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = true
+
 	local connection = prompt.Triggered:Connect(function(player)
 		if self._destroyed or not self._started
 			or typeof(player) ~= "Instance" or not player:IsA("Player")
