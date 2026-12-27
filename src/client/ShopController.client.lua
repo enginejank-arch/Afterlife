@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("AfterlifeRemotes")
 local shopRequest = remotes:WaitForChild("ShopRequest") :: RemoteFunction
 local shopOpen = remotes:WaitForChild("ShopOpen") :: RemoteEvent
+local shopRefresh = remotes:WaitForChild("ShopRefresh") :: RemoteEvent
 
 local COLORS = {
 	Panel = Color3.fromRGB(27, 29, 30),
@@ -375,11 +376,7 @@ shopButton.Activated:Connect(function()
 	MarketplaceService:OpenShop(player)
 end)
 
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(purchasingPlayer, _passId, wasPurchased)
-	if purchasingPlayer == player and wasPurchased then
-		task.delay(1, function()
-			if panel.Visible then refresh() end
-		end)
-	end
+shopRefresh.OnClientEvent:Connect(function()
+	if panel.Visible then refresh() end
 end)
 
