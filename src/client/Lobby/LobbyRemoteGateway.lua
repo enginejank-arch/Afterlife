@@ -8,8 +8,8 @@ LobbyRemoteGateway.__index = LobbyRemoteGateway
 function LobbyRemoteGateway.new(replicatedStorage: ReplicatedStorage)
 	assert(replicatedStorage ~= nil, "ReplicatedStorageRequired")
 	local folder = replicatedStorage:WaitForChild("AfterlifeRemotes")
-	local requestRemote = folder:WaitForChild("LobbyRequest")
-	local notificationRemote = folder:WaitForChild("LobbyNotification")
+	local requestRemote = folder:WaitForChild("LobbyRequest") :: RemoteFunction
+	local notificationRemote = folder:WaitForChild("LobbyNotification") :: RemoteEvent
 	assert(requestRemote:IsA("RemoteFunction"), "LobbyRequestMustBeRemoteFunction")
 	assert(notificationRemote:IsA("RemoteEvent"), "LobbyNotificationMustBeRemoteEvent")
 
@@ -54,8 +54,6 @@ end
 
 function LobbyRemoteGateway:Destroy()
 	self._destroyed = true
-	self._request = nil
-	self._notifications = nil
 end
 
 return LobbyRemoteGateway
