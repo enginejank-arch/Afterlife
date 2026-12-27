@@ -58,6 +58,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 
 	local mapVersion = template:GetAttribute("MapVersion")
 	local hazardZones = template:FindFirstChild("HazardZones")
+	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local mapDefinition = MapCatalog.GetDefinition(mapId)
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
@@ -72,7 +73,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or shelterZones == nil or not shelterZones:IsA("Folder")
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
 		or (mapDefinition.Pillar == "Disaster"
-			and (hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0)) then
+			and (hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
+				or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder"))) then
 		return false, nil, "InvalidMapTemplate"
 	end
 
@@ -82,6 +84,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		"SurvivorSpawns",
 		"ThreatSpawn",
 		"ObjectiveDefinitions",
+		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
 		"ShelterZones",
 	}) do
@@ -95,6 +98,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		MapId = mapId,
 		MapVersion = mapVersion,
 		HazardZones = clone:FindFirstChild("HazardZones"),
+		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
