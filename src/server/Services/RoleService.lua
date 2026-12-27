@@ -207,8 +207,10 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	-- Commit the complete in-memory assignment only after the persistent
 	-- fairness selection has been atomically committed.
 	self._assignmentsByMatch[matchId] = assignments
-	for userId in pairs(assignments) do
+	for userId, assignment in pairs(assignments) do
 		self._playerMatch[userId] = matchId
+		assignment.Player:SetAttribute("AfterlifeRole", assignment.Role)
+		assignment.Player:SetAttribute("AfterlifeThreatRole", assignment.ThreatRole)
 	end
 	return true, safeCopy(assignments), nil
 end
@@ -238,9 +240,14 @@ end
 function RoleService:ClearAssignments(matchId: string)
 	local assignments = self._assignmentsByMatch[matchId]
 	if assignments == nil then return true, nil end
-	for userId in pairs(assignments) do
+	for userId, assignment in pairs(assignments) do
 		if self._playerMatch[userId] == matchId then
 			self._playerMatch[userId] = nil
+		end
+		local player = assignment.Player
+		if player ~= nil and player.Parent == self._players then
+			player:SetAttribute("AfterlifeRole", nil)
+			player:SetAttribute("AfterlifeThreatRole", nil)
 		end
 	end
 	self._assignmentsByMatch[matchId] = nil
