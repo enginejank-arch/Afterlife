@@ -110,27 +110,33 @@ run("reservation cannot commit before every source group lock is acknowledged", 
 end)
 
 run("exact group lock acknowledgements permit a valid 1v1 commit", function()
-	local lease = repository:Read().WorkerLease
+	local oldLease = repository:Read().WorkerLease
 	local reservation = repository:Read().Reservations.RES_1
 	local a = reservation.SelectedGroups[1]
 	local b = reservation.SelectedGroups[2]
-	local ackA = repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_1", a.GroupId, {
+	local ackA = repository:AcknowledgeGroupLock(oldLease.OwnerId, oldLease.Fence, "RES_1", a.GroupId, {
 		SourceJobId = a.SourceJobId, StartToken = "TOKEN_A",
 		ExpectedLobbyRevision = a.LobbyRevision, LockedRevision = a.LobbyRevision + 1,
 		Members = a.Members,
 	})
-	local ackB = repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_1", b.GroupId, {
+	expect(ackA, true, "ack group A")
+	now += 31
+	local takeover, newLease = repository:AcquireWorkerLease("WORKER_D", 30)
+	expect(takeover, true, "replacement worker lease")
+	local pendingLocks = repository:GetPendingLockRequests(newLease.OwnerId, newLease.Fence)
+	expect(#pendingLocks, 1, "only unacknowledged group lock is replayed")
+	expect(pendingLocks[1].GroupId, b.GroupId, "pending group identity")
+	local ackB = repository:AcknowledgeGroupLock(newLease.OwnerId, newLease.Fence, "RES_1", b.GroupId, {
 		SourceJobId = b.SourceJobId, StartToken = "TOKEN_B",
 		ExpectedLobbyRevision = b.LobbyRevision, LockedRevision = b.LobbyRevision + 1,
 		Members = b.Members,
 	})
-	expect(ackA, true, "ack group A")
-	expect(ackB, true, "ack group B")
+	expect(ackB, true, "ack group B after worker restart")
 	local roster = {
 		{ UserId = a.Members[1].UserId, GroupId = a.GroupId, JoinOrder = 1, JoinedAt = a.Members[1].JoinedAt },
 		{ UserId = b.Members[1].UserId, GroupId = b.GroupId, JoinOrder = 1, JoinedAt = b.Members[1].JoinedAt },
 	}
-	local committed, saved = repository:CommitReservation(lease.OwnerId, lease.Fence, "RES_1", roster)
+	local committed, saved = repository:CommitReservation(newLease.OwnerId, newLease.Fence, "RES_1", roster)
 	expect(committed, true, "commit reservation")
 	expect(saved.State, "Committed", "committed state")
 	local outbox = repository:GetPendingDispatches(lease.OwnerId, lease.Fence)
