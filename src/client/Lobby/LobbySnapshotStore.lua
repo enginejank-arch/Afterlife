@@ -116,6 +116,9 @@ function LobbySnapshotStore:Apply(snapshot: any, allowIdentityChange: boolean?)
 	end
 
 	local current = self._current
+	if current == nil and allowIdentityChange ~= true then
+		return false, "NoActiveLobbyIdentity"
+	end
 	if current ~= nil then
 		if current.Id ~= safe.Id then
 			if allowIdentityChange ~= true then
