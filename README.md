@@ -366,3 +366,12 @@ The lobby screen and ScreenRouter remain under `prototypes/` and are not include
 
 - `Design/JunctionShopSpecification.md` — reconciled Junction Outfitter & Exchange Codex handoff and acceptance criteria.
 - `Design/ShopImplementationStatus.md` — current shop implementation, policy gates and verification boundary.
+
+
+## Local cosmetic preview and try-on
+
+- The active shop supports local static 3D previews from Models named by CosmeticId under `ReplicatedStorage.ShopPreviewAssets`.
+- Accessory assets may be previewed on a sanitized local clone of the player's avatar only for Survivor-compatible catalog entries with a matching attachment. The live avatar, inventory, profile and match state are not changed.
+- Missing or incompatible assets fall back to an approved preview image or an explicit unavailable state. No final preview Models/Accessories are currently approved.
+- This is not full outfit replacement, Threat rig try-on, or emote animation preview. See `Design/ShopPreviewAssetAuthoring.md`.
+- Lobby composition can open the existing panel through `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()`. The prototype LobbyScreen can bind to this event, but remains outside the active Rojo runtime mapping.
