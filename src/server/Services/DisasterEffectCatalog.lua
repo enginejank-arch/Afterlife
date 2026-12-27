@@ -5,6 +5,7 @@
 -- spread rates, cooldowns, intensity and timing are authored in map definitions.
 
 local DisasterEffectCatalog = {}
+local TweenService = game:GetService("TweenService")
 
 local function findRequired(region: Instance, name: string): Instance
 	local found = region:FindFirstChild(name, true)
@@ -99,27 +100,50 @@ local function floodEffect()
 		function(region)
 			local surface = findRequired(region, "FloodSurface")
 			if not surface:IsA("BasePart") then error("FloodSurfaceMustBeBasePart") end
+			local riseStuds = surface:GetAttribute("FloodRiseStuds")
+			local riseSeconds = surface:GetAttribute("FloodRiseSeconds")
+			if typeof(riseStuds) ~= "number" or riseStuds <= 0
+				or typeof(riseSeconds) ~= "number" or riseSeconds <= 0 then
+				error("FloodSimulationTuningMissing")
+			end
 			local snapshot = {
 				Instance = surface,
+				CFrame = surface.CFrame,
 				Transparency = surface.Transparency,
 				CanCollide = surface.CanCollide,
 				CanTouch = surface.CanTouch,
 				CanQuery = surface.CanQuery,
+				RiseSeconds = riseSeconds,
 			}
-			surface.Transparency = 0.35
 			surface.CanCollide = true
 			surface.CanTouch = true
 			surface.CanQuery = true
+			local tween = TweenService:Create(
+				surface,
+				TweenInfo.new(riseSeconds, Enum.EasingStyle.Linear),
+				{ CFrame = snapshot.CFrame * CFrame.new(0, riseStuds, 0), Transparency = 0.35 }
+			)
+			snapshot.Tween = tween
+			tween:Play()
 			return snapshot
 		end,
 		function(_region, snapshot)
 			local surface = snapshot and snapshot.Instance
-			if surface ~= nil and surface.Parent ~= nil then
-				surface.Transparency = snapshot.Transparency
-				surface.CanCollide = snapshot.CanCollide
-				surface.CanTouch = snapshot.CanTouch
-				surface.CanQuery = snapshot.CanQuery
-			end
+			if surface == nil or surface.Parent == nil then return end
+			if snapshot.Tween ~= nil then pcall(function() snapshot.Tween:Cancel() end) end
+			local returnTween = TweenService:Create(
+				surface,
+				TweenInfo.new(snapshot.RiseSeconds, Enum.EasingStyle.Linear),
+				{ CFrame = snapshot.CFrame, Transparency = snapshot.Transparency }
+			)
+			returnTween.Completed:Connect(function()
+				if surface.Parent ~= nil then
+					surface.CanCollide = snapshot.CanCollide
+					surface.CanTouch = snapshot.CanTouch
+					surface.CanQuery = snapshot.CanQuery
+				end
+			end)
+			returnTween:Play()
 		end
 	)
 end
