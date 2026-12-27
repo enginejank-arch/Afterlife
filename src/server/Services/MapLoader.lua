@@ -62,12 +62,14 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
 	local objectiveDefinitions = template:FindFirstChild("ObjectiveDefinitions")
+	local objectivePoints = template:FindFirstChild("ObjectivePoints")
 	local resourceSpawns = template:FindFirstChild("ResourceSpawns")
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
 		or countBaseParts(survivorSpawns) < 1
 		or threatSpawn == nil or not threatSpawn:IsA("BasePart")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
+		or objectivePoints == nil or not objectivePoints:IsA("Folder")
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
 		or shelterZones == nil or not shelterZones:IsA("Folder")
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
@@ -101,6 +103,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
 		ObjectiveDefinitions = objectiveDefinitions,
+		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
 		ResourceSpawns = resourceSpawns,
 		ShelterZones = shelterZones,
 	}
