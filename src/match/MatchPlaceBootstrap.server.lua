@@ -89,6 +89,8 @@ local ok, startupError = pcall(function()
 
 	monetizationService = MonetizationServiceModule.new({
 		MarketplaceService = MarketplaceService,
+		HttpService = HttpService,
+		CatalogVersion = MonetizationCatalog.Version,
 		Players = Players,
 		PlayerDataService = playerDataService,
 		ProfileSessionService = profileSessionService,
