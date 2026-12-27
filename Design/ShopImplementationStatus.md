@@ -2,7 +2,7 @@
 
 **As of:** 2026-12-27  
 **Repository branch:** `feature/ruined-season-junction-shop-v1`  
-**Status:** First shop increment implemented; storefront and live commerce remain gated.
+**Status:** Shop UI/catalog and purchase-integrity source increments implemented; physical storefront, runtime verification and live commerce remain gated.
 
 This document is a source-side implementation boundary. It does not approve products, prices, assets, animation sales, or purchase behavior.
 
@@ -55,7 +55,7 @@ The listed locomotion, interaction, attack, telegraph, reaction, escape, result,
 1. A player opens the shop from the persistent UI entry or a server-bound `JunctionShopCounter` prompt.
 2. The client requests a snapshot; the server requires a loaded profile and returns only public saleable entries plus owned inventory.
 3. Owned cosmetics can be equipped/unequipped through server-validated requests.
-4. When an approved pass-backed catalog entry exists and both commerce gates are enabled, the client can hand the player to Roblox's native Shop surface.
+4. When an approved pass-backed catalog entry exists and the canonical MonetizationCatalog commerce switch is enabled, the client can hand the player to Roblox's native Shop surface.
 5. The server remains responsible for permanent ownership checks and equip eligibility; a client prompt-completion event is not proof of a durable grant.
 
 The current integration is a native Roblox Shop handoff, not a custom multi-item checkout. No custom cart or order service exists. Do not create a cart that implies bundled checkout, reserve stock, or an order confirmation state without an approved product model and a supported purchase flow. For pass purchases, refresh server-owned entitlement state after the platform prompt and show ownership only when the server confirms it.
@@ -70,13 +70,22 @@ For each SKU, supply and review:
 - category, customer-facing name and description, availability state, and retirement/recovery behavior;
 - support/refund/revocation handling and product kill-switch behavior.
 
-Before enabling commerce, also close the existing P0 persistence gaps documented in Research/72: receipt payload/catalog/grant fingerprints, profile lease fencing, and per-user ordered mutation. Confirm one receipt authority across all places. The current monetization catalog is empty, so no checkout can be completed from this custom shop today.
+The Research/65 and Research/72 purchase-integrity source blockers have now been addressed in this branch (source implementation only):
+- PlayerDataService profiles are schema v2 with a unique per-acquisition LeaseToken.
+- Mutation, renewal and release compare the exact JobId + LeaseToken pair and validate expiry inside UpdateAsync.
+- Per-user DataStore operations are serialized by a bounded FIFO queue; retries and cache publication remain inside the queue.
+- Shutdown rejects new work, releases known sessions and drains accepted queues for a bounded period.
+- Developer-product definitions require ProductKey, CatalogVersion, GrantDefinitionVersion and an exact grant payload. A deterministic canonical payload fingerprint is recomputed by MonetizationService and PlayerDataService.
+- Receipt tombstones store ProductId, ProductKey, CatalogVersion, GrantDefinitionVersion, PayloadFingerprint, GrantedAt and AppliedProfileRevision. A repeated PurchaseId with mismatched metadata—or a legacy tombstone without a fingerprint—is a conflict, not a second grant.
+- The canonical MonetizationCatalog commerce switch is false. ProcessReceipt remains able to resolve already-issued receipts for Active/Retired/RecoveryOnly definitions.
+
+Remaining purchase gates: real Creator Hub product/pass IDs and approved immutable definitions; legacy receipt conflict support/reconciliation; controlled rollout so old schema-v1 servers are drained before schema-v2 profiles are written; Studio and purchase-sandbox validation; and operational refund/revocation/support procedures. The monetization catalog is empty, so no checkout can be completed from this shop today.
 
 ## Implementation verification boundary
 
 The current branch contains source implementation and static review records. The latest recorded shop increment explicitly reports no Luau analysis, automated test execution, Roblox Studio execution, purchase sandbox test, runtime verification, or publishing. GitHub Actions/status lookups for the previously inspected shop PR head returned no workflow runs or status checks. Do not describe these as passed.
 
-The repository's prior README development policy did not include an automated test runner. The current task requests critical behavior tests; before adding a framework, identify and approve a runner that can execute Luau in CI. At minimum, cover catalog visibility under both commerce states, owned-item visibility, retired-owned visibility, permanent pass ownership versus trial access, profile gating, remote schema rejection, rate limits, and equip compatibility.
+The repository has no approved Luau test runner or automated test workflow. Before adding one, identify and approve a runner that can execute Luau in CI. At minimum, cover catalog visibility, owned/retired visibility, permanent pass ownership versus trial access, profile gating, remote schema rejection, rate limits, equip compatibility, same-UserId queue ordering, queue saturation, stale-token write/renew/release rejection, legacy-lock migration, unknown receipt write retry, duplicate receipt replay, changed-payload conflict, and shutdown drain.
 
 ## Next implementation increments
 
@@ -85,3 +94,14 @@ The repository's prior README development policy did not include an automated te
 3. Select a supported purchase UX: native Roblox Shop/pass prompts or a separately approved product flow. Do not promise a cart unless that flow supports one.
 4. Add post-prompt server entitlement reconciliation and truthful pending/success/error messaging.
 5. Add and run Luau tests, then Studio/device and purchase-sandbox verification before opening the commerce gate.
+
+
+## Purchase-integrity implementation update — 2026-12-27
+
+Source branch head at update: https://github.com/enginejank-arch/Afterlife/tree/feature/ruined-season-junction-shop-v1. Draft PR: https://github.com/enginejank-arch/Afterlife/pull/5.
+
+The purchase-integrity slice now includes acquisition-token fencing, bounded per-user FIFO profile persistence, cache publication within queue ownership, bounded shutdown draining, and canonical developer-product receipt payload fingerprints. Legacy schema-v1 locks without a token are preserved unchanged and treated as occupied until expiry. Existing receipt tombstones without fingerprints are treated as conflicts and require an explicit support/reconciliation path.
+
+**Rollout warning:** schema-v2 profiles are not readable by the old schema-v1 code. Do not publish this branch while old servers can still accept new joins unless a controlled drain/rollout barrier and rollback plan are in place. Commerce remains disabled and no products are configured.
+
+**Still not verified:** no Luau compiler, automated tests, Studio runtime, purchase sandbox, device test or published transaction has been run. Source presence is not runtime proof.
