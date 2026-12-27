@@ -278,7 +278,7 @@ local function buildLocalTryOn(accessory: Accessory): Model?
 	return clone
 end
 
-local function renderLocalModelPreview(cosmeticId: string): (boolean, boolean)
+local function renderLocalModelPreview(cosmeticId: string, allowAccessoryTryOn: boolean): (boolean, boolean)
 	clearLocalPreview()
 	local assetFolder = ReplicatedStorage:FindFirstChild("ShopPreviewAssets")
 	if assetFolder == nil then return false, false end
@@ -287,7 +287,7 @@ local function renderLocalModelPreview(cosmeticId: string): (boolean, boolean)
 
 	local clone: Model? = nil
 	local isTryOn = false
-	if source:IsA("Accessory") then
+	if source:IsA("Accessory") and allowAccessoryTryOn then
 		clone = buildLocalTryOn(source)
 		isTryOn = clone ~= nil
 	elseif source:IsA("Model") then
@@ -468,7 +468,10 @@ local function showItemDetails(item: any)
 		Owned = item.Equipped and "EQUIPPED" or "OWNED",
 	}
 	detailState.Text = availabilityLabels[item.Availability] or string.upper(item.Status or "UNAVAILABLE")
-	local hasModelPreview, isLocalTryOn = renderLocalModelPreview(item.CosmeticId)
+	local hasModelPreview, isLocalTryOn = renderLocalModelPreview(
+		item.CosmeticId,
+		typeof(item.Compatibility) == "table" and item.Compatibility.Survivor == true
+	)
 	local imageAssetId = item.PreviewImageAssetId
 	local hasImagePreview = typeof(imageAssetId) == "number"
 		and imageAssetId > 0 and imageAssetId % 1 == 0
