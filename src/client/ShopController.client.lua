@@ -9,6 +9,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("AfterlifeRemotes")
 local shopRequest = remotes:WaitForChild("ShopRequest") :: RemoteFunction
+local shopOpen = remotes:WaitForChild("ShopOpen") :: RemoteEvent
 
 local COLORS = {
 	Panel = Color3.fromRGB(27, 29, 30),
@@ -346,13 +347,22 @@ local function refresh()
 	renderItems()
 end
 
+local function openShopPanel()
+	panel.Visible = true
+	refresh()
+end
+
 openButton.Activated:Connect(function()
-	panel.Visible = not panel.Visible
-	if panel.Visible then refresh() end
+	if panel.Visible then
+		panel.Visible = false
+	else
+		openShopPanel()
+	end
 end)
 closeButton.Activated:Connect(function()
 	panel.Visible = false
 end)
+shopOpen.OnClientEvent:Connect(openShopPanel)
 shopButton.Activated:Connect(function()
 	if snapshot == nil or snapshot.HasLiveProducts ~= true then return end
 	-- Native Roblox purchase surface; current prices and prompts remain platform-owned.
