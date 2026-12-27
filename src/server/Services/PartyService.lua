@@ -334,7 +334,7 @@ function PartyService:QueueGroup(player: any)
 	local groupKind = if partyId then "Party" else "Solo"
 	local group = if partyId then self._parties[partyId] else self._soloStates[player.UserId]
 	if group == nil then
-		group = if groupKind == "Party" then nil else { Generation = 1, Revision = 1 }
+		group = if groupKind == "Party" then nil else { LobbyId = lobbyId, Generation = 1, Revision = 1 }
 		if groupKind == "Solo" then self._soloStates[player.UserId] = group end
 	end
 	if group == nil then return false, nil, "PartyNotFound" end
@@ -390,7 +390,8 @@ function PartyService:GetQueuedGroups(lobbyId: string)
 	for userId, state in pairs(self._soloStates) do
 		if state.QueueStatus == "Queued" then
 			local player = self._players:GetPlayerByUserId(userId)
-			if player ~= nil and self._lobbies:GetPlayerLobbyId(player) == lobbyId
+			if state.LobbyId == lobbyId and player ~= nil
+				and self._lobbies:GetPlayerLobbyId(player) == lobbyId
 				and state.QueueMapId == lobby.MapId then
 				local ticket = self:_groupSnapshot("Solo", state, userId, lobby)
 				if ticket ~= nil then table.insert(groups, ticket) end
@@ -421,14 +422,21 @@ function PartyService:LockQueueGroup(groupId: string, reservationId: string, exp
 	end
 	if group.QueueStatus ~= "Queued" or group.Revision ~= expectedGroupRevision
 		or group.Generation ~= expectedGeneration then return false, nil, "StaleGroupRevision" end
-	local lobbyId = if kind == "Party" then group.LobbyId else self._lobbies:GetPlayerLobbyId(self._players:GetPlayerByUserId(soloUserId))
+	local lobbyId = if kind == "Party" then group.LobbyId else group.LobbyId
 	if lobbyId == nil then return false, nil, "NotInLobby" end
 	local lobby = self._lobbies:GetSnapshot(lobbyId)
 	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < expectedLobbyRevision
 		or lobby.MapId ~= group.QueueMapId or not self._mapCatalog.IsRuntimeReady(lobby.MapId) then
 		return false, nil, "StaleLobbyRevision"
 	end
-	local members = if kind == "Party" then cloneMembers(group.Members) else { cloneMember(memberInLobby(lobby, soloUserId)) }
+	local members
+	if kind == "Party" then
+		members = cloneMembers(group.Members)
+	else
+		local soloMember = memberInLobby(lobby, soloUserId)
+		if soloMember == nil then return false, nil, "PartyMemberNotInLobby" end
+		members = { cloneMember(soloMember) }
+	end
 	for _, member in ipairs(members) do
 		local current = memberInLobby(lobby, member.UserId)
 		if current == nil or current.Ready ~= true
@@ -492,10 +500,18 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 		return false, nil, "QueueLockMismatch"
 	end
 	local shouldRequeue = group.Generation == group.LockedGeneration and group.QueueStatus ~= "Invalidated"
-	local lobbyId = if kind == "Party" then group.LobbyId else self._lobbies:GetPlayerLobbyId(self._players:GetPlayerByUserId(soloUserId))
+	local lobbyId = group.LobbyId
 	local lobby = if lobbyId then self._lobbies:GetSnapshot(lobbyId) else nil
 	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < expectedLobbyRevision
-		or lobby.MapId ~= group.QueueMapId then shouldRequeue = false end
+		or lobby.MapId ~= group.QueueMapId then
+		shouldRequeue = false
+	else
+		local lockedMembers = if kind == "Party" then group.LockedMembers else { { UserId = soloUserId } }
+		for _, member in ipairs(lockedMembers or {}) do
+			local current = memberInLobby(lobby, member.UserId)
+			if current == nil or current.Ready ~= true then shouldRequeue = false break end
+		end
+	end
 	group.QueueStatus = if shouldRequeue then "Queued" else nil
 	group.ReservationId = nil
 	group.StartToken = nil
@@ -529,10 +545,15 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 				for _, member in ipairs(lobbySnapshot.Members) do present[member.UserId] = member end
 			end
 			local missing = {}
+			local notReady = false
 			for _, member in ipairs(party.Members) do
-				if present[member.UserId] == nil then table.insert(missing, member.UserId) end
+				if present[member.UserId] == nil then
+					table.insert(missing, member.UserId)
+				elseif present[member.UserId].Ready ~= true then
+					notReady = true
+				end
 			end
-			if #missing > 0 or lobbySnapshot == nil or lobbySnapshot.State ~= "Open" then
+			if #missing > 0 or notReady or lobbySnapshot == nil or lobbySnapshot.State ~= "Open" then
 				party.Generation += 1
 				party.Revision += 1
 				if party.QueueStatus == "Reserved" then
@@ -572,11 +593,11 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 		end
 	end
 	for userId, state in pairs(self._soloStates) do
-		local player = self._players:GetPlayerByUserId(userId)
-		if player ~= nil and self._lobbies:GetPlayerLobbyId(player) == lobbyId then
+		if state.LobbyId == lobbyId then
 			local member = if lobbySnapshot then memberInLobby(lobbySnapshot, userId) else nil
-			if member == nil or (state.QueueStatus == "Queued"
-				and state.QueueMapId ~= lobbySnapshot.MapId) then
+			if member == nil or (member.Ready ~= true and state.QueueStatus ~= nil)
+				or ((state.QueueStatus == "Queued" or state.QueueStatus == "Reserved")
+					and state.QueueMapId ~= lobbySnapshot.MapId) then
 				state.Generation += 1
 				state.Revision += 1
 				if state.QueueStatus == "Reserved" then
