@@ -311,7 +311,7 @@ function PlayerDataService:LoadProfile(player: any)
 		end
 		local lastReason = "ProfileLocked"
 		for attempt = 1, 8 do
-			if self._destroyed then return false, nil, "ServiceUnavailable" end
+			if self._destroyed or self._closing then return false, nil, "ServiceUnavailable" end
 			if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
 			local blocked = false
 			local profile, updateReason = self:_updateUnqueued(userId, function(current, previous)
