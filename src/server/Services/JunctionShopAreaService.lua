@@ -66,30 +66,30 @@ local function addSign(parent: Instance, signPart: BasePart)
 	label.Parent = surface
 end
 
-local function resolveAnchor(workspaceService: Workspace, collectionService: any): CFrame
+local function resolveAnchor(workspaceService: Workspace, collectionService: any): (CFrame, boolean)
 	for _, anchor in ipairs(collectionService:GetTagged(ANCHOR_TAG)) do
 		if anchor:IsA("BasePart") then
-			return anchor.CFrame
+			return anchor.CFrame, true
 		end
 	end
 
 	local namedSpawn = workspaceService:FindFirstChild("JunctionLobbySpawn", true)
 	if namedSpawn ~= nil and namedSpawn:IsA("BasePart") then
-		return namedSpawn.CFrame
+		return namedSpawn.CFrame, false
 	end
 
 	local spawn = workspaceService:FindFirstChildWhichIsA("SpawnLocation", true)
 	if spawn ~= nil then
-		return spawn.CFrame
+		return spawn.CFrame, false
 	end
 
 	local lobbyRoot = workspaceService:FindFirstChild("Junction")
 	if lobbyRoot ~= nil and lobbyRoot:IsA("Model") then
-		return lobbyRoot:GetPivot()
+		return lobbyRoot:GetPivot(), false
 	end
 
 	warn("JunctionShopArea: no lobby spawn/anchor found; using origin as a temporary greybox placement")
-	return CFrame.new(0, 0, 0)
+	return CFrame.new(0, 0, 0), false
 end
 
 function JunctionShopAreaService.new(dependencies: any)
@@ -124,10 +124,10 @@ function JunctionShopAreaService:_buildGreybox()
 		return false, "ExistingTaggedCounterPreserved"
 	end
 
-	local anchor = resolveAnchor(self._workspace, self._collectionService)
-	-- Keep the shop off the spawn landing and outside the main arrival sightline.
-	-- A level designer can override this transform with a JunctionShopAreaAnchor tag.
-	local origin = anchor * CFrame.new(30, 0, -22)
+	local anchor, isExplicitAnchor = resolveAnchor(self._workspace, self._collectionService)
+	-- An explicit anchor is the exact storefront origin. Spawn/lobby fallback anchors
+	-- receive a conservative offset away from the arrival landing.
+	local origin = if isExplicitAnchor then anchor else anchor * CFrame.new(30, 0, -22)
 	local model = Instance.new("Model")
 	model.Name = AREA_NAME
 	model:SetAttribute("GeneratedGreybox", true)
@@ -191,10 +191,10 @@ function JunctionShopAreaService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
 	if self._generatedModel ~= nil and self._generatedModel.Parent ~= nil then
-		self._collectionService:RemoveTag(
-			self._generatedModel:FindFirstChild("OutfitterCounter", true),
-			COUNTER_TAG
-		)
+		local counter = self._generatedModel:FindFirstChild("OutfitterCounter", true)
+		if counter ~= nil then
+			self._collectionService:RemoveTag(counter, COUNTER_TAG)
+		end
 		self._generatedModel:Destroy()
 		self._generatedModel = nil
 	end
