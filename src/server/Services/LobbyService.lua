@@ -252,6 +252,10 @@ function LobbyService:CreateLobby(player: any, settings: any)
 		QueueStatus = nil,
 		QueueQueuedAt = nil,
 		QueueReservationId = nil,
+		QueueExpectedRevision = nil,
+		LastReleasedReservationId = nil,
+		LastReleasedStartToken = nil,
+		LastReleasedRevision = nil,
 	}
 	self._lobbies[lobbyId] = lobby
 	self._playerToLobby[player.UserId] = lobbyId
@@ -549,6 +553,23 @@ function LobbyService:LockQueuedGroup(lobbyId: string, expectedRevision: number,
 		or typeof(expectedRevision) ~= "number" then return false, nil, "InvalidQueueLock" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State == "Locked" and lobby.QueueStatus == "Reserved"
+		and lobby.QueueReservationId == reservationId and lobby.QueueExpectedRevision == expectedRevision
+		and typeof(lobby.StartToken) == "string" then
+		local existingMembers = {}
+		for userId, member in pairs(lobby.Members) do
+			table.insert(existingMembers, { UserId = userId, JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt })
+		end
+		table.sort(existingMembers, function(a, b)
+			if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+			return a.JoinOrder < b.JoinOrder
+		end)
+		return true, {
+			LobbyId = lobby.Id, GroupId = lobby.Id, ReservationId = reservationId,
+			StartToken = lobby.StartToken, ExpectedLobbyRevision = expectedRevision,
+			LockedRevision = lobby.Revision, Members = existingMembers, Snapshot = copySnapshot(lobby),
+		}, nil
+	end
 	if lobby.State ~= "Open" or lobby.QueueStatus ~= "Queued" then return false, nil, "LobbyNotQueued" end
 	if lobby.Revision ~= expectedRevision then return false, nil, "StaleRevision" end
 	local members = {}
@@ -565,6 +586,10 @@ function LobbyService:LockQueuedGroup(lobbyId: string, expectedRevision: number,
 	lobby.State = "Locked"
 	lobby.QueueStatus = "Reserved"
 	lobby.QueueReservationId = reservationId
+	lobby.QueueExpectedRevision = expectedRevision
+	lobby.LastReleasedReservationId = nil
+	lobby.LastReleasedStartToken = nil
+	lobby.LastReleasedRevision = nil
 	lobby.StartToken = self:_newToken()
 	self:_touch(lobby)
 	self:_publish("QueueGroupLocked", lobby)
@@ -584,15 +609,24 @@ function LobbyService:ReleaseQueuedGroup(lobbyId: string, startToken: string, re
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
+	if lobby.State == "Open" and lobby.QueueStatus == "Queued"
+		and lobby.LastReleasedReservationId == reservationId
+		and lobby.LastReleasedStartToken == startToken then
+		return true, copySnapshot(lobby), nil
+	end
 	if lobby.State ~= "Locked" or lobby.QueueStatus ~= "Reserved"
 		or lobby.StartToken ~= startToken or lobby.QueueReservationId ~= reservationId then
 		return false, nil, "QueueLockMismatch"
 	end
 	lobby.State = "Open"
 	lobby.QueueStatus = "Queued"
+	lobby.LastReleasedReservationId = reservationId
+	lobby.LastReleasedStartToken = startToken
 	lobby.QueueReservationId = nil
+	lobby.QueueExpectedRevision = nil
 	lobby.StartToken = nil
 	self:_touch(lobby)
+	lobby.LastReleasedRevision = lobby.Revision
 	self:_publish("QueueGroupReleased", lobby)
 	return true, copySnapshot(lobby), nil
 end
