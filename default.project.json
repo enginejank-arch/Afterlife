@@ -7,6 +7,15 @@
       "Afterlife": {
         "$path": "src/server"
       }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "AfterlifeClient": {
+          "$path": "src/client"
+        }
+      }
     }
   }
 }
