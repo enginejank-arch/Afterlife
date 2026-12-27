@@ -54,6 +54,7 @@ function ShopService.new(dependencies: any)
 	assert(dependencies.PlayerDataService ~= nil, "PlayerDataServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MonetizationService ~= nil, "MonetizationServiceRequired")
+	assert(dependencies.MarketplaceService ~= nil, "MarketplaceServiceRequired")
 	assert(typeof(dependencies.GamePassCatalog) == "table", "GamePassCatalogRequired")
 	assert(typeof(dependencies.CommerceEnabled) == "boolean", "CommerceEnabledRequired")
 	assert(typeof(dependencies.CosmeticCatalog) == "table", "CosmeticCatalogRequired")
@@ -65,6 +66,7 @@ function ShopService.new(dependencies: any)
 	self._playerData = dependencies.PlayerDataService
 	self._profileSessions = dependencies.ProfileSessionService
 	self._monetization = dependencies.MonetizationService
+	self._marketplace = dependencies.MarketplaceService
 	self._gamePassCatalog = dependencies.GamePassCatalog
 	self._commerceEnabled = dependencies.CommerceEnabled
 	self._catalog = dependencies.CosmeticCatalog
@@ -368,10 +370,19 @@ function ShopService:Start()
 	elseif not openRemote:IsA("RemoteEvent") then
 		return false, "ShopOpenRemoteConflict"
 	end
+	local refreshRemote = folder:FindFirstChild("ShopRefresh")
+	if refreshRemote == nil then
+		refreshRemote = Instance.new("RemoteEvent")
+		refreshRemote.Name = "ShopRefresh"
+		refreshRemote.Parent = folder
+	elseif not refreshRemote:IsA("RemoteEvent") then
+		return false, "ShopRefreshRemoteConflict"
+	end
 
 	self._folder = folder
 	self._remote = remote
 	self._openRemote = openRemote
+	self._refreshRemote = refreshRemote
 	remote.OnServerInvoke = function(player, request)
 		return self:_handle(player, request)
 	end
@@ -387,6 +398,24 @@ function ShopService:Start()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		self._buckets[player.UserId] = nil
+	end))
+	-- This server-side event is authoritative. A free-trial start also fires
+	-- PromptGamePassPurchaseFinished, so refresh only after Owned == true.
+	table.insert(self._connections, self._marketplace.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
+		if not wasPurchased or player.Parent ~= self._players then return end
+		local benefit = self._gamePassCatalog[passId]
+		if typeof(benefit) ~= "table" or typeof(benefit.CosmeticId) ~= "string" then return end
+		task.spawn(function()
+			for attempt = 1, 3 do
+				if player.Parent ~= self._players or self._destroyed then return end
+				local ownership = self._monetization:GetGamePassOwnership(player, passId)
+				if ownership ~= nil and ownership.Owned == true then
+					if self._refreshRemote ~= nil then self._refreshRemote:FireClient(player) end
+					return
+				end
+				task.wait(attempt)
+			end
+		end)
 	end))
 	return true, nil
 end
@@ -409,6 +438,7 @@ function ShopService:Destroy()
 	if self._remote ~= nil then self._remote.OnServerInvoke = nil end
 	self._remote = nil
 	self._openRemote = nil
+	self._refreshRemote = nil
 	self._folder = nil
 	table.clear(self._buckets)
 	return true
