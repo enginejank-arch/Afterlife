@@ -130,6 +130,26 @@ function MapHazardService:_refreshRegion(match: any, regionId: string)
 	region:SetAttribute("AfterlifeHazardExpiresAt", latest and latest.ExpiresAt or nil)
 end
 
+function MapHazardService.CreateEffectFingerprint(
+	matchId: string,
+	mapId: string,
+	mapVersion: string,
+	definitionId: string,
+	regionId: string,
+	state: string,
+	expiresAt: number
+): string
+	return table.concat({
+		matchId,
+		mapId,
+		mapVersion,
+		definitionId,
+		regionId,
+		state,
+		tostring(expiresAt),
+	}, "|")
+end
+
 function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	local match = self._matches[matchId]
@@ -160,15 +180,15 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	local definition = match.Definitions[definitionId]
 	local region = match.Regions[regionId]
 	if definition == nil or region == nil then return "Rejected", nil, "UnknownHazardTarget" end
-	local expectedFingerprint = table.concat({
+	local expectedFingerprint = MapHazardService.CreateEffectFingerprint(
 		matchId,
 		match.MapId,
 		match.MapVersion,
 		definitionId,
 		regionId,
 		effectEnvelope.State,
-		tostring(effectEnvelope.ExpiresAt),
-	}, "|")
+		effectEnvelope.ExpiresAt
+	)
 	if fingerprint ~= expectedFingerprint then return "Rejected", nil, "EffectFingerprintMismatch" end
 	for activeEffectId in pairs(match.EffectsByRegion[regionId] or {}) do
 		local activeEffect = match.Effects[activeEffectId]
