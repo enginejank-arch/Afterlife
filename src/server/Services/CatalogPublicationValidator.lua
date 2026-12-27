@@ -115,18 +115,18 @@ function CatalogPublicationValidator.Validate(cosmeticCatalog: any, gamePassCata
 			end
 			if typeof(purchase) ~= "table"
 				or purchase.Type ~= "Pass"
-				or not isInteger(purchase.ProductId)
+				or not isInteger(purchase.PassId)
 				or purchase.PriceSource ~= "MarketplaceService" then
 				return fail("InvalidActivePurchaseMapping:" .. cosmeticId)
 			end
-			local benefit = gamePassCatalog[purchase.ProductId]
+			local benefit = gamePassCatalog[purchase.PassId]
 			if typeof(benefit) ~= "table" or benefit.CosmeticId ~= cosmeticId then
 				return fail("UnmappedActiveGamePass:" .. cosmeticId)
 			end
-			if seenPassIds[purchase.ProductId] ~= nil then
-				return fail("DuplicateActiveGamePass:" .. tostring(purchase.ProductId))
+			if seenPassIds[purchase.PassId] ~= nil then
+				return fail("DuplicateActiveGamePass:" .. tostring(purchase.PassId))
 			end
-			seenPassIds[purchase.ProductId] = cosmeticId
+			seenPassIds[purchase.PassId] = cosmeticId
 		elseif purchase ~= nil then
 			-- A draft or merely approved concept cannot carry a live prompt mapping.
 			if definition.Status == "Draft" or definition.Status == "Approved" then
@@ -152,7 +152,7 @@ function CatalogPublicationValidator.Validate(cosmeticCatalog: any, gamePassCata
 		local purchase = definition.Purchase
 		if typeof(purchase) ~= "table"
 			or purchase.Type ~= "Pass"
-			or purchase.ProductId ~= passId then
+			or purchase.PassId ~= passId then
 			return fail("GamePassBenefitMappingMismatch")
 		end
 	end
