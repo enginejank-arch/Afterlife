@@ -219,7 +219,8 @@ function WaitingRoomServer:_handle(player: any, request: any)
 			return response(success, snapshot, reason)
 		elseif action == "GetPartySnapshot" then
 			local snapshot, reason = self._parties:GetPartySnapshot(player)
-			return response(snapshot ~= nil, snapshot, reason or if snapshot == nil then "NotInParty" else nil)
+			if snapshot == nil and reason == nil then reason = "NotInParty" end
+			return response(snapshot ~= nil, snapshot, reason)
 		elseif action == "GetLobbyPartySnapshot" then
 			local lobbyId = self._lobbies:GetPlayerLobbyId(player)
 			if lobbyId == nil then return response(false, nil, "NotInLobby") end
