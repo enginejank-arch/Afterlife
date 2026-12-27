@@ -116,7 +116,14 @@ end
 
 function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if typeof(mapId) ~= "string" or (mapId ~= "ForgottenValley" and mapId ~= "HollowForest")
+	local supportedMaps = table.freeze({
+		HollowForest = true,
+		ForgottenValley = true,
+		RookeryFairgrounds = true,
+		AshglassFoundry = true,
+		CinderlineRidge = true,
+	})
+	if typeof(mapId) ~= "string" or not supportedMaps[mapId]
 		or typeof(matchId) ~= "string" or matchId == "" then
 		return false, "InvalidMatchIdentity"
 	end
