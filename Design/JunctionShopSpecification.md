@@ -229,3 +229,23 @@ Codex must not merge, publish, enable commerce, create Creator Hub products, or 
 - Afterlife: `src/server/Services/ShopService.lua`
 - Afterlife: `src/server/Services/JunctionShopAreaService.lua`
 - Afterlife: `src/server/Services/CatalogPublicationValidator.lua`
+
+
+## 14. Local preview asset and lobby navigation bridge contract
+
+### Preview asset contract
+
+- The active client maps `ReplicatedStorage.ShopPreviewAssets` as a Folder.
+- Each approved 3D preview is a Model named with the exact stable `CosmeticId`. Do not use display names or platform IDs as asset keys.
+- The client clones that model into a local `ViewportFrame` / `WorldModel`, removes Script and LocalScript descendants, anchors all BaseParts, disables touch/query/collision where supported, and renders it with a local camera.
+- The preview clone never enters Workspace, never mutates the player's character, and never changes ownership, equipment, profile, match or server state.
+- Preview priority is approved local 3D Model, then approved catalog image, then an explicit unavailable placeholder.
+- Only final approved assets with provenance, role/slot compatibility and accessibility review may be added. Draft planning entries remain hidden. No preview model assets are currently approved or supplied.
+- This is a static local 3D preview, not character try-on. Character try-on requires separately approved compatible rig/accessory assets and attachment/cleanup behavior; do not claim it is available until those exist and are tested.
+
+### Lobby navigation bridge
+
+- The active `ShopController.client.lua` exposes a client-local `BindableEvent` named `OpenShopRequest` beneath `PlayerGui.AfterlifeShop`.
+- Lobby composition can call `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()` to open the existing shop panel. This event is local-only and cannot authorize purchases or mutate server state.
+- The prototype `LobbyScreen` uses an injected `actions.onShop` callback when provided, otherwise it binds to the bridge if it is present. It never creates another shop panel.
+- The prototype directory remains excluded from active Rojo runtime mappings. The live shop controller's persistent Shop button and tagged physical counter are active entry points; a production lobby ScreenRouter/composition root is not yet present in the active runtime tree. Therefore prototype integration is source-ready but not end-to-end production lobby navigation.
