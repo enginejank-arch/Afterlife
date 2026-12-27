@@ -48,34 +48,22 @@ local function staged(hazardType: string, applyActive: (Instance, any) -> any, c
 		HazardType = hazardType,
 		Apply = function(region: Instance, envelope: any)
 			if envelope.State == "Warning" then
-				return captureParts(region, "HazardWarnings", function(part)
-					part.Transparency = 0.15
-					part.CanCollide = false
-				end)
+				return {
+					Stage = "Warning",
+					Snapshot = captureParts(region, "HazardWarnings", function(part)
+						part.Transparency = 0.15
+						part.CanCollide = false
+					end),
+				}
 			end
-			return applyActive(region, envelope)
+			return { Stage = "Active", Snapshot = applyActive(region, envelope) }
 		end,
 		Clear = function(region: Instance, snapshot: any, reasonCode: string?)
-			if hazardType == "Pounce" then
-				for _, entry in ipairs(snapshot or {}) do
-					local humanoid = entry.Humanoid
-					if humanoid ~= nil and humanoid.Parent ~= nil then
-						humanoid.WalkSpeed = entry.WalkSpeed
-					end
-				end
-			elseif hazardType == "ShadowStep" then
-				for _, entry in ipairs(snapshot or {}) do
-					local part = entry.Instance
-					if part ~= nil and part.Parent ~= nil then part.Transparency = entry.Transparency end
-				end
-			elseif hazardType == "FalseCall" then
-				local sound = snapshot and snapshot.Sound
-				if sound ~= nil and sound.Parent ~= nil then sound:Stop() end
-			elseif hazardType == "ShatterGrip" then
-				local previous = snapshot and snapshot.Previous
-				region:SetAttribute("AfterlifeBarrierWeakened", previous)
+			if snapshot == nil then return end
+			if snapshot.Stage == "Warning" then
+				restoreParts(snapshot.Snapshot)
 			else
-				restoreParts(snapshot)
+				clearActive(region, snapshot.Snapshot, reasonCode)
 			end
 		end,
 	})
@@ -166,10 +154,12 @@ local function resonancePulse()
 			local folder = findRequired(region, "ResonanceNodes")
 			local snapshot = {}
 			for _, instance in ipairs(folder:GetDescendants()) do
-				if instance:IsA("ParticleEmitter") or instance:IsA("Sound") then
-					table.insert(snapshot, { Instance = instance, Enabled = instance.Enabled })
+				if instance:IsA("ParticleEmitter") then
+					table.insert(snapshot, { Instance = instance, Kind = "Emitter", Enabled = instance.Enabled })
 					instance.Enabled = true
-					if instance:IsA("Sound") then instance:Play() end
+				elseif instance:IsA("Sound") then
+					table.insert(snapshot, { Instance = instance, Kind = "Sound" })
+					instance:Play()
 				end
 			end
 			if #snapshot == 0 then error("ResonanceNodesEmpty") end
@@ -179,8 +169,11 @@ local function resonancePulse()
 			for _, entry in ipairs(snapshot or {}) do
 				local instance = entry.Instance
 				if instance ~= nil and instance.Parent ~= nil then
-					if instance:IsA("Sound") then instance:Stop() end
-					instance.Enabled = entry.Enabled
+					if entry.Kind == "Sound" then
+						instance:Stop()
+					else
+						instance.Enabled = entry.Enabled
+					end
 				end
 			end
 		end
