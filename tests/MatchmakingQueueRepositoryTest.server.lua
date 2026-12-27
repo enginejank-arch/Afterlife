@@ -2,9 +2,8 @@
 -- Durable matchmaking queue repository contract tests.
 -- Run through test.project.json in Roblox Studio or the project CI harness.
 
-local ServerScriptService = game:GetService("ServerScriptService")
-local RepositoryModule = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchmakingQueueRepository"))
-local Policy = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchmakingPolicy"))
+local RepositoryModule = require("../src/server/Services/MatchmakingQueueRepository")
+local Policy = require("../src/server/Services/MatchmakingPolicy")
 
 local now = 1000
 local data = {}
@@ -272,3 +271,5 @@ end)
 
 repository:Destroy()
 print(string.format("MatchmakingQueueRepository self-test: %d/7 passed", passed))
+
+return true
