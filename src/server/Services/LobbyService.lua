@@ -366,6 +366,10 @@ function LobbyService:PlayerRemoving(player: any)
 
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, userId)
+	if lobby.QueueStatus == "Queued" then
+		lobby.QueueStatus = "Invalidated"
+		lobby.QueueQueuedAt = nil
+	end
 	if wasLocked then
 		-- A queued composite reservation is invalidated, but its lock identity is
 		-- retained until the durable worker records the unlock.
