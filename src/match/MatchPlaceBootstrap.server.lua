@@ -23,6 +23,7 @@ local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog")
 local MapLoaderModule = require(Services:WaitForChild("MapLoader"))
 local MapHazardServiceModule = require(Services:WaitForChild("MapHazardService"))
 local DisasterControllerServiceModule = require(Services:WaitForChild("DisasterControllerService"))
+local WildfireSpreadServiceModule = require(Services:WaitForChild("WildfireSpreadService"))
 local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
@@ -75,6 +76,7 @@ local monetizationService = nil
 local roleHistoryStore = nil
 local mapLoader = nil
 local mapHazardService = nil
+local wildfireSpreadService = nil
 local roleService = nil
 local objectiveService = nil
 local rewardService = nil
@@ -90,6 +92,7 @@ local function cleanup()
 	if rewardService then pcall(function() rewardService:Destroy() end) end
 	if objectiveService then pcall(function() objectiveService:Destroy() end) end
 	if roleService then pcall(function() roleService:Destroy() end) end
+	if wildfireSpreadService then pcall(function() wildfireSpreadService:Destroy() end) end
 	if mapHazardService then pcall(function() mapHazardService:Destroy() end) end
 	if mapLoader then pcall(function() mapLoader:Destroy() end) end
 	if roleHistoryStore then pcall(function() roleHistoryStore:Destroy() end) end
@@ -159,6 +162,11 @@ local ok, startupError = pcall(function()
 	mapHazardService = MapHazardServiceModule.new({
 		Clock = os.time,
 	})
+	wildfireSpreadService = WildfireSpreadServiceModule.new({
+		MapHazardService = mapHazardService,
+		HttpService = HttpService,
+		Clock = os.time,
+	})
 	roleService = RoleServiceModule.new({
 		Players = Players,
 		Config = Config,
@@ -181,6 +189,7 @@ local ok, startupError = pcall(function()
 		RoleService = roleService,
 		MapLoader = mapLoader,
 		MapHazardService = mapHazardService,
+		WildfireSpreadService = wildfireSpreadService,
 		DisasterEffectCatalog = DisasterEffectCatalog,
 		ObjectiveService = objectiveService,
 		RewardService = rewardService,
