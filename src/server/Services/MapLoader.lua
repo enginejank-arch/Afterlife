@@ -98,25 +98,27 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	return true, mapData, nil
 end
 
-function MapLoader:SpawnPlayers(matchId: string, assignments: any)
+function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUserId: any)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	local mapData = self._loadedData[matchId]
 	if mapData == nil then return false, "MapNotLoaded" end
-	if typeof(assignments) ~= "table" then return false, "InvalidAssignments" end
+	if typeof(assignments) ~= "table" or typeof(playersByUserId) ~= "table" then
+		return false, "InvalidAssignments"
+	end
 
 	local survivors = {}
 	local threat = nil
 	for userId, assignment in pairs(assignments) do
+		local player = playersByUserId[userId]
 		if typeof(userId) ~= "number" or typeof(assignment) ~= "table"
-			or typeof(assignment.Player) ~= "Instance"
-			or not assignment.Player:IsA("Player") then
+			or typeof(player) ~= "Instance" or not player:IsA("Player") then
 			return false, "InvalidAssignments"
 		end
 		if assignment.Role == "Threat" then
 			if threat ~= nil then return false, "MultipleThreats" end
-			threat = assignment.Player
+			threat = player
 		elseif assignment.Role == "Survivor" then
-			table.insert(survivors, assignment.Player)
+			table.insert(survivors, player)
 		else
 			return false, "InvalidRole"
 		end
