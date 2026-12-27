@@ -124,9 +124,14 @@ function ShopService:_buildSnapshot(player: any)
 				and definition.Status == "Active"
 				and mappedPass == true
 				and isInteger(passId)
-			-- Draft/unmapped Active entries must never leak into the public storefront.
-			-- Previously owned cosmetics remain visible even while commerce is disabled.
-			if isOwned or isPublishedForSale then
+			local isEarnable = definition.Status == "Active"
+				and definition.AcquisitionType == "Earned"
+			-- Draft/unmapped paid entries must never leak into the public storefront.
+			-- Earnable items and previously owned cosmetics remain visible.
+			if isOwned or isPublishedForSale or isEarnable then
+				local availability = if isOwned then "Owned"
+					elseif isPublishedForSale then "ForSale"
+					else "Earnable"
 				local hasLivePurchase = isPublishedForSale
 				if hasLivePurchase then liveProductCount += 1 end
 				if isOwned then owned[cosmeticId] = true end
@@ -138,6 +143,7 @@ function ShopService:_buildSnapshot(player: any)
 					EquipSlot = definition.EquipSlot,
 					Compatibility = definition.Compatibility,
 					Status = definition.Status,
+					Availability = availability,
 					Owned = isOwned,
 					Equipped = isOwned and definition.EquipSlot ~= nil
 						and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
