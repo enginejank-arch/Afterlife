@@ -72,6 +72,7 @@ function MatchService.new(dependencies: any)
 	self._monsterController = dependencies.MonsterControllerService
 	self._objectives = dependencies.ObjectiveService
 	self._objectiveInteractions = dependencies.ObjectiveInteractionAdapter
+	self._escapeCoordinator = dependencies.EscapeCoordinator
 	self._rewards = dependencies.RewardService
 	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
@@ -85,7 +86,7 @@ function MatchService.new(dependencies: any)
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
 	self._objectiveConnection = self._objectives.ObjectiveChanged.Event:Connect(function(changeType, matchId)
-		if changeType == "Completed" and self._match ~= nil and self._match.MatchId == matchId then
+		if (changeType == "Completed" or changeType == "EscapeUpdated") and self._match ~= nil and self._match.MatchId == matchId then
 			self:EvaluateMatchOutcome()
 		end
 	end)
@@ -113,6 +114,13 @@ function MatchService:SetObjectiveInteractionAdapter(adapter: any)
 	if adapter == nil then return false, "ObjectiveInteractionAdapterRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
 	self._objectiveInteractions = adapter
+	return true, nil
+end
+
+function MatchService:SetEscapeCoordinator(coordinator: any)
+	if coordinator == nil then return false, "EscapeCoordinatorRequired" end
+	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
+	self._escapeCoordinator = coordinator
 	return true, nil
 end
 
@@ -295,9 +303,15 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, spawnReason or "RosterSpawnFailed"
 	end
 
+	local survivorUserIds = {}
+	for userId, assignment in pairs(assignments) do
+		if assignment.Role == "Survivor" then table.insert(survivorUserIds, userId) end
+	end
+	table.sort(survivorUserIds)
 	local rosterSet, rosterReason = self._objectives:SetRoster(
 		matchRecord.MatchId,
-		matchRecord.RosterUserIds
+		matchRecord.RosterUserIds,
+		survivorUserIds
 	)
 	if not rosterSet then
 		self._roles:ClearAssignments(matchRecord.MatchId)
@@ -318,13 +332,28 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
 		self._roles:ClearAssignments(matchRecord.MatchId)
 		self._objectives:ClearObjectives(matchRecord.MatchId)
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
 		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, interactionReason or "ObjectiveInteractionsInitializationFailed"
+	end
+	local escapeReady, _, escapeReason = self._escapeCoordinator:Initialize({
+		MatchId = matchRecord.MatchId,
+		MapId = matchRecord.MapId,
+	}, mapData)
+	if not escapeReady then
+		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
+		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
+		self._roles:ClearAssignments(matchRecord.MatchId)
+		self._objectives:ClearObjectives(matchRecord.MatchId)
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, escapeReason or "EscapeCoordinatorInitializationFailed"
 	end
 
 	local threatUserId = nil
@@ -546,6 +575,10 @@ function MatchService:HandlePlayerRemoving(player: any)
 	end
 	local userId = player.UserId
 	if self._match.Assignments[userId] == nil then return true, nil end
+	local outcomeSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
+	for _, escapedUserId in ipairs(outcomeSnapshot and outcomeSnapshot.EscapedUserIds or {}) do
+		if escapedUserId == userId then return true, nil end
+	end
 	if self._match.DisconnectedUserIds[userId] then return true, nil end
 	self._match.DisconnectedUserIds[userId] = true
 
@@ -584,6 +617,7 @@ function MatchService:_cleanupMatch()
 	if typeof(self._objectives.ClearObjectives) == "function" then
 		pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
 	end
+	pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
@@ -603,6 +637,7 @@ function MatchService:Destroy()
 		if typeof(self._objectives.ClearObjectives) == "function" then
 			pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
 		end
+		pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 		-- Preserve the durable match selection if shutdown interrupts an active
