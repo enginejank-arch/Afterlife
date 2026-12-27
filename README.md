@@ -335,3 +335,8 @@ The current shop branch extends the first UI/catalog increment with profile and 
 **Deployment constraint:** do not publish this schema-v2 code while schema-v1 servers may still receive new joins unless a controlled server-drain/rollout barrier is in place. Old code cannot read schema-v2 profiles. Keep commerce disabled until receipt recovery, lease migration, profile compatibility, Studio execution and purchase sandbox validation are complete.
 
 **Verification boundary:** source was statically reviewed only. No Luau compiler, Studio runtime, automated test, sandbox purchase or published verification was run. Reward transaction payload fingerprints and a durable reward outbox remain separate outstanding work; the current RewardPolicy is not approved.
+
+
+## Shop product detail and preview foundation
+
+The Junction shop client includes a detail surface for server-published or already-owned cosmetics. The server snapshot forwards preview image IDs and alt text only after the item passes the existing public visibility rules. Missing artwork is represented by an explicit placeholder; no draft concept, synthetic asset, price, cart, or custom checkout is introduced. Live price and purchase confirmation remain owned by Roblox's native purchase surface. All current catalog entries remain Draft and commerce remains disabled, so this is an implemented UI foundation rather than a live storefront.
