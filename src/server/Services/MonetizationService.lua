@@ -40,6 +40,14 @@ local function validateGrant(grant: any): boolean
 	return true
 end
 
+local PRODUCT_STATUSES = table.freeze({
+	Draft = true,
+	Approved = true,
+	Active = true,
+	Retired = true,
+	RecoveryOnly = true,
+})
+
 local RECEIPT_STATUSES = table.freeze({
 	Active = true,
 	Retired = true,
@@ -85,7 +93,7 @@ function MonetizationService.new(dependencies: any)
 			and isInteger(definition.CatalogVersion)
 			and definition.CatalogVersion <= self._catalogVersion
 			and isInteger(definition.GrantDefinitionVersion)
-			and RECEIPT_STATUSES[definition.Status] == true
+			and PRODUCT_STATUSES[definition.Status] == true
 			and validateGrant(definition.Grant), "InvalidProductCatalog")
 		assert(seenProductKeys[definition.ProductKey] == nil, "DuplicateProductKey")
 		seenProductKeys[definition.ProductKey] = productId
