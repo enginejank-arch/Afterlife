@@ -121,4 +121,17 @@ run("notification cannot establish an identity after the lobby was cleared", fun
 	store:Destroy()
 end)
 
-print(string.format("LobbySnapshotStore self-test: %d/9 passed", passed))
+
+run("newer notification received during restore wins over older restore response", function()
+	local store = Store.new()
+	local accepted, reason = store:Apply(snapshot("RACE", 3, true), false, true)
+	expect(accepted, false, "notification established identity")
+	expect(reason, "NoActiveLobbyIdentity", "notification buffered reason")
+	local restored = store:Apply(snapshot("RACE", 2, false), true)
+	expect(restored, true, "restore accepted")
+	expect(store:GetState().Current.Revision, 3, "newer pending revision")
+	expect(store:GetState().Current.Members[1].Ready, true, "newer readiness")
+	store:Destroy()
+end)
+
+print(string.format("LobbySnapshotStore self-test: %d/10 passed", passed))
