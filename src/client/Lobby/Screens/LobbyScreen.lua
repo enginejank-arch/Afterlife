@@ -4,14 +4,6 @@
 
 local LobbyScreen = {}
 
-local MAPS = {
-	{ Id = "HollowForest", Name = "The Hollow Forest", Pillar = "Monster", Threat = "Warden" },
-	{ Id = "RookeryFairgrounds", Name = "Rookery Fairgrounds", Pillar = "Monster", Threat = "Bellman" },
-	{ Id = "AshglassFoundry", Name = "Ashglass Foundry", Pillar = "Monster", Threat = "Breaker" },
-	{ Id = "ForgottenValley", Name = "The Forgotten Valley", Pillar = "Disaster", Threat = "Tempest" },
-	{ Id = "CinderlineRidge", Name = "Cinderline Ridge", Pillar = "Disaster", Threat = "Wildfire" },
-}
-
 local COLORS = {
 	Canvas = Color3.fromRGB(11, 17, 25),
 	Surface = Color3.fromRGB(20, 29, 39),
@@ -320,13 +312,70 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 		local destination = panel(scroll, "DestinationStatus")
 		label(destination, "Heading", "FIVE-MAP PORTFOLIO", 24, COLORS.Text, 16)
 		label(destination, "MapReadiness",
-			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId .. ". It is not currently runtime-ready.")
-			else "No destination is selected. The five V1 entries below are catalogued but not runtime-ready.",
-			48, COLORS.Amber, 12)
-		for _, map in ipairs(MAPS) do
-			label(destination, "Map_" .. map.Id,
-				string.format("%s  •  %s / %s  •  NOT RUNTIME-READY", map.Name, map.Pillar, map.Threat),
-				28, COLORS.Muted, 11)
+			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId)
+			else "No destination is selected. Runtime availability is supplied by the server catalog.",
+			38, COLORS.Amber, 12)
+
+		local hasReadyMap = false
+		local selectedMapReady = false
+		for _, map in ipairs(viewModel.MapCatalog) do
+			if map.RuntimeReady then hasReadyMap = true end
+			if map.MapId == snapshot.MapId and map.RuntimeReady then selectedMapReady = true end
+			local mapRow = make("Frame", {
+				Name = "Map_" .. map.MapId,
+				Size = UDim2.new(1, 0, 0, 56),
+				BackgroundColor3 = COLORS.Raised,
+				BorderSizePixel = 0,
+			}, destination)
+			addCorner(mapRow, 5)
+			local availability = if map.RuntimeReady then "RUNTIME-READY" else "NOT RUNTIME-READY"
+			local info = label(mapRow, "MapInfo",
+				string.format("%s  •  %s / %s  •  %s", map.DisplayName, map.Pillar, map.ThreatArchetypeId, availability),
+				50, map.RuntimeReady and COLORS.Teal or COLORS.Muted, 11)
+			info.Position = UDim2.fromOffset(8, 3)
+			info.Size = UDim2.new(1, -112, 0, 50)
+			if map.RuntimeReady then
+				local voteButton = button(mapRow, "Vote", "VOTE", function()
+					runAsync(function() controller:CastMapVote(map.MapId) end)
+				end, 84)
+				voteButton.Position = UDim2.new(1, -94, 0, 6)
+			end
+			if viewModel.Vote and typeof(viewModel.Vote.VoteCounts) == "table" then
+				local count = viewModel.Vote.VoteCounts[map.MapId] or 0
+				label(destination, "Votes_" .. map.MapId, string.format("%s votes: %d", map.DisplayName, count), 20, COLORS.Muted, 10)
+			end
+		end
+		if #viewModel.MapCatalog == 0 then
+			label(destination, "MapCatalogLoading", "Loading server map catalog…", 30, COLORS.Muted, 11)
+		end
+		if viewModel.IsHost and hasReadyMap then
+			local voteRow = make("Frame", {
+				Name = "MapVoteStart",
+				Size = UDim2.new(1, 0, 0, 96),
+				BackgroundTransparency = 1,
+			}, destination)
+			local durationInput = textInput(voteRow, "VoteDuration", "Vote duration: 5–120 seconds", 220)
+			durationInput.Size = UDim2.new(1, 0, 0, 42)
+			durationInput.Position = UDim2.fromOffset(0, 0)
+			local startVote = button(voteRow, "StartMapVote", "START MAP VOTE", function()
+				local duration = tonumber(durationInput.Text)
+				if duration then runAsync(function() controller:StartMapVote(duration) end) end
+			end, 180)
+			startVote.Position = UDim2.fromOffset(0, 50)
+		end
+		if viewModel.Vote then
+			label(destination, "VoteStatus",
+				viewModel.Vote.Finalized and ("Vote finalized. Selected map: " .. tostring(viewModel.Vote.SelectedMapId or "none"))
+					or "Map vote is active. Refresh vote state to reconcile final selection.",
+				34, COLORS.Amber, 11)
+			button(destination, "RefreshMapVote", "REFRESH VOTE", function()
+				runAsync(function() controller:RefreshMapVote() end)
+			end, 160)
+		end
+		if viewModel.IsHost and snapshot.MapId ~= nil and selectedMapReady then
+			button(destination, "StartMatch", "START MATCH", function()
+				runAsync(function() controller:StartLobby() end)
+			end, 160)
 		end
 		label(destination, "MatchBoundary",
 			"Social lobby membership is not the match roster. Match admission and launch authorization remain server-owned.",
