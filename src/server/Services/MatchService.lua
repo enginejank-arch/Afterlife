@@ -52,7 +52,6 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
-	assert(dependencies.DisasterControllerService ~= nil, "DisasterControllerServiceRequired")
 	assert(typeof(dependencies.DisasterEffectCatalog) == "table", "DisasterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
@@ -88,6 +87,13 @@ function MatchService.new(dependencies: any)
 	local validConfig, reason = self._config.Validate(self._config)
 	assert(validConfig, reason or "InvalidConfig")
 	return self
+end
+
+function MatchService:SetDisasterControllerService(service: any)
+	if service == nil then return false, "DisasterControllerServiceRequired" end
+	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
+	self._disasterController = service
+	return true, nil
 end
 
 function MatchService:_now(): number
