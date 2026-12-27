@@ -307,3 +307,10 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Expandable prototype library
 
 Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
+
+
+## Durable matchmaking queue source sync — 2026-12-27
+
+The canonical Obsidian source now includes `src/server/Services/MatchmakingQueueRepository.lua`. This branch mirrors the repository module and its Rojo test project/test script. The repository provides DataStore-backed party tickets, worker lease fencing, frozen reservations, role validation, per-source-server dispatch outbox records, source acknowledgements and guarded rollback.
+
+**This is not an operational global queue yet.** No queue worker, MessagingService dispatch subscriber, distributed MatchBackend/MatchCoordinator transfer adapter, MatchArrivalService role verification or restart recovery worker is wired. Contract tests are authored but have not been run in Roblox Studio or another Roblox runtime. Do not treat this sync as passing runtime verification or production readiness. See [Research/101 — Durable Global Matchmaking Queue and Reservation Implementation Record](Research/101%20-%20Durable%20Global%20Matchmaking%20Queue%20and%20Reservation%20Implementation%20Record.md).
