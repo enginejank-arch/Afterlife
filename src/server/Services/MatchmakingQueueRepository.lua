@@ -762,9 +762,9 @@ function Repository:GetPendingUnlocks()
 	return pending, nil
 end
 
-function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string, unlockedRevision: number)
+function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string, unlockedRevision: number, shouldRequeue: boolean)
 	if not validId(sourceJobId) or not validId(unlockId) or not validId(startToken)
-		or not isInteger(unlockedRevision) or unlockedRevision < 1 then
+		or not isInteger(unlockedRevision) or unlockedRevision < 1 or typeof(shouldRequeue) ~= "boolean" then
 		return false, "InvalidUnlockAcknowledgement"
 	end
 	local acked = false
@@ -783,20 +783,22 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 					item.UnlockedRevision = unlockedRevision
 					local reservation = state.Reservations[item.ReservationId]
 					if reservation ~= nil then
-						for _, selectedGroup in ipairs(reservation.SelectedGroups) do
-							if selectedGroup.GroupId == item.GroupId and selectedGroup.SourceJobId == sourceJobId then
-								local restored = cloneGroup(selectedGroup)
-								restored.LobbyRevision = unlockedRevision
-								local alreadyRestored = false
-								for _, queued in ipairs(state.Groups) do
-									if queued.GroupId == restored.GroupId then
-										queued.LobbyRevision = unlockedRevision
-										alreadyRestored = true
-										break
+						if shouldRequeue then
+							for _, selectedGroup in ipairs(reservation.SelectedGroups) do
+								if selectedGroup.GroupId == item.GroupId and selectedGroup.SourceJobId == sourceJobId then
+									local restored = cloneGroup(selectedGroup)
+									restored.LobbyRevision = unlockedRevision
+									local alreadyRestored = false
+									for _, queued in ipairs(state.Groups) do
+										if queued.GroupId == restored.GroupId then
+											queued.LobbyRevision = unlockedRevision
+											alreadyRestored = true
+											break
+										end
 									end
+									if not alreadyRestored then table.insert(state.Groups, restored) end
+									break
 								end
-								if not alreadyRestored then table.insert(state.Groups, restored) end
-								break
 							end
 						end
 						local allUnlocked = true
