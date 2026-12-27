@@ -555,25 +555,34 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 		group.QueuedAt = nil
 		group.QueueLobbyRevision = nil
 		group.QueueMapId = nil
-		if kind == "Party" and lobby ~= nil then
-			local remaining = {}
-			local present = {}
-			for _, member in ipairs(lobby.Members) do present[member.UserId] = true end
-			for _, member in ipairs(group.Members) do
-				if present[member.UserId] then
-					table.insert(remaining, member)
-				else
-					self._partyByUser[member.UserId] = nil
-				end
-			end
-			group.Members = remaining
-			if #remaining < MIN_PARTY_MEMBERS then
-				for _, member in ipairs(remaining) do self._partyByUser[member.UserId] = nil end
+		if kind == "Party" then
+			if lobby == nil or lobby.State ~= "Open" then
+				for _, member in ipairs(group.Members) do self._partyByUser[member.UserId] = nil end
+				group.Members = {}
 				group.State = "Closed"
 				self._parties[group.PartyId] = nil
-			elseif not present[group.LeaderUserId] then
-				group.LeaderUserId = remaining[1].UserId
+			else
+				local remaining = {}
+				local present = {}
+				for _, member in ipairs(lobby.Members) do present[member.UserId] = true end
+				for _, member in ipairs(group.Members) do
+					if present[member.UserId] then
+						table.insert(remaining, member)
+					else
+						self._partyByUser[member.UserId] = nil
+					end
+				end
+				group.Members = remaining
+				if #remaining < MIN_PARTY_MEMBERS then
+					for _, member in ipairs(remaining) do self._partyByUser[member.UserId] = nil end
+					group.State = "Closed"
+					self._parties[group.PartyId] = nil
+				elseif not present[group.LeaderUserId] then
+					group.LeaderUserId = remaining[1].UserId
+				end
 			end
+		elseif kind == "Solo" and (lobby == nil or lobby.State ~= "Open") then
+			self._soloStates[soloUserId] = nil
 		end
 	end
 	group.Revision += 1
