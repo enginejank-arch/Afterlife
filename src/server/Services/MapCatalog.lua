@@ -9,19 +9,28 @@ local definitions = {
 		MapId = "HollowForest",
 		DisplayName = "The Hollow Forest",
 		TemplateName = "HollowForest",
-		MapVersion = "GREYBOX-1",
-		Pillar = "MonsterSurvival",
+		MapVersion = "TBD",
+		Pillar = "Monster",
+		SurvivalPillar = "MonsterSurvival",
 		ThreatArchetypeId = "WARDEN",
 		ThreatRole = "Warden",
 		ControllerMode = "EmbodiedHunter",
 		RuntimeReady = false,
 		ManifestStatus = "DesignOnly",
+		ContentRevision = "TBD",
+		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
 	},
 	RookeryFairgrounds = {
 		MapId = "RookeryFairgrounds",
 		DisplayName = "Rookery Fairgrounds",
 		TemplateName = "RookeryFairgrounds",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		Pillar = "MonsterSurvival",
 		ThreatArchetypeId = "BELLMAN",
 		ThreatRole = "Bellman",
@@ -33,7 +42,7 @@ local definitions = {
 		MapId = "AshglassFoundry",
 		DisplayName = "Ashglass Foundry",
 		TemplateName = "AshglassFoundry",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		Pillar = "MonsterSurvival",
 		ThreatArchetypeId = "BREAKER",
 		ThreatRole = "Breaker",
@@ -45,8 +54,9 @@ local definitions = {
 		MapId = "ForgottenValley",
 		DisplayName = "The Forgotten Valley",
 		TemplateName = "ForgottenValley",
-		MapVersion = "GREYBOX-1",
-		Pillar = "DisasterSurvival",
+		MapVersion = "TBD",
+		Pillar = "Disaster",
+		SurvivalPillar = "DisasterSurvival",
 		ThreatArchetypeId = "TEMPEST",
 		ThreatRole = "Tempest",
 		ControllerMode = "EnvironmentalSystem",
@@ -57,7 +67,7 @@ local definitions = {
 		MapId = "CinderlineRidge",
 		DisplayName = "Cinderline Ridge",
 		TemplateName = "CinderlineRidge",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		Pillar = "DisasterSurvival",
 		ThreatArchetypeId = "WILDFIRE",
 		ThreatRole = "Wildfire",
@@ -94,13 +104,42 @@ function MapCatalog.IsSupportedMap(mapId: string): boolean
 end
 
 function MapCatalog.IsRuntimeReady(mapId: string): boolean
-	local definition = definitions[mapId]
-	return definition ~= nil and definition.RuntimeReady == true
+	return MapCatalog.IsVersionBundleReady(mapId)
 end
 
 function MapCatalog.GetThreatRole(mapId: string): string?
 	local definition = definitions[mapId]
 	return if definition ~= nil then definition.ThreatRole else nil
+end
+
+function MapCatalog.IsVersionBundleReady(mapId: string): boolean
+	local definition = definitions[mapId]
+	if definition == nil or definition.RuntimeReady ~= true then return false end
+	for _, key in ipairs({
+		"MapVersion", "ContentRevision", "ObjectiveGraphVersion", "ItemCatalogVersion",
+		"ResourceNodeSetVersion", "RecipeCatalogVersion", "ShelterRegionSetVersion",
+		"ThreatAbilityCatalogVersion", "AccessibilityProfileVersion",
+	}) do
+		local value = definition[key]
+		if typeof(value) ~= "string" or value == "" or value == "TBD" then return false end
+	end
+	return true
+end
+
+function MapCatalog.GetVersionBundle(mapId: string)
+	local definition = definitions[mapId]
+	if definition == nil then return nil end
+	return {
+		MapVersion = definition.MapVersion,
+		ContentRevision = definition.ContentRevision,
+		ObjectiveGraphVersion = definition.ObjectiveGraphVersion,
+		ItemCatalogVersion = definition.ItemCatalogVersion,
+		ResourceNodeSetVersion = definition.ResourceNodeSetVersion,
+		RecipeCatalogVersion = definition.RecipeCatalogVersion,
+		ShelterRegionSetVersion = definition.ShelterRegionSetVersion,
+		ThreatAbilityCatalogVersion = definition.ThreatAbilityCatalogVersion,
+		AccessibilityProfileVersion = definition.AccessibilityProfileVersion,
+	}
 end
 
 function MapCatalog.GetAll()
