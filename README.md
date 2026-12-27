@@ -32,6 +32,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/CatalogPublicationValidator.lua` — fail-closed validation of active cosmetic listings, preview metadata, platform price source, and exact permanent game-pass benefit mappings before lobby startup.
 - `Design/ShopImplementationStatus.md` — current storefront, catalog, purchase-integrity and verification boundary.
 - `src/server/Services/ShopService.lua` — server-authoritative shop snapshots, owned-cosmetic equip validation, and tagged `JunctionShopCounter` ProximityPrompt integration with server-side distance/line-of-sight checks.
+- `src/server/Services/JunctionShopAreaService.lua` — generates a lobby Outfitter & Exchange greybox only when no authored shop area/counter exists; supports a designer placement anchor.
 - `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state, tagged counter-open event and native Roblox Shop handoff.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
@@ -352,3 +353,25 @@ The client does not use `PromptGamePassPurchaseFinished` as purchase authority. 
 ## Individual Game Pass purchase flow
 
 The shop detail view supports current, local-player Game Pass pricing through `MarketplaceService:GetProductInfoAsync(..., Enum.InfoType.GamePass)` and an individual purchase CTA. The client sends only the CosmeticId; the server resolves and validates the active PassId, checks permanent ownership and current sale state, then opens Roblox's `PromptGamePassPurchase`. The server refreshes collection state only after permanent ownership is confirmed. Price lookup failure, off-sale products, invalid mappings, and purchase prompt errors fail closed. All catalog entries remain Draft, the pass catalog remains empty, and commerce remains disabled until approved Creator Hub IDs/assets are added.
+
+
+## Lobby Shop navigation integration — 2026-12-27
+
+The lobby composition prototype now exposes a first-class `Shop` destination through `LobbyScreen.Mount(..., actions)`. The host injects `actions.onShop`; the screen owns only the navigation affordance and delegates opening to the existing ShopController panel. The separate StarterPlayerScripts ShopController continues to provide its existing persistent Shop entry and physical-counter `ShopOpen` event path. No catalog, product, price, entitlement, purchase or inventory logic was changed.
+
+The lobby screen and ScreenRouter remain under `prototypes/` and are not included in the active Rojo runtime mapping. Therefore this is implemented prototype navigation, not a verified live lobby-menu callback. Runtime composition must supply `actions.onShop` and route it to the existing shop panel before the prototype can be considered end-to-end integrated.
+
+
+## Shop implementation handoff
+
+- `Design/JunctionShopSpecification.md` — reconciled Junction Outfitter & Exchange Codex handoff and acceptance criteria.
+- `Design/ShopImplementationStatus.md` — current shop implementation, policy gates and verification boundary.
+
+
+## Local cosmetic preview and try-on
+
+- The active shop supports local static 3D previews from Models named by CosmeticId under `ReplicatedStorage.ShopPreviewAssets`.
+- Accessory assets may be previewed on a sanitized local clone of the player's avatar only for Survivor-compatible catalog entries with a matching attachment. The live avatar, inventory, profile and match state are not changed.
+- Missing or incompatible assets fall back to an approved preview image or an explicit unavailable state. No final preview Models/Accessories are currently approved.
+- This is not full outfit replacement, Threat rig try-on, or emote animation preview. See `Design/ShopPreviewAssetAuthoring.md`.
+- Lobby composition can open the existing panel through `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()`. The prototype LobbyScreen can bind to this event, but remains outside the active Rojo runtime mapping.

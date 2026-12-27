@@ -22,6 +22,7 @@ local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog")
 local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
 local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublicationValidator"))
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
+local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
@@ -134,6 +135,15 @@ local ok, startupError = pcall(function()
 	table.insert(owned, shopService)
 	local shopStarted, shopStartReason = shopService:Start()
 	if not shopStarted then error("Shop service failed: " .. tostring(shopStartReason)) end
+
+	-- Start ShopService first so its tag listener binds the generated counter immediately.
+	local shopAreaService = JunctionShopAreaServiceModule.new({
+		Workspace = workspace,
+		CollectionService = CollectionService,
+	})
+	table.insert(owned, shopAreaService)
+	local shopAreaStarted, shopAreaStartReason = shopAreaService:Start()
+	if not shopAreaStarted then error("Junction shop area failed: " .. tostring(shopAreaStartReason)) end
 
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,

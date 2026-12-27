@@ -16,6 +16,12 @@
           "$path": "src/client"
         }
       }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "ShopPreviewAssets": {
+        "$className": "Folder"
+      }
     }
   }
 }

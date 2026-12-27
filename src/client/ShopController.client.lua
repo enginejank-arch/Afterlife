@@ -27,6 +27,12 @@ screen.DisplayOrder = 30
 screen.IgnoreGuiInset = false
 screen.Parent = player:WaitForChild("PlayerGui")
 
+-- Public client-local navigation bridge. Lobby composition may fire this event
+-- to open the one authoritative shop panel; it grants no server or purchase authority.
+local openShopRequest = Instance.new("BindableEvent")
+openShopRequest.Name = "OpenShopRequest"
+openShopRequest.Parent = screen
+
 local openButton = Instance.new("TextButton")
 openButton.Name = "OpenShop"
 openButton.Size = UDim2.fromOffset(116, 42)
@@ -167,12 +173,162 @@ previewFrame.ClipsDescendants = true
 previewFrame.Parent = detailPanel
 Instance.new("UICorner", previewFrame).CornerRadius = UDim.new(0, 5)
 
-local previewImage = Instance.new("ImageLabel")
-previewImage.Size = UDim2.fromScale(1, 1)
-previewImage.BackgroundTransparency = 1
-previewImage.ScaleType = Enum.ScaleType.Fit
-previewImage.Visible = false
-previewImage.Parent = previewFrame
+local previewViewport = Instance.new("ViewportFrame")
+previewViewport.Name = "LocalModelPreview"
+previewViewport.Size = UDim2.fromScale(1, 1)
+previewViewport.BackgroundTransparency = 1
+previewViewport.Visible = false
+previewViewport.Ambient = Color3.fromRGB(170, 170, 170)
+previewViewport.LightColor = Color3.fromRGB(255, 238, 210)
+previewViewport.LightDirection = Vector3.new(-1, -1, -1)
+previewViewport.Parent = previewFrame
+
+local previewWorld = Instance.new("WorldModel")
+previewWorld.Parent = previewViewport
+
+local previewCamera = Instance.new("Camera")
+previewCamera.FieldOfView = 35
+previewCamera.Parent = previewViewport
+previewViewport.CurrentCamera = previewCamera
+
+local currentPreviewModel: Model? = nil
+local previewModeLabel = Instance.new("TextLabel")
+previewModeLabel.Name = "PreviewMode"
+previewModeLabel.Position = UDim2.fromOffset(8, 7)
+previewModeLabel.Size = UDim2.fromOffset(190, 20)
+previewModeLabel.BackgroundColor3 = COLORS.Panel
+previewModeLabel.BackgroundTransparency = 0.18
+previewModeLabel.TextColor3 = COLORS.Accent
+previewModeLabel.TextSize = 10
+previewModeLabel.Font = Enum.Font.GothamBold
+previewModeLabel.TextXAlignment = Enum.TextXAlignment.Left
+previewModeLabel.Visible = false
+previewModeLabel.Parent = previewFrame
+
+local function clearLocalPreview()
+	if currentPreviewModel ~= nil then
+		currentPreviewModel:Destroy()
+		currentPreviewModel = nil
+	end
+	previewViewport.Visible = false
+	previewImage.Visible = false
+	previewImage.Image = ""
+	previewModeLabel.Visible = false
+end
+
+local function sanitizePreviewModel(model: Model)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript")
+			or descendant:IsA("ProximityPrompt") or descendant:IsA("ClickDetector") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			pcall(function() descendant.CanTouch = false end)
+			pcall(function() descendant.CanQuery = false end)
+		end
+	end
+end
+
+local function buildLocalTryOn(accessory: Accessory): Model?
+	local character = player.Character
+	if character == nil then return nil end
+	local wasArchivable = character.Archivable
+	character.Archivable = true
+	local ok, clone = pcall(function() return character:Clone() end)
+	character.Archivable = wasArchivable
+	if not ok or clone == nil or not clone:IsA("Model") then return nil end
+
+	local humanoid = clone:FindFirstChildOfClass("Humanoid")
+	local handle = accessory:FindFirstChild("Handle")
+	local accessoryAttachment = if handle ~= nil and handle:IsA("BasePart")
+		then handle:FindFirstChildWhichIsA("Attachment") else nil
+	if humanoid == nil or accessoryAttachment == nil then
+		clone:Destroy()
+		return nil
+	end
+	local hasMatchingAttachment = false
+	for _, descendant in ipairs(clone:GetDescendants()) do
+		if descendant:IsA("Attachment") and descendant.Name == accessoryAttachment.Name then
+			hasMatchingAttachment = true
+			break
+		end
+	end
+	if not hasMatchingAttachment then
+		clone:Destroy()
+		return nil
+	end
+
+	sanitizePreviewModel(clone)
+	clone.Parent = previewWorld
+	local accessoryClone = accessory:Clone()
+	for _, descendant in ipairs(accessoryClone:GetDescendants()) do
+		if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.Massless = true
+			pcall(function() descendant.CanTouch = false end)
+			pcall(function() descendant.CanQuery = false end)
+		end
+	end
+	local attached = pcall(function() humanoid:AddAccessory(accessoryClone) end)
+	if attached and accessoryClone.Parent == clone
+		and accessoryClone:FindFirstChildWhichIsA("Weld", true) == nil then
+		-- Roblox documents that client-side AddAccessory may not always create
+		-- the expected weld; rebuild the cloned rig before accepting the preview.
+		pcall(function() humanoid:BuildRigFromAttachments() end)
+	end
+	local hasAccessoryWeld = accessoryClone:FindFirstChildWhichIsA("Weld", true) ~= nil
+	if not attached or accessoryClone.Parent ~= clone or not hasAccessoryWeld then
+		accessoryClone:Destroy()
+		clone:Destroy()
+		return nil
+	end
+	return clone
+end
+
+local function renderLocalModelPreview(cosmeticId: string, allowAccessoryTryOn: boolean): (boolean, boolean)
+	clearLocalPreview()
+	local assetFolder = ReplicatedStorage:FindFirstChild("ShopPreviewAssets")
+	if assetFolder == nil then return false, false end
+	local source = assetFolder:FindFirstChild(cosmeticId)
+	if source == nil then return false, false end
+
+	local clone: Model? = nil
+	local isTryOn = false
+	if source:IsA("Accessory") and allowAccessoryTryOn then
+		clone = buildLocalTryOn(source)
+		isTryOn = clone ~= nil
+	elseif source:IsA("Model") then
+		clone = source:Clone()
+		sanitizePreviewModel(clone)
+	end
+	if clone == nil then return false, false end
+	clone.Parent = previewWorld
+
+	local ok, boundsCFrame, boundsSize = pcall(function()
+		return clone:GetBoundingBox()
+	end)
+	if not ok or typeof(boundsCFrame) ~= "CFrame" or typeof(boundsSize) ~= "Vector3"
+		or boundsSize.Magnitude <= 0 then
+		clone:Destroy()
+		return false, false
+	end
+
+	local focus = boundsCFrame.Position
+	local distance = math.max(boundsSize.Magnitude * 0.9, 4)
+	previewCamera.CFrame = CFrame.lookAt(
+		focus + Vector3.new(distance * 0.65, distance * 0.22, distance),
+		focus
+	)
+	currentPreviewModel = clone
+	previewViewport.Visible = true
+	previewModeLabel.Text = if isTryOn then "LOCAL TRY-ON  /  NOT EQUIPPED" else "3D PREVIEW  /  LOCAL ONLY"
+	previewModeLabel.Visible = true
+	return true, isTryOn
+end
 
 local previewFallback = Instance.new("TextLabel")
 previewFallback.Size = UDim2.new(1, -32, 1, -24)
@@ -323,18 +479,30 @@ local function showItemDetails(item: any)
 		Owned = item.Equipped and "EQUIPPED" or "OWNED",
 	}
 	detailState.Text = availabilityLabels[item.Availability] or string.upper(item.Status or "UNAVAILABLE")
+	local hasModelPreview, isLocalTryOn = renderLocalModelPreview(
+		item.CosmeticId,
+		typeof(item.Compatibility) == "table" and item.Compatibility.Survivor == true
+	)
 	local imageAssetId = item.PreviewImageAssetId
-	local hasPreview = typeof(imageAssetId) == "number"
+	local hasImagePreview = typeof(imageAssetId) == "number"
 		and imageAssetId > 0 and imageAssetId % 1 == 0
-	previewImage.Visible = hasPreview
-	previewFallback.Visible = not hasPreview
-	if hasPreview then
+	if not hasModelPreview and hasImagePreview then
 		previewImage.Image = "rbxassetid://" .. tostring(imageAssetId)
 		previewImage.ImageTransparency = 0
 		previewImage:SetAttribute("AltText", item.PreviewAltText or item.DisplayName or "Cosmetic preview")
-	else
+		previewImage.Visible = true
+		previewFallback.Visible = false
+	elseif hasModelPreview then
+		previewImage.Visible = false
 		previewImage.Image = ""
 		previewImage:SetAttribute("AltText", nil)
+		previewFallback.Visible = false
+	else
+		previewImage.Visible = false
+		previewImage.Image = ""
+		previewImage:SetAttribute("AltText", nil)
+		previewFallback.Visible = true
+		previewFallback.Text = "Preview unavailable. An approved preview image or local model asset has not been published."
 	end
 	detailPurchase.Visible = item.Availability == "ForSale" and typeof(item.GamePassId) == "number"
 	detailPrice.Visible = detailPurchase.Visible
@@ -382,7 +550,9 @@ local function showItemDetails(item: any)
 		detailPurchase.Visible = false
 		detailPrice.Visible = false
 	end
-	if item.Availability == "ForSale" then
+	if isLocalTryOn then
+		detailFootnote.Text = "Local preview only. Your character, inventory and equipped items are unchanged."
+	elseif item.Availability == "ForSale" then
 		detailFootnote.Text = "Roblox confirms the final price and purchase. Prices may vary by account."
 	elseif item.Availability == "Earnable" then
 		detailFootnote.Text = "Unlock through in-game progression; no purchase is required."
@@ -607,9 +777,50 @@ local function renderItems()
 	end
 end
 
+local function getVisibleCategories()
+	local visibleById = {}
+	local hasOwned = false
+	local hasActive = false
+	for _, item in ipairs(snapshot and snapshot.Items or {}) do
+		if item.Owned == true then hasOwned = true end
+		if item.Status == "Active" then hasActive = true end
+		if typeof(item.Category) == "string"
+			and (item.Status == "Active" or item.Owned == true) then
+			visibleById[item.Category] = true
+		end
+	end
+	for _, isOwned in pairs(snapshot and snapshot.OwnedCosmetics or {}) do
+		if isOwned == true then
+			hasOwned = true
+			break
+		end
+	end
+
+	local visible = {}
+	for _, category in ipairs(snapshot and snapshot.Categories or {}) do
+		local shouldShow = if category.Id == "Featured" then hasActive
+			elseif category.Id == "Owned" then hasOwned
+			else visibleById[category.Id] == true
+		if shouldShow then table.insert(visible, category) end
+	end
+	return visible
+end
+
 local function renderCategories()
 	clearChildren(categories, { [categoryLayout] = true, [categoryPadding] = true })
-	for index, category in ipairs(snapshot and snapshot.Categories or {}) do
+	local visibleCategories = getVisibleCategories()
+	local selectedIsVisible = false
+	for _, category in ipairs(visibleCategories) do
+		if category.Id == selectedCategory then
+			selectedIsVisible = true
+			break
+		end
+	end
+	if not selectedIsVisible and #visibleCategories > 0 then
+		selectedCategory = visibleCategories[1].Id
+	end
+
+	for index, category in ipairs(visibleCategories) do
 		local button = Instance.new("TextButton")
 		button.LayoutOrder = index
 		button.Size = UDim2.new(1, -2, 0, 38)
@@ -650,6 +861,8 @@ local function openShopPanel()
 	panel.Visible = true
 	refresh()
 end
+
+openShopRequest.Event:Connect(openShopPanel)
 
 openButton.Activated:Connect(function()
 	if panel.Visible then
