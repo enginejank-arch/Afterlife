@@ -3,6 +3,8 @@
 -- Server-owned objective graph and progress state. World interaction validation
 -- belongs to trusted map/gameplay adapters before they call UpdateProgress.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local ObjectiveService = {}
 ObjectiveService.__index = ObjectiveService
 
