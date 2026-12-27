@@ -24,6 +24,8 @@ local MapLoaderModule = require(Services:WaitForChild("MapLoader"))
 local MapHazardServiceModule = require(Services:WaitForChild("MapHazardService"))
 local DisasterControllerServiceModule = require(Services:WaitForChild("DisasterControllerService"))
 local WildfireSpreadServiceModule = require(Services:WaitForChild("WildfireSpreadService"))
+local MonsterControllerServiceModule = require(Services:WaitForChild("MonsterControllerService"))
+local MonsterEffectCatalog = require(Services:WaitForChild("MonsterEffectCatalog"))
 local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
@@ -82,6 +84,7 @@ local objectiveService = nil
 local rewardService = nil
 local matchService = nil
 local disasterControllerService = nil
+local monsterControllerService = nil
 local matchRuntimeService = nil
 
 local function cleanup()
@@ -89,6 +92,7 @@ local function cleanup()
 	if matchRuntimeService then pcall(function() matchRuntimeService:Destroy() end) end
 	if matchService then pcall(function() matchService:Destroy() end) end
 	if disasterControllerService then pcall(function() disasterControllerService:Destroy() end) end
+	if monsterControllerService then pcall(function() monsterControllerService:Destroy() end) end
 	if rewardService then pcall(function() rewardService:Destroy() end) end
 	if objectiveService then pcall(function() objectiveService:Destroy() end) end
 	if roleService then pcall(function() roleService:Destroy() end) end
@@ -191,6 +195,7 @@ local ok, startupError = pcall(function()
 		MapHazardService = mapHazardService,
 		WildfireSpreadService = wildfireSpreadService,
 		DisasterEffectCatalog = DisasterEffectCatalog,
+		MonsterEffectCatalog = MonsterEffectCatalog,
 		ObjectiveService = objectiveService,
 		RewardService = rewardService,
 		DisconnectPolicy = DisconnectPolicy,
@@ -211,6 +216,22 @@ local ok, startupError = pcall(function()
 	if not controllerAttached then error("Disaster controller attachment failed: " .. tostring(controllerAttachReason)) end
 	local controllerStarted, controllerStartReason = disasterControllerService:Start()
 	if not controllerStarted then error("Disaster controller service failed: " .. tostring(controllerStartReason)) end
+
+	monsterControllerService = MonsterControllerServiceModule.new({
+		Players = Players,
+		ReplicatedStorage = ReplicatedStorage,
+		RoleService = roleService,
+		MatchService = matchService,
+		MapHazardService = mapHazardService,
+		MonsterEffectCatalog = MonsterEffectCatalog,
+		HttpService = HttpService,
+		Clock = os.time,
+		MonotonicClock = os.clock,
+	})
+	local monsterAttached, monsterAttachReason = matchService:SetMonsterControllerService(monsterControllerService)
+	if not monsterAttached then error("Monster controller attachment failed: " .. tostring(monsterAttachReason)) end
+	local monsterStarted, monsterStartReason = monsterControllerService:Start()
+	if not monsterStarted then error("Monster controller service failed: " .. tostring(monsterStartReason)) end
 
 	matchRuntimeService = MatchRuntimeServiceModule.new({
 		Players = Players,
