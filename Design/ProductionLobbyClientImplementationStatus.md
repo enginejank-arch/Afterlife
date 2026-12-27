@@ -12,7 +12,7 @@
 
 - `src/client/AfterlifeClient.client.lua`: production client composition root. It constructs and tears down one gateway, snapshot store, controller, navigation controller, screen router and shop bridge.
 - `src/client/Lobby/LobbyRemoteGateway.lua`: calls the deployed `LobbyRequest` RemoteFunction and subscribes to `LobbyNotification`.
-- `src/client/Lobby/LobbySnapshotStore.lua`: copies only safe snapshot fields, rejects malformed member rows, rejects stale/equal revisions, and rejects notification snapshots for a different lobby identity. Explicit authenticated restore/create/join responses may establish a new lobby identity.
+- `src/client/Lobby/LobbySnapshotStore.lua`: copies only safe snapshot fields, rejects malformed member rows, rejects stale/equal revisions, and rejects notification snapshots for a different lobby identity. Pre-restore notifications are buffered and reconciled only after an authenticated restore confirms the same lobby. Explicit authenticated restore/create/join responses may establish a new lobby identity.
 - `src/client/Lobby/LobbyController.lua`: maps UI operations to the server allowlist; separates transport status from authoritative lobby data; forwards store updates to subscribers; restores the caller's current lobby on startup; validates the server map catalog projection; and gates map vote/start actions on server-published readiness.
 - `src/client/Lobby/LobbyNavigationController.lua` and `ScreenRouter.lua`: one navigation owner and one mounted production lobby screen.
 - `src/client/Lobby/ShopBridge.lua`: bounded lookup of `PlayerGui.AfterlifeShop.OpenShopRequest`; fires the existing client-local BindableEvent. It does not create or own a shop panel.
@@ -21,7 +21,7 @@
 - `src/server/Services/MultiplayerConfig.lua`: adds rate limits for the two read actions.
 - `src/server/Services/LobbyService.lua`: `StartLobby` checks `MapCatalog.IsRuntimeReady` before locking a lobby.
 - `src/server/Services/MapVoteService.lua`: rejects vote creation when no V1 map is runtime-ready and rejects votes for non-ready maps.
-- `tests/LobbySnapshotStoreTest.server.lua`: nine self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
+- `tests/LobbySnapshotStoreTest.server.lua`: ten self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
 - `tests/MapCatalogRuntimeReadinessTest.server.lua`: asserts the exact five-map V1 catalog, current not-ready baseline, and fail-closed map vote creation.
 - `test.project.json`: registers both new contract suites alongside the existing matchmaking tests.
 
