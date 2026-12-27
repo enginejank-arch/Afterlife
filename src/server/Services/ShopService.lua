@@ -55,6 +55,7 @@ function ShopService.new(dependencies: any)
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MonetizationService ~= nil, "MonetizationServiceRequired")
 	assert(typeof(dependencies.GamePassCatalog) == "table", "GamePassCatalogRequired")
+	assert(typeof(dependencies.CommerceEnabled) == "boolean", "CommerceEnabledRequired")
 	assert(typeof(dependencies.CosmeticCatalog) == "table", "CosmeticCatalogRequired")
 
 	local self = setmetatable({}, ShopService)
@@ -65,6 +66,7 @@ function ShopService.new(dependencies: any)
 	self._profileSessions = dependencies.ProfileSessionService
 	self._monetization = dependencies.MonetizationService
 	self._gamePassCatalog = dependencies.GamePassCatalog
+	self._commerceEnabled = dependencies.CommerceEnabled
 	self._catalog = dependencies.CosmeticCatalog
 	self._clock = dependencies.Clock or os.clock
 	self._buckets = {}
@@ -161,7 +163,7 @@ function ShopService:_buildSnapshot(player: any)
 		Items = items,
 		OwnedCosmetics = owned,
 		EquippedCosmetics = equipped,
-		HasLiveProducts = self._catalog.CommerceEnabled == true and liveProductCount > 0,
+		HasLiveProducts = self._commerceEnabled and liveProductCount > 0,
 	}, nil
 end
 
