@@ -18,6 +18,8 @@ local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
+local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
+local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
@@ -103,6 +105,18 @@ local ok, startupError = pcall(function()
 	table.insert(owned, monetizationService)
 	local monetizationStarted, monetizationStartReason = monetizationService:Start()
 	if not monetizationStarted then error("Monetization service failed: " .. tostring(monetizationStartReason)) end
+
+	local shopService = ShopServiceModule.new({
+		Players = Players,
+		ReplicatedStorage = ReplicatedStorage,
+		PlayerDataService = playerDataService,
+		ProfileSessionService = profileSessionService,
+		CosmeticCatalog = CosmeticCatalog,
+		Clock = os.clock,
+	})
+	table.insert(owned, shopService)
+	local shopStarted, shopStartReason = shopService:Start()
+	if not shopStarted then error("Shop service failed: " .. tostring(shopStartReason)) end
 
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
