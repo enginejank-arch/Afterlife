@@ -26,6 +26,7 @@ local DisasterControllerServiceModule = require(Services:WaitForChild("DisasterC
 local WildfireSpreadServiceModule = require(Services:WaitForChild("WildfireSpreadService"))
 local MonsterControllerServiceModule = require(Services:WaitForChild("MonsterControllerService"))
 local MonsterEffectCatalog = require(Services:WaitForChild("MonsterEffectCatalog"))
+local ObjectiveInteractionAdapterModule = require(Services:WaitForChild("ObjectiveInteractionAdapter"))
 local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
@@ -83,6 +84,7 @@ local roleService = nil
 local objectiveService = nil
 local rewardService = nil
 local matchService = nil
+local objectiveInteractionAdapter = nil
 local disasterControllerService = nil
 local monsterControllerService = nil
 local matchRuntimeService = nil
@@ -91,6 +93,7 @@ local function cleanup()
 	-- Stop event producers before destroying the services they can call.
 	if matchRuntimeService then pcall(function() matchRuntimeService:Destroy() end) end
 	if matchService then pcall(function() matchService:Destroy() end) end
+	if objectiveInteractionAdapter then pcall(function() objectiveInteractionAdapter:Destroy() end) end
 	if disasterControllerService then pcall(function() disasterControllerService:Destroy() end) end
 	if monsterControllerService then pcall(function() monsterControllerService:Destroy() end) end
 	if rewardService then pcall(function() rewardService:Destroy() end) end
@@ -201,6 +204,16 @@ local ok, startupError = pcall(function()
 		DisconnectPolicy = DisconnectPolicy,
 		Clock = os.time,
 	})
+	objectiveInteractionAdapter = ObjectiveInteractionAdapterModule.new({
+		ObjectiveService = objectiveService,
+		RoleService = roleService,
+		MatchService = matchService,
+		HttpService = HttpService,
+		MonotonicClock = os.clock,
+	})
+	local interactionsAttached, interactionsAttachReason = matchService:SetObjectiveInteractionAdapter(objectiveInteractionAdapter)
+	if not interactionsAttached then error("Objective interaction adapter attachment failed: " .. tostring(interactionsAttachReason)) end
+
 	disasterControllerService = DisasterControllerServiceModule.new({
 		Players = Players,
 		ReplicatedStorage = ReplicatedStorage,
