@@ -3,58 +3,71 @@
 **Project:** Ruined Season  
 **Document ID:** RS-CLIENT-LOBBY-IMPL-001  
 **Branch:** `codex/rs-production-lobby-client-runtime`  
-**Parent:** draft architecture PR #12  
-**Status:** First implementation tranche committed; Studio verification and several protocol/UI gaps remain.
+**Implementation PR:** [#13](https://github.com/enginejank-arch/Afterlife/pull/13)  
+**Architecture PR:** [#12](https://github.com/enginejank-arch/Afterlife/pull/12)  
+**Tracking issue:** [#11](https://github.com/enginejank-arch/Afterlife/issues/11)  
+**Status:** First integrated client/server tranche committed; runtime verification remains open.
 
 ## Implemented source
 
 - `src/client/AfterlifeClient.client.lua`: production client composition root. It constructs and tears down one gateway, snapshot store, controller, navigation controller, screen router and shop bridge.
-- `src/client/Lobby/LobbyRemoteGateway.lua`: calls the existing `LobbyRequest` RemoteFunction and subscribes to `LobbyNotification`. It sends no invented action names.
-- `src/client/Lobby/LobbySnapshotStore.lua`: copies only safe snapshot fields, rejects malformed member rows, rejects stale/equal revisions, and rejects notification snapshots for a different lobby identity. Identity changes are allowed only on explicit create/join/read operations.
-- `src/client/Lobby/LobbyController.lua`: maps UI operations to the deployed WaitingRoomServer allowlist, keeps request status separate from authoritative lobby data, and forwards store changes to subscribers.
-- `src/client/Lobby/LobbyNavigationController.lua` and `ScreenRouter.lua`: one navigation owner and one mounted lobby screen.
-- `src/client/Lobby/ShopBridge.lua`: bounded lookup of `PlayerGui.AfterlifeShop.OpenShopRequest`; fires the existing client-local BindableEvent. Does not create or own a shop panel.
-- `src/client/Lobby/Screens/LobbyScreen.lua`: public/private lobby creation, public lobby discovery, public join, private join by supplied lobby ID, member/readiness display, set-ready, leave, snapshot refresh, host private invite grant by online UserId, and the five V1 destination identities.
-- `src/server/Services/LobbyService.lua`: `StartLobby` now checks `MapCatalog.IsRuntimeReady` before locking a lobby; non-ready destinations return `MapNotRuntimeReady`.
-- `src/server/Services/WaitingRoomServer.lua`: safely exposes the new `MapNotRuntimeReady` rejection reason.
+- `src/client/Lobby/LobbyRemoteGateway.lua`: calls the deployed `LobbyRequest` RemoteFunction and subscribes to `LobbyNotification`.
+- `src/client/Lobby/LobbySnapshotStore.lua`: copies only safe snapshot fields, rejects malformed member rows, rejects stale/equal revisions, and rejects notification snapshots for a different lobby identity. Explicit authenticated restore/create/join responses may establish a new lobby identity.
+- `src/client/Lobby/LobbyController.lua`: maps UI operations to the server allowlist; separates transport status from authoritative lobby data; forwards store updates to subscribers; restores the caller's current lobby on startup; validates the server map catalog projection; and gates map vote/start actions on server-published readiness.
+- `src/client/Lobby/LobbyNavigationController.lua` and `ScreenRouter.lua`: one navigation owner and one mounted production lobby screen.
+- `src/client/Lobby/ShopBridge.lua`: bounded lookup of `PlayerGui.AfterlifeShop.OpenShopRequest`; fires the existing client-local BindableEvent. It does not create or own a shop panel.
+- `src/client/Lobby/Screens/LobbyScreen.lua`: public/private lobby creation, public discovery/join, private join by supplied lobby ID, member/readiness display, set-ready, leave, explicit lobby refresh, host private invite grant by online UserId, server map catalog refresh, map vote start/cast/status refresh, and host start action when the selected map is server-reported runtime-ready.
+- `src/server/Services/WaitingRoomServer.lua`: adds authenticated `GetMyLobby` and safe `GetMapCatalog` read actions; adds the sanitized `MapNotRuntimeReady` reason.
+- `src/server/Services/MultiplayerConfig.lua`: adds rate limits for the two read actions.
+- `src/server/Services/LobbyService.lua`: `StartLobby` checks `MapCatalog.IsRuntimeReady` before locking a lobby.
+- `src/server/Services/MapVoteService.lua`: rejects vote creation when no V1 map is runtime-ready and rejects votes for non-ready maps.
 - `tests/LobbySnapshotStoreTest.server.lua`: eight self-test cases for snapshot acceptance, stale/equal revision rejection, cross-lobby notification rejection, explicit identity switch, malformed payload rejection, public list sorting and identity-guarded clearing.
-- `tests/MapCatalogRuntimeReadinessTest.server.lua`: asserts the exact five-map V1 catalog and current not-ready baseline.
+- `tests/MapCatalogRuntimeReadinessTest.server.lua`: asserts the exact five-map V1 catalog, current not-ready baseline, and fail-closed map vote creation.
 - `test.project.json`: registers both new contract suites alongside the existing matchmaking tests.
 
-## Verified against source contracts
+## Wire contracts
 
-The current `WaitingRoomServer` action allowlist is CreateLobby, JoinLobby, JoinPrivateLobby, LeaveLobby, UpdateLobbySettings, SetReady, GrantPrivateInvite, StartMapVote, CastMapVote, GetMapVote, GetPublicLobbies, GetLobbySnapshot, StartLobby and CancelStart.
+The original 14 WaitingRoomServer actions remain intact. Two authenticated/read-only actions were added:
+- `GetMyLobby`: derives the caller's lobby from the authenticated Player and returns only that caller's snapshot, or success with no snapshot when the caller is not in a lobby.
+- `GetMapCatalog`: returns a sorted safe projection containing MapId, DisplayName, Pillar, ThreatArchetypeId, ControllerMode and RuntimeReady. It does not expose manifest paths or server internals.
 
-The actual `LobbyService.copySnapshot` payload contains `Id`, `HostUserId`, `Privacy`, `Capacity`, `MapId`, `State`, `Revision`, `Members`, `CreatedAt` and `UpdatedAt`; member rows contain `UserId`, `JoinOrder`, `JoinedAt` and `Ready`. Internal queue fields `QueueStatus` and `QueueQueuedAt` are not currently included in the sanitized snapshot. Queue actions are not exposed by WaitingRoomServer.
+The actual `LobbyService.copySnapshot` payload contains `Id`, `HostUserId`, `Privacy`, `Capacity`, `MapId`, `State`, `Revision`, `Members`, `CreatedAt` and `UpdatedAt`; member rows contain `UserId`, `JoinOrder`, `JoinedAt` and `Ready`. Internal queue fields `QueueStatus` and `QueueQueuedAt` are not currently included in the sanitized lobby snapshot.
 
-The current server-only MapCatalog lists all five V1 map identities and sets every `RuntimeReady=false`. The client cannot require that server-only module or obtain live readiness through the current remote protocol. The UI therefore shows all five identities and the launch control is fail-closed in the client until a trusted readiness contract is exposed.
+## Map readiness and matchmaking boundary
+
+The current server-only MapCatalog lists all five V1 map identities and sets every `RuntimeReady=false`. The UI now reads that state from `GetMapCatalog`; it does not duplicate readiness metadata. All five are currently displayed as unavailable. MapVoteService rejects starting a vote when no maps are ready and rejects a vote for an unavailable map. LobbyService independently rejects `StartLobby` for any selected map that is not runtime-ready.
+
+Queue enqueue/dequeue/status actions and queue fields remain absent from the current client adapter and sanitized lobby snapshot. No queue UI is enabled. Social lobby membership is never treated as the match roster.
 
 ## Explicit gaps / no invented behavior
 
-1. There is no authenticated current-player-lobby lookup action. `GetLobbySnapshot` requires a known LobbyId. After a client reconnect/rejoin, this client cannot restore a private or public current lobby without a separately approved server protocol extension. A create attempt may be rejected as AlreadyInLobby; the client must display the rejection rather than infer the hidden lobby ID.
-2. Queue enqueue/dequeue/status actions and queue fields are absent from the current client adapter and sanitized snapshot. No queue UI is enabled.
-3. Map-vote UI is not yet wired, although the controller supports the existing server vote actions. No map can be selected from this first UI tranche.
-4. Private lobby invite grant and private join are supported by controller/UI using a supplied online UserId and shared LobbyId; no friend discovery or invite delivery/notification mechanism is invented.
-5. Map launch is intentionally blocked by the client controller because the client has no authoritative map-runtime readiness contract. A server-side gate is now implemented in LobbyService:StartLobby and returns MapNotRuntimeReady when the selected MapCatalog entry is not runtime-ready. Runtime execution/testing of this gate remains pending.
-6. Public lobby discovery is manual refresh; no polling policy is invented.
-7. The UI displays numeric UserIds because the server snapshot does not include display names. No unverified identity mapping is inferred.
+1. Queue client action/payload/status contract, party subgroup queueing and queue lifecycle remain incomplete in the parent OD-065 implementation.
+2. Map readiness can now be read, but all five maps remain not runtime-ready; map assets/runtime work must be completed before map voting or match launch can proceed.
+3. Private invite grant and private join use an online UserId and shared LobbyId; no friend discovery or invite delivery/notification mechanism is invented.
+4. Lobby readiness policy is still server-owned and marked provisional in MultiplayerConfig; the client displays the server's Ready values but does not define new launch policy.
+5. Public lobby discovery and map catalog refresh are manual; no polling cadence is invented.
+6. The UI displays numeric UserIds because the server snapshot does not include display names. No unverified identity mapping is inferred.
+7. Existing server map vote tie/no-vote behavior remains owned by MapVoteService; the client does not reproduce or override it.
 
 ## Verification status
 
 - [x] Source contract and Rojo mapping audit.
 - [x] Production modules added under the active `src/client` folder mapping.
 - [x] Revision/identity fencing and store subscription propagation implemented.
+- [x] Authenticated current-lobby restore action implemented and called on startup.
+- [x] Safe server map catalog/readiness projection implemented.
+- [x] Map vote UI wired to existing server actions and readiness checks.
+- [x] Server-side runtime-readiness gates implemented for map vote and StartLobby.
 - [x] Shop bridge points at the existing ShopController-owned BindableEvent.
-- [x] Snapshot-store self-test source registered in `test.project.json`.
+- [x] Snapshot-store and map readiness self-test sources registered in `test.project.json`.
 - [ ] Luau parser/type-check execution.
-- [ ] Execute all eight snapshot-store tests in Roblox Studio.
-- [ ] Studio client/server create, discover, join, private invite, ready, leave and refresh tests.
+- [ ] Execute all registered self-tests in Roblox Studio.
+- [ ] Studio client/server create, discover, join, private invite, ready, leave, refresh, map vote and start-rejection tests.
 - [ ] Out-of-order notification/request race tests in Studio.
 - [ ] Shop button opens the existing ShopController panel exactly once.
 - [ ] Touch, gamepad and keyboard navigation/focus tests at supported resolutions.
-- [ ] Disconnect/rejoin and host departure tests.
-- [x] Server-side runtime-readiness gate for StartLobby is implemented; runtime test remains pending.
+- [ ] Host departure, reconnect and multiple-client tests.
 - [ ] Multi-client and 24-member social-lobby crowd test.
-- [ ] Queue protocol integration after server adapter work is complete.
+- [ ] Queue protocol integration after server queue adapter work is complete.
 
 No production runtime or Studio verification is claimed by this status document.
