@@ -1,7 +1,9 @@
 --!strict
 -- Server-side V1 map runtime-readiness contract test.
 local ServerScriptService = game:GetService("ServerScriptService")
-local MapCatalog = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MapCatalog"))
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MapVoteService = require(Services:WaitForChild("MapVoteService"))
 
 local expected = {
 	"HollowForest",
@@ -23,4 +25,14 @@ for _, mapId in ipairs(expected) do
 		error("V1 map unexpectedly runtime-ready in this source baseline: " .. mapId)
 	end
 end
-print(string.format("MapCatalog runtime-readiness self-test: %d/%d V1 maps are explicitly not runtime-ready", #expected, #expected))
+local voteService = MapVoteService.new({
+	Players = {},
+	LobbyService = {},
+})
+local voteStarted, _, voteReason = voteService:StartVote("READINESS_TEST", 30)
+if voteStarted ~= false or voteReason ~= "MapNotRuntimeReady" then
+	error("MapVoteService must reject voting when no V1 map is runtime-ready")
+end
+voteService:Destroy()
+
+print(string.format("MapCatalog runtime-readiness self-test: %d/%d V1 maps are not ready; map voting is fail-closed", #expected, #expected))
