@@ -150,7 +150,7 @@ Pass purchase completion is observed on the server only. ShopService listens to 
 
 Implemented a per-cosmetic purchase path using Roblox Game Passes:
 
-- The server snapshot exposes the GamePassId only for a catalog item that is Active, mapped bidirectionally to the exact cosmetic, and visible for sale while commerce is enabled.
+- The server snapshot exposes the GamePassId only for a catalog item that is Active, mapped bidirectionally to the exact cosmetic, and published for sale while commerce is enabled. The client then verifies live sale status and retrieves the local player's current price; the server independently rechecks sale status immediately before opening the purchase prompt.
 - The client requests current pass information with `MarketplaceService:GetProductInfoAsync(passId, Enum.InfoType.GamePass)` and displays the current `PriceInRobux` for the local player. This is client-side so account-specific price optimization can be reflected. Price lookups are cached per pass for 60 seconds and fail closed when unavailable, off-sale, malformed, or mismatched.
 - The detail view provides an individual purchase CTA, loading/unavailable states, and a truthful handoff message. Roblox's own purchase prompt remains the final price/confirmation surface.
 - The client sends only the stable CosmeticId. The server resolves the PassId from the canonical catalog, checks commerce enablement, Active status, exact game-pass benefit mapping, profile state, and permanent ownership, then confirms the pass is currently for sale before calling `PromptGamePassPurchase`.
