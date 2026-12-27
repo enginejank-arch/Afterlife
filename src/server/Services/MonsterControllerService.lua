@@ -144,7 +144,8 @@ function MonsterControllerService:Initialize(matchContext: any, mapContext: any)
 			or allowedPhases == nil or #allowedPhases == 0
 			or allowedRegions == nil or #allowedRegions == 0
 			or abilities[abilityId] ~= nil
-			or (abilityId == "WARDEN_POUNCE" and (not finite(targetWalkSpeed) or targetWalkSpeed <= 0)) then
+			or ((abilityId == "WARDEN_POUNCE" or abilityId == "WARDEN_ROOT_SNARE")
+				and (not finite(targetWalkSpeed) or targetWalkSpeed <= 0)) then
 			return false, nil, "InvalidAbilityDefinition:" .. tostring(abilityId)
 		end
 		for _, phase in ipairs(allowedPhases) do
