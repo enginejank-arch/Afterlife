@@ -10,12 +10,21 @@ local SNAPSHOT_FIELDS = {
 	"Revision", "CreatedAt", "UpdatedAt",
 }
 
+local function isInteger(value: any): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge
+		and value ~= -math.huge and value % 1 == 0
+end
+
+local function isFiniteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
 local function copySnapshot(source: any)
 	if typeof(source) ~= "table"
 		or typeof(source.Id) ~= "string"
 		or source.Id == ""
-		or typeof(source.Revision) ~= "number"
-		or source.Revision % 1 ~= 0
+		or not isInteger(source.Revision)
 		or source.Revision < 1
 		or typeof(source.Members) ~= "table" then
 		return nil
@@ -25,30 +34,47 @@ local function copySnapshot(source: any)
 	for _, field in ipairs(SNAPSHOT_FIELDS) do
 		result[field] = source[field]
 	end
-	if result.HostUserId ~= nil and typeof(result.HostUserId) ~= "number" then
+	if result.HostUserId ~= nil and (not isInteger(result.HostUserId) or result.HostUserId <= 0) then
 		return nil
 	end
-	if typeof(result.Privacy) ~= "string"
-		or typeof(result.Capacity) ~= "number"
-		or typeof(result.State) ~= "string" then
+	if result.MapId ~= nil and typeof(result.MapId) ~= "string" then
+		return nil
+	end
+	if (result.Privacy ~= "Public" and result.Privacy ~= "Private")
+		or not isInteger(result.Capacity) or result.Capacity < 1 or result.Capacity > 24
+		or (result.State ~= "Open" and result.State ~= "Locked"
+			and result.State ~= "Transferring" and result.State ~= "Closed") then
+		return nil
+	end
+	if (result.CreatedAt ~= nil and not isFiniteNumber(result.CreatedAt))
+		or (result.UpdatedAt ~= nil and not isFiniteNumber(result.UpdatedAt)) then
 		return nil
 	end
 
 	local members: {any} = {}
+	local seenUserIds = {}
 	for _, member in ipairs(source.Members) do
 		if typeof(member) ~= "table"
-			or typeof(member.UserId) ~= "number"
-			or typeof(member.JoinOrder) ~= "number"
-			or typeof(member.JoinedAt) ~= "number"
-			or typeof(member.Ready) ~= "boolean" then
+			or not isInteger(member.UserId) or member.UserId <= 0
+			or not isInteger(member.JoinOrder) or member.JoinOrder < 1
+			or not isFiniteNumber(member.JoinedAt)
+			or typeof(member.Ready) ~= "boolean"
+			or seenUserIds[member.UserId] then
 			return nil
 		end
+		seenUserIds[member.UserId] = true
 		table.insert(members, {
 			UserId = member.UserId,
 			JoinOrder = member.JoinOrder,
 			JoinedAt = member.JoinedAt,
 			Ready = member.Ready,
 		})
+	end
+	if #members > result.Capacity or #members > 24 then
+		return nil
+	end
+	if #members > 0 and result.HostUserId ~= nil and not seenUserIds[result.HostUserId] then
+		return nil
 	end
 	result.Members = members
 	return result
