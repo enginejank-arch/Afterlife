@@ -24,7 +24,7 @@ The architecture is an adapter and presentation layer over server-authoritative 
 - Server-side `LobbyService:StartLobby` now rejects any selected map for which `MapCatalog.IsRuntimeReady` is false, returning `MapNotRuntimeReady` through the sanitized adapter reason allowlist.
 - All five stable MapIds are displayable: `HollowForest`, `RookeryFairgrounds`, `AshglassFoundry`, `ForgottenValley`, `CinderlineRidge`. Runtime readiness comes from an authoritative readiness source; catalog presence alone is not availability.
 - No map is silently substituted.
-- No tie-break, no-vote, readiness, role preference, party-size, or controller-disconnect policy is defined here.
+- The client does not duplicate server vote tie-break/no-vote behavior or readiness authorization. Existing MapVoteService and LobbyPolicy remain authoritative; unresolved party-size, role preference and controller-disconnect policy is not invented here.
 - Never expose transfer tokens, reserved server IDs, Player instances, backend internals, or private vote data to the client.
 - `ShopController` remains the only shop-panel owner. The lobby sends an intent through the existing client-local `PlayerGui.AfterlifeShop.OpenShopRequest` BindableEvent.
 
@@ -50,15 +50,16 @@ The composition root constructs one instance of each stateful owner. No screen c
 ## 4. Authoritative data flow
 
 1. Composition root resolves `ReplicatedStorage.AfterlifeRemotes.LobbyRequest` (RemoteFunction) and `LobbyNotification` (RemoteEvent).
-2. Gateway exposes only the action names and payload contracts actually supported by the deployed server adapter. It does not invent queue endpoints.
-3. A successful create/join response establishes the current lobby snapshot; public discovery uses `GetPublicLobbies`. `GetLobbySnapshot` requires a known LobbyId. The deployed protocol has no authenticated GetMyLobby/GetCurrentLobby action, so reconnect restoration cannot be implemented without a separately approved server-protocol extension.
-4. Successful responses are normalized into a safe snapshot and passed to the store.
-5. Notification snapshots are passed through the same revision gate as request responses.
-6. Store accepts a snapshot only if its revision is newer than the current revision for the same lobby identity. A lobby identity change starts a new revision domain. Equal/older revisions cannot overwrite newer state.
-7. Store publishes immutable read-only view models to subscribed screens.
-8. UI actions call controller methods. The controller validates local input shape, sends the request, and waits for server response/snapshot. It never locally asserts that the action succeeded.
-9. On transport failure, preserve the last known snapshot, surface a recoverable error, and request reconciliation. Do not fabricate a rollback snapshot or claim server state changed.
-10. On leaving/destroying the client composition, disconnect the notification listener, cancel owned tasks, clear subscriptions, and unmount the active screen.
+2. Gateway exposes only the action names and payload contracts supported by the server adapter. It does not invent queue endpoints.
+3. Startup calls authenticated `GetMyLobby` to restore the caller's current lobby without exposing arbitrary private lobby IDs. Public discovery uses `GetPublicLobbies`; `GetLobbySnapshot` remains available when a known ID is supplied.
+4. Startup and explicit refresh call `GetMapCatalog`, which returns a safe presentation/readiness projection of the server-only MapCatalog.
+5. Successful lobby responses are normalized into a safe snapshot and passed to the store. Map catalog responses are separately schema-checked before becoming presentation data.
+6. Notification snapshots are passed through the same revision gate as request responses.
+7. Store accepts a snapshot only if its revision is newer than the current revision for the same lobby identity. A lobby identity change starts a new revision domain. Equal/older revisions cannot overwrite newer state.
+8. Store publishes copied read-only view models to subscribed screens.
+9. UI actions call controller methods. The controller validates local input shape, sends the request, and waits for server response/snapshot. It never locally asserts that the action succeeded.
+10. On transport failure, preserve the last known snapshot and surface a recoverable error. Public lobby and map catalog refresh are explicit user actions; no retry schedule is invented.
+11. On leaving/destroying the client composition, disconnect the notification listener, clear subscriptions, and unmount the active screen.
 
 The existing server response envelope is `{ Success, Snapshot, Reason }`. Notifications carry revisioned snapshots. The gateway must preserve stable server reason codes and must not translate an unknown reason into success.
 
@@ -71,7 +72,7 @@ The store retains only client-safe data from the server snapshot. Known current 
 
 The client must tolerate absent optional fields and unknown future fields. It must not infer missing data. Do not rename server fields in transport code; map to presentation names only in a derived view model.
 
-The five-destination view model contains stable MapId, approved display name, pillar, paired threat/controller label, and availability state only when backed by the authoritative catalog/readiness contract. Current source evidence says all five MapCatalog entries have `RuntimeReady=false`; the UI must show truthful unavailable/not-runtime-ready states until server readiness changes. Do not make a queue action appear enabled merely because a destination card is visible.
+The server's `GetMapCatalog` action returns only MapId, DisplayName, Pillar, ThreatArchetypeId, ControllerMode and RuntimeReady. The client does not read the server-only module or duplicate readiness values. Current source evidence says all five MapCatalog entries have `RuntimeReady=false`; the UI shows all five as unavailable and withholds vote/launch actions until the server catalog changes. The server independently enforces readiness in MapVoteService and LobbyService:StartLobby.
 
 The current client protocol exposes no queue action and no queue fields in the sanitized lobby snapshot. The client therefore displays no queue countdown or authoritative queue status. Queue controls remain disabled until the server adapter publishes those fields and actions.
 
@@ -107,7 +108,9 @@ The UI emits intent names to the controller. The controller maps them to existin
 | Grant private invite | `GrantPrivateInvite` | Never synthesize invite authorization |
 | Start/cast/read map vote | `StartMapVote`, `CastMapVote`, `GetMapVote` | Vote policy and eligible voter rules remain server-owned |
 | Discover public lobbies | `GetPublicLobbies` | Results are server-provided |
+| Restore caller's current lobby | `GetMyLobby` | Authenticated lookup; no arbitrary lobby ID accepted |
 | Read current lobby | `GetLobbySnapshot` | Reconcile through revision gate |
+| Read map presentation/readiness | `GetMapCatalog` | Safe projection of server-only MapCatalog; no asset/backend paths |
 | Start/cancel lobby flow | `StartLobby`, `CancelStart` | Server authorization is final |
 
 Important: the current OD-065 queue implementation explicitly says WaitingRoomServer/client queue actions are not wired. This architecture does not pretend queue requests exist. Before enabling queue controls, the server adapter must publish the accepted queue action names, payloads, response envelope, snapshot fields, and authorization rules. Until then, queue UI is informational/disabled with a clear not-integrated state.
@@ -180,7 +183,8 @@ No step is complete merely because files compile or are mapped. End-to-end evide
 - Host migration and host-disconnect behavior.
 - Controller preference/fairness presentation and role eligibility UX.
 - Controller disconnect, post-roster-lock transfer and return-to-hub navigation policy.
-- Exact destination availability contract and when a map becomes runtime-ready.
+- Queue adapter action contract and when queue status/timestamps become client-visible.
+- Server runtime-readiness lifecycle and map asset publication/validation needed to flip a map to ready.
 - Exact public/private lobby creation payload semantics if they differ from the deployed adapter.
 
 These are dependencies for feature completion, not opportunities for client-side invention.
@@ -190,6 +194,8 @@ These are dependencies for feature completion, not opportunities for client-side
 - [x] One production composition root owns all lobby client modules.
 - [x] Exactly one remote notification subscription exists for the lobby lifecycle.
 - [x] Request responses and notifications share lobby-identity/revision fencing.
+- [x] Authenticated GetMyLobby supports reconnect restoration without arbitrary lobby ID access.
+- [x] GetMapCatalog publishes only safe display/readiness fields to the client.
 - [x] UI renders sanitized server snapshots and local transport status.
 - [x] No client-authored membership, readiness, queue timing, roles, roster or start authorization.
 - [x] All five destinations are represented; launch remains disabled because runtime readiness is not exposed to the client.
@@ -200,7 +206,7 @@ These are dependencies for feature completion, not opportunities for client-side
 - [x] Queue controls remain absent/disabled until the server queue adapter contract is wired.
 - [x] Snapshot-store self-test source is added (execution pending).
 - [ ] Reconnect restoration via an authenticated current-lobby lookup is implemented.
-- [ ] Map-vote UI and public/private invite UI are integrated.
+- [x] Map-vote UI is wired to the existing server actions and server readiness policy; private invite UI uses supplied UserId and LobbyId.
 - [ ] Luau parser/type checks and automated Studio tests pass.
 - [ ] Roblox Studio shop event, device/input, crowd and teardown verification is attached.
 - [ ] Canonical Obsidian traceability matrix and implementation status are updated.
