@@ -175,7 +175,7 @@ run("abort restores whole groups and emits exact unlock work", function()
 		if candidate.GroupId == "GROUP_ABORT" then presentBeforeUnlock = true end
 	end
 	expect(presentBeforeUnlock, false, "group withheld until source unlock")
-	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT", savedGroup.LobbyRevision + 2), true, "unlock ack")
+	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT", savedGroup.LobbyRevision + 2, true), true, "unlock ack")
 	local queuedAfterUnlock = repository:GetQueuedGroups()
 	local restored = nil
 	for _, candidate in ipairs(queuedAfterUnlock) do if candidate.GroupId == "GROUP_ABORT" then restored = candidate end end
