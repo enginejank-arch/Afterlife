@@ -339,6 +339,15 @@ function Repository:AcquireWorkerLease(workerId: string, leaseSeconds: number)
 		if current.OwnerId ~= workerId or current.LeaseUntil <= now then fence += 1 end
 		saved = { OwnerId = workerId, Fence = fence, LeaseUntil = now + leaseSeconds }
 		state.WorkerLease = saved
+		-- A replacement worker adopts every still-reserving allocation under the
+		-- new fence. Existing source locks remain valid and can be acknowledged
+		-- idempotently when their lock requests are replayed.
+		for _, reservation in pairs(state.Reservations) do
+			if reservation.State == "Reserving" then
+				reservation.QueueFence = fence
+				reservation.Revision += 1
+			end
+		end
 		state.Revision += 1
 		state.UpdatedAt = now
 		acquired = true
