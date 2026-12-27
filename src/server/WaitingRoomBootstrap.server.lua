@@ -82,6 +82,7 @@ local ok, startupError = pcall(function()
 	local playerDataService = PlayerDataServiceModule.new({
 		Players = Players,
 		DataStoreService = DataStoreService,
+		HttpService = HttpService,
 		Clock = os.time,
 	})
 	table.insert(owned, playerDataService)
