@@ -23,8 +23,8 @@ local function validateGrant(grant: any): boolean
 			return false
 		end
 	end
-	local currency = grant.Currency or 0
-	local experience = grant.Experience or 0
+	local currency = if grant.Currency == nil then 0 else grant.Currency
+	local experience = if grant.Experience == nil then 0 else grant.Experience
 	if typeof(currency) ~= "number" or currency ~= currency or currency < 0
 		or currency == math.huge or currency == -math.huge then
 		return false
@@ -165,7 +165,8 @@ function MonetizationService:ProcessReceipt(receiptInfo: any)
 		)
 	end)
 	if not ok or granted ~= true then
-		self:_log("DeveloperProductGrantPending", {
+		local eventName = reason == "PurchaseIdConflict" and "ReceiptConflict" or "DeveloperProductGrantPending"
+		self:_log(eventName, {
 			ProductId = receiptInfo.ProductId,
 			Reason = reason,
 		})
