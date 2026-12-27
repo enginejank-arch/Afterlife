@@ -150,7 +150,7 @@ function PlayerDataService:_now(): number
 	return self._clock()
 end
 
-function PlayerDataService:_enqueue(userId: number, operation: () -> ...any)
+function PlayerDataService:_enqueue(userId: number, operation: any)
 	if self._destroyed then return nil, "ServiceUnavailable" end
 	local queue = self._mutationQueues[userId]
 	if queue == nil then
@@ -290,7 +290,7 @@ function PlayerDataService:LoadProfile(player: any)
 		return false, nil, "InvalidPlayer"
 	end
 	local userId = player.UserId
-	return self:_enqueue(userId, function()
+	local queued = table.pack(self:_enqueue(userId, function()
 		if self._destroyed then return false, nil, "ServiceUnavailable" end
 		if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
 		if self._profiles[userId] ~= nil then
@@ -378,7 +378,11 @@ function PlayerDataService:LoadProfile(player: any)
 			if attempt < 8 then task.wait(math.min(8, attempt)) end
 		end
 		return false, nil, lastReason
-	end)
+	end))
+	if queued[1] == nil and typeof(queued[2]) == "string" then
+		return false, nil, queued[2]
+	end
+	return table.unpack(queued, 1, queued.n)
 end
 
 function PlayerDataService:RenewSession(player: any)
@@ -475,7 +479,9 @@ end
 
 function PlayerDataService:IsLoaded(player: any): boolean
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
-	return self._profiles[player.UserId] ~= nil and self._playersByUserId[player.UserId] == player
+	return self._profiles[player.UserId] ~= nil
+		and self._playersByUserId[player.UserId] == player
+		and self._leaseTokens[player.UserId] ~= nil
 end
 
 function PlayerDataService:GetProfile(userId: number)
