@@ -163,8 +163,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	if mapDefinition.Pillar == "Disaster" then
 		local hazardDefinitions = self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
 		if typeof(hazardDefinitions) ~= "table" then
-			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+			self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, "DisasterEffectDefinitionsMissing"
 		end
 		local hazardsReady, _, hazardReason = self._hazards:Initialize({
@@ -172,6 +171,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 			MapId = matchRecord.MapId,
 		}, mapData, hazardDefinitions)
 		if not hazardsReady then
+			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 			self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, hazardReason or "MapHazardInitializationFailed"
 		end
