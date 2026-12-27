@@ -1,7 +1,8 @@
 --!strict
 -- RUINED SEASON | DisasterEffectCatalog
--- Reversible environmental presentation/collision adapters for Disaster maps.
--- Numeric damage, spread rates, cooldowns and intensity are deliberately absent.
+-- Reversible environmental adapters for the two Disaster maps.
+-- Warning cues are distinct from active environmental effects. Numeric damage,
+-- spread rates, cooldowns, intensity and timing are authored in map definitions.
 
 local DisasterEffectCatalog = {}
 
@@ -48,34 +49,54 @@ local function isFireOrSmoke(instance: Instance): boolean
 	return instance:IsA("Fire") or instance:IsA("Smoke") or instance:IsA("ParticleEmitter")
 end
 
-local function emitterEffect(folderName: string, hazardType: string)
+local function stagedEffect(hazardType: string, applyActive: (Instance) -> any, clearActive: (Instance, any) -> ())
 	return table.freeze({
 		HazardType = hazardType,
-		Apply = function(region: Instance)
-			return captureAndSetEnabled(region, folderName, isEmitter, true)
+		Apply = function(region: Instance, envelope: any)
+			if envelope.State == "Warning" then
+				return {
+					Stage = "Warning",
+					Snapshot = captureAndSetEnabled(region, "HazardWarnings", isEmitter, true),
+				}
+			end
+			return { Stage = "Active", Snapshot = applyActive(region) }
 		end,
-		Clear = function(_region: Instance, snapshot: any)
-			restoreEnabled(snapshot)
+		Clear = function(region: Instance, snapshot: any)
+			if snapshot == nil then return end
+			if snapshot.Stage == "Warning" then
+				restoreEnabled(snapshot.Snapshot)
+			else
+				clearActive(region, snapshot.Snapshot)
+			end
 		end,
 	})
+end
+
+local function emitterEffect(folderName: string, hazardType: string)
+	return stagedEffect(hazardType,
+		function(region)
+			return captureAndSetEnabled(region, folderName, isEmitter, true)
+		end,
+		function(_region, snapshot)
+			restoreEnabled(snapshot)
+		end
+	)
 end
 
 local function blackoutEffect()
-	return table.freeze({
-		HazardType = "GridBlackout",
-		Apply = function(region: Instance)
+	return stagedEffect("GridBlackout",
+		function(region)
 			return captureAndSetEnabled(region, "PowerLights", isLight, false)
 		end,
-		Clear = function(_region: Instance, snapshot: any)
+		function(_region, snapshot)
 			restoreEnabled(snapshot)
-		end,
-	})
+		end
+	)
 end
 
 local function floodEffect()
-	return table.freeze({
-		HazardType = "FlashFlood",
-		Apply = function(region: Instance)
+	return stagedEffect("FlashFlood",
+		function(region)
 			local surface = findRequired(region, "FloodSurface")
 			if not surface:IsA("BasePart") then error("FloodSurfaceMustBeBasePart") end
 			local snapshot = {
@@ -91,7 +112,7 @@ local function floodEffect()
 			surface.CanQuery = true
 			return snapshot
 		end,
-		Clear = function(_region: Instance, snapshot: any)
+		function(_region, snapshot)
 			local surface = snapshot and snapshot.Instance
 			if surface ~= nil and surface.Parent ~= nil then
 				surface.Transparency = snapshot.Transparency
@@ -99,32 +120,30 @@ local function floodEffect()
 				surface.CanTouch = snapshot.CanTouch
 				surface.CanQuery = snapshot.CanQuery
 			end
-		end,
-	})
+		end
+	)
 end
 
 local function ignitionEffect()
-	return table.freeze({
-		HazardType = "SpotIgnition",
-		Apply = function(region: Instance)
+	return stagedEffect("SpotIgnition",
+		function(region)
 			return captureAndSetEnabled(region, "FuelNodes", isFireOrSmoke, true)
 		end,
-		Clear = function(_region: Instance, snapshot: any)
+		function(_region, snapshot)
 			restoreEnabled(snapshot)
-		end,
-	})
+		end
+	)
 end
 
 local function structuralShockEffect()
-	return table.freeze({
-		HazardType = "StructuralShock",
-		Apply = function(region: Instance)
+	return stagedEffect("StructuralShock",
+		function(region)
 			return captureAndSetEnabled(region, "StructuralWarnings", isEmitter, true)
 		end,
-		Clear = function(_region: Instance, snapshot: any)
+		function(_region, snapshot)
 			restoreEnabled(snapshot)
-		end,
-	})
+		end
+	)
 end
 
 local BY_MAP = table.freeze({
