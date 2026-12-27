@@ -19,8 +19,31 @@ local function response(success: boolean, snapshot: any?, reason: string?)
 	}
 end
 
-local function isPublicItemStatus(status: any): boolean
-	return status == "Active" or status == "Retired"
+local function isPublicItemStatus(status: any, owned: boolean): boolean
+	return status == "Active" or (status == "Retired" and owned)
+end
+
+local THREAT_IDS = table.freeze({
+	Warden = true,
+	Bellman = true,
+	Breaker = true,
+	Tempest = true,
+	Wildfire = true,
+})
+
+local function isCompatible(definition: any, slot: string): boolean
+	local compatibility = definition.Compatibility
+	if typeof(compatibility) ~= "table" then return false end
+	if slot == "SurvivorOutfit" then
+		return compatibility.Survivor == true
+	elseif slot == "ThreatAppearance" then
+		return compatibility.Threat == true and THREAT_IDS[definition.ThreatId] == true
+	elseif slot == "LobbyEmote" then
+		return compatibility.Lobby == true
+	elseif slot == "ProfileBanner" then
+		return compatibility.Profile == true
+	end
+	return false
 end
 
 function ShopService.new(dependencies: any)
@@ -71,8 +94,9 @@ function ShopService:_buildSnapshot(player: any)
 	local items = {}
 	local liveProductCount = 0
 	for cosmeticId, definition in pairs(self._catalog.Items) do
+		local isOwned = profile.OwnedCosmetics[cosmeticId] == true
 		if typeof(cosmeticId) == "string" and typeof(definition) == "table"
-			and isPublicItemStatus(definition.Status) then
+			and isPublicItemStatus(definition.Status, isOwned) then
 			local purchase = definition.Purchase
 			local hasLivePurchase = definition.Status == "Active"
 				and typeof(purchase) == "table"
@@ -89,7 +113,7 @@ function ShopService:_buildSnapshot(player: any)
 				EquipSlot = definition.EquipSlot,
 				Compatibility = definition.Compatibility,
 				Status = definition.Status,
-				Owned = profile.OwnedCosmetics[cosmeticId] == true,
+				Owned = isOwned,
 				Equipped = definition.EquipSlot ~= nil
 					and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
 			})
@@ -159,7 +183,8 @@ function ShopService:_handle(player: any, request: any)
 		if typeof(definition) ~= "table"
 			or not isPublicItemStatus(definition.Status)
 			or not isBoundedString(definition.EquipSlot, 32)
-			or self._catalog.EquipSlots[definition.EquipSlot] ~= true then
+			or self._catalog.EquipSlots[definition.EquipSlot] ~= true
+			or not isCompatible(definition, definition.EquipSlot) then
 			return response(false, nil, "CosmeticUnavailable")
 		end
 		local profile, profileReason = self._playerData:GetProfile(player.UserId)
