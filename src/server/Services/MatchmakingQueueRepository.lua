@@ -14,7 +14,9 @@ local STATE_KEY = "Q_GLOBAL"
 local MAX_GROUPS = 128
 local MAX_RESERVATIONS = 32
 local MAX_OUTBOX = 64
+local MAX_UNLOCK_OUTBOX = 64
 local MAX_GROUP_MEMBERS = 24
+local TERMINAL_RETENTION_SECONDS = 86400
 local MAX_ID = 96
 
 local function isInteger(value: any): boolean
@@ -59,7 +61,7 @@ end
 local function copyGroup(group: any)
 	if typeof(group) ~= "table"
 		or not validId(group.GroupId)
-		or not validId(group.LobbyId)
+		or not validId(group.LobbyId) or group.GroupId ~= group.LobbyId
 		or not isInteger(group.LobbyRevision) or group.LobbyRevision < 1
 		or not validId(group.MapId, 64) or not MapCatalog.IsKnown(group.MapId)
 		or not isInteger(group.SourcePlaceId) or group.SourcePlaceId <= 0
@@ -142,6 +144,47 @@ end
 
 local function reservationActive(reservation: any): boolean
 	return reservation.State == "Reserving" or reservation.State == "Committed" or reservation.State == "Dispatched"
+end
+
+local function compactTerminalRecords(state: any, now: number)
+	local removable = {}
+	for reservationId, reservation in pairs(state.Reservations) do
+		local terminalAt = reservation.DispatchedAt or reservation.AbortedAt
+		local terminal = reservation.State == "Dispatched" or reservation.State == "Aborted"
+		if terminal and isInteger(terminalAt) and terminalAt <= now - TERMINAL_RETENTION_SECONDS then
+			local safe = true
+			for _, item in ipairs(state.DispatchOutbox) do
+				if item.ReservationId == reservationId and item.State ~= "Completed" and item.State ~= "Cancelled" then
+					safe = false
+					break
+				end
+			end
+			for _, item in ipairs(state.UnlockOutbox) do
+				if item.ReservationId == reservationId and item.State ~= "Completed" then
+					safe = false
+					break
+				end
+			end
+			if safe then table.insert(removable, reservationId) end
+		end
+	end
+	if #removable == 0 then return 0 end
+	local removeSet = {}
+	for _, reservationId in ipairs(removable) do
+		removeSet[reservationId] = true
+		state.Reservations[reservationId] = nil
+	end
+	local dispatches = {}
+	for _, item in ipairs(state.DispatchOutbox) do
+		if not removeSet[item.ReservationId] then table.insert(dispatches, item) end
+	end
+	state.DispatchOutbox = dispatches
+	local unlocks = {}
+	for _, item in ipairs(state.UnlockOutbox) do
+		if not removeSet[item.ReservationId] then table.insert(unlocks, item) end
+	end
+	state.UnlockOutbox = unlocks
+	return #removable
 end
 
 local function sameMembers(a: any, b: any): boolean
@@ -334,6 +377,7 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 		local state = cloneState(previous)
 		local lease = state.WorkerLease
 		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
+		compactTerminalRecords(state, now)
 		local existing = state.Reservations[reservationInput.ReservationId]
 		if existing ~= nil then
 			saved = existing
@@ -502,9 +546,9 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 		end
 		local roster, seen = {}, {}
 		for _, entry in ipairs(rosterInput) do
-			local expectedMember = if typeof(entry) == "table" then expected[entry.UserId] else nil
-			if typeof(entry) ~= "table" or not isInteger(entry.UserId) or seen[entry.UserId]
-				or expectedMember == nil or entry.GroupId ~= expectedMember.GroupId
+			if typeof(entry) ~= "table" or not isInteger(entry.UserId) then return state end
+			local expectedMember = expected[entry.UserId]
+			if seen[entry.UserId] or expectedMember == nil or entry.GroupId ~= expectedMember.GroupId
 				or entry.JoinOrder ~= expectedMember.JoinOrder or entry.JoinedAt ~= expectedMember.JoinedAt then return state end
 			seen[entry.UserId] = true
 			table.insert(roster, {
@@ -572,6 +616,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 		for _, group in ipairs(reservation.SelectedGroups) do
 			local ack = reservation.LockAcks[group.GroupId]
 			if ack ~= nil then
+				if #state.UnlockOutbox >= MAX_UNLOCK_OUTBOX then return state end
 				local unlock = {
 					UnlockId = "U_" .. reservationId .. "_" .. group.GroupId,
 					ReservationId = reservationId,
@@ -592,6 +637,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 			return a.QueuedAt < b.QueuedAt
 		end)
 		reservation.State = "Aborted"
+		reservation.AbortedAt = now
 		reservation.AbortReason = reasonCode
 		reservation.Revision += 1
 		state.Revision += 1
