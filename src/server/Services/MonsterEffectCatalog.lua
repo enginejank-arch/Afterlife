@@ -87,7 +87,7 @@ local function rootSnare()
 					})
 					instance.Transparency = 0.15
 					instance.CanTouch = true
-					instance.Touched:Connect(function(hit)
+					local connection = instance.Touched:Connect(function(hit)
 						local character = hit:FindFirstAncestorOfClass("Model")
 						local player = character and Players:GetPlayerFromCharacter(character)
 						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -98,7 +98,7 @@ local function rootSnare()
 						snapshot.Slowed[humanoid] = humanoid.WalkSpeed
 						humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
 					end)
-					table.insert(snapshot.Connections, instance.Touched:Connect(function() end))
+					table.insert(snapshot.Connections, connection)
 				end
 			end
 			if #snapshot.Parts == 0 then error("RootSnareTrapsEmpty") end
