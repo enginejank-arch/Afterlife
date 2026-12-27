@@ -1,0 +1,149 @@
+--!strict
+-- RUINED SEASON | DisasterEffectCatalog
+-- Reversible environmental presentation/collision adapters for Disaster maps.
+-- Numeric damage, spread rates, cooldowns and intensity are deliberately absent.
+
+local DisasterEffectCatalog = {}
+
+local function findRequired(region: Instance, name: string): Instance
+	local found = region:FindFirstChild(name, true)
+	if found == nil then error("RequiredHazardNodeMissing:" .. name) end
+	return found
+end
+
+local function captureAndSetEnabled(region: Instance, folderName: string, predicate: (Instance) -> boolean, enabled: boolean)
+	local folder = findRequired(region, folderName)
+	local snapshot = {}
+	for _, descendant in ipairs(folder:GetDescendants()) do
+		if predicate(descendant) then
+			local ok, previous = pcall(function() return descendant.Enabled end)
+			if ok then
+				table.insert(snapshot, { Instance = descendant, Enabled = previous })
+				descendant.Enabled = enabled
+			end
+		end
+	end
+	if #snapshot == 0 then error("HazardEffectHasNoTargets:" .. folderName) end
+	return snapshot
+end
+
+local function restoreEnabled(snapshot: any)
+	for _, entry in ipairs(snapshot or {}) do
+		local instance = entry.Instance
+		if instance ~= nil and instance.Parent ~= nil then
+			pcall(function() instance.Enabled = entry.Enabled end)
+		end
+	end
+end
+
+local function isEmitter(instance: Instance): boolean
+	return instance:IsA("ParticleEmitter")
+end
+
+local function isLight(instance: Instance): boolean
+	return instance:IsA("PointLight") or instance:IsA("SpotLight") or instance:IsA("SurfaceLight")
+end
+
+local function isFireOrSmoke(instance: Instance): boolean
+	return instance:IsA("Fire") or instance:IsA("Smoke") or instance:IsA("ParticleEmitter")
+end
+
+local function emitterEffect(folderName: string, hazardType: string)
+	return table.freeze({
+		HazardType = hazardType,
+		Apply = function(region: Instance)
+			return captureAndSetEnabled(region, folderName, isEmitter, true)
+		end,
+		Clear = function(_region: Instance, snapshot: any)
+			restoreEnabled(snapshot)
+		end,
+	})
+end
+
+local function blackoutEffect()
+	return table.freeze({
+		HazardType = "GridBlackout",
+		Apply = function(region: Instance)
+			return captureAndSetEnabled(region, "PowerLights", isLight, false)
+		end,
+		Clear = function(_region: Instance, snapshot: any)
+			restoreEnabled(snapshot)
+		end,
+	})
+end
+
+local function floodEffect()
+	return table.freeze({
+		HazardType = "FlashFlood",
+		Apply = function(region: Instance)
+			local surface = findRequired(region, "FloodSurface")
+			if not surface:IsA("BasePart") then error("FloodSurfaceMustBeBasePart") end
+			local snapshot = {
+				Instance = surface,
+				Transparency = surface.Transparency,
+				CanCollide = surface.CanCollide,
+				CanTouch = surface.CanTouch,
+				CanQuery = surface.CanQuery,
+			}
+			surface.Transparency = 0.35
+			surface.CanCollide = true
+			surface.CanTouch = true
+			surface.CanQuery = true
+			return snapshot
+		end,
+		Clear = function(_region: Instance, snapshot: any)
+			local surface = snapshot and snapshot.Instance
+			if surface ~= nil and surface.Parent ~= nil then
+				surface.Transparency = snapshot.Transparency
+				surface.CanCollide = snapshot.CanCollide
+				surface.CanTouch = snapshot.CanTouch
+				surface.CanQuery = snapshot.CanQuery
+			end
+		end,
+	})
+end
+
+local function ignitionEffect()
+	return table.freeze({
+		HazardType = "SpotIgnition",
+		Apply = function(region: Instance)
+			return captureAndSetEnabled(region, "FuelNodes", isFireOrSmoke, true)
+		end,
+		Clear = function(_region: Instance, snapshot: any)
+			restoreEnabled(snapshot)
+		end,
+	})
+end
+
+local function structuralShockEffect()
+	return table.freeze({
+		HazardType = "StructuralShock",
+		Apply = function(region: Instance)
+			return captureAndSetEnabled(region, "StructuralWarnings", isEmitter, true)
+		end,
+		Clear = function(_region: Instance, snapshot: any)
+			restoreEnabled(snapshot)
+		end,
+	})
+end
+
+local BY_MAP = table.freeze({
+	ForgottenValley = table.freeze({
+		TEMPEST_PRESSURE_FRONT = emitterEffect("WindEffects", "PressureFront"),
+		TEMPEST_FLASH_FLOOD = floodEffect(),
+		TEMPEST_GRID_BLACKOUT = blackoutEffect(),
+		TEMPEST_STRUCTURAL_SHOCK = structuralShockEffect(),
+	}),
+	CinderlineRidge = table.freeze({
+		WILDFIRE_WIND_SHIFT = emitterEffect("WindEffects", "WindShift"),
+		WILDFIRE_SPOT_IGNITION = ignitionEffect(),
+		WILDFIRE_SMOKE_WALL = emitterEffect("SmokeEffects", "SmokeWall"),
+		WILDFIRE_EMBERFALL = emitterEffect("EmberEffects", "Emberfall"),
+	}),
+})
+
+function DisasterEffectCatalog.GetForMap(mapId: string)
+	return BY_MAP[mapId]
+end
+
+return table.freeze(DisasterEffectCatalog)
