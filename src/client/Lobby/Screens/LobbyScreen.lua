@@ -61,6 +61,25 @@ local function button(parent: Instance, name: string, text: string, callback: ((
 	return item
 end
 
+local function textInput(parent: Instance, name: string, placeholder: string, width: number?)
+	local item = make("TextBox", {
+		Name = name,
+		Size = UDim2.new(0, width or 220, 0, 42),
+		BackgroundColor3 = COLORS.Raised,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham,
+		PlaceholderText = placeholder,
+		PlaceholderColor3 = COLORS.Muted,
+		Text = "",
+		TextColor3 = COLORS.Text,
+		TextSize = 13,
+	}, parent)
+	addCorner(item, 5)
+	addStroke(item)
+	return item
+end
+
 local function label(parent: Instance, name: string, text: string, height: number, color: Color3?, size: number?)
 	return make("TextLabel", {
 		Name = name,
@@ -193,6 +212,19 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 		button(actions, "RefreshPublic", "REFRESH PUBLIC LOBBIES", function()
 			runAsync(function() controller:RefreshPublicLobbies() end)
 		end, 220)
+		local privateJoinRow = make("Frame", {
+			Name = "PrivateJoin",
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+		}, actions)
+		local privateId = textInput(privateJoinRow, "PrivateLobbyId", "Paste private lobby ID", 240)
+		privateId.Position = UDim2.fromOffset(0, 2)
+		button(privateJoinRow, "JoinPrivate", "JOIN PRIVATE", function()
+			local lobbyId = string.gsub(privateId.Text, "%s+", "")
+			if lobbyId ~= "" then
+				runAsync(function() controller:JoinLobby(lobbyId, true) end)
+			end
+		end, 140).Position = UDim2.fromOffset(250, 2)
 
 		local listings = panel(scroll, "PublicLobbyListings")
 		label(listings, "Heading", "PUBLIC LOBBIES", 24, COLORS.Text, 16)
@@ -251,6 +283,25 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 		button(row, "LeaveLobby", "LEAVE LOBBY", function()
 			runAsync(function() controller:LeaveLobby() end)
 		end, 140).Position = UDim2.fromOffset(160, 2)
+		button(row, "SyncLobby", "SYNC", function()
+			runAsync(function() controller:GetLobbySnapshot(snapshot.Id) end)
+		end, 82).Position = UDim2.fromOffset(310, 2)
+
+		if viewModel.IsHost and snapshot.Privacy == "Private" then
+			local inviteRow = make("Frame", {
+				Name = "PrivateInvite",
+				Size = UDim2.new(1, 0, 0, 48),
+				BackgroundTransparency = 1,
+			}, summary)
+			local targetId = textInput(inviteRow, "InviteUserId", "Online player UserId", 220)
+			targetId.Position = UDim2.fromOffset(0, 2)
+			button(inviteRow, "GrantInvite", "GRANT INVITE", function()
+				local userId = tonumber(targetId.Text)
+				if userId then
+					runAsync(function() controller:GrantPrivateInvite(userId) end)
+				end
+			end, 140).Position = UDim2.fromOffset(230, 2)
+		end
 
 		local destination = panel(scroll, "DestinationStatus")
 		label(destination, "Heading", "FIVE-MAP PORTFOLIO", 24, COLORS.Text, 16)
