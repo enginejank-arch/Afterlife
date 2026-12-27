@@ -10,11 +10,12 @@ local DESTINATIONS = table.freeze({
 })
 
 function LobbyNavigationController.new()
-	return setmetatable({
+	local self: any = setmetatable({
 		_destination = "Home",
 		_listeners = {},
 		_destroyed = false,
 	}, LobbyNavigationController)
+	return self
 end
 
 function LobbyNavigationController:GetDestination()
