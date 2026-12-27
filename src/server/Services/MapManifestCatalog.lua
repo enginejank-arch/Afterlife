@@ -1,0 +1,238 @@
+--!strict
+-- RUINED_SEASON | MapManifestCatalog
+-- Code projection of the five design-only YAML manifests. This is a greybox
+-- authoring input, not a production manifest compiler or RuntimeReady grant.
+-- RequiredProgress=1 is a temporary greybox placeholder; every map remains
+-- RuntimeReady=false until all TBD values, assets and runtime tests are closed.
+
+local function node(id: string, dependencies: {string}, objectiveType: string?)
+	return {
+		ObjectiveId = id,
+		Name = id,
+		Description = "Server-authored greybox objective placeholder.",
+		ObjectiveType = objectiveType or "RequiredObjective",
+		RequiredProgress = 1,
+		RequiredPlayers = 1,
+		Dependencies = dependencies,
+	}
+end
+
+local manifests = {
+	HollowForest = {
+		MapId = "HollowForest",
+		MapVersion = "GREYBOX-1",
+		ManifestStatus = "DesignOnly",
+		RuntimeReady = false,
+		Pillar = "MonsterSurvival",
+		ThreatArchetypeId = "WARDEN",
+		ControllerMode = "EmbodiedHunter",
+		ThreatStartMarkerId = "HF_WARDEN_START_DEN",
+		SurvivorSpawnCandidates = { "HF_SURVIVOR_SPAWN_EDGE_A", "HF_SURVIVOR_SPAWN_EDGE_B" },
+		ProtectedVolumes = { "HF_SPAWN_PROTECTION_VOLUME", "HF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
+		Regions = { "HF_FOREST_EDGE", "HF_DEEP_WOODLAND", "HF_FACILITY_EXTERIOR", "HF_FACILITY_INTERIOR", "HF_UNDERGROUND_FACILITY", "HF_SHELTER_CLEARINGS", "HF_EXTRACTION_CORRIDOR" },
+		ExtractionMarkerId = "HF_EXTRACTION_MARKER_01",
+		ExtractionReadinessObjectiveId = "HF_FINAL_ESCAPE",
+		HazardRegionFolder = "HazardZones",
+		RequiredObjectives = {
+			node("HF_DISCOVER_ACCESS", {}),
+			node("HF_RESTORE_FACILITY", { "HF_DISCOVER_ACCESS" }),
+			node("HF_PREPARE_EXTRACTION", { "HF_RESTORE_FACILITY" }),
+			node("HF_ACTIVATE_EXTRACTION", { "HF_PREPARE_EXTRACTION" }),
+			node("HF_FINAL_ESCAPE", { "HF_ACTIVATE_EXTRACTION" }, "FinalEscape"),
+		},
+		OptionalObjectives = {
+			node("HF_RECOVER_RESEARCH", {}),
+			node("HF_ESTABLISH_SAFE_ROUTE", { "HF_DISCOVER_ACCESS" }),
+		},
+		ThreatAbilities = { "HF_SCENT_TRACE", "HF_POUNCE", "HF_ROOT_SNARE", "HF_ECHO_HOWL", "HF_SHADOW_STEP" },
+		HazardZones = {
+			{ HazardId = "HF_WARDEN_TERRITORY", RegionId = "HF_DEEP_WOODLAND", HazardType = "MonsterTerritory" },
+			{ HazardId = "HF_ROOT_SNARE_FIELD", RegionId = "HF_FOREST_EDGE", HazardType = "TrapField" },
+		},
+		Resources = {
+			{ ResourceId = "HF_WOOD_CACHE", RegionId = "HF_FOREST_EDGE", ItemIds = { "ITEM_WOOD" } },
+			{ ResourceId = "HF_DECOY_MATERIAL_CACHE", RegionId = "HF_DEEP_WOODLAND", ItemIds = { "ITEM_SCRAP" } },
+			{ ResourceId = "HF_FACILITY_COMPONENT_CACHE", RegionId = "HF_FACILITY_EXTERIOR", ItemIds = { "ITEM_FACILITY_COMPONENT" } },
+			{ ResourceId = "HF_ELECTRICAL_CACHE", RegionId = "HF_FACILITY_INTERIOR", ItemIds = { "ITEM_ELECTRICAL_COMPONENT" } },
+		},
+		ShelterZones = {
+			{ ZoneId = "HF_SHELTER_CLEARING_A", RegionId = "HF_SHELTER_CLEARINGS" },
+			{ ZoneId = "HF_SHELTER_CLEARING_B", RegionId = "HF_FOREST_EDGE" },
+		},
+	},
+	RookeryFairgrounds = {
+		MapId = "RookeryFairgrounds",
+		MapVersion = "GREYBOX-1",
+		ManifestStatus = "DesignOnly",
+		RuntimeReady = false,
+		Pillar = "MonsterSurvival",
+		ThreatArchetypeId = "BELLMAN",
+		ControllerMode = "EmbodiedHunter",
+		ThreatStartMarkerId = "RF_BELLMAN_START_SERVICE",
+		SurvivorSpawnCandidates = { "RF_SURVIVOR_SPAWN_GATE_A", "RF_SURVIVOR_SPAWN_GATE_B" },
+		ProtectedVolumes = { "RF_SPAWN_PROTECTION_VOLUME", "RF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
+		Regions = { "RF_MAIN_GATE", "RF_MIDWAY", "RF_MIRROR_PAVILION", "RF_CAROUSEL_GRANDSTAND", "RF_SERVICE_YARD", "RF_MAINTENANCE_TUNNEL", "RF_FIRST_AID_PAVILION", "RF_PERIMETER_GATE" },
+		ExtractionMarkerId = "RF_EXTRACTION_MARKER_01",
+		ExtractionReadinessObjectiveId = "RF_EXTRACTION_READY",
+		HazardRegionFolder = "HazardZones",
+		RequiredObjectives = {
+			node("RF_FIND_MAINTENANCE_ACCESS", {}),
+			node("RF_RESTORE_FAIR_POWER", { "RF_FIND_MAINTENANCE_ACCESS" }),
+			node("RF_RELEASE_PERIMETER_GATE", { "RF_RESTORE_FAIR_POWER" }),
+			node("RF_ACTIVATE_RESCUE_SIGNAL", { "RF_RELEASE_PERIMETER_GATE" }),
+			node("RF_EXTRACTION_READY", { "RF_ACTIVATE_RESCUE_SIGNAL" }, "FinalEscape"),
+		},
+		OptionalObjectives = {
+			node("RF_RECOVER_INCIDENT_LEDGER", {}),
+			node("RF_RESTORE_PUBLIC_LIGHTS", { "RF_RESTORE_FAIR_POWER" }),
+		},
+		ThreatAbilities = { "RF_TOLLING_BELL", "RF_MIRROR_LURE", "RF_RIDE_REVERSAL", "RF_SHOWTIME" },
+		HazardZones = {
+			{ HazardId = "RF_RESONANCE_MIDWAY", RegionId = "RF_MIDWAY", HazardType = "SoundField" },
+			{ HazardId = "RF_MIRROR_LURE_FIELD", RegionId = "RF_MIRROR_PAVILION", HazardType = "DecoyField" },
+		},
+		Resources = {
+			{ ResourceId = "RF_MIDWAY_SALVAGE", RegionId = "RF_MIDWAY", ItemIds = { "ITEM_SCRAP", "ITEM_CLOTH" } },
+			{ ResourceId = "RF_MEDICAL_CACHE", RegionId = "RF_FIRST_AID_PAVILION", ItemIds = { "ITEM_MEDICAL_SUPPLY" } },
+			{ ResourceId = "RF_SERVICE_ELECTRICAL_CACHE", RegionId = "RF_SERVICE_YARD", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL" } },
+		},
+		ShelterZones = { { ZoneId = "RF_FIRST_AID_SHELTER", RegionId = "RF_FIRST_AID_PAVILION" } },
+	},
+	AshglassFoundry = {
+		MapId = "AshglassFoundry",
+		MapVersion = "GREYBOX-1",
+		ManifestStatus = "DesignOnly",
+		RuntimeReady = false,
+		Pillar = "MonsterSurvival",
+		ThreatArchetypeId = "BREAKER",
+		ControllerMode = "EmbodiedHunter",
+		ThreatStartMarkerId = "AF_BREAKER_START_FURNACE",
+		SurvivorSpawnCandidates = { "AF_SURVIVOR_SPAWN_RECEIVING_A", "AF_SURVIVOR_SPAWN_RECEIVING_B" },
+		ProtectedVolumes = { "AF_SPAWN_PROTECTION_VOLUME", "AF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
+		Regions = { "AF_RECEIVING_YARD", "AF_FURNACE_HALL", "AF_CASTING_FLOOR", "AF_PUMP_COOLING_PLANT", "AF_MAINTENANCE_TUNNEL", "AF_CONTROL_LOFT", "AF_SHIPPING_BAY", "AF_BREAK_ROOM_SHELTER" },
+		ExtractionMarkerId = "AF_EXTRACTION_MARKER_01",
+		ExtractionReadinessObjectiveId = "AF_EXTRACTION_READY",
+		HazardRegionFolder = "HazardZones",
+		RequiredObjectives = {
+			node("AF_LOCATE_CONTROL_STATION", {}),
+			node("AF_STABILIZE_FURNACE", { "AF_LOCATE_CONTROL_STATION" }),
+			node("AF_CLEAR_SHIPPING_ROUTE", { "AF_LOCATE_CONTROL_STATION" }),
+			node("AF_RELEASE_SHIPPING_GATE", { "AF_STABILIZE_FURNACE", "AF_CLEAR_SHIPPING_ROUTE" }),
+			node("AF_EXTRACTION_READY", { "AF_RELEASE_SHIPPING_GATE" }, "FinalEscape"),
+		},
+		OptionalObjectives = {
+			node("AF_RESTORE_SAFETY_LIGHTS", { "AF_LOCATE_CONTROL_STATION" }),
+			node("AF_RECOVER_SHIFT_RECORDS", {}),
+		},
+		ThreatAbilities = { "AF_GROUNDING_BLOW", "AF_RIPPER_CHARGE", "AF_FORGE_LOCK", "AF_TEMPERED_HIDE" },
+		HazardZones = {
+			{ HazardId = "AF_FURNACE_PERIMETER", RegionId = "AF_FURNACE_HALL", HazardType = "IndustrialHazard" },
+			{ HazardId = "AF_SHIPPING_BREACH_FIELD", RegionId = "AF_SHIPPING_BAY", HazardType = "DestructibleRoute" },
+		},
+		Resources = {
+			{ ResourceId = "AF_RECEIVING_SALVAGE", RegionId = "AF_RECEIVING_YARD", ItemIds = { "ITEM_SCRAP", "ITEM_METAL" } },
+			{ ResourceId = "AF_FURNACE_COMPONENT_CACHE", RegionId = "AF_FURNACE_HALL", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_FUEL_CELL" } },
+			{ ResourceId = "AF_PUMP_REPAIR_CACHE", RegionId = "AF_PUMP_COOLING_PLANT", ItemIds = { "ITEM_REPAIR_KIT", "ITEM_METAL" } },
+		},
+		ShelterZones = { { ZoneId = "AF_BREAK_ROOM_SHELTER", RegionId = "AF_BREAK_ROOM_SHELTER" } },
+	},
+	ForgottenValley = {
+		MapId = "ForgottenValley",
+		MapVersion = "GREYBOX-1",
+		ManifestStatus = "DesignOnly",
+		RuntimeReady = false,
+		Pillar = "DisasterSurvival",
+		ThreatArchetypeId = "TEMPEST",
+		ControllerMode = "EnvironmentalSystem",
+		ControllerAnchorMarkerId = "FV_CONTROLLER_ANCHOR",
+		SurvivorSpawnCandidates = { "FV_SURVIVOR_SPAWN_TOWN_A", "FV_SURVIVOR_SPAWN_TOWN_B" },
+		ProtectedVolumes = { "FV_SPAWN_PROTECTION_VOLUME", "FV_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
+		Regions = { "FV_RESIDENTIAL_DISTRICT", "FV_CIVIC_EMERGENCY_DISTRICT", "FV_UTILITY_DISTRICT", "FV_FLOOD_CORRIDOR", "FV_MOUNTAIN_EVAC_ROUTE", "FV_HIGH_GROUND_SHELTER_ZONES", "FV_UNDERGROUND_SHELTER" },
+		ExtractionMarkerId = "FV_EXTRACTION_MARKER_01",
+		ExtractionReadinessObjectiveId = "FV_FINAL_EVAC",
+		HazardRegionFolder = "HazardZones",
+		RequiredObjectives = {
+			node("FV_RESTORE_POWER", {}),
+			node("FV_RESTORE_COMMS", { "FV_RESTORE_POWER" }),
+			node("FV_CLEAR_EVAC_ROUTE", {}),
+			node("FV_STAGE_EVACUATION", { "FV_RESTORE_COMMS", "FV_CLEAR_EVAC_ROUTE" }),
+			node("FV_FINAL_EVAC", { "FV_STAGE_EVACUATION" }, "FinalEscape"),
+		},
+		OptionalObjectives = {
+			node("FV_RESCUE_SURVIVORS", {}),
+			node("FV_RESTORE_BEACONS", { "FV_RESTORE_POWER" }),
+		},
+		ThreatAbilities = { "FV_PRESSURE_FRONT", "FV_FLASH_FLOOD", "FV_GRID_BLACKOUT", "FV_STRUCTURAL_SHOCK" },
+		HazardZones = {
+			{ HazardId = "FV_FLOOD_CORRIDOR", RegionId = "FV_FLOOD_CORRIDOR", HazardType = "FloodZone", FloodEligible = true },
+			{ HazardId = "FV_CIVIC_STORM_FRONT", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", HazardType = "StormZone", FloodEligible = false },
+			{ HazardId = "FV_UTILITY_GRID_ZONE", RegionId = "FV_UTILITY_DISTRICT", HazardType = "PowerGridZone", FloodEligible = false },
+		},
+		Resources = {
+			{ ResourceId = "FV_RESIDENTIAL_SUPPLIES", RegionId = "FV_RESIDENTIAL_DISTRICT", ItemIds = { "ITEM_WOOD", "ITEM_CLOTH", "ITEM_FOOD" } },
+			{ ResourceId = "FV_CIVIC_MEDICAL_CACHE", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", ItemIds = { "ITEM_MEDICAL_SUPPLY" } },
+			{ ResourceId = "FV_UTILITY_CACHE", RegionId = "FV_UTILITY_DISTRICT", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL", "ITEM_FUEL_CELL" } },
+			{ ResourceId = "FV_FLOOD_CORRIDOR_SALVAGE", RegionId = "FV_FLOOD_CORRIDOR", ItemIds = { "ITEM_WOOD", "ITEM_SCRAP" } },
+		},
+		ShelterZones = {
+			{ ZoneId = "FV_HIGH_GROUND_SHELTER_A", RegionId = "FV_HIGH_GROUND_SHELTER_ZONES" },
+			{ ZoneId = "FV_HIGH_GROUND_SHELTER_B", RegionId = "FV_RESIDENTIAL_DISTRICT" },
+		},
+	},
+	CinderlineRidge = {
+		MapId = "CinderlineRidge",
+		MapVersion = "GREYBOX-1",
+		ManifestStatus = "DesignOnly",
+		RuntimeReady = false,
+		Pillar = "DisasterSurvival",
+		ThreatArchetypeId = "WILDFIRE",
+		ControllerMode = "EnvironmentalSystem",
+		ControllerAnchorMarkerId = "CR_CONTROLLER_ANCHOR",
+		SurvivorSpawnCandidates = { "CR_SURVIVOR_SPAWN_RANGER_A", "CR_SURVIVOR_SPAWN_RANGER_B" },
+		ProtectedVolumes = { "CR_SPAWN_PROTECTION_VOLUME", "CR_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
+		Regions = { "CR_RANGER_STATION", "CR_WATER_TANK_CREEK", "CR_NORTH_FIREBREAK", "CR_QUARRY", "CR_RIDGE_ROAD", "CR_LOOKOUT", "CR_CAMPGROUND_SHELTER", "CR_EVAC_STAGING" },
+		ExtractionMarkerId = "CR_EXTRACTION_MARKER_01",
+		ExtractionReadinessObjectiveId = "CR_EXTRACTION_READY",
+		HazardRegionFolder = "HazardZones",
+		RequiredObjectives = {
+			node("CR_RESTORE_WATER_PUMP", {}),
+			node("CR_ESTABLISH_FIREBREAK", { "CR_RESTORE_WATER_PUMP" }),
+			node("CR_CLEAR_RIDGE_ROUTE", { "CR_RESTORE_WATER_PUMP" }),
+			node("CR_SIGNAL_EVACUATION", { "CR_ESTABLISH_FIREBREAK", "CR_CLEAR_RIDGE_ROUTE" }),
+			node("CR_EXTRACTION_READY", { "CR_SIGNAL_EVACUATION" }, "FinalEscape"),
+		},
+		OptionalObjectives = {
+			node("CR_RESCUE_CAMPERS", {}),
+			node("CR_ACTIVATE_LOOKOUT_BEACON", {}),
+		},
+		ThreatAbilities = { "CR_WIND_SHIFT", "CR_SPOT_FIRE", "CR_SMOKE_SURGE", "CR_FALLING_TIMBER" },
+		HazardZones = {
+			{ HazardId = "CR_RANGER_FUEL_ZONE", RegionId = "CR_RANGER_STATION", HazardType = "FuelRegion", FuelLoad = 0.6 },
+			{ HazardId = "CR_QUARRY_FUEL_ZONE", RegionId = "CR_QUARRY", HazardType = "FuelRegion", FuelLoad = 0.8 },
+			{ HazardId = "CR_RIDGE_FIREBREAK", RegionId = "CR_NORTH_FIREBREAK", HazardType = "Firebreak", FuelLoad = 0, FirebreakActive = true },
+		},
+		Resources = {
+			{ ResourceId = "CR_RANGER_SUPPLY_CACHE", RegionId = "CR_RANGER_STATION", ItemIds = { "ITEM_FOOD", "ITEM_CLOTH", "ITEM_REPAIR_KIT" } },
+			{ ResourceId = "CR_WATER_PUMP_COMPONENTS", RegionId = "CR_WATER_TANK_CREEK", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL" } },
+			{ ResourceId = "CR_QUARRY_SALVAGE", RegionId = "CR_QUARRY", ItemIds = { "ITEM_WOOD", "ITEM_SCRAP", "ITEM_METAL" } },
+		},
+		ShelterZones = { { ZoneId = "CR_CAMPGROUND_SHELTER", RegionId = "CR_CAMPGROUND_SHELTER" } },
+	},
+}
+
+local ids = { "AshglassFoundry", "CinderlineRidge", "ForgottenValley", "HollowForest", "RookeryFairgrounds" }
+local MapManifestCatalog = {}
+
+function MapManifestCatalog.Get(mapId: string)
+	return manifests[mapId]
+end
+
+function MapManifestCatalog.GetIds(): {string}
+	return table.clone(ids)
+end
+
+function MapManifestCatalog.GetAll()
+	return table.clone(manifests)
+end
+
+return table.freeze(MapManifestCatalog)
