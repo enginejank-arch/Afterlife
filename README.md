@@ -360,3 +360,9 @@ The shop detail view supports current, local-player Game Pass pricing through `M
 The lobby composition prototype now exposes a first-class `Shop` destination through `LobbyScreen.Mount(..., actions)`. The host injects `actions.onShop`; the screen owns only the navigation affordance and delegates opening to the existing ShopController panel. The separate StarterPlayerScripts ShopController continues to provide its existing persistent Shop entry and physical-counter `ShopOpen` event path. No catalog, product, price, entitlement, purchase or inventory logic was changed.
 
 The lobby screen and ScreenRouter remain under `prototypes/` and are not included in the active Rojo runtime mapping. Therefore this is implemented prototype navigation, not a verified live lobby-menu callback. Runtime composition must supply `actions.onShop` and route it to the existing shop panel before the prototype can be considered end-to-end integrated.
+
+
+## Shop implementation handoff
+
+- `Design/JunctionShopSpecification.md` — reconciled Junction Outfitter & Exchange Codex handoff and acceptance criteria.
+- `Design/ShopImplementationStatus.md` — current shop implementation, policy gates and verification boundary.
