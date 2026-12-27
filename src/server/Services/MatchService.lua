@@ -6,8 +6,11 @@ local MatchService = {}
 MatchService.__index = MatchService
 
 local VALID_MAPS = table.freeze({
-	ForgottenValley = true,
 	HollowForest = true,
+	ForgottenValley = true,
+	RookeryFairgrounds = true,
+	AshglassFoundry = true,
+	CinderlineRidge = true,
 })
 
 local VALID_OUTCOMES = table.freeze({
