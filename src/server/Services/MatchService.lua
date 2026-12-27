@@ -54,6 +54,7 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
 	assert(dependencies.WildfireSpreadService ~= nil, "WildfireSpreadServiceRequired")
 	assert(typeof(dependencies.DisasterEffectCatalog) == "table", "DisasterEffectCatalogRequired")
+	assert(typeof(dependencies.MonsterEffectCatalog) == "table", "MonsterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
 	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
@@ -67,6 +68,8 @@ function MatchService.new(dependencies: any)
 	self._wildfire = dependencies.WildfireSpreadService
 	self._disasterController = dependencies.DisasterControllerService
 	self._disasterEffectCatalog = dependencies.DisasterEffectCatalog
+	self._monsterEffectCatalog = dependencies.MonsterEffectCatalog
+	self._monsterController = dependencies.MonsterControllerService
 	self._objectives = dependencies.ObjectiveService
 	self._rewards = dependencies.RewardService
 	self._disconnectPolicy = dependencies.DisconnectPolicy
@@ -95,6 +98,13 @@ function MatchService:SetDisasterControllerService(service: any)
 	if service == nil then return false, "DisasterControllerServiceRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
 	self._disasterController = service
+	return true, nil
+end
+
+function MatchService:SetMonsterControllerService(service: any)
+	if service == nil then return false, "MonsterControllerServiceRequired" end
+	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
+	self._monsterController = service
 	return true, nil
 end
 
@@ -171,36 +181,40 @@ function MatchService:InitializeMatch(matchRecord: any)
 	if not mapLoaded then return false, nil, mapReason end
 
 	local mapDefinition = MapCatalog.GetDefinition(matchRecord.MapId)
-	if mapDefinition.Pillar == "Disaster" then
-		local hazardDefinitions = self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
-		if typeof(hazardDefinitions) ~= "table" then
-			self._disasterController:DestroyMatch(matchRecord.MatchId)
-			self._wildfire:DestroyMatch(matchRecord.MatchId)
-			self._mapLoader:DestroyMap(matchRecord.MatchId)
-			return false, nil, "DisasterEffectDefinitionsMissing"
-		end
-		local hazardsReady, _, hazardReason = self._hazards:Initialize({
+	local effectDefinitions = if mapDefinition.Pillar == "Disaster"
+		then self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
+		else self._monsterEffectCatalog.GetForMap(matchRecord.MapId)
+	if typeof(effectDefinitions) ~= "table" then
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, "MapEffectDefinitionsMissing"
+	end
+	local hazardsReady, _, hazardReason = self._hazards:Initialize({
+		MatchId = matchRecord.MatchId,
+		MapId = matchRecord.MapId,
+	}, mapData, effectDefinitions)
+	if not hazardsReady then
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, hazardReason or "MapEffectInitializationFailed"
+	end
+	if matchRecord.MapId == "CinderlineRidge" then
+		local wildfireReady, _, wildfireReason = self._wildfire:Initialize({
 			MatchId = matchRecord.MatchId,
 			MapId = matchRecord.MapId,
-		}, mapData, hazardDefinitions)
-		if not hazardsReady then
+		}, mapData)
+		if not wildfireReady then
+			self._wildfire:DestroyMatch(matchRecord.MatchId)
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 			self._disasterController:DestroyMatch(matchRecord.MatchId)
+			self._monsterController:DestroyMatch(matchRecord.MatchId)
 			self._mapLoader:DestroyMap(matchRecord.MatchId)
-			return false, nil, hazardReason or "MapHazardInitializationFailed"
-		end
-		if matchRecord.MapId == "CinderlineRidge" then
-			local wildfireReady, _, wildfireReason = self._wildfire:Initialize({
-				MatchId = matchRecord.MatchId,
-				MapId = matchRecord.MapId,
-			}, mapData)
-			if not wildfireReady then
-				self._wildfire:DestroyMatch(matchRecord.MatchId)
-				self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-				self._disasterController:DestroyMatch(matchRecord.MatchId)
-				self._mapLoader:DestroyMap(matchRecord.MatchId)
-				return false, nil, wildfireReason or "WildfireSimulationInitializationFailed"
-			end
+			return false, nil, wildfireReason or "WildfireSimulationInitializationFailed"
 		end
 	end
 
@@ -232,20 +246,18 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
 
-	if mapDefinition.Pillar == "Disaster" then
-		local controllerReady, _, controllerReason = self._disasterController:Initialize({
-			MatchId = matchRecord.MatchId,
-			MapId = matchRecord.MapId,
-		}, mapData)
-		if not controllerReady then
-			self._roles:ClearAssignments(matchRecord.MatchId)
-			self._objectives:ClearObjectives(matchRecord.MatchId)
-			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+	local controllerReady, _, controllerReason = if mapDefinition.Pillar == "Disaster"
+		then self._disasterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
+		else self._monsterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
+	if not controllerReady then
+		self._roles:ClearAssignments(matchRecord.MatchId)
+		self._objectives:ClearObjectives(matchRecord.MatchId)
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
-			return false, nil, controllerReason or "DisasterControllerInitializationFailed"
-		end
+		return false, nil, controllerReason or "ThreatControllerInitializationFailed"
 	end
 
 	local playersByUserId = {}
@@ -539,6 +551,7 @@ function MatchService:_cleanupMatch()
 	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
 	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
+	pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchCleanup") end)
 	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
@@ -557,6 +570,7 @@ function MatchService:Destroy()
 		-- Preserve the durable match selection if shutdown interrupts an active
 		-- match. Only the Closed phase calls FinalizeMatch and removes it.
 		pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
+		pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchDestroyed") end)
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
