@@ -182,6 +182,15 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	match.EffectsByRegion[regionId][effectId] = true
 	self:_refreshRegion(match, regionId)
 	self.HazardChanged:Fire("Applied", matchId, copySnapshot(effect))
+	local scheduledExpiry = effect.ExpiresAt
+	task.delay(math.max(0, scheduledExpiry - self._clock()), function()
+		local currentMatch = self._matches[matchId]
+		local currentEffect = currentMatch and currentMatch.Effects[effectId]
+		if currentEffect ~= nil and currentEffect.State ~= "Cleared"
+			and currentEffect.ExpiresAt == scheduledExpiry then
+			self:ClearHazard(matchId, effectId, "Expired")
+		end
+	end)
 	return "Succeeded", copySnapshot(effect), nil
 end
 
