@@ -142,7 +142,7 @@ function ShopService:_buildSnapshot(player: any)
 		Items = items,
 		OwnedCosmetics = owned,
 		EquippedCosmetics = equipped,
-		HasLiveProducts = liveProductCount > 0,
+		HasLiveProducts = self._catalog.CommerceEnabled == true and liveProductCount > 0,
 	}, nil
 end
 
@@ -181,7 +181,7 @@ function ShopService:_handle(player: any, request: any)
 		end
 		local definition = self._catalog.Items[request.CosmeticId]
 		if typeof(definition) ~= "table"
-			or not isPublicItemStatus(definition.Status)
+			or not isPublicItemStatus(definition.Status, true)
 			or not isBoundedString(definition.EquipSlot, 32)
 			or self._catalog.EquipSlots[definition.EquipSlot] ~= true
 			or not isCompatible(definition, definition.EquipSlot) then
