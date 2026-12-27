@@ -8,6 +8,8 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 local Services = ServerScriptService:WaitForChild("AfterlifeServices")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
@@ -17,6 +19,30 @@ local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
+local MapLoaderModule = require(Services:WaitForChild("MapLoader"))
+local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
+local RoleServiceModule = require(Services:WaitForChild("RoleService"))
+local ObjectiveServiceModule = require(Services:WaitForChild("ObjectiveService"))
+local RewardServiceModule = require(Services:WaitForChild("RewardService"))
+local MatchServiceModule = require(Services:WaitForChild("MatchService"))
+local MatchRuntimeServiceModule = require(Services:WaitForChild("MatchRuntimeService"))
+
+local rewardPolicyScript = Services:FindFirstChild("RewardPolicy")
+local disconnectPolicyScript = Services:FindFirstChild("DisconnectPolicy")
+if rewardPolicyScript == nil or not rewardPolicyScript:IsA("ModuleScript") then
+	error("AFTERLIFE MatchPlace requires an approved RewardPolicy ModuleScript")
+end
+if disconnectPolicyScript == nil or not disconnectPolicyScript:IsA("ModuleScript") then
+	error("AFTERLIFE MatchPlace requires an approved DisconnectPolicy ModuleScript")
+end
+local RewardPolicy = require(rewardPolicyScript)
+local DisconnectPolicy = require(disconnectPolicyScript)
+if typeof(RewardPolicy) ~= "table" or typeof(RewardPolicy.CalculateMatchReward) ~= "function" then
+	error("AFTERLIFE RewardPolicy must expose CalculateMatchReward")
+end
+if typeof(DisconnectPolicy) ~= "function" then
+	error("AFTERLIFE DisconnectPolicy must return a function")
+end
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
@@ -42,8 +68,23 @@ local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
 local monetizationService = nil
+local roleHistoryStore = nil
+local mapLoader = nil
+local roleService = nil
+local objectiveService = nil
+local rewardService = nil
+local matchService = nil
+local matchRuntimeService = nil
 
 local function cleanup()
+	-- Stop event producers before destroying the services they can call.
+	if matchRuntimeService then pcall(function() matchRuntimeService:Destroy() end) end
+	if matchService then pcall(function() matchService:Destroy() end) end
+	if rewardService then pcall(function() rewardService:Destroy() end) end
+	if objectiveService then pcall(function() objectiveService:Destroy() end) end
+	if roleService then pcall(function() roleService:Destroy() end) end
+	if mapLoader then pcall(function() mapLoader:Destroy() end) end
+	if roleHistoryStore then pcall(function() roleHistoryStore:Destroy() end) end
 	if monetizationService then pcall(function() monetizationService:Destroy() end) end
 	if profileSessionService then pcall(function() profileSessionService:Destroy() end) end
 	if arrivalService then pcall(function() arrivalService:Destroy() end) end
@@ -97,6 +138,52 @@ local ok, startupError = pcall(function()
 	local monetizationStarted, monetizationStartReason = monetizationService:Start()
 	if not monetizationStarted then error("Monetization service failed: " .. tostring(monetizationStartReason)) end
 
+	-- Construct the gameplay dependency graph before opening player admission.
+	roleHistoryStore = RoleHistoryStoreModule.new({
+		DataStoreService = DataStoreService,
+		Clock = os.time,
+	})
+	mapLoader = MapLoaderModule.new({
+		ServerStorage = ServerStorage,
+		Workspace = Workspace,
+		TemplateFolderName = "AfterlifeMaps",
+	})
+	roleService = RoleServiceModule.new({
+		Players = Players,
+		Config = Config,
+		HistoryStore = roleHistoryStore,
+		Clock = os.time,
+	})
+	objectiveService = ObjectiveServiceModule.new({
+		Players = Players,
+		MapLoader = mapLoader,
+		RoleService = roleService,
+		Clock = os.time,
+	})
+	rewardService = RewardServiceModule.new({
+		PlayerDataService = playerDataService,
+		RewardPolicy = RewardPolicy,
+	})
+	matchService = MatchServiceModule.new({
+		Players = Players,
+		Config = Config,
+		RoleService = roleService,
+		MapLoader = mapLoader,
+		ObjectiveService = objectiveService,
+		RewardService = rewardService,
+		DisconnectPolicy = DisconnectPolicy,
+		Clock = os.time,
+	})
+	matchRuntimeService = MatchRuntimeServiceModule.new({
+		Players = Players,
+		MatchArrivalService = arrivalService,
+		ProfileSessionService = profileSessionService,
+		MatchService = matchService,
+	})
+	local runtimeStarted, runtimeStartReason = matchRuntimeService:Start()
+	if not runtimeStarted then error("Match runtime service failed: " .. tostring(runtimeStartReason)) end
+
+	-- Arrival starts last: roster events cannot fire before all consumers exist.
 	local started, startReason = arrivalService:Start()
 	if not started then error("Match arrival service failed: " .. tostring(startReason)) end
 end)
