@@ -198,7 +198,7 @@ function PlayerDataService:_updateUnqueued(userId: number, transform: (any) -> a
 					normalizeFailure = reason or "CorruptProfile"
 					return previous
 				end
-				return transform(profile)
+				return transform(profile, previous)
 			end)
 		end)
 		if ok then
@@ -310,18 +310,19 @@ function PlayerDataService:LoadProfile(player: any)
 			if self._destroyed then return false, nil, "ServiceUnavailable" end
 			if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
 			local blocked = false
-			local profile, updateReason = self:_updateUnqueued(userId, function(current)
+			local profile, updateReason = self:_updateUnqueued(userId, function(current, previous)
 				blocked = false
 				local lock = current.SessionLock
 				local now = self:_now()
 				if lock ~= nil and isFinite(lock.ExpiresAt) and lock.ExpiresAt > now then
 					-- A retry after an unknown write outcome may observe our own token.
 					if lock.JobId == self._jobId and lock.LeaseToken == leaseToken then
-						return current
+						return previous
 					end
-					-- Includes legacy v1 locks without a LeaseToken, even for this JobId.
+					-- Preserve an active legacy/new lock byte-for-byte. In particular,
+					-- do not migrate a v1 profile while an old server still owns it.
 					blocked = true
-					return current
+					return previous
 				end
 				current.SessionLock = {
 					JobId = self._jobId,
