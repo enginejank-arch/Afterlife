@@ -7,6 +7,8 @@
 local DisasterControllerService = {}
 DisasterControllerService.__index = DisasterControllerService
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local VALID_PHASES = table.freeze({
 	Preparation = true,
 	Active = true,
@@ -155,7 +157,8 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 	if context == nil then return self:_reject(player, requestId, "NoActiveDisasterMatch") end
 	local assignments = self._roles:GetAssignments(matchId)
 	local assignment = assignments and assignments[player.UserId]
-	if assignment == nil or assignment.Role ~= "Threat" or assignment.ThreatRole ~= context.MapId and assignment.ThreatRole == nil then
+	if assignment == nil or assignment.Role ~= "Threat"
+		or assignment.ThreatRole ~= MapCatalog.GetThreatRole(context.MapId) then
 		return self:_reject(player, requestId, "ThreatRoleRequired")
 	end
 	local matchSnapshot = self._matches:GetMatchSnapshot()
@@ -188,7 +191,7 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 	if now < nextAllowed then return self:_reject(player, requestId, "AbilityOnCooldown") end
 	local regionStatus = self._hazards:GetRegionHazardSnapshot(
 		matchId,
-		matchSnapshot.MapData and matchSnapshot.MapData.MapVersion or "",
+		matchSnapshot.MapVersion or "",
 		regionId
 	)
 	if regionStatus ~= "Succeeded" then return self:_reject(player, requestId, "HazardRegionUnavailable") end
@@ -259,7 +262,10 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 		})
 		if warningStatus ~= "Succeeded" then
 			context.Pending[requestId] = nil
-			return self:_reject(player, requestId, "HazardWarningFailed")
+			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "HazardWarningFailed" }
+			self._requestLedger[ledgerKey].Result = rejected
+			self._resultEvent:FireClient(player, rejected)
+			return rejected
 		end
 		task.delay(ability.WarningSeconds, function()
 			self._hazards:ClearHazard(matchId, warningId, "WarningElapsed")
@@ -282,11 +288,12 @@ end
 
 function DisasterControllerService:DestroyMatch(matchId: string)
 	self._matchContexts[matchId] = nil
+	local prefix = matchId .. ":"
 	for key in pairs(self._requestLedger) do
-		if string.find(key, "^" .. matchId .. ":") then self._requestLedger[key] = nil end
+		if string.sub(key, 1, #prefix) == prefix then self._requestLedger[key] = nil end
 	end
 	for key in pairs(self._cooldowns) do
-		if string.find(key, "^" .. matchId .. ":") then self._cooldowns[key] = nil end
+		if string.sub(key, 1, #prefix) == prefix then self._cooldowns[key] = nil end
 	end
 	return true, nil
 end
