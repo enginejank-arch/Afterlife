@@ -79,8 +79,6 @@ function LobbyService.new(dependencies: any)
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	assert(typeof(self._wallClock) == "function", "InvalidWallClock")
 	assert(typeof(self._inviteTtl) == "number" and self._inviteTtl > 0, "InvalidInviteTtl")
-	assert(typeof(self._sourcePlaceId) == "number" and self._sourcePlaceId > 0, "SourcePlaceIdRequired")
-	assert(typeof(self._sourceJobId) == "string" and self._sourceJobId ~= "", "SourceJobIdRequired")
 	assert(self._readinessPolicy == nil or self._readinessPolicy == "AllReady", "InvalidReadinessPolicy")
 
 	local event = Instance.new("BindableEvent")
@@ -302,14 +300,11 @@ function LobbyService:LeaveLobby(player: any)
 	local lobby, reason = self:_getLobbyForPlayer(player)
 	if lobby == nil then return false, nil, reason end
 	if lobby.State == "Closed" then return false, nil, "LobbyNotOpen" end
-	if lobby.QueueStatus ~= nil then return false, nil, "LobbyQueued" end
 
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, player.UserId)
 	if wasLocked then
-		-- A queued composite reservation is invalidated, but its lock identity is
-		-- retained so the worker can release it durably and avoid requeueing a
-		-- stale member snapshot.
+		-- A departure invalidates the frozen start attempt before transfer commitment.
 		lobby.State = "Open"
 		lobby.StartToken = nil
 	end
@@ -350,14 +345,9 @@ function LobbyService:PlayerRemoving(player: any)
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, userId)
 	if wasLocked then
-		-- A queued composite reservation is invalidated, but its lock identity is
-		-- retained until the durable worker records the unlock.
+		-- A departure invalidates the frozen start attempt before transfer commitment.
 		lobby.State = "Open"
-		if lobby.QueueStatus == "Reserved" then
-			lobby.QueueStatus = "Invalidated"
-		else
-			lobby.StartToken = nil
-		end
+		lobby.StartToken = nil
 	end
 	local count = 0
 	for _ in pairs(lobby.Members) do count += 1 end
