@@ -174,7 +174,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	if mapDefinition.Pillar == "Disaster" then
 		local hazardDefinitions = self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
 		if typeof(hazardDefinitions) ~= "table" then
-			self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, "DisasterEffectDefinitionsMissing"
@@ -241,7 +241,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 			self._roles:ClearAssignments(matchRecord.MatchId)
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-			self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, controllerReason or "DisasterControllerInitializationFailed"
@@ -290,7 +290,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 				if typeof(self._objectives.ClearObjectives) == "function" then
 					self._objectives:ClearObjectives(matchRecord.MatchId)
 				end
-				self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._disasterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 				return false, nil, "MultipleThreats"
