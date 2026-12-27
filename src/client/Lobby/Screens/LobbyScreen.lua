@@ -311,6 +311,9 @@ function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: an
 
 		local destination = panel(scroll, "DestinationStatus")
 		label(destination, "Heading", "FIVE-MAP PORTFOLIO", 24, COLORS.Text, 16)
+		button(destination, "RefreshMapCatalog", "REFRESH DESTINATIONS", function()
+			runAsync(function() controller:RefreshMapCatalog() end)
+		end, 190)
 		label(destination, "MapReadiness",
 			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId)
 			else "No destination is selected. Runtime availability is supplied by the server catalog.",
