@@ -215,6 +215,11 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	return true, safeCopy(assignments), nil
 end
 
+function RoleService:GetPlayerMatchId(player: any): string?
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return nil end
+	return self._playerMatch[player.UserId]
+end
+
 function RoleService:GetPlayerRole(player: any)
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then return nil end
 	local matchId = self._playerMatch[player.UserId]
