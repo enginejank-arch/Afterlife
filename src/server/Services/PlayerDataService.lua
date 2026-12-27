@@ -573,8 +573,8 @@ function PlayerDataService:GrantPurchase(
 		or typeof(purchaseId) ~= "string" or purchaseId == "" or #purchaseId > 128
 		or typeof(productId) ~= "number" or productId <= 0 or productId % 1 ~= 0
 		or typeof(grant) ~= "table"
-		or not isNonNegative(grant.Currency or 0)
-		or not isNonNegative(grant.Experience or 0)
+		or not isNonNegative(if grant.Currency == nil then 0 else grant.Currency)
+		or not isNonNegative(if grant.Experience == nil then 0 else grant.Experience)
 		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64))
 		or typeof(metadata) ~= "table"
 		or typeof(metadata.ProductKey) ~= "string" or metadata.ProductKey == "" or #metadata.ProductKey > 64
