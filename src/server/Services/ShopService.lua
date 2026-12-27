@@ -53,6 +53,8 @@ function ShopService.new(dependencies: any)
 	assert(dependencies.CollectionService ~= nil, "CollectionServiceRequired")
 	assert(dependencies.PlayerDataService ~= nil, "PlayerDataServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
+	assert(dependencies.MonetizationService ~= nil, "MonetizationServiceRequired")
+	assert(typeof(dependencies.GamePassCatalog) == "table", "GamePassCatalogRequired")
 	assert(typeof(dependencies.CosmeticCatalog) == "table", "CosmeticCatalogRequired")
 
 	local self = setmetatable({}, ShopService)
@@ -61,6 +63,8 @@ function ShopService.new(dependencies: any)
 	self._collectionService = dependencies.CollectionService
 	self._playerData = dependencies.PlayerDataService
 	self._profileSessions = dependencies.ProfileSessionService
+	self._monetization = dependencies.MonetizationService
+	self._gamePassCatalog = dependencies.GamePassCatalog
 	self._catalog = dependencies.CosmeticCatalog
 	self._clock = dependencies.Clock or os.clock
 	self._buckets = {}
@@ -96,38 +100,49 @@ function ShopService:_buildSnapshot(player: any)
 	if profile == nil then return nil, profileReason or "ProfileUnavailable" end
 
 	local items = {}
+	local owned = {}
 	local liveProductCount = 0
 	for cosmeticId, definition in pairs(self._catalog.Items) do
-		local isOwned = profile.OwnedCosmetics[cosmeticId] == true
-		if typeof(cosmeticId) == "string" and typeof(definition) == "table"
-			and isPublicItemStatus(definition.Status, isOwned) then
+		if typeof(cosmeticId) == "string" and typeof(definition) == "table" then
 			local purchase = definition.Purchase
-			local hasLivePurchase = definition.Status == "Active"
-				and typeof(purchase) == "table"
-				and (purchase.Type == "Pass" or purchase.Type == "DeveloperProduct")
-				and typeof(purchase.ProductId) == "number"
-				and purchase.ProductId > 0
-				and purchase.ProductId % 1 == 0
-			if hasLivePurchase then liveProductCount += 1 end
-			table.insert(items, {
-				CosmeticId = cosmeticId,
-				DisplayName = definition.DisplayName or cosmeticId,
-				Description = definition.Description or "",
-				Category = definition.Category or "Featured",
-				EquipSlot = definition.EquipSlot,
-				Compatibility = definition.Compatibility,
-				Status = definition.Status,
-				Owned = isOwned,
-				Equipped = definition.EquipSlot ~= nil
-					and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
-			})
+			local passId = if typeof(purchase) == "table"
+				and purchase.Type == "Pass" then purchase.ProductId else nil
+			local passBenefit = if typeof(passId) == "number"
+				then self._gamePassCatalog[passId] else nil
+			local mappedPass = typeof(passBenefit) == "table"
+				and passBenefit.CosmeticId == cosmeticId
+			local isOwned = profile.OwnedCosmetics[cosmeticId] == true
+
+			if not isOwned and mappedPass and isInteger(passId) then
+				local ownership = self._monetization:GetGamePassOwnership(player, passId)
+				isOwned = ownership ~= nil and ownership.Owned == true
+			end
+
+			if isPublicItemStatus(definition.Status, isOwned) then
+				local hasLivePurchase = definition.Status == "Active"
+					and mappedPass == true
+					and isInteger(passId)
+				if hasLivePurchase then liveProductCount += 1 end
+				if isOwned then owned[cosmeticId] = true end
+				table.insert(items, {
+					CosmeticId = cosmeticId,
+					DisplayName = definition.DisplayName or cosmeticId,
+					Description = definition.Description or "",
+					Category = definition.Category or "Featured",
+					EquipSlot = definition.EquipSlot,
+					Compatibility = definition.Compatibility,
+					Status = definition.Status,
+					Owned = isOwned,
+					Equipped = isOwned and definition.EquipSlot ~= nil
+						and profile.EquippedCosmetics[definition.EquipSlot] == cosmeticId,
+				})
+			end
 		end
 	end
 	table.sort(items, function(a, b)
 		return a.DisplayName < b.DisplayName
 	end)
 
-	local owned = {}
 	for cosmeticId, isOwned in pairs(profile.OwnedCosmetics) do
 		if typeof(cosmeticId) == "string" and isOwned == true then
 			owned[cosmeticId] = true
@@ -193,13 +208,32 @@ function ShopService:_handle(player: any, request: any)
 		end
 		local profile, profileReason = self._playerData:GetProfile(player.UserId)
 		if profile == nil then return response(false, nil, profileReason or "ProfileUnavailable") end
+		local verifiedPassEntitlement = false
 		if profile.OwnedCosmetics[request.CosmeticId] ~= true then
-			return response(false, nil, "CosmeticNotOwned")
+			local purchase = definition.Purchase
+			local passId = if typeof(purchase) == "table"
+				and purchase.Type == "Pass" then purchase.ProductId else nil
+			local passBenefit = if typeof(passId) == "number"
+				then self._gamePassCatalog[passId] else nil
+			if not isInteger(passId)
+				or typeof(passBenefit) ~= "table"
+				or passBenefit.CosmeticId ~= request.CosmeticId then
+				return response(false, nil, "CosmeticNotOwned")
+			end
+			local ownership, ownershipReason = self._monetization:GetGamePassOwnership(player, passId)
+			if ownership == nil then
+				return response(false, nil, ownershipReason or "OwnershipUnavailable")
+			end
+			if ownership.Owned ~= true then
+				return response(false, nil, "CosmeticNotOwned")
+			end
+			verifiedPassEntitlement = true
 		end
 		local equipped, equipReason = self._playerData:EquipCosmetic(
 			player.UserId,
 			definition.EquipSlot,
-			request.CosmeticId
+			request.CosmeticId,
+			verifiedPassEntitlement
 		)
 		if not equipped then return response(false, nil, equipReason or "EquipFailed") end
 	elseif action == "UnequipCosmetic" then
