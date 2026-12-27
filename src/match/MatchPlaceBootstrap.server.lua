@@ -64,6 +64,7 @@ local ok, startupError = pcall(function()
 	playerDataService = PlayerDataServiceModule.new({
 		Players = Players,
 		DataStoreService = DataStoreService,
+		HttpService = HttpService,
 		Clock = os.time,
 	})
 	arrivalService = MatchArrivalServiceModule.new({
