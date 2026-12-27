@@ -366,3 +366,19 @@ The lobby screen and ScreenRouter remain under `prototypes/` and are not include
 
 - `Design/JunctionShopSpecification.md` — reconciled Junction Outfitter & Exchange Codex handoff and acceptance criteria.
 - `Design/ShopImplementationStatus.md` — current shop implementation, policy gates and verification boundary.
+
+
+## OD-065/066 matchmaking implementation tranche
+
+Branch: `codex/rs-od065-queue-shop-integration-v2`, stacked on the shop-area integration branch so the Outfitter & Exchange, CosmeticCatalog, ShopService, JunctionShopAreaService and ShopController work is preserved.
+
+- Five-map V1 MapCatalog and shared map identity validation.
+- 1–24 social Waiting Room and 2–12 match bounds; target 12, 30-second fill.
+- Local LobbyService queue snapshots and revision-fenced whole-group locks/releases.
+- Deterministic best-fit whole-group roster packing.
+- Durable Q_GLOBAL repository with worker fencing, two-phase lock acknowledgements, abort/unlock outbox and per-group dispatch outbox.
+- Studio contract test sources and `test.project.json`.
+
+**Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. The 2/3-player party-aware queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
+
+**Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
