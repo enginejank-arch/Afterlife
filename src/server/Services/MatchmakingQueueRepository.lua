@@ -576,6 +576,9 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 				if expected[member.UserId] ~= nil then return state end
 				expected[member.UserId] = {
 					GroupId = group.GroupId,
+					GroupKind = group.GroupKind,
+					GroupGeneration = group.GroupGeneration,
+					RoleEligibility = group.RoleEligibility,
 					JoinOrder = member.JoinOrder,
 					JoinedAt = member.JoinedAt,
 				}
@@ -586,11 +589,17 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 			if typeof(entry) ~= "table" or not isInteger(entry.UserId) then return state end
 			local expectedMember = expected[entry.UserId]
 			if seen[entry.UserId] or expectedMember == nil or entry.GroupId ~= expectedMember.GroupId
+				or entry.GroupKind ~= expectedMember.GroupKind
+				or entry.GroupGeneration ~= expectedMember.GroupGeneration
+				or entry.RoleEligibility ~= expectedMember.RoleEligibility
 				or entry.JoinOrder ~= expectedMember.JoinOrder or entry.JoinedAt ~= expectedMember.JoinedAt then return state end
 			seen[entry.UserId] = true
 			table.insert(roster, {
 				UserId = entry.UserId,
 				GroupId = entry.GroupId,
+				GroupKind = entry.GroupKind,
+				GroupGeneration = entry.GroupGeneration,
+				RoleEligibility = entry.RoleEligibility,
 				JoinOrder = entry.JoinOrder,
 				JoinedAt = entry.JoinedAt,
 			})
@@ -599,10 +608,17 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 		for _ in pairs(expected) do expectedCount += 1 end
 		if #roster ~= expectedCount
 			or #roster < self._config.MinimumPlayers or #roster > self._config.MaximumPlayers then return state end
+		local hasControllerCandidate = false
 		for _, group in ipairs(reservation.SelectedGroups) do
+			if group.RoleEligibility == "ControllerOrSurvivor" then hasControllerCandidate = true end
 			local ack = reservation.LockAcks[group.GroupId]
-			if ack.SourceJobId ~= group.SourceJobId or not sameMembers(ack.Members, group.Members) then return state end
+			if ack.SourceJobId ~= group.SourceJobId
+				or ack.GroupGeneration ~= group.GroupGeneration
+				or ack.LockedGroupRevision <= group.GroupRevision
+				or ack.LockedLobbyRevision < group.LobbyRevision
+				or not sameMembers(ack.Members, group.Members) then return state end
 		end
+		if not hasControllerCandidate then return state end
 		if #state.DispatchOutbox + #reservation.SelectedGroups > MAX_OUTBOX then return state end
 		reservation.Roster = roster
 		reservation.State = "Committed"
@@ -619,7 +635,11 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 				SourcePlaceId = group.SourcePlaceId,
 				SourceJobId = group.SourceJobId,
 				StartToken = ack.StartToken,
-				LockedRevision = ack.LockedRevision,
+				LockedLobbyRevision = ack.LockedLobbyRevision,
+				LockedGroupRevision = ack.LockedGroupRevision,
+				GroupGeneration = group.GroupGeneration,
+				GroupKind = group.GroupKind,
+				RoleEligibility = group.RoleEligibility,
 				MapId = reservation.MapId,
 				State = "Pending",
 				Attempts = 0,
