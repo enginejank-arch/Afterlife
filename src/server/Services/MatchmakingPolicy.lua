@@ -77,12 +77,48 @@ function Policy.BuildRoster(groups: {any}, mapId: string, now: number, config: a
 		end
 	end
 
-	local selected, roster, selectedIds = {}, {}, {}
-	for _, group in ipairs(normalized) do
+	-- Bounded subset-sum best-fit: maximize the number of players up to 12,
+	-- then break equal-capacity ties by oldest queued group and stable GroupId.
+	-- The 12-slot state space is intentionally small and deterministic.
+	local bestBySize = { [0] = { Groups = {}, Indices = {} } }
+	for index, group in ipairs(normalized) do
 		local size = #group.Members
-		-- Oversized groups remain whole and deferred. They never block smaller
-		-- compatible groups from filling an otherwise valid match.
-		if size <= config.MaximumPlayers and #roster + size <= config.MaximumPlayers then
+		if size <= config.MaximumPlayers then
+			for total = config.MaximumPlayers - size, 0, -1 do
+				local previous = bestBySize[total]
+				if previous ~= nil then
+					local candidateGroups = table.clone(previous.Groups)
+					local candidateIndices = table.clone(previous.Indices)
+					table.insert(candidateGroups, group)
+					table.insert(candidateIndices, index)
+					local newTotal = total + size
+					local current = bestBySize[newTotal]
+					local prefer = current == nil
+					if current ~= nil then
+						for position, candidateIndex in ipairs(candidateIndices) do
+							local currentIndex = current.Indices[position]
+							if candidateIndex ~= currentIndex then
+								prefer = candidateIndex < currentIndex
+								break
+							end
+						end
+					end
+					if prefer then
+						bestBySize[newTotal] = { Groups = candidateGroups, Indices = candidateIndices }
+					end
+				end
+			end
+		end
+	end
+
+	local bestSize = 0
+	for size = config.MaximumPlayers, 1, -1 do
+		if bestBySize[size] ~= nil then bestSize = size break end
+	end
+	local selected, roster, selectedIds = {}, {}, {}
+	local best = bestBySize[bestSize]
+	if best ~= nil then
+		for _, group in ipairs(best.Groups) do
 			table.insert(selected, {
 				GroupId = group.GroupId,
 				LobbyId = group.LobbyId,
@@ -103,7 +139,6 @@ function Policy.BuildRoster(groups: {any}, mapId: string, now: number, config: a
 				})
 			end
 		end
-		if #roster == config.MaximumPlayers then break end
 	end
 
 	local elapsed = if cohortStartedAt == nil then 0 else math.max(0, now - cohortStartedAt)
