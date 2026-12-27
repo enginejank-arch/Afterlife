@@ -1,6 +1,7 @@
 --!strict
--- Ruined Season | Cosmetic catalog contract.
--- Entries remain empty until final assets, approved grants, and real Creator Hub IDs exist.
+-- Ruined Season | Versioned cosmetic catalog contract.
+-- Draft planning slots are intentionally hidden from players until final assets,
+-- approved grants and real Creator Hub pass IDs are recorded.
 
 local categories = {
 	{ Id = "Featured", DisplayName = "Featured" },
@@ -19,14 +20,162 @@ local equipSlots = {
 	ProfileBanner = true,
 }
 
+local items = {
+	["RS-COS-SURV-OUTFIT-01"] = {
+		DisplayName = "Reclaimed Field Uniform",
+		Description = "Draft concept: a practical field uniform assembled from recovered equipment.",
+		Category = "Survivors",
+		EquipSlot = "SurvivorOutfit",
+		Compatibility = { Survivor = true },
+		Status = "Draft",
+	},
+	["RS-COS-SURV-OUTFIT-02"] = {
+		DisplayName = "Evacuation Crew Jacket",
+		Description = "Draft concept: a weathered jacket from the regional evacuation crews.",
+		Category = "Survivors",
+		EquipSlot = "SurvivorOutfit",
+		Compatibility = { Survivor = true },
+		Status = "Draft",
+	},
+	["RS-COS-SURV-OUTFIT-03"] = {
+		DisplayName = "Weatherproof Salvage Kit",
+		Description = "Draft concept: a patched outfit built for long shifts in severe conditions.",
+		Category = "Survivors",
+		EquipSlot = "SurvivorOutfit",
+		Compatibility = { Survivor = true },
+		Status = "Draft",
+	},
+	["RS-COS-THREAT-WARDEN-01"] = {
+		DisplayName = "Warden Alternate Presentation",
+		Description = "Draft concept: a cosmetic presentation variant for the Warden.",
+		Category = "Threats",
+		EquipSlot = "ThreatAppearance",
+		Compatibility = { Threat = true },
+		ThreatId = "Warden",
+		Status = "Draft",
+	},
+	["RS-COS-THREAT-BELLMAN-01"] = {
+		DisplayName = "Bellman Alternate Presentation",
+		Description = "Draft concept: a cosmetic presentation variant for the Bellman.",
+		Category = "Threats",
+		EquipSlot = "ThreatAppearance",
+		Compatibility = { Threat = true },
+		ThreatId = "Bellman",
+		Status = "Draft",
+	},
+	["RS-COS-THREAT-BREAKER-01"] = {
+		DisplayName = "Breaker Alternate Presentation",
+		Description = "Draft concept: a cosmetic presentation variant for the Breaker.",
+		Category = "Threats",
+		EquipSlot = "ThreatAppearance",
+		Compatibility = { Threat = true },
+		ThreatId = "Breaker",
+		Status = "Draft",
+	},
+	["RS-COS-THREAT-TEMPEST-01"] = {
+		DisplayName = "Tempest Alternate Presentation",
+		Description = "Draft concept: a cosmetic presentation variant for Tempest.",
+		Category = "Threats",
+		EquipSlot = "ThreatAppearance",
+		Compatibility = { Threat = true },
+		ThreatId = "Tempest",
+		Status = "Draft",
+	},
+	["RS-COS-THREAT-WILDFIRE-01"] = {
+		DisplayName = "Wildfire Alternate Presentation",
+		Description = "Draft concept: a cosmetic presentation variant for Wildfire.",
+		Category = "Threats",
+		EquipSlot = "ThreatAppearance",
+		Compatibility = { Threat = true },
+		ThreatId = "Wildfire",
+		Status = "Draft",
+	},
+	["RS-COS-EMOTE-01"] = {
+		DisplayName = "Acknowledgement Gesture",
+		Description = "Draft concept: a short, readable lobby acknowledgement.",
+		Category = "Emotes",
+		EquipSlot = "LobbyEmote",
+		Compatibility = { Lobby = true },
+		Status = "Draft",
+	},
+	["RS-COS-EMOTE-02"] = {
+		DisplayName = "Quiet Salute",
+		Description = "Draft concept: a restrained non-verbal salute.",
+		Category = "Emotes",
+		EquipSlot = "LobbyEmote",
+		Compatibility = { Lobby = true },
+		Status = "Draft",
+	},
+	["RS-COS-EMOTE-03"] = {
+		DisplayName = "Sit and Rest",
+		Description = "Draft concept: a calm lobby-only resting gesture.",
+		Category = "Emotes",
+		EquipSlot = "LobbyEmote",
+		Compatibility = { Lobby = true },
+		Status = "Draft",
+	},
+	["RS-COS-EMOTE-04"] = {
+		DisplayName = "Group Signal",
+		Description = "Draft concept: a clear non-verbal group signal for social staging.",
+		Category = "Emotes",
+		EquipSlot = "LobbyEmote",
+		Compatibility = { Lobby = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-01"] = {
+		DisplayName = "Junction Dispatch Banner",
+		Description = "Draft concept: profile banner themed around the Junction dispatch center.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-02"] = {
+		DisplayName = "Hollow Forest Banner",
+		Description = "Draft concept: profile banner for Hollow Forest.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-03"] = {
+		DisplayName = "Rookery Fairgrounds Banner",
+		Description = "Draft concept: profile banner for Rookery Fairgrounds.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-04"] = {
+		DisplayName = "Ashglass Foundry Banner",
+		Description = "Draft concept: profile banner for Ashglass Foundry.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-05"] = {
+		DisplayName = "Forgotten Valley Banner",
+		Description = "Draft concept: profile banner for Forgotten Valley.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+	["RS-COS-PROFILE-BANNER-06"] = {
+		DisplayName = "Cinderline Ridge Banner",
+		Description = "Draft concept: profile banner for Cinderline Ridge.",
+		Category = "Profiles",
+		EquipSlot = "ProfileBanner",
+		Compatibility = { Profile = true },
+		Status = "Draft",
+	},
+}
+
 return table.freeze({
 	Version = 1,
 	CommerceEnabled = false, -- Enable only after receipt/entitlement integrity and product QA gates pass.
 	Categories = table.freeze(categories),
 	EquipSlots = table.freeze(equipSlots),
-
-	-- CosmeticId -> immutable definition.
-	-- Do not add an Active paid item until its real platform ID, grant version,
-	-- approved asset, compatibility and support policy are recorded.
-	Items = table.freeze({}),
+	Items = table.freeze(items),
 })
