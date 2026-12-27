@@ -613,10 +613,14 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 		if reservation == nil then return state end
 		if reservation.State == "Aborted" then aborted = true return state end
 		if reservation.State ~= "Reserving" then return state end
+		local requiredUnlocks = 0
+		for _, group in ipairs(reservation.SelectedGroups) do
+			if reservation.LockAcks[group.GroupId] ~= nil then requiredUnlocks += 1 end
+		end
+		if #state.UnlockOutbox + requiredUnlocks > MAX_UNLOCK_OUTBOX then return state end
 		for _, group in ipairs(reservation.SelectedGroups) do
 			local ack = reservation.LockAcks[group.GroupId]
 			if ack ~= nil then
-				if #state.UnlockOutbox >= MAX_UNLOCK_OUTBOX then return state end
 				local unlock = {
 					UnlockId = "U_" .. reservationId .. "_" .. group.GroupId,
 					ReservationId = reservationId,
@@ -748,7 +752,11 @@ function Repository:GetPendingUnlocks()
 	return pending, nil
 end
 
-function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string)
+function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, startToken: string, unlockedRevision: number)
+	if not validId(sourceJobId) or not validId(unlockId) or not validId(startToken)
+		or not isInteger(unlockedRevision) or unlockedRevision < 1 then
+		return false, "InvalidUnlockAcknowledgement"
+	end
 	local acked = false
 	local result, reason = self:_update(function(previous, now)
 		acked = false
@@ -756,8 +764,19 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 		for _, item in ipairs(state.UnlockOutbox) do
 			if item.UnlockId == unlockId then
 				if item.SourceJobId == sourceJobId and item.StartToken == startToken then
+					if item.State == "Completed" then
+						acked = item.UnlockedRevision == unlockedRevision
+						return state
+					end
 					item.State = "Completed"
 					item.CompletedAt = now
+					item.UnlockedRevision = unlockedRevision
+					for _, group in ipairs(state.Groups) do
+						if group.GroupId == item.GroupId and group.SourceJobId == sourceJobId then
+							group.LobbyRevision = unlockedRevision
+							break
+						end
+					end
 					acked = true
 					state.Revision += 1
 					state.UpdatedAt = now
