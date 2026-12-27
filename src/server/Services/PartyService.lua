@@ -490,7 +490,16 @@ function PartyService:ReleaseQueueGroup(groupId: string, reservationId: string, 
 		or (startToken ~= "" and group.StartToken ~= startToken) then
 		-- A selected group may have been invalidated before its source lock
 		-- reached this server. Acknowledge a safe no-requeue unlock.
-		if group.ReservationId == nil and group.QueueStatus == nil then
+		if group.ReservationId == nil and (group.QueueStatus == nil or group.QueueStatus == "Invalidated") then
+			group.QueueStatus = nil
+			group.QueuedAt = nil
+			group.QueueLobbyRevision = nil
+			group.QueueMapId = nil
+			group.LastReleasedReservationId = reservationId
+			group.LastReleasedStartToken = startToken
+			group.LastReleasedLobbyRevision = expectedLobbyRevision
+			group.LastReleasedGroupRevision = group.Revision
+			group.LastReleasedShouldRequeue = false
 			return true, {
 				ShouldRequeue = false,
 				UnlockedLobbyRevision = expectedLobbyRevision,
@@ -556,7 +565,7 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 			if #missing > 0 or notReady or lobbySnapshot == nil or lobbySnapshot.State ~= "Open" then
 				party.Generation += 1
 				party.Revision += 1
-				if party.QueueStatus == "Reserved" then
+				if party.QueueStatus == "Reserved" or party.QueueStatus == "Invalidated" then
 					party.QueueStatus = "Invalidated"
 				else
 					party.QueueStatus = nil
@@ -600,7 +609,7 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 					and state.QueueMapId ~= lobbySnapshot.MapId) then
 				state.Generation += 1
 				state.Revision += 1
-				if state.QueueStatus == "Reserved" then
+				if state.QueueStatus == "Reserved" or state.QueueStatus == "Invalidated" then
 					state.QueueStatus = "Invalidated"
 				else
 					state.QueueStatus = nil
@@ -619,7 +628,7 @@ function PartyService:PlayerRemoving(player: any)
 	if state == nil then return true end
 	state.Generation += 1
 	state.Revision += 1
-	if state.QueueStatus == "Reserved" then
+	if state.QueueStatus == "Reserved" or state.QueueStatus == "Invalidated" then
 		state.QueueStatus = "Invalidated"
 	else
 		state.QueueStatus = nil
