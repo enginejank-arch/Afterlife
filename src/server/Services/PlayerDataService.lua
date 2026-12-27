@@ -187,7 +187,7 @@ function PlayerDataService:_enqueue(userId: number, operation: any)
 end
 
 -- Caller must already own the UserId queue. Retries remain inside that slot.
-function PlayerDataService:_updateUnqueued(userId: number, transform: (any) -> any)
+function PlayerDataService:_updateUnqueued(userId: number, transform: (any, any?) -> any)
 	for attempt = 1, MAX_RETRIES do
 		local normalizeFailure = nil
 		local ok, result = pcall(function()
