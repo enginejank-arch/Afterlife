@@ -20,6 +20,8 @@ local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfile
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local MapLoaderModule = require(Services:WaitForChild("MapLoader"))
+local MapHazardServiceModule = require(Services:WaitForChild("MapHazardService"))
+local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
 local ObjectiveServiceModule = require(Services:WaitForChild("ObjectiveService"))
@@ -70,6 +72,7 @@ local profileSessionService = nil
 local monetizationService = nil
 local roleHistoryStore = nil
 local mapLoader = nil
+local mapHazardService = nil
 local roleService = nil
 local objectiveService = nil
 local rewardService = nil
@@ -83,6 +86,7 @@ local function cleanup()
 	if rewardService then pcall(function() rewardService:Destroy() end) end
 	if objectiveService then pcall(function() objectiveService:Destroy() end) end
 	if roleService then pcall(function() roleService:Destroy() end) end
+	if mapHazardService then pcall(function() mapHazardService:Destroy() end) end
 	if mapLoader then pcall(function() mapLoader:Destroy() end) end
 	if roleHistoryStore then pcall(function() roleHistoryStore:Destroy() end) end
 	if monetizationService then pcall(function() monetizationService:Destroy() end) end
@@ -148,6 +152,9 @@ local ok, startupError = pcall(function()
 		Workspace = Workspace,
 		TemplateFolderName = "AfterlifeMaps",
 	})
+	mapHazardService = MapHazardServiceModule.new({
+		Clock = os.time,
+	})
 	roleService = RoleServiceModule.new({
 		Players = Players,
 		Config = Config,
@@ -169,6 +176,8 @@ local ok, startupError = pcall(function()
 		Config = Config,
 		RoleService = roleService,
 		MapLoader = mapLoader,
+		MapHazardService = mapHazardService,
+		DisasterEffectCatalog = DisasterEffectCatalog,
 		ObjectiveService = objectiveService,
 		RewardService = rewardService,
 		DisconnectPolicy = DisconnectPolicy,
