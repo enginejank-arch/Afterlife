@@ -174,7 +174,7 @@ run("abort restores whole groups and emits exact unlock work", function()
 	for _, candidate in ipairs(queued) do if candidate.GroupId == "GROUP_ABORT" then restored = candidate end end
 	expect(restored ~= nil, true, "group restored")
 	expect(restored.QueuedAt, g.QueuedAt, "queue age preserved")
-	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT"), true, "unlock ack")
+	expect(repository:AcknowledgeUnlock("JOB_ABORT", unlocks[1].UnlockId, "TOKEN_ABORT", savedGroup.LobbyRevision + 2), true, "unlock ack")
 end)
 
 repository:Destroy()
