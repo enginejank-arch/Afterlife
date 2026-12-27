@@ -236,6 +236,9 @@ function ShopService:_handle(player: any, request: any)
 		if lastPromptAt ~= nil and now - lastPromptAt < PURCHASE_PROMPT_COOLDOWN then
 			return response(false, nil, "PurchasePromptCooldown")
 		end
+		-- Reserve the prompt slot before yielding to MarketplaceService so concurrent
+		-- remote invocations cannot open overlapping purchase prompts.
+		self._purchasePromptAt[player.UserId] = now
 		local definition = self._catalog.Items[request.CosmeticId]
 		if typeof(definition) ~= "table" or definition.Status ~= "Active" then
 			return response(false, nil, "CosmeticUnavailable")
@@ -260,6 +263,9 @@ function ShopService:_handle(player: any, request: any)
 			if self._refreshRemote ~= nil then self._refreshRemote:FireClient(player) end
 			return response(true, nil, "AlreadyOwned")
 		end
+		if ownership.Active == true then
+			return response(false, nil, "PassTrialActive")
+		end
 		local infoOk, productInfo = pcall(function()
 			return self._marketplace:GetProductInfoAsync(passId, Enum.InfoType.GamePass)
 		end)
@@ -271,7 +277,6 @@ function ShopService:_handle(player: any, request: any)
 			self._marketplace:PromptGamePassPurchase(player, passId)
 		end)
 		if not promptOk then return response(false, nil, "PurchasePromptUnavailable") end
-		self._purchasePromptAt[player.UserId] = now
 		return response(true, nil, "PurchasePromptOpened")
 	end
 
