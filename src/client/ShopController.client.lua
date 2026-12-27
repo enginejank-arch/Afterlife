@@ -253,7 +253,6 @@ detailPrice.Font = Enum.Font.GothamBold
 detailPrice.TextSize = 13
 detailPrice.Visible = false
 detailPrice.Parent = detailPanel
-Instance.new("UICorner", detailPurchase).CornerRadius = UDim.new(0, 5)
 detailFootnote.Position = UDim2.fromOffset(14, 438)
 detailFootnote.Size = UDim2.new(1, -28, 0, 36)
 
@@ -304,6 +303,8 @@ local function invoke(request: any)
 	end
 	return result.Snapshot, nil
 end
+
+local refresh: () -> ()
 
 local function showItemDetails(item: any)
 	detailRequestVersion += 1
@@ -414,6 +415,9 @@ detailPurchase.Activated:Connect(function()
 	elseif result.Success == true and result.Reason == "AlreadyOwned" then
 		detailPrice.Text = "Ownership confirmed. Refreshing collection…"
 		refresh()
+		for _, item in ipairs(snapshot and snapshot.Items or {}) do
+			if item.CosmeticId == cosmeticId then showItemDetails(item) break end
+		end
 	elseif result.Success == true and result.Reason == "PurchasePromptOpened" then
 		detailPrice.Text = "Roblox purchase prompt opened. Complete or cancel it in Roblox."
 	else
@@ -618,7 +622,7 @@ local function renderCategories()
 	end
 end
 
-local function refresh()
+refresh = function()
 	local nextSnapshot, reason = invoke({ Action = "GetSnapshot" })
 	if nextSnapshot == nil then
 		snapshot = nil
