@@ -52,6 +52,7 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
+	assert(dependencies.WildfireSpreadService ~= nil, "WildfireSpreadServiceRequired")
 	assert(typeof(dependencies.DisasterEffectCatalog) == "table", "DisasterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
@@ -63,6 +64,7 @@ function MatchService.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._mapLoader = dependencies.MapLoader
 	self._hazards = dependencies.MapHazardService
+	self._wildfire = dependencies.WildfireSpreadService
 	self._disasterController = dependencies.DisasterControllerService
 	self._disasterEffectCatalog = dependencies.DisasterEffectCatalog
 	self._objectives = dependencies.ObjectiveService
@@ -173,6 +175,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		local hazardDefinitions = self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
 		if typeof(hazardDefinitions) ~= "table" then
 			self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, "DisasterEffectDefinitionsMissing"
 		end
@@ -183,8 +186,21 @@ function MatchService:InitializeMatch(matchRecord: any)
 		if not hazardsReady then
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 			self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+			self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, hazardReason or "MapHazardInitializationFailed"
+		end
+		if matchRecord.MapId == "CinderlineRidge" then
+			local wildfireReady, _, wildfireReason = self._wildfire:Initialize({
+				MatchId = matchRecord.MatchId,
+				MapId = matchRecord.MapId,
+			}, mapData)
+			if not wildfireReady then
+				self._wildfire:DestroyMatch(matchRecord.MatchId)
+				self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+				self._disasterController:DestroyMatch(matchRecord.MatchId)
+				self._mapLoader:DestroyMap(matchRecord.MatchId)
+				return false, nil, wildfireReason or "WildfireSimulationInitializationFailed"
+			end
 		end
 	end
 
@@ -194,6 +210,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	)
 	if not objectivesInitialized then
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, objectiveReason or "ObjectiveInitializationFailed"
 	end
@@ -210,6 +227,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		end
 		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
@@ -224,6 +242,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 			self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, controllerReason or "DisasterControllerInitializationFailed"
 		end
@@ -244,6 +263,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 		end
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, spawnReason or "RosterSpawnFailed"
 	end
@@ -256,6 +276,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._roles:ClearAssignments(matchRecord.MatchId)
 		self._objectives:ClearObjectives(matchRecord.MatchId)
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, rosterReason or "ObjectiveRosterFailed"
 	end
@@ -270,6 +291,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 					self._objectives:ClearObjectives(matchRecord.MatchId)
 				end
 				self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 				return false, nil, "MultipleThreats"
 			end
@@ -284,6 +306,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 		end
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, "InvalidRoleAssignments"
 	end
@@ -516,6 +539,7 @@ function MatchService:_cleanupMatch()
 	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
 	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
 	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
+	pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
 	pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchCleanup") end)
 	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	return true
