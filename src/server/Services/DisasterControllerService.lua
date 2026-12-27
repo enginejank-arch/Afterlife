@@ -93,6 +93,11 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 
 	local effectDefinitions = self._effectCatalog.GetForMap(matchContext.MapId)
 	if typeof(effectDefinitions) ~= "table" then return false, nil, "DisasterEffectCatalogMissing" end
+	local regionInstances = {}
+	for _, region in ipairs(mapContext.HazardZones:GetChildren()) do
+		local regionId = region:GetAttribute("RegionId") or region.Name
+		regionInstances[regionId] = region
+	end
 	local abilities = {}
 	for _, definition in ipairs(definitionsFolder:GetChildren()) do
 		if not definition:IsA("Folder") and not definition:IsA("Configuration") then
@@ -141,6 +146,7 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 		MatchId = matchContext.MatchId,
 		MapId = matchContext.MapId,
 		Abilities = abilities,
+		RegionInstances = regionInstances,
 		Pending = {},
 	}
 	return true, { MatchId = matchContext.MatchId, AbilityCount = (function()
@@ -184,6 +190,15 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 	end
 	if not contains(ability.AllowedRegions, regionId) then
 		return self:_reject(player, requestId, "InvalidHazardRegion")
+	end
+	local regionInstance = context.RegionInstances[regionId]
+	if regionInstance == nil then return self:_reject(player, requestId, "InvalidHazardRegion") end
+	if ability.EffectDefinitionId == "WILDFIRE_SPOT_IGNITION" then
+		if regionInstance:GetAttribute("FirebreakActive") == true
+			or regionInstance:GetAttribute("AfterlifeFuelConsumed") == true
+			or (regionInstance:GetAttribute("FuelLoad") or 0) <= 0 then
+			return self:_reject(player, requestId, "FuelUnavailableOrFirebreakActive")
+		end
 	end
 
 	local ledgerKey = matchId .. ":" .. tostring(player.UserId) .. ":" .. requestId
