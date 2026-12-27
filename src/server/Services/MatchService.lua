@@ -135,6 +135,7 @@ end
 function MatchService:_snapshot()
 	local match = self._match
 	if match == nil then return nil end
+	local survivorOutcome = self._objectives:GetOutcomeSnapshot(match.MatchId)
 	return {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
@@ -146,6 +147,9 @@ function MatchService:_snapshot()
 		RosterUserIds = table.clone(match.RosterUserIds),
 		ThreatUserId = match.ThreatUserId,
 		ActiveSurvivorCount = match.ActiveSurvivorCount,
+		ExtractionReady = survivorOutcome and survivorOutcome.ExtractionReady or false,
+		EscapedUserIds = survivorOutcome and survivorOutcome.EscapedUserIds or {},
+		EscapedCount = survivorOutcome and survivorOutcome.EscapedCount or 0,
 		Assignments = safeAssignments(match.Assignments),
 	}
 end
