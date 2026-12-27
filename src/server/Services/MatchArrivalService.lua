@@ -1,5 +1,5 @@
 --!strict
--- AFTERLIFE | MatchArrivalService
+-- RUINED_SEASON | MatchArrivalService
 -- Validates incoming players against the durable MatchBackend record.
 
 local MatchArrivalService = {}
@@ -9,6 +9,8 @@ function MatchArrivalService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.Backend ~= nil, "BackendRequired")
+	assert(dependencies.QueueRepository ~= nil, "QueueRepositoryRequired")
+	assert(dependencies.MessagingService ~= nil, "MessagingServiceRequired")
 	assert(typeof(dependencies.PrivateServerId) == "string", "PrivateServerIdRequired")
 	assert(typeof(dependencies.PlaceId) == "number", "PlaceIdRequired")
 	assert(typeof(dependencies.ExpectedPlaceId) == "number", "ExpectedPlaceIdRequired")
@@ -25,6 +27,8 @@ function MatchArrivalService.new(dependencies: any)
 	local self = setmetatable({}, MatchArrivalService)
 	self._players = dependencies.Players
 	self._backend = dependencies.Backend
+	self._queueRepository = dependencies.QueueRepository
+	self._messaging = dependencies.MessagingService
 	self._privateServerId = dependencies.PrivateServerId
 	self._placeId = dependencies.PlaceId
 	self._expectedPlaceId = dependencies.ExpectedPlaceId
@@ -64,6 +68,52 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		return false, "UntrustedTeleportSource"
 	end
 	local transferData = joinData.TeleportData
+	if transferData.QueueId ~= nil then
+		if typeof(transferData.QueueId) ~= "string" or typeof(transferData.ReservationId) ~= "string"
+			or typeof(transferData.MatchId) ~= "string" or typeof(transferData.TicketId) ~= "string"
+			or typeof(transferData.SourceServerId) ~= "string" then
+			return false, "InvalidQueueTransferData"
+		end
+		local accepted, result, arrivalReason = self._queueRepository:RecordArrival(
+			transferData.QueueId,
+			transferData.ReservationId,
+			transferData.MatchId,
+			player.UserId,
+			self._privateServerId,
+			transferData.TicketId,
+			transferData.SourceServerId
+		)
+		if not accepted then
+			return false, if arrivalReason == "PersistencePending" then "Pending" else (arrivalReason or "QueueAdmissionRejected")
+		end
+		local entry = result.RosterEntry
+		player:SetAttribute("RuinedSeasonLobbyJoinedAt", entry.JoinedAt)
+		player:SetAttribute("RuinedSeasonLobbyJoinOrder", entry.JoinOrder)
+		player:SetAttribute("RuinedSeasonRole", entry.Role)
+		player:SetAttribute("RuinedSeasonThreatRole", entry.ThreatRole)
+		player:SetAttribute("RuinedSeasonMapId", result.Reservation.MapId)
+		player:SetAttribute("RuinedSeasonMatchId", result.Reservation.MatchId)
+		player:SetAttribute("RuinedSeasonQueueId", transferData.QueueId)
+		player:SetAttribute("RuinedSeasonReservationId", transferData.ReservationId)
+		if result.PartyCompleted then
+			local outbox = result.Outbox
+			local completion = {
+				Type = "PartyArrived",
+				SourceServerId = outbox.SourceServerId,
+				PartyId = outbox.PartyId,
+				StartToken = outbox.StartToken,
+			}
+			for _ = 1, 3 do
+				local publishOk = pcall(function()
+					self._messaging:PublishAsync("RS_MQ_C_" .. outbox.SourceServerId, completion)
+				end)
+				if publishOk then break end
+				task.wait(1)
+			end
+		end
+		if result.RosterComplete then self.RosterCompleted:Fire(result.Reservation) end
+		return true, result
+	end
 	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
 		return false, "InvalidTransferData"
 	end
@@ -80,8 +130,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		)
 		if accepted then
 			if typeof(result) == "table" then
-				player:SetAttribute("AfterlifeLobbyJoinedAt", result.JoinedAt)
-				player:SetAttribute("AfterlifeLobbyJoinOrder", result.JoinOrder)
+				player:SetAttribute("RuinedSeasonLobbyJoinedAt", result.JoinedAt)
+				player:SetAttribute("RuinedSeasonLobbyJoinOrder", result.JoinOrder)
 				if result.Status == "Completed" then
 					local matchRecord, recordReason = self._backend:GetMatchRecord(
 						transferData.LobbyId,
@@ -116,13 +166,13 @@ function MatchArrivalService:Start()
 		local accepted, reason = self:HandlePlayerAdded(player)
 		self._admitting[player.UserId] = nil
 		if accepted then
-			player:SetAttribute("AfterlifeMatchAdmission", "Accepted")
+			player:SetAttribute("RuinedSeasonMatchAdmission", "Accepted")
 			self.PlayerAdmitted:Fire(player)
 		elseif reason == "Pending" then
 			-- A temporary DataStore outage is not proof of an invalid transfer.
 			-- Keep the player unadmitted and retry; no match gameplay should load
 			-- until the durable roster check succeeds.
-			player:SetAttribute("AfterlifeMatchAdmission", "Pending")
+			player:SetAttribute("RuinedSeasonMatchAdmission", "Pending")
 			task.delay(10, function()
 				admit(player)
 			end)

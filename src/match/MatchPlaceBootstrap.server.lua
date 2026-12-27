@@ -1,5 +1,5 @@
 --!strict
--- AFTERLIFE | MatchPlaceBootstrap
+-- RUINED_SEASON | MatchPlaceBootstrap
 -- Admits only players whose transfer is confirmed by the durable backend record.
 
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -8,9 +8,12 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local MessagingService = game:GetService("MessagingService")
 
-local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
+local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchArrivalServiceModule = require(Services:WaitForChild("MatchArrivalService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -20,7 +23,7 @@ local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog")
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
-	error("AFTERLIFE MatchPlace configuration blocks startup: " .. tostring(configReason))
+	error("RUINED_SEASON MatchPlace configuration blocks startup: " .. tostring(configReason))
 end
 if game.PlaceId ~= Config.MatchPlaceId then
 	error("MatchPlaceBootstrap is running in the wrong PlaceId")
@@ -29,15 +32,17 @@ if game.PrivateServerId == "" or game.PrivateServerOwnerId ~= 0 then
 	error("MatchPlace requires a reserved server")
 end
 
-local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_MATCH_RUNTIME_LOCK")
+local runtimeLock = ServerScriptService:FindFirstChild("RUINED_SEASON_MATCH_RUNTIME_LOCK")
 if runtimeLock ~= nil then
-	error("AFTERLIFE MatchPlace runtime is already initialized")
+	error("RUINED_SEASON MatchPlace runtime is already initialized")
 end
 runtimeLock = Instance.new("Folder")
-runtimeLock.Name = "AFTERLIFE_MATCH_RUNTIME_LOCK"
+runtimeLock.Name = "RUINED_SEASON_MATCH_RUNTIME_LOCK"
 runtimeLock.Parent = ServerScriptService
 
 local backend = nil
+local matchRecordRepository = nil
+local matchmakingQueueRepository = nil
 local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
@@ -49,15 +54,25 @@ local function cleanup()
 	if arrivalService then pcall(function() arrivalService:Destroy() end) end
 	if playerDataService then pcall(function() playerDataService:Destroy() end) end
 	if backend then pcall(function() backend:Destroy() end) end
+	if matchmakingQueueRepository then pcall(function() matchmakingQueueRepository:Destroy() end) end
+	if matchRecordRepository then pcall(function() matchRecordRepository:Destroy() end) end
 	if runtimeLock.Parent ~= nil then runtimeLock:Destroy() end
 end
 
 local ok, startupError = pcall(function()
+	matchRecordRepository = MatchRecordRepositoryModule.new({
+		DataStoreService = DataStoreService,
+	})
+	matchmakingQueueRepository = MatchmakingQueueRepositoryModule.new({
+		DataStoreService = DataStoreService,
+		Config = Config,
+		Clock = os.time,
+	})
 	backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})
@@ -69,6 +84,8 @@ local ok, startupError = pcall(function()
 	arrivalService = MatchArrivalServiceModule.new({
 		Players = Players,
 		Backend = backend,
+		QueueRepository = matchmakingQueueRepository,
+		MessagingService = MessagingService,
 		PrivateServerId = game.PrivateServerId,
 		PlaceId = game.PlaceId,
 		ExpectedPlaceId = Config.MatchPlaceId,
