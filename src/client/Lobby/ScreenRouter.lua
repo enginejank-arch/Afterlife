@@ -40,10 +40,6 @@ function ScreenRouter:Destroy()
 	if self._destroyed then return end
 	self._destroyed = true
 	self:Unmount()
-	self._screenGui = nil
-	self._controller = nil
-	self._navigation = nil
-	self._shopBridge = nil
 end
 
 return ScreenRouter
