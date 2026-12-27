@@ -241,7 +241,7 @@ Codex must not merge, publish, enable commerce, create Creator Hub products, or 
 - The preview clone never enters Workspace, never mutates the player's character, and never changes ownership, equipment, profile, match or server state.
 - Preview priority is approved local 3D Model, then approved catalog image, then an explicit unavailable placeholder.
 - Only final approved assets with provenance, role/slot compatibility and accessibility review may be added. Draft planning entries remain hidden. No preview model assets are currently approved or supplied.
-- This is a static local 3D preview, not character try-on. Character try-on requires separately approved compatible rig/accessory assets and attachment/cleanup behavior; do not claim it is available until those exist and are tested.
+- A child Model provides a static local 3D preview. A child Accessory may be locally attached to a clone of the player's current avatar only when the catalog explicitly marks Survivor compatibility and a matching avatar Attachment exists. The clone and accessory remain inside the local ViewportFrame; no live character, inventory, profile, or match state is changed. This is preview-only, never an equip operation. Full outfit replacement, threat rig try-on, and emote animation preview are not implemented.
 
 ### Lobby navigation bridge
 
@@ -249,3 +249,8 @@ Codex must not merge, publish, enable commerce, create Creator Hub products, or 
 - Lobby composition can call `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()` to open the existing shop panel. This event is local-only and cannot authorize purchases or mutate server state.
 - The prototype `LobbyScreen` uses an injected `actions.onShop` callback when provided, otherwise it binds to the bridge if it is present. It never creates another shop panel.
 - The prototype directory remains excluded from active Rojo runtime mappings. The live shop controller's persistent Shop button and tagged physical counter are active entry points; a production lobby ScreenRouter/composition root is not yet present in the active runtime tree. Therefore prototype integration is source-ready but not end-to-end production lobby navigation.
+
+
+## 15. Preview asset authoring guide
+
+See [`Design/ShopPreviewAssetAuthoring.md`](ShopPreviewAssetAuthoring.md) for the folder, naming, rig, attachment, sanitation, visual-review, and QA contract. Asset availability is optional: missing or incompatible assets must use the image/placeholder fallback rather than block the shop UI.
