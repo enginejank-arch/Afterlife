@@ -216,29 +216,32 @@ function ShopService:_handle(player: any, request: any)
 end
 
 function ShopService:_attachCounter(instance: Instance)
-	local host: Instance? = nil
+	local host: BasePart? = nil
 	if instance:IsA("BasePart") then
 		host = instance
 	elseif instance:IsA("Model") then
-		host = instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
+		host = instance.PrimaryPart or (instance:FindFirstChildWhichIsA("BasePart", true) :: BasePart?)
 	end
 	if host == nil or self._counterBindings[instance] ~= nil then return end
 
 	local existing = host:FindFirstChild("JunctionShopPrompt")
-	if existing ~= nil and not existing:IsA("ProximityPrompt") then
-		warn("JunctionShopCounter has a conflicting JunctionShopPrompt child")
-		return
-	end
-	local prompt = existing
-	if prompt == nil then
-		prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "JunctionShopPrompt"
-		prompt.ActionText = "Browse"
-		prompt.ObjectText = "Outfitter & Exchange"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = true
-		prompt.Parent = host
+	local prompt: ProximityPrompt
+	if existing ~= nil then
+		if not existing:IsA("ProximityPrompt") then
+			warn("JunctionShopCounter has a conflicting JunctionShopPrompt child")
+			return
+		end
+		prompt = existing
+	else
+		local created = Instance.new("ProximityPrompt")
+		created.Name = "JunctionShopPrompt"
+		created.ActionText = "Browse"
+		created.ObjectText = "Outfitter & Exchange"
+		created.HoldDuration = 0
+		created.MaxActivationDistance = 10
+		created.RequiresLineOfSight = true
+		created.Parent = host
+		prompt = created
 		self._createdPrompts[prompt] = true
 	end
 
