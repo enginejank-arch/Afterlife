@@ -152,6 +152,15 @@ run("destination is immutable and only frozen-roster arrivals complete dispatch"
 	expectEqual(claimed, true, "dispatch claim")
 	local staleClaim = repository:ClaimDispatch("HollowForest", lease.OwnerId, lease.Fence, first.OutboxId, "ATTEMPT_2")
 	expectEqual(staleClaim, false, "active dispatch lease blocks duplicate claim")
+	local prematureCompletion = repository:CompleteReservation(
+		"HollowForest", "RESERVATION_1", "MATCH_1", "RESULT_TOO_EARLY"
+	)
+	expectEqual(prematureCompletion, false, "reservation cannot complete before all arrivals")
+	local prematureRequeue = repository:EnqueueParty(
+		"HollowForest",
+		party("TICKET_REQUEUE", "PARTY_REQUEUE", "JOB_REQUEUE", reservation.Roster[1].UserId, 1)
+	)
+	expectEqual(prematureRequeue, false, "active match participants cannot requeue before result commit")
 
 	local rosterComplete = false
 	for _, dispatch in ipairs(dispatches) do
@@ -174,6 +183,25 @@ run("destination is immutable and only frozen-roster arrivals complete dispatch"
 	local finalReservation = repository:GetReservation("HollowForest", "RESERVATION_1")
 	expectEqual(finalReservation.State, "Arrived", "reservation arrival state")
 	expectEqual(#repository:GetPendingDispatches("HollowForest"), 0, "all party outboxes acknowledged by arrivals")
+	local resultCommitId = "RESULT_COMMIT_1"
+	local completed, completedRecord = repository:CompleteReservation(
+		"HollowForest", "RESERVATION_1", "MATCH_1", resultCommitId
+	)
+	expectEqual(completed, true, "result commit completes arrived reservation")
+	expectEqual(completedRecord.State, "Completed", "reservation terminal state")
+	local idempotent = repository:CompleteReservation(
+		"HollowForest", "RESERVATION_1", "MATCH_1", resultCommitId
+	)
+	expectEqual(idempotent, true, "same result commit is idempotent")
+	local conflicting = repository:CompleteReservation(
+		"HollowForest", "RESERVATION_1", "MATCH_1", "RESULT_COMMIT_2"
+	)
+	expectEqual(conflicting, false, "different result commit cannot overwrite completion")
+	local requeued = repository:EnqueueParty(
+		"HollowForest",
+		party("TICKET_REQUEUE", "PARTY_REQUEUE", "JOB_REQUEUE", reservation.Roster[1].UserId, 1)
+	)
+	expectEqual(requeued, true, "completed match participant can enter a new queue ticket")
 end)
 
 
