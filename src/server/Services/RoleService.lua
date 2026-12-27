@@ -145,7 +145,7 @@ function RoleService:_selectThreat(candidateUserIds: {number}, matchId: string, 
 	return nil, "RoleHistoryBusy"
 end
 
-function RoleService:AssignRoles(players: any, mapId: string, matchId: string, waitingSinceByUserId: any?)
+function RoleService:AssignRoles(players: any, mapId: string, matchId: string, waitingSinceByUserId: any?, roleEligibilityByUserId: any?)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if typeof(players) ~= "table" or typeof(matchId) ~= "string" or matchId == "" then
 		return false, nil, "InvalidPlayers"
@@ -172,9 +172,16 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 		if self._playerMatch[userId] ~= nil then return false, nil, "AssignmentConflict" end
 		seen[userId] = true
 		playerByUserId[userId] = player
-		table.insert(candidateUserIds, userId)
+		local eligibility = if typeof(roleEligibilityByUserId) == "table"
+			then roleEligibilityByUserId[userId] else "ControllerOrSurvivor"
+		if eligibility == "ControllerOrSurvivor" then
+			table.insert(candidateUserIds, userId)
+		elseif eligibility ~= "SurvivorOnly" then
+			return false, nil, "InvalidRoleEligibility"
+		end
 	end
 	table.sort(candidateUserIds)
+	if #candidateUserIds == 0 then return false, nil, "NoEligibleController" end
 
 	local effectiveWaitingSince = {}
 	for userId, player in pairs(playerByUserId) do
