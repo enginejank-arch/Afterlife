@@ -60,7 +60,7 @@ end
 local function copyGroup(group: any)
 	if typeof(group) ~= "table"
 		or not validId(group.GroupId)
-		or not validId(group.LobbyId)
+		or not validId(group.LobbyId) or group.GroupId == group.LobbyId
 		or not isInteger(group.LobbyRevision) or group.LobbyRevision < 1
 		or not isInteger(group.GroupRevision) or group.GroupRevision < 1
 		or not isInteger(group.GroupGeneration) or group.GroupGeneration < 1
