@@ -72,9 +72,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
 		or shelterZones == nil or not shelterZones:IsA("Folder")
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
-		or (mapDefinition.Pillar == "Disaster"
-			and (hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
-				or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder"))) then
+		or hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
+		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder") then
 		return false, nil, "InvalidMapTemplate"
 	end
 
