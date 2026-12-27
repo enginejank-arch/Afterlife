@@ -28,8 +28,8 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing and server-side gamepass checks.
 - `src/server/Services/MonetizationCatalog.lua` — intentionally empty until real Creator Hub product IDs exist.
 - `src/server/Services/CosmeticCatalog.lua` — versioned cosmetic catalog contract; no unapproved or placeholder products are exposed.
-- `src/server/Services/ShopService.lua` — server-authoritative shop snapshots and owned-cosmetic equip validation.
-- `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state and native Roblox Shop handoff.
+- `src/server/Services/ShopService.lua` — server-authoritative shop snapshots, owned-cosmetic equip validation, and tagged `JunctionShopCounter` ProximityPrompt integration with server-side distance/line-of-sight checks.
+- `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state, tagged counter-open event and native Roblox Shop handoff.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
 - `match.project.json` — separate Rojo MatchPlace mapping.
@@ -316,4 +316,4 @@ Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototype
 
 The feature branch `feature/ruined-season-junction-shop-v1` begins the first shop implementation increment. It adds a versioned but intentionally empty CosmeticCatalog, a server ShopService with strict remote request schemas/rate limiting/profile gating, a persistent client shop panel, StarterPlayerScripts Rojo mapping, lobby bootstrap wiring, and permanent-versus-trial game pass ownership separation using `GetPassOwnershipAsync`. The custom panel currently reports empty catalog categories honestly; the Roblox native Shop handoff is disabled until at least one approved active catalog product is configured. No product IDs, prices, final cosmetic assets, or live grants are fabricated.
 
-This is source implementation, not runtime verification. The current PlayerDataService still has JobId-only profile leases and no per-user ordered mutation queue; purchase receipt tombstones still lack catalog/grant version fingerprints. Those P0 persistence gaps remain blockers before any live sale. The physical Outfitter & Exchange environment, asset previews, product entries, purchase sandbox verification and Studio validation remain outstanding. The project policy still does not authorize claiming tests or runtime success without execution.
+This is source implementation, not runtime verification. The current PlayerDataService still has JobId-only profile leases and no per-user ordered mutation queue; purchase receipt tombstones still lack catalog/grant version fingerprints. Those P0 persistence gaps remain blockers before any live sale. The physical Outfitter & Exchange environment and its `JunctionShopCounter` tag placement, asset previews, product entries, purchase sandbox verification and Studio validation remain outstanding. The server prompt adapter is ready to bind when a tagged counter part/model is added. The project policy still does not authorize claiming tests or runtime success without execution.
