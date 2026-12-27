@@ -9,8 +9,11 @@ This repository contains the initial server-side multiplayer foundation. It is n
 ## Source layout
 
 - `src/server/Services/MultiplayerConfig.lua` — centralized multiplayer limits, provisional readiness/rate-limit values, and startup validation gates.
-- `src/server/Services/LobbyPolicy.lua` — shared lobby constraints and structural validation.
-- `src/server/Services/LobbyService.lua` — authoritative in-memory lobby lifecycle, membership, invitations, readiness, map selection, start locking, and transfer-state transitions.
+- `src/server/Services/LobbyPolicy.lua` — shared social-lobby and match-roster constraints and structural validation.
+- `src/server/Services/MapCatalog.lua` — canonical five-map V1 identity/pillar/controller catalog; entries do not imply runtime readiness.
+- `src/server/Services/MatchmakingPolicy.lua` — deterministic whole-group roster packing for the approved 12-player / 30-second contract.
+- `src/server/Services/MatchmakingQueueRepository.lua` — OD-065 durable global queue ledger, fenced worker lease, two-phase group-lock acknowledgements, reservation commit/abort, and per-group dispatch/unlock outboxes.
+- `src/server/Services/LobbyService.lua` — authoritative in-memory lobby lifecycle, membership, invitations, readiness, five-map selection, queue entry/exit, and revision-fenced whole-group locking.
 - `src/server/Services/MapVoteService.lua` — server-authoritative map voting and tie resolution.
 - `src/server/Services/MatchBackend.lua` — durable transfer records, ReservedServerId routing, and arrival reconciliation.
 - `src/server/Services/MatchCoordinator.lua` — start authorization, transfer guards, and reconciliation.
@@ -33,6 +36,10 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `default.project.json` — Rojo mapping for the server source tree.
 
 ## Runtime integration boundary
+
+The five-map catalog is identity-only. The five map templates are not present and every catalog entry remains `RuntimeReady=false`; MapLoader must validate real server-owned templates before a match can start.
+
+The OD-065 queue source increment adds the durable repository and pure roster policy, plus local LobbyService queue snapshots and revision-fenced group lock/release methods. It is not yet composed into WaitingRoomBootstrap, and there is no MessagingService lock/dispatch worker or composite MatchBackend V2 writer in this branch. Therefore queue UI, cross-server reservation orchestration, dispatch, and end-to-end matchmaking are not yet operational.
 
 The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, MatchService bootstrap integration, objective interaction adapters, and progression/level rules.
 
@@ -307,3 +314,17 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Expandable prototype library
 
 Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
+
+
+## Current implementation tranche — OD-065/066
+
+Branch: `codex/rs-od065-global-queue-v2`.
+
+- Social lobby bounds are 1–24; standard match bounds are 2–12 with exactly one Threat Controller enforced at MatchPlace role assignment.
+- The durable queue ledger accepts whole groups of 1–24 and preserves original queue timestamps on reservation abort.
+- A reservation cannot commit until each source server acknowledges its exact LobbyId, LobbyRevision, complete member snapshot and StartToken.
+- Frozen rosters retain UserId, GroupId, JoinOrder and JoinedAt; role assignment remains a MatchPlace responsibility.
+- Dispatch and unlock work is persisted per source group.
+- A Luau Studio contract test file and separate Rojo test project are included but have not been executed.
+
+**Still required before OD-065 can close:** source-server MessagingService adapter and polling/recovery worker; existing-Forming-match fill; composite M_<MatchId> record writer and MatchBackend V2 facade; per-group source-server dispatch; exact attempt/LaunchUnknown/arrival reconciliation; safe terminal-record compaction tests; WaitingRoomServer UI/action integration; Luau parse/type checks; Roblox Studio multi-server and restart/fault-injection verification.
