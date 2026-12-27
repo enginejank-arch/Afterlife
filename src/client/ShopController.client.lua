@@ -369,3 +369,11 @@ shopButton.Activated:Connect(function()
 	MarketplaceService:OpenShop(player)
 end)
 
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(purchasingPlayer, _passId, wasPurchased)
+	if purchasingPlayer == player and wasPurchased then
+		task.delay(1, function()
+			if panel.Visible then refresh() end
+		end)
+	end
+end)
+
