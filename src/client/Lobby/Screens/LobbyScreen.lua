@@ -1,0 +1,294 @@
+--!strict
+-- Ruined Season | Production lobby presentation.
+-- All domain state and actions are injected; this module owns only UI instances.
+
+local LobbyScreen = {}
+
+local COLORS = {
+	Canvas = Color3.fromRGB(11, 17, 25),
+	Surface = Color3.fromRGB(20, 29, 39),
+	Raised = Color3.fromRGB(29, 40, 50),
+	Edge = Color3.fromRGB(65, 80, 91),
+	Text = Color3.fromRGB(235, 239, 237),
+	Muted = Color3.fromRGB(166, 179, 181),
+	Teal = Color3.fromRGB(117, 174, 166),
+	Amber = Color3.fromRGB(218, 157, 91),
+	Danger = Color3.fromRGB(190, 103, 98),
+}
+
+local function make(className: string, properties: {[string]: any}, parent: Instance)
+	local instance = Instance.new(className)
+	for key, value in pairs(properties) do
+		(instance :: any)[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function addCorner(instance: Instance, radius: number)
+	make("UICorner", { CornerRadius = UDim.new(0, radius) }, instance)
+end
+
+local function addStroke(instance: Instance)
+	make("UIStroke", { Color = COLORS.Edge, Transparency = 0.25, Thickness = 1 }, instance)
+end
+
+local function button(parent: Instance, name: string, text: string, callback: (() -> ())?, width: number?)
+	local item = make("TextButton", {
+		Name = name,
+		Size = UDim2.new(0, width or 150, 0, 44),
+		BackgroundColor3 = COLORS.Raised,
+		BorderSizePixel = 0,
+		AutoButtonColor = callback ~= nil,
+		Active = callback ~= nil,
+		Selectable = true,
+		Font = Enum.Font.GothamBold,
+		Text = text,
+		TextColor3 = COLORS.Text,
+		TextSize = 13,
+	}, parent)
+	addCorner(item, 5)
+	addStroke(item)
+	if callback then item.Activated:Connect(callback) end
+	return item
+end
+
+local function label(parent: Instance, name: string, text: string, height: number, color: Color3?, size: number?)
+	return make("TextLabel", {
+		Name = name,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		Text = text,
+		TextColor3 = color or COLORS.Text,
+		TextSize = size or 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, parent)
+end
+
+local function panel(parent: Instance, name: string)
+	local item = make("Frame", {
+		Name = name,
+		Size = UDim2.new(1, -8, 0, 10),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = COLORS.Surface,
+		BorderSizePixel = 0,
+	}, parent)
+	addCorner(item, 8)
+	addStroke(item)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 14),
+		PaddingBottom = UDim.new(0, 14),
+		PaddingLeft = UDim.new(0, 14),
+		PaddingRight = UDim.new(0, 14),
+	}, item)
+	make("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}, item)
+	return item
+end
+
+local function runAsync(callback: () -> ())
+	task.spawn(function()
+		local ok, reason = pcall(callback)
+		if not ok then
+			warn("[RuinedSeasonLobby] UI action failed:", reason)
+		end
+	end)
+end
+
+function LobbyScreen.Mount(screenGui: ScreenGui, controller: any, navigation: any, shopBridge: any)
+	local root = make("Frame", {
+		Name = "ProductionLobbyRoot",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = COLORS.Canvas,
+		BorderSizePixel = 0,
+	}, screenGui)
+
+	local header = make("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, 76),
+		BackgroundColor3 = COLORS.Surface,
+		BorderSizePixel = 0,
+	}, root)
+	local title = label(header, "Title", "RUINED SEASON", 32, COLORS.Text, 24)
+	title.Position = UDim2.fromOffset(20, 8)
+	title.Size = UDim2.new(1, -180, 0, 32)
+	title.Font = Enum.Font.GothamBold
+	local subtitle = label(header, "Subtitle", "SOCIAL LOBBY // FIELD BRIEFING", 20, COLORS.Muted, 10)
+	subtitle.Position = UDim2.fromOffset(22, 43)
+	subtitle.Size = UDim2.new(1, -180, 0, 18)
+	local shopButton = button(header, "ShopNavigation", "SHOP", function()
+		runAsync(function()
+			local opened, reason = shopBridge:Open()
+			if not opened then
+				warn("[RuinedSeasonLobby] Shop navigation unavailable:", reason)
+			end
+		end)
+	end, 104)
+	shopButton.Position = UDim2.new(1, -124, 0, 16)
+
+	local status = label(root, "ConnectionStatus", "Connecting…", 28, COLORS.Amber, 12)
+	status.Position = UDim2.fromOffset(20, 82)
+	status.Size = UDim2.new(1, -40, 0, 28)
+
+	local scroll = make("ScrollingFrame", {
+		Name = "Content",
+		Position = UDim2.fromOffset(14, 116),
+		Size = UDim2.new(1, -28, 1, -130),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 5,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+	}, root)
+	make("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 12),
+	}, scroll)
+	make("UIPadding", {
+		PaddingBottom = UDim.new(0, 14),
+	}, scroll)
+
+	local destroyed = false
+	local unsubscribeController = nil
+	local unsubscribeNavigation = nil
+	local currentViewModel = controller:GetViewModel()
+	local currentDestination = navigation:GetDestination()
+
+	local function clearContent()
+		for _, child in ipairs(scroll:GetChildren()) do
+			if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+				child:Destroy()
+			end
+		end
+	end
+
+	local function renderHome(viewModel)
+		local actions = panel(scroll, "LobbyActions")
+		label(actions, "Heading", "FIND YOUR GROUP", 24, COLORS.Text, 16)
+		label(actions, "Description", "Social staging supports 1–24 members. Match admission is a separate server-owned process.", 42, COLORS.Muted, 12)
+		local row = make("Frame", {
+			Name = "CreateActions",
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+		}, actions)
+		button(row, "CreatePublic", "CREATE PUBLIC", function()
+			runAsync(function() controller:CreateLobby("Public", 24) end)
+		end, 150).Position = UDim2.fromOffset(0, 2)
+		button(row, "CreatePrivate", "CREATE PRIVATE", function()
+			runAsync(function() controller:CreateLobby("Private", 24) end)
+		end, 150).Position = UDim2.fromOffset(160, 2)
+		button(actions, "RefreshPublic", "REFRESH PUBLIC LOBBIES", function()
+			runAsync(function() controller:RefreshPublicLobbies() end)
+		end, 220)
+
+		local listings = panel(scroll, "PublicLobbyListings")
+		label(listings, "Heading", "PUBLIC LOBBIES", 24, COLORS.Text, 16)
+		if #viewModel.PublicLobbies == 0 then
+			label(listings, "Empty", "No public lobbies are currently listed.", 34, COLORS.Muted, 12)
+		else
+			for _, lobby in ipairs(viewModel.PublicLobbies) do
+				local rowPanel = make("Frame", {
+					Name = "Lobby_" .. lobby.Id,
+					Size = UDim2.new(1, 0, 0, 58),
+					BackgroundColor3 = COLORS.Raised,
+					BorderSizePixel = 0,
+				}, listings)
+				addCorner(rowPanel, 5)
+				local memberCount = #lobby.Members
+				local info = label(rowPanel, "Summary",
+					string.format("%s  •  %d/%d members  •  %s", string.sub(lobby.Id, 1, 8), memberCount, lobby.Capacity, lobby.State),
+					50, COLORS.Text, 12)
+				info.Position = UDim2.fromOffset(10, 4)
+				info.Size = UDim2.new(1, -126, 0, 50)
+				local join = button(rowPanel, "Join", "JOIN", function()
+					runAsync(function() controller:JoinLobby(lobby.Id, false) end)
+				end, 92)
+				join.Position = UDim2.new(1, -102, 0, 7)
+			end
+		end
+	end
+
+	local function renderLobby(viewModel)
+		local snapshot = viewModel.Current
+		local summary = panel(scroll, "CurrentLobby")
+		label(summary, "Heading", "YOUR SOCIAL LOBBY", 24, COLORS.Text, 16)
+		label(summary, "LobbyIdentity",
+			string.format("ID %s  •  %s  •  %s", snapshot.Id, snapshot.Privacy, snapshot.State),
+			30, COLORS.Muted, 12)
+		label(summary, "Capacity",
+			string.format("%d / %d members", #snapshot.Members, snapshot.Capacity),
+			24, COLORS.Text, 14)
+		label(summary, "MembersHeading", "MEMBERS", 20, COLORS.Muted, 11)
+		for _, member in ipairs(snapshot.Members) do
+			local hostText = if member.UserId == snapshot.HostUserId then "  •  HOST" else ""
+			local readyText = if member.Ready then "READY" else "NOT READY"
+			label(summary, "Member_" .. tostring(member.UserId),
+				string.format("Player %d%s  —  %s", member.UserId, hostText, readyText),
+				26, member.Ready and COLORS.Teal or COLORS.Muted, 12)
+		end
+
+		local row = make("Frame", {
+			Name = "LobbyActions",
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+		}, summary)
+		button(row, "ReadyToggle", if viewModel.OwnReady then "SET NOT READY" else "SET READY", function()
+			runAsync(function() controller:SetReady(not viewModel.OwnReady) end)
+		end, 150).Position = UDim2.fromOffset(0, 2)
+		button(row, "LeaveLobby", "LEAVE LOBBY", function()
+			runAsync(function() controller:LeaveLobby() end)
+		end, 140).Position = UDim2.fromOffset(160, 2)
+
+		local destination = panel(scroll, "DestinationStatus")
+		label(destination, "Heading", "FIVE-MAP PORTFOLIO", 24, COLORS.Text, 16)
+		label(destination, "MapReadiness",
+			if snapshot.MapId then ("Selected destination: " .. snapshot.MapId .. ". Runtime readiness is not confirmed.")
+			else "No destination is selected. Map voting and match launch are not exposed until a trusted runtime-readiness contract is available.",
+			54, COLORS.Amber, 12)
+		label(destination, "MatchBoundary",
+			"Social lobby membership is not the match roster. Match admission and launch authorization remain server-owned.",
+			48, COLORS.Muted, 11)
+	end
+
+	local function render()
+		if destroyed then return end
+		clearContent()
+		status.Text = currentViewModel.Status or "Waiting room"
+		status.TextColor3 = currentViewModel.Error and COLORS.Danger or COLORS.Amber
+		if currentViewModel.Current then
+			navigation:Navigate("Lobby")
+		else
+			navigation:Navigate("Home")
+		end
+		currentDestination = navigation:GetDestination()
+		if currentDestination == "Lobby" and currentViewModel.Current then
+			renderLobby(currentViewModel)
+		else
+			renderHome(currentViewModel)
+		end
+	end
+
+	unsubscribeController = controller:Subscribe(function(viewModel)
+		currentViewModel = viewModel
+		render()
+	end)
+	unsubscribeNavigation = navigation:Subscribe(function(destination)
+		currentDestination = destination
+		render()
+	end)
+
+	root.Destroying:Connect(function()
+		destroyed = true
+		if unsubscribeController then unsubscribeController() end
+		if unsubscribeNavigation then unsubscribeNavigation() end
+	end)
+
+	return root
+end
+
+return LobbyScreen
