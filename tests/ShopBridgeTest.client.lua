@@ -7,8 +7,9 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local ShopBridge = require(ReplicatedStorage:WaitForChild("RuinedSeasonLobbyClient"):WaitForChild("ShopBridge"))
 
-local existing = playerGui:FindFirstChild("AfterlifeShop")
-if existing then existing:Destroy() end
+if playerGui:FindFirstChild("AfterlifeShop") then
+	error("ShopBridge test requires an isolated test PlayerGui")
+end
 
 local shopGui = Instance.new("ScreenGui")
 shopGui.Name = "AfterlifeShop"
