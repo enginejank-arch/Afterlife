@@ -142,7 +142,8 @@ function MapHazardService.CreateEffectFingerprint(
 	definitionId: string,
 	regionId: string,
 	state: string,
-	expiresAt: number
+	expiresAt: number,
+	payloadSignature: string?
 ): string
 	return table.concat({
 		matchId,
@@ -152,6 +153,7 @@ function MapHazardService.CreateEffectFingerprint(
 		regionId,
 		state,
 		tostring(expiresAt),
+		payloadSignature or "",
 	}, "|")
 end
 
@@ -192,7 +194,8 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		definitionId,
 		regionId,
 		effectEnvelope.State,
-		effectEnvelope.ExpiresAt
+		effectEnvelope.ExpiresAt,
+		effectEnvelope.PayloadSignature
 	)
 	if fingerprint ~= expectedFingerprint then return "Rejected", nil, "EffectFingerprintMismatch" end
 	for activeEffectId in pairs(match.EffectsByRegion[regionId] or {}) do
