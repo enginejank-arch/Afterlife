@@ -160,6 +160,23 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	local definition = match.Definitions[definitionId]
 	local region = match.Regions[regionId]
 	if definition == nil or region == nil then return "Rejected", nil, "UnknownHazardTarget" end
+	local expectedFingerprint = table.concat({
+		matchId,
+		match.MapId,
+		match.MapVersion,
+		definitionId,
+		regionId,
+		effectEnvelope.State,
+		tostring(effectEnvelope.ExpiresAt),
+	}, "|")
+	if fingerprint ~= expectedFingerprint then return "Rejected", nil, "EffectFingerprintMismatch" end
+	for activeEffectId in pairs(match.EffectsByRegion[regionId] or {}) do
+		local activeEffect = match.Effects[activeEffectId]
+		if activeEffect ~= nil and activeEffect.State ~= "Cleared"
+			and activeEffect.HazardType == definition.HazardType then
+			return "Conflict", nil, "HazardTypeAlreadyActive"
+		end
+	end
 
 	local applyOk, undoState = pcall(definition.Apply, region, effectEnvelope)
 	if not applyOk then return "Unavailable", nil, "HazardEffectApplicationFailed" end
