@@ -174,9 +174,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 	if mapDefinition.Pillar == "Disaster" then
 		local hazardDefinitions = self._disasterEffectCatalog.GetForMap(matchRecord.MapId)
 		if typeof(hazardDefinitions) ~= "table" then
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+			self._disasterController:DestroyMatch(matchRecord.MatchId)
+			self._wildfire:DestroyMatch(matchRecord.MatchId)
+			self._mapLoader:DestroyMap(matchRecord.MatchId)
 			return false, nil, "DisasterEffectDefinitionsMissing"
 		end
 		local hazardsReady, _, hazardReason = self._hazards:Initialize({
@@ -557,6 +557,7 @@ function MatchService:Destroy()
 		-- Preserve the durable match selection if shutdown interrupts an active
 		-- match. Only the Closed phase calls FinalizeMatch and removes it.
 		pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
+		pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
 		pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchDestroyed") end)
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	end
