@@ -18,14 +18,16 @@ local function copyGroup(group: any)
 		or typeof(group.Members) ~= "table" or #group.Members < 1 or #group.Members > 24 then
 		return nil
 	end
-	local members, seen = {}, {}
+	local members, seenUsers, seenOrders = {}, {}, {}
 	for _, member in ipairs(group.Members) do
 		if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0
 			or not isInteger(member.JoinOrder) or member.JoinOrder < 1
-			or not isInteger(member.JoinedAt) or member.JoinedAt <= 0 or seen[member.UserId] then
+			or not isInteger(member.JoinedAt) or member.JoinedAt <= 0
+			or seenUsers[member.UserId] or seenOrders[member.JoinOrder] then
 			return nil
 		end
-		seen[member.UserId] = true
+		seenUsers[member.UserId] = true
+		seenOrders[member.JoinOrder] = true
 		table.insert(members, {
 			UserId = member.UserId,
 			JoinOrder = member.JoinOrder,
@@ -36,9 +38,7 @@ local function copyGroup(group: any)
 		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
 		return a.JoinOrder < b.JoinOrder
 	end)
-	for index, member in ipairs(members) do
-		if member.JoinOrder ~= index then return nil end
-	end
+
 	local result = table.clone(group)
 	result.Members = members
 	return result
