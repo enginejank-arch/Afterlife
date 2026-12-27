@@ -1,0 +1,279 @@
+--!strict
+-- RUINED SEASON | MapHazardService
+-- Server-owned, version-pinned environmental effect ledger.
+-- Effects are delegated to trusted server-side definitions; clients never supply
+-- damage, geometry, intensity, duration, or outcome values.
+
+local MapHazardService = {}
+MapHazardService.__index = MapHazardService
+
+local VALID_STATES = table.freeze({
+	Warning = true,
+	Active = true,
+	Recovering = true,
+})
+
+local function finiteNumber(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value ~= math.huge
+		and value ~= -math.huge
+end
+
+local function copySnapshot(effect: any): any
+	return {
+		EffectId = effect.EffectId,
+		MatchId = effect.MatchId,
+		MapId = effect.MapId,
+		MapVersion = effect.MapVersion,
+		EffectDefinitionId = effect.EffectDefinitionId,
+		HazardType = effect.HazardType,
+		RegionId = effect.RegionId,
+		State = effect.State,
+		CreatedAt = effect.CreatedAt,
+		ExpiresAt = effect.ExpiresAt,
+		PayloadFingerprint = effect.PayloadFingerprint,
+	}
+end
+
+function MapHazardService.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.Clock == nil or typeof(dependencies.Clock) == "function", "InvalidClock")
+	local self = setmetatable({}, MapHazardService)
+	self._clock = dependencies.Clock or os.time
+	self._matches = {}
+	self._destroyed = false
+	self.HazardChanged = Instance.new("BindableEvent")
+	return self
+end
+
+function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardDefinitions: any)
+	if self._destroyed then return false, nil, "ServiceUnavailable" end
+	if typeof(matchContext) ~= "table" or typeof(mapContext) ~= "table"
+		or typeof(hazardDefinitions) ~= "table" then
+		return false, nil, "InvalidInitialization"
+	end
+	local matchId = matchContext.MatchId
+	local mapId = matchContext.MapId
+	local mapVersion = mapContext.MapVersion
+	local zones = mapContext.HazardZones
+	if typeof(matchId) ~= "string" or matchId == ""
+		or typeof(mapId) ~= "string" or typeof(mapVersion) ~= "string" or mapVersion == ""
+		or typeof(zones) ~= "Instance" or not zones:IsA("Folder") then
+		return false, nil, "HazardMapContextMissing"
+	end
+	if self._matches[matchId] ~= nil then return false, nil, "HazardsAlreadyInitialized" end
+
+	local definitions = {}
+	for definitionId, definition in pairs(hazardDefinitions) do
+		if typeof(definitionId) ~= "string" or definitionId == ""
+			or typeof(definition) ~= "table"
+			or typeof(definition.HazardType) ~= "string"
+			or typeof(definition.Apply) ~= "function"
+			or typeof(definition.Clear) ~= "function" then
+			return false, nil, "InvalidHazardDefinition"
+		end
+		if definition.MapId ~= mapId then return false, nil, "HazardMapMismatch" end
+		definitions[definitionId] = definition
+	end
+
+	local regionInstances = {}
+	for _, region in ipairs(zones:GetChildren()) do
+		if region:IsA("Folder") or region:IsA("Model") or region:IsA("BasePart") then
+			local regionId = region:GetAttribute("RegionId") or region.Name
+			if typeof(regionId) ~= "string" or regionId == "" or regionInstances[regionId] ~= nil then
+				return false, nil, "InvalidHazardRegion"
+			end
+			regionInstances[regionId] = region
+		end
+	end
+	if next(regionInstances) == nil then return false, nil, "NoHazardRegions" end
+
+	self._matches[matchId] = {
+		MatchId = matchId,
+		MapId = mapId,
+		MapVersion = mapVersion,
+		Definitions = definitions,
+		Regions = regionInstances,
+		Effects = {},
+		EffectsByRegion = {},
+	}
+	return true, {
+		MatchId = matchId,
+		MapId = mapId,
+		MapVersion = mapVersion,
+		RegionCount = #zones:GetChildren(),
+		DefinitionCount = (function()
+			local count = 0
+			for _ in pairs(definitions) do count += 1 end
+			return count
+		end)(),
+	}, nil
+end
+
+function MapHazardService:_refreshRegion(match: any, regionId: string)
+	local region = match.Regions[regionId]
+	if region == nil then return end
+	local active = {}
+	for effectId in pairs(match.EffectsByRegion[regionId] or {}) do
+		local effect = match.Effects[effectId]
+		if effect ~= nil and effect.State ~= "Cleared" then
+			table.insert(active, effect)
+		end
+	end
+	table.sort(active, function(a, b) return a.EffectId < b.EffectId end)
+	region:SetAttribute("AfterlifeHazardCount", #active)
+	region:SetAttribute("AfterlifeHazardActive", #active > 0)
+	local latest = active[#active]
+	region:SetAttribute("AfterlifeHazardType", latest and latest.HazardType or nil)
+	region:SetAttribute("AfterlifeHazardEffectId", latest and latest.EffectId or nil)
+	region:SetAttribute("AfterlifeHazardExpiresAt", latest and latest.ExpiresAt or nil)
+end
+
+function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local match = self._matches[matchId]
+	if match == nil then return "Rejected", nil, "HazardsNotInitialized" end
+	if typeof(effectEnvelope) ~= "table" then return "Rejected", nil, "InvalidEffectEnvelope" end
+
+	local effectId = effectEnvelope.EffectId
+	local definitionId = effectEnvelope.EffectDefinitionId
+	local regionId = effectEnvelope.TargetId
+	local fingerprint = effectEnvelope.PayloadFingerprint
+	if typeof(effectId) ~= "string" or effectId == "" or #effectId > 128
+		or typeof(definitionId) ~= "string" or typeof(regionId) ~= "string"
+		or typeof(fingerprint) ~= "string" or fingerprint == ""
+		or effectEnvelope.MatchId ~= matchId
+		or effectEnvelope.MapId ~= match.MapId
+		or effectEnvelope.MapVersion ~= match.MapVersion
+		or not VALID_STATES[effectEnvelope.State]
+		or not finiteNumber(effectEnvelope.ExpiresAt)
+		or effectEnvelope.ExpiresAt <= self._clock() then
+		return "Rejected", nil, "InvalidEffectEnvelope"
+	end
+
+	local existing = match.Effects[effectId]
+	if existing ~= nil then
+		if existing.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
+		return "AlreadyApplied", copySnapshot(existing), nil
+	end
+	local definition = match.Definitions[definitionId]
+	local region = match.Regions[regionId]
+	if definition == nil or region == nil then return "Rejected", nil, "UnknownHazardTarget" end
+
+	local applyOk, undoState = pcall(definition.Apply, region, effectEnvelope)
+	if not applyOk then return "Unavailable", nil, "HazardEffectApplicationFailed" end
+	local effect = {
+		EffectId = effectId,
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		EffectDefinitionId = definitionId,
+		HazardType = definition.HazardType,
+		RegionId = regionId,
+		State = effectEnvelope.State,
+		CreatedAt = self._clock(),
+		ExpiresAt = effectEnvelope.ExpiresAt,
+		PayloadFingerprint = fingerprint,
+		UndoState = undoState,
+	}
+	match.Effects[effectId] = effect
+	match.EffectsByRegion[regionId] = match.EffectsByRegion[regionId] or {}
+	match.EffectsByRegion[regionId][effectId] = true
+	self:_refreshRegion(match, regionId)
+	self.HazardChanged:Fire("Applied", matchId, copySnapshot(effect))
+	return "Succeeded", copySnapshot(effect), nil
+end
+
+function MapHazardService:GetHazardStatus(matchId: string, effectId: string)
+	local match = self._matches[matchId]
+	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
+	local effect = match.Effects[effectId]
+	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	return "Succeeded", copySnapshot(effect), nil
+end
+
+function MapHazardService:GetRegionHazardSnapshot(matchId: string, mapVersion: string, regionId: string)
+	local match = self._matches[matchId]
+	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
+	if mapVersion ~= match.MapVersion then return "Conflict", nil, "MapVersionMismatch" end
+	if match.Regions[regionId] == nil then return "Rejected", nil, "RegionNotFound" end
+	local effects = {}
+	for effectId in pairs(match.EffectsByRegion[regionId] or {}) do
+		local effect = match.Effects[effectId]
+		if effect ~= nil and effect.State ~= "Cleared" then
+			table.insert(effects, copySnapshot(effect))
+		end
+	end
+	table.sort(effects, function(a, b) return a.EffectId < b.EffectId end)
+	return "Succeeded", {
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		RegionId = regionId,
+		Effects = effects,
+	}, nil
+end
+
+function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonCode: string)
+	local match = self._matches[matchId]
+	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
+	local effect = match.Effects[effectId]
+	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	if effect.State == "Cleared" then return "AlreadyApplied", copySnapshot(effect), nil end
+	local definition = match.Definitions[effect.EffectDefinitionId]
+	local region = match.Regions[effect.RegionId]
+	local clearOk = pcall(definition.Clear, region, effect.UndoState, reasonCode)
+	if not clearOk then return "Unavailable", nil, "HazardCleanupFailed" end
+	effect.State = "Cleared"
+	match.EffectsByRegion[effect.RegionId][effectId] = nil
+	self:_refreshRegion(match, effect.RegionId)
+	self.HazardChanged:Fire("Cleared", matchId, copySnapshot(effect))
+	return "Succeeded", copySnapshot(effect), nil
+end
+
+function MapHazardService:GetReadiness(matchId: string)
+	local match = self._matches[matchId]
+	if match == nil then return nil, "HazardsNotInitialized" end
+	local regionCount = 0
+	for _ in pairs(match.Regions) do regionCount += 1 end
+	local definitionCount = 0
+	for _ in pairs(match.Definitions) do definitionCount += 1 end
+	return {
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		RegionCount = regionCount,
+		DefinitionCount = definitionCount,
+	}, nil
+end
+
+function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
+	local match = self._matches[matchId]
+	if match == nil then return true, nil end
+	for effectId, effect in pairs(match.Effects) do
+		if effect.State ~= "Cleared" then
+			local definition = match.Definitions[effect.EffectDefinitionId]
+			local region = match.Regions[effect.RegionId]
+			pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			effect.State = "Cleared"
+		end
+	end
+	for regionId in pairs(match.Regions) do
+		self:_refreshRegion(match, regionId)
+	end
+	self._matches[matchId] = nil
+	return true, nil
+end
+
+function MapHazardService:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	for matchId in pairs(self._matches) do
+		self:DestroyMatch(matchId, "ServiceDestroyed")
+	end
+	self.HazardChanged:Destroy()
+	return true
+end
+
+return MapHazardService
