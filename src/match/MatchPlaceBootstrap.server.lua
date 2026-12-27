@@ -8,6 +8,7 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -21,6 +22,7 @@ local MonetizationServiceModule = require(Services:WaitForChild("MonetizationSer
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local MapLoaderModule = require(Services:WaitForChild("MapLoader"))
 local MapHazardServiceModule = require(Services:WaitForChild("MapHazardService"))
+local DisasterControllerServiceModule = require(Services:WaitForChild("DisasterControllerService"))
 local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
 local RoleHistoryStoreModule = require(Services:WaitForChild("RoleHistoryStore"))
 local RoleServiceModule = require(Services:WaitForChild("RoleService"))
@@ -77,12 +79,14 @@ local roleService = nil
 local objectiveService = nil
 local rewardService = nil
 local matchService = nil
+local disasterControllerService = nil
 local matchRuntimeService = nil
 
 local function cleanup()
 	-- Stop event producers before destroying the services they can call.
 	if matchRuntimeService then pcall(function() matchRuntimeService:Destroy() end) end
 	if matchService then pcall(function() matchService:Destroy() end) end
+	if disasterControllerService then pcall(function() disasterControllerService:Destroy() end) end
 	if rewardService then pcall(function() rewardService:Destroy() end) end
 	if objectiveService then pcall(function() objectiveService:Destroy() end) end
 	if roleService then pcall(function() roleService:Destroy() end) end
@@ -183,6 +187,22 @@ local ok, startupError = pcall(function()
 		DisconnectPolicy = DisconnectPolicy,
 		Clock = os.time,
 	})
+	disasterControllerService = DisasterControllerServiceModule.new({
+		Players = Players,
+		ReplicatedStorage = ReplicatedStorage,
+		RoleService = roleService,
+		MatchService = matchService,
+		MapHazardService = mapHazardService,
+		DisasterEffectCatalog = DisasterEffectCatalog,
+		HttpService = HttpService,
+		Clock = os.time,
+		MonotonicClock = os.clock,
+	})
+	local controllerAttached, controllerAttachReason = matchService:SetDisasterControllerService(disasterControllerService)
+	if not controllerAttached then error("Disaster controller attachment failed: " .. tostring(controllerAttachReason)) end
+	local controllerStarted, controllerStartReason = disasterControllerService:Start()
+	if not controllerStarted then error("Disaster controller service failed: " .. tostring(controllerStartReason)) end
+
 	matchRuntimeService = MatchRuntimeServiceModule.new({
 		Players = Players,
 		MatchArrivalService = arrivalService,
