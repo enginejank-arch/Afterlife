@@ -66,7 +66,12 @@ local initialized, _, initializeReason = service:Initialize(
 	{ MapVersion = "FV_PAUSE_TEST_V1", HazardZones = zones },
 	{ TEST_PAUSE_EFFECT = definition }
 )
-assert(initialized == true, "Hazard service init failed: " .. tostring(initializeReason))
+assert(initialized == true,
+	"Hazard service init failed: " .. tostring(initializeReason)
+		.. "; zones=" .. tostring(typeof(zones))
+		.. "/" .. tostring(zones.ClassName)
+		.. "; folder=" .. tostring(zones:IsA("Folder"))
+		.. "; version=" .. tostring("FV_PAUSE_TEST_V1"))
 
 local function apply(effectId, expiresAt)
 	local signature = "pause-test:" .. effectId
