@@ -69,7 +69,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 	local transfer = joinData.TeleportData
 	if transfer.UserId ~= userId or not nonEmpty(transfer.MatchId)
 		or not nonEmpty(transfer.ResultId) or not nonEmpty(transfer.ReturnId)
-		or not nonEmpty(transfer.ReturnAttemptId) then
+		or not nonEmpty(transfer.ReturnAttemptId) or not nonEmpty(transfer.ClaimIdentity) then
 		return false, "InvalidReturnTransferData"
 	end
 	local player = self._players:GetPlayerByUserId(userId)
@@ -89,7 +89,8 @@ function Service:HandleTransfer(userId: number, joinData: any)
 	local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
 	if entry == nil or entry.ReturnId ~= transfer.ReturnId
 		or entry.ResultId ~= transfer.ResultId or entry.MatchId ~= transfer.MatchId
-		or entry.UserId ~= userId or entry.ReturnAttemptId ~= transfer.ReturnAttemptId then
+		or entry.UserId ~= userId or entry.ReturnAttemptId ~= transfer.ReturnAttemptId
+		or entry.ClaimIdentity ~= transfer.ClaimIdentity then
 		return false, "ReturnAttemptIdentityMismatch"
 	end
 	if entry.TargetDestinationPolicyVersion ~= self._destinationPolicy.Version then
@@ -133,6 +134,8 @@ function Service:HandleTransfer(userId: number, joinData: any)
 			MatchId = transfer.MatchId,
 			UserId = userId,
 			ReturnAttemptId = transfer.ReturnAttemptId,
+			ClaimIdentity = transfer.ClaimIdentity,
+			DestinationPolicyVersion = self._destinationPolicy.Version,
 			DestinationPlaceId = self._placeId,
 			DestinationJobId = self._jobId,
 		},
@@ -145,7 +148,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		return true, status
 	end
 	if status == "Pending" or status == "Unavailable" or reason == "RevisionMismatch" then
-		self:_scheduleRetry(userId, transfer, joinData)
+		self:_queueRetry(userId, transfer, joinData)
 	end
 	return false, reason or status
 end
