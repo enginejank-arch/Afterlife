@@ -56,6 +56,17 @@ map:
     - FV_MOUNTAIN_EVAC_ROUTE
     - FV_HIGH_GROUND_SHELTER_ZONES
     - FV_UNDERGROUND_SHELTER
+protectedVolumes:
+  - volumeId: FV_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: FV_RESIDENTIAL_DISTRICT
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: FV_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: FV_UTILITY_DISTRICT
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
