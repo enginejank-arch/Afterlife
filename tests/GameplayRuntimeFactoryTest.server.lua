@@ -231,7 +231,12 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local bindings = {
 		InventoryConfig = {}, GameplayCatalogApproval = {},
-		TrustedInteractionPolicy = { AllowRequest = function() return true end, RateConfig = {} },
+		TrustedInteractionPolicy = {
+			AllowRequest = function() return true end,
+			GetMovementPolicy = function() return {} end,
+			OnMovementViolation = function() end,
+			RateConfig = {}, MovementConfig = {},
+		},
 		IsInventoryEligible = function() return true end,
 		ValidateResourceCollector = function() return true end,
 		ValidateCraftingPlayer = function() return true end,
