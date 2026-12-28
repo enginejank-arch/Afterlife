@@ -33,6 +33,7 @@ local config = {
 local status, initial = service:Initialize(context, roster, assignments, config)
 assert(status == "Succeeded" and initial ~= nil, "Valid match initialization failed")
 assert(initial.Counts.ActiveSurvivorCount == 2 and initial.Counts.ThreatControllerUserId == 1001, "Initial outcome counts incorrect")
+assert(initial.Phase == "Active" and initial.PhaseRevision == 2, "Initial phase identity missing from outcome snapshot")
 local repeatedInit = service:Initialize(context, roster, assignments, config)
 assert(repeatedInit == "AlreadyApplied", "Same match initialization must be idempotent")
 local samePhaseStatus = service:ApplyMatchPhase(context.MatchId, "Active", 2)
