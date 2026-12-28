@@ -59,6 +59,7 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
 	assert(dependencies.MatchResultsService ~= nil, "MatchResultsServiceRequired")
 	assert(dependencies.ReturnToHubCoordinator ~= nil, "ReturnToHubCoordinatorRequired")
+	assert(typeof(dependencies.ScheduleResultRetry) == "function", "ResultRetrySchedulerRequired")
 	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
 
 	local self = setmetatable({}, MatchService)
@@ -78,6 +79,7 @@ function MatchService.new(dependencies: any)
 	self._rewards = dependencies.RewardService
 	self._results = dependencies.MatchResultsService
 	self._returns = dependencies.ReturnToHubCoordinator
+	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
 	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -85,8 +87,7 @@ function MatchService.new(dependencies: any)
 	self._destroyed = false
 	self._resolving = false
 	self._pendingOutcome = nil
-	self._rewardAttempts = 0
-	self._rewardRetryScheduled = false
+	self._resultRetryScheduled = false
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
 	self._returnConnection = self._returns.ReturnCompleted.Event:Connect(function(matchId)
@@ -591,22 +592,17 @@ function MatchService:EvaluateMatchOutcome()
 	return true, nil
 end
 
-function MatchService:_scheduleRewardRetry(outcome: string)
-	if self._rewardRetryScheduled or self._destroyed or self._match == nil then return end
-	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
-		self.PhaseChanged:Fire("RewardRecoveryExhausted", self:_snapshot())
-		return
-	end
-	self._rewardRetryScheduled = true
+function MatchService:_scheduleResultRetry(outcome: string)
+	if self._resultRetryScheduled or self._destroyed or self._match == nil then return end
 	local matchId = self._match.MatchId
-	task.delay(self._config.RewardRecovery.IntervalSeconds, function()
-		self._rewardRetryScheduled = false
+	local ok, scheduled = pcall(self._scheduleResultRetryPolicy, matchId, outcome, function()
+		self._resultRetryScheduled = false
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
-			or self._pendingOutcome ~= outcome then
-			return
-		end
+			or self._pendingOutcome ~= outcome then return end
 		self:ResolveMatch(outcome)
 	end)
+	self._resultRetryScheduled = ok and scheduled == true
+	if not self._resultRetryScheduled then self.PhaseChanged:Fire("ResultFinalizationRetryUnavailable", self:_snapshot()) end
 end
 
 function MatchService:ResolveMatch(outcome: string)
@@ -618,25 +614,27 @@ function MatchService:ResolveMatch(outcome: string)
 		return self._match.Outcome == outcome, if self._match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
 	end
 	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
-	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
-	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then return false, "ResultFinalizationRetryLimitReached" end
+	if self._resolving or self._resultRetryScheduled then return false, "ResolutionPending" end
 	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
 	local ok, resultStatus, _, resultReason = pcall(function()
 		return self._results:FinalizeMatch(self._match.MatchRecord, outcome, self:_snapshot())
 	end)
-	if not ok or (resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized") then
+	if not ok or resultStatus == "Pending" or resultStatus == "Unavailable" then
 		self._resolving = false
-		self._rewardAttempts += 1
-		self:_scheduleRewardRetry(outcome)
+		self:_scheduleResultRetry(outcome)
 		return false, resultReason or resultStatus or "ResultPersistencePending"
+	end
+	if resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized" then
+		self._resolving = false
+		self.PhaseChanged:Fire("ResultFinalizationBlocked", self:_snapshot())
+		return false, resultReason or resultStatus or "ResultFinalizationRejected"
 	end
 	-- Result and complete RewardPlan are durable before Results phase begins.
 	-- Profile application is independent and can be replayed under a later lease.
 	self._match.Outcome = outcome
 	self._pendingOutcome = nil
-	self._rewardAttempts = 0
 	pcall(function() self._rewards:SetActiveMatch(self._match.MatchId) end)
 	task.spawn(function() pcall(function() self._rewards:DeliverPending(self._match.MatchId) end) end)
 	local transitioned, phaseReason = self:_setPhase("Results")
