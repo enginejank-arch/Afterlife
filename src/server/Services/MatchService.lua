@@ -811,7 +811,15 @@ function MatchService:ResumePendingFinalization()
 	end
 	if self._resolving then return false, "ResolutionPending" end
 
-	local intentStatus, intent, intentReason = self._results:GetFinalizationIntent(match.MatchId)
+	local intentReadOk, intentStatus, intent, intentReason = pcall(
+		self._results.GetFinalizationIntent,
+		self._results,
+		match.MatchId
+	)
+	if not intentReadOk then
+		match.FinalizationIntentPending = true
+		return false, "FinalizationIntentReadFailed"
+	end
 	if intentStatus == "NotFound" then
 		match.FinalizationIntentPending = false
 		if match.TerminalSnapshot ~= nil and nonEmpty(match.PendingOutcome) then
@@ -845,11 +853,30 @@ function MatchService:ResumePendingFinalization()
 	if typeof(self._outcomes.ValidateStoredCandidate) ~= "function" then
 		return false, "StoredOutcomePolicyValidatorMissing"
 	end
-	local policyOk, policyReason = self._outcomes:ValidateStoredCandidate(context, candidate)
-	if policyOk ~= true then
-		match.FinalizationIntentPending = true
-		self.PhaseChanged:Fire("StoredFinalizationPolicyBlocked:" .. tostring(policyReason), self:_snapshot())
-		return false, policyReason or "StoredFinalizationPolicyBlocked"
+	if existingAggregate == nil then
+		local policyCallOk, policyOk, policyReason = pcall(
+			self._outcomes.ValidateStoredCandidate,
+			self._outcomes,
+			context,
+			candidate
+		)
+		if not policyCallOk or policyOk ~= true then
+			match.FinalizationIntentPending = true
+			local reason = if policyCallOk then policyReason else "StoredOutcomePolicyValidationFailed"
+			self.PhaseChanged:Fire("StoredFinalizationPolicyBlocked:" .. tostring(reason), self:_snapshot())
+			return false, reason or "StoredFinalizationPolicyBlocked"
+		end
+	else
+		-- A fully finalized aggregate is already immutable and was committed
+		-- under its approved policy revision. Do not strand its result/rewards
+		-- merely because the live policy register has since advanced.
+		if candidate.MatchId ~= match.RuntimeContext.MatchId
+			or candidate.MapId ~= match.RuntimeContext.MapId
+			or candidate.MapVersion ~= match.RuntimeContext.MapVersion
+			or candidate.RosterRevision ~= match.RuntimeContext.RosterRevision then
+			match.FinalizationIntentPending = true
+			return false, "FinalizedResultRuntimeIdentityMismatch"
+		end
 	end
 
 	self._resolving = true
