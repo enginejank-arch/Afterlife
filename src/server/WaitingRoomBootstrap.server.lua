@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
+local MessagingService = game:GetService("MessagingService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local CollectionService = game:GetService("CollectionService")
 
@@ -17,6 +18,9 @@ local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
 local PartyServiceModule = require(Services:WaitForChild("PartyService"))
 local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
 local MatchmakingQueueAdmissionServiceModule = require(Services:WaitForChild("MatchmakingQueueAdmissionService"))
+local MatchmakingQueueMessagingAdapterModule = require(Services:WaitForChild("MatchmakingQueueMessagingAdapter"))
+local MatchmakingQueueWorkerModule = require(Services:WaitForChild("MatchmakingQueueWorker"))
+local MatchmakingPolicy = require(Services:WaitForChild("MatchmakingPolicy"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -27,10 +31,10 @@ local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
 local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublicationValidator"))
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
-local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
 
 local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_RUNTIME_LOCK")
 if runtimeLock ~= nil then
@@ -42,33 +46,24 @@ runtimeLock.Parent = ServerScriptService
 
 local owned = {}
 local lobbyService = nil
-local playerDataService = nil
-local shutdownCoordinator = nil
+local queueWorker = nil
+local queueMessagingAdapter = nil
 
-local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
-	local failures = {}
+local function cleanup()
 	for index = #owned, 1, -1 do
 		local item = owned[index]
-		local ok, result, reason = pcall(function()
-			if item == lobbyService then return item:Destroy(true) end
-			if item == playerDataService then
-				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
-				return item:Destroy(remaining)
+		pcall(function()
+			if item == lobbyService then
+				item:Destroy(true)
+			else
+				item:Destroy()
 			end
-			return item:Destroy()
 		end)
-		if not ok then
-			table.insert(failures, tostring(result))
-		elseif result == false then
-			table.insert(failures, "ServiceDestroyUnconfirmed:" .. tostring(reason or index))
-		end
 	end
 	table.clear(owned)
 	if runtimeLock.Parent ~= nil then
-		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
-		if not lockOk then table.insert(failures, tostring(lockResult)) end
+		runtimeLock:Destroy()
 	end
-	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
 end
 
 local ok, startupError = pcall(function()
@@ -76,17 +71,6 @@ local ok, startupError = pcall(function()
 	if not validConfig then
 		error("AFTERLIFE configuration blocks startup: " .. tostring(configReason))
 	end
-	shutdownCoordinator = ShutdownCoordinatorModule.new({
-		BindToClose = function(callback) game:BindToClose(callback) end,
-		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
-		Clock = os.clock,
-	})
-	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(getRemainingSeconds)
-		return cleanup(getRemainingSeconds)
-	end)
-	if not drainRegistered then error("Shutdown drain registration failed: " .. tostring(drainReason)) end
-	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
-	if not shutdownStarted then error("Shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 	if game.PlaceId ~= Config.LobbyPlaceId then
 		error("WaitingRoomBootstrap is running in the wrong PlaceId")
 	end
@@ -99,6 +83,7 @@ local ok, startupError = pcall(function()
 		error("Cosmetic catalog blocks startup: " .. tostring(catalogReason))
 	end
 
+	local sourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
 	lobbyService = LobbyServiceModule.new({
 		Players = Players,
 		HttpService = HttpService,
@@ -115,7 +100,7 @@ local ok, startupError = pcall(function()
 		HttpService = HttpService,
 		MapCatalog = MapCatalog,
 		SourcePlaceId = game.PlaceId,
-		SourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false),
+		SourceJobId = sourceJobId,
 		InviteTtlSeconds = Config.InviteTtlSeconds,
 		WallClock = os.time,
 	})
@@ -137,6 +122,30 @@ local ok, startupError = pcall(function()
 	})
 	table.insert(owned, queueAdmissionService)
 
+	queueMessagingAdapter = MatchmakingQueueMessagingAdapterModule.new({
+		MessagingService = MessagingService,
+		Repository = queueRepository,
+		PartyService = partyService,
+		SourcePlaceId = game.PlaceId,
+		SourceJobId = sourceJobId,
+	})
+	table.insert(owned, queueMessagingAdapter)
+	local messagingStarted, messagingStartReason = queueMessagingAdapter:Start()
+	if not messagingStarted then error("Queue messaging adapter failed: " .. tostring(messagingStartReason)) end
+
+	queueWorker = MatchmakingQueueWorkerModule.new({
+		Repository = queueRepository,
+		Policy = MatchmakingPolicy,
+		MapCatalog = MapCatalog,
+		HttpService = HttpService,
+		MessagingAdapter = queueMessagingAdapter,
+		Config = Config,
+		Clock = os.time,
+	})
+	table.insert(owned, queueWorker)
+	local queueWorkerStarted, queueWorkerStartReason = queueWorker:Start()
+	if not queueWorkerStarted then error("Matchmaking queue worker failed: " .. tostring(queueWorkerStartReason)) end
+
 	local mapVoteService = MapVoteServiceModule.new({
 		Players = Players,
 		LobbyService = lobbyService,
@@ -144,12 +153,11 @@ local ok, startupError = pcall(function()
 	})
 	table.insert(owned, mapVoteService)
 
-	playerDataService = PlayerDataServiceModule.new({
+	local playerDataService = PlayerDataServiceModule.new({
 		Players = Players,
 		DataStoreService = DataStoreService,
 		HttpService = HttpService,
 		Clock = os.time,
-		ShutdownDrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 	})
 	table.insert(owned, playerDataService)
 
@@ -201,11 +209,16 @@ local ok, startupError = pcall(function()
 	local shopAreaStarted, shopAreaStartReason = shopAreaService:Start()
 	if not shopAreaStarted then error("Junction shop area failed: " .. tostring(shopAreaStartReason)) end
 
+	local matchRecordRepository = MatchRecordRepositoryModule.new({
+		DataStoreService = DataStoreService,
+	})
+	table.insert(owned, matchRecordRepository)
+
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})
@@ -214,7 +227,6 @@ local ok, startupError = pcall(function()
 	local coordinator = MatchCoordinatorModule.new({
 		Players = Players,
 		LobbyService = lobbyService,
-		PartyService = partyService,
 		Backend = backend,
 		Config = Config,
 	})
@@ -241,7 +253,10 @@ local ok, startupError = pcall(function()
 end)
 
 if not ok then
-	local cleanupOk, cleanupReason = cleanup()
-	if not cleanupOk then warn("WaitingRoomBootstrap startup cleanup incomplete: " .. tostring(cleanupReason)) end
+	cleanup()
 	error(startupError)
 end
+
+game:BindToClose(function()
+	cleanup()
+end)
