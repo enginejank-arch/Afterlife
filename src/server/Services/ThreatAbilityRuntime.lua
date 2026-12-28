@@ -362,6 +362,8 @@ function Runtime:StartTelegraph(context: any, player: any, definition: any, rese
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
 	if reservation.TelegraphSnapshot ~= nil then
+		local charged, chargeReason = self:_applyChargePoint(match, reservation, "OnTelegraphStart")
+		if not charged then return "Unavailable", reservation.TelegraphSnapshot, chargeReason end
 		return "AlreadyApplied", reservation.TelegraphSnapshot, nil
 	end
 	local profile = reservation.Profile
@@ -587,6 +589,9 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 			end
 			table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
 		end
+		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
+		if not finalized then return "Unavailable", nil, finalizeReason end
+		match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = { TargetResults = results } }
 		return "Found", { Status = "Succeeded", Snapshot = { TargetResults = results } }, nil
 	end
 	if record ~= nil then return "Found", record, nil end
