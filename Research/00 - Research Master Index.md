@@ -405,3 +405,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Latest vault additions and AudioController static review — 2026-12-26
 
 100. [[100 - AFTERLIFE Latest Vault Additions Review and Audio Controller Prototype Static Audit]] — review of new HUD, Asset Pack 001, animation, productization and ranking-integrity documents; static-only audit of vault-side AudioController prototype and integration blockers.
+
+
+## Agent 2 Threat Runtime / MatchPlace Integration Contract (2026-12-28)
+
+- [[Design/Agent2ThreatRuntimeIntegrationContract]] — source-audited MatchService constructor contract, ownership boundary with Agent 1 PR #69, 38-commit Agent 2 delta, fail-closed policy gates, verification truth, and official Roblox security/simulation references.
