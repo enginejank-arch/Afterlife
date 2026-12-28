@@ -89,6 +89,9 @@
         },
         "MatchClientStateTest": {
           "$path": "tests/MatchClientStateTest.server.lua"
+        },
+        "MatchSnapshotPublisherTest": {
+          "$path": "tests/MatchSnapshotPublisherTest.server.lua"
         }
       }
     },
