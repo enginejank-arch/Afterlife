@@ -431,7 +431,7 @@ run("reconciliation detects a missing per-player return obligation", function()
 	data["RESULT:MATCH_001"].ReturnLedger["202"] = nil
 	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
 	expect(status, "RecoveryRequired", "reconcile")
-	expect(reason, "ReturnObligationMissing", "reason")
+	expect(reason, "ReturnLedgerCountMismatch", "missing return obligation ledger count reason")
 	repository:Destroy()
 end)
 
