@@ -50,7 +50,13 @@ local function isFireOrSmoke(instance: Instance): boolean
 	return instance:IsA("Fire") or instance:IsA("Smoke") or instance:IsA("ParticleEmitter")
 end
 
-local function stagedEffect(hazardType: string, applyActive: (Instance) -> any, clearActive: (Instance, any) -> ())
+local function stagedEffect(
+	hazardType: string,
+	applyActive: (Instance) -> any,
+	clearActive: (Instance, any) -> (),
+	pauseActive: ((Instance, any) -> ())?,
+	resumeActive: ((Instance, any) -> ())?
+)
 	return table.freeze({
 		HazardType = hazardType,
 		Apply = function(region: Instance, envelope: any)
@@ -61,6 +67,16 @@ local function stagedEffect(hazardType: string, applyActive: (Instance) -> any, 
 				}
 			end
 			return { Stage = "Active", Snapshot = applyActive(region) }
+		end,
+		Pause = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
+			pauseActive(region, undoState.Snapshot)
+			return true
+		end,
+		Resume = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or resumeActive == nil then return true end
+			resumeActive(region, undoState.Snapshot)
+			return true
 		end,
 		Clear = function(region: Instance, snapshot: any)
 			if snapshot == nil then return end
@@ -144,6 +160,16 @@ local function floodEffect()
 				end
 			end)
 			returnTween:Play()
+		end,
+		function(_region, snapshot)
+			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Playing then
+				snapshot.Tween:Pause()
+			end
+		end,
+		function(_region, snapshot)
+			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Paused then
+				snapshot.Tween:Play()
+			end
 		end
 	)
 end
@@ -162,10 +188,116 @@ end
 local function structuralShockEffect()
 	return stagedEffect("StructuralShock",
 		function(region)
-			return captureAndSetEnabled(region, "StructuralWarnings", isEmitter, true)
+			local folder = findRequired(region, "StructuralShockBlockers")
+			local snapshot = {}
+			for _, instance in ipairs(folder:GetDescendants()) do
+				if instance:IsA("BasePart") and instance:GetAttribute("ThreatEffectEligible") == true then
+					if instance.CanCollide then error("StructuralShockBlockerMustStartNonCollidable") end
+					table.insert(snapshot, {
+						Instance = instance,
+						CanCollide = instance.CanCollide,
+						CanTouch = instance.CanTouch,
+						CanQuery = instance.CanQuery,
+						PreviousActive = instance:GetAttribute("RuinedSeasonStructuralShockActive"),
+					})
+					instance.CanCollide = true
+					instance.CanTouch = true
+					instance.CanQuery = true
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", true)
+				end
+			end
+			if #snapshot == 0 then error("StructuralShockBlockersMissingOrIneligible") end
+			return snapshot
 		end,
 		function(_region, snapshot)
-			restoreEnabled(snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					instance.CanCollide = entry.CanCollide
+					instance.CanTouch = entry.CanTouch
+					instance.CanQuery = entry.CanQuery
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", entry.PreviousActive)
+				end
+			end
+		end
+	)
+end
+
+local function fallingTimber()
+	return stagedEffect("FallingTimber",
+		function(region)
+			local folder = findRequired(region, "FallingTimber")
+			local snapshot = {}
+			for _, instance in ipairs(folder:GetDescendants()) do
+				if instance:IsA("BasePart") then
+					local axis = instance:GetAttribute("FallAxis")
+					local angle = instance:GetAttribute("FallAngleRadians")
+					local duration = instance:GetAttribute("FallDurationSeconds")
+					if typeof(axis) ~= "Vector3" or axis.Magnitude <= 0
+						or typeof(angle) ~= "number" or angle == 0 or angle ~= angle
+						or angle == math.huge or angle == -math.huge
+						or typeof(duration) ~= "number" or duration <= 0 or duration ~= duration
+						or duration == math.huge or duration == -math.huge then
+						error("FallingTimberAuthoredTuningMissing")
+					end
+					local record = {
+						Instance = instance,
+						CFrame = instance.CFrame,
+						CanCollide = instance.CanCollide,
+						CanTouch = instance.CanTouch,
+						CanQuery = instance.CanQuery,
+						DurationSeconds = duration,
+					}
+					table.insert(snapshot, record)
+					instance.CanCollide = true
+					instance.CanTouch = true
+					instance.CanQuery = true
+					local tween = TweenService:Create(
+						instance,
+						TweenInfo.new(duration, Enum.EasingStyle.Linear),
+						{ CFrame = record.CFrame * CFrame.fromAxisAngle(axis.Unit, angle) }
+					)
+					record.Tween = tween
+					tween:Play()
+				end
+			end
+			if #snapshot == 0 then error("FallingTimberTargetsMissing") end
+			return snapshot
+		end,
+		function(_region, snapshot)
+			for _, record in ipairs(snapshot or {}) do
+				local part = record.Instance
+				if part ~= nil and part.Parent ~= nil then
+					if record.Tween ~= nil then pcall(function() record.Tween:Cancel() end) end
+					local restore = TweenService:Create(
+						part,
+						TweenInfo.new(record.DurationSeconds, Enum.EasingStyle.Linear),
+						{ CFrame = record.CFrame }
+					)
+					restore.Completed:Connect(function()
+						if part.Parent ~= nil then
+							part.CanCollide = record.CanCollide
+							part.CanTouch = record.CanTouch
+							part.CanQuery = record.CanQuery
+						end
+					end)
+					restore:Play()
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, record in ipairs(snapshot or {}) do
+				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Playing then
+					record.Tween:Pause()
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, record in ipairs(snapshot or {}) do
+				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Paused then
+					record.Tween:Play()
+				end
+			end
 		end
 	)
 end
@@ -182,6 +314,7 @@ local BY_MAP = table.freeze({
 		WILDFIRE_SPOT_IGNITION = ignitionEffect(),
 		WILDFIRE_SMOKE_WALL = emitterEffect("SmokeEffects", "SmokeWall"),
 		WILDFIRE_EMBERFALL = emitterEffect("EmberEffects", "Emberfall"),
+		WILDFIRE_FALLING_TIMBER = fallingTimber(),
 	}),
 })
 
@@ -193,7 +326,10 @@ function DisasterEffectCatalog.GetForMap(mapId: string)
 		result[effectDefinitionId] = table.freeze({
 			MapId = mapId,
 			HazardType = definition.HazardType,
+			SupportsActive = definition.SupportsActive == true,
 			Apply = definition.Apply,
+			Pause = definition.Pause,
+			Resume = definition.Resume,
 			Clear = definition.Clear,
 		})
 	end
