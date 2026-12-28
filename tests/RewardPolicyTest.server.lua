@@ -219,7 +219,7 @@ run("unknown or excessive contribution metrics fail closed", function()
 	excessive.Participants[2].ValidatedContribution = { ObjectiveContributions = 99 }
 	local status2, _, reason2 = policy():Calculate(excessive, "TEST_REWARD_DEFINITION_V1")
 	expect(status2, "Pending", "excessive status")
-	expect(reason2, "ContributionMetricOutOfRange:ObjectivesCompleted", "excessive reason")
+	expect(reason2, "ContributionMetricOutOfRange:ObjectiveContributions", "excessive reason")
 end)
 
 run("missing outcome rule and maximum grant violation do not produce envelopes", function()
