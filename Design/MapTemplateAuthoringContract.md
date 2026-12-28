@@ -77,6 +77,8 @@ The current MatchPlace branch can load only authored templates satisfying the ex
 
 The IDs below are transcribed from the current Obsidian map specifications. They are stable authoring candidates, not proof that corresponding geometry or gameplay assets exist. Preserve them unless a versioned design migration is approved.
 
+Every map manifest must explicitly declare `mapId`, uppercase `threatArchetypeId`, `pillar` (`Monster` or `Disaster`), `controllerMode` (`EmbodiedHunter` or `EnvironmentController`), and the corresponding `survivalPillar` (`MonsterSurvival` or `DisasterSurvival`). These values must exactly match MapCatalog. Keep the nine version-bundle fields explicit and fail-closed until approved values exist.
+
 ### HollowForest — Warden
 
 **Regions:** `HF_FOREST_EDGE`, `HF_DEEP_WOODLAND`, `HF_FACILITY_EXTERIOR`, `HF_FACILITY_INTERIOR`, `HF_UNDERGROUND_FACILITY`, `HF_SHELTER_CLEARINGS`, `HF_EXTRACTION_CORRIDOR`.
