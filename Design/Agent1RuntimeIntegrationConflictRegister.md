@@ -194,3 +194,24 @@ No production-ready map or complete runtime is claimed.
 **Required action:** PR #32 owner must provide the exact approved vault decision path and commit or revise the OD-070 claim. Until that happens, Agent 1 will not import the additional PartyGroups/MemberGeneration schema or treat any new behavior as OD-070-authorized. Existing party continuity work will be reconciled against OD-065/067/068 without discarding useful implementation.
 
 **Coordination:** A clarification comment was posted on PR #32. No owner decision has been fabricated or added to the vault.
+
+
+### C10 — OD-069 durable queue worker has no dispatch consumer
+
+**Source:** PR #56, head `cdfa90de93f3c36d15178ba38322b97917b91886`, base `7f4d6a68d8c8c4db8f7ef34b9e1a4a3c7f7a0e4d`.
+
+**Imported work:** MatchmakingPolicy.SelectExistingFormingMatch, MatchmakingQueueRepository.OpenFormingReservation/AppendReservationGroups, MatchmakingQueueWorker, MatchmakingQueueMessagingAdapter and their tests. The policy selects existing Forming reservations before new reservations, enforces whole-party fit, reserves the Controller slot for solo-eligible groups, and preserves Survivor-only party groups.
+
+**Blocker:** MatchmakingQueueWorker writes durable dispatch-outbox entries but does not consume them or invoke MatchCoordinator/MatchBackend. The current MatchCoordinator is lobby-scoped and the Phase B composite MatchId/transfer schema is not approved. Starting the worker would commit reservations and lock groups without a production dispatch path.
+
+**Safest treatment:** Keep the worker and its deterministic tests registered, but do not start it from WaitingRoomBootstrap until a single approved dispatch consumer and transfer schema exist. Do not improvise a composite MatchId, second transfer record or cross-lobby teleport contract.
+
+### C11 — ResultValidator still encodes the unsupported OD-070 party-role rule
+
+**Files:** `src/server/Services/ResultValidator.lua`, `src/server/Services/PartyContinuityPolicy.lua`, `src/server/Services/MatchmakingPolicy.lua`.
+
+**Conflict:** ResultValidator contains a comment and invariant allowing a party group to contain the Threat Controller. The canonical vault has OD-067 Survivor-only premade parties and no approved OD-070. PR #32's OD-070 claim is unsupported.
+
+**Agent 1 action:** PartyContinuityPolicy now uses version `RS_PARTY_CONTINUITY_V2` and rejects intact-party requeue unless every member has Role == `Survivor`; solo requeue remains independent. MatchmakingPolicy from PR #56 enforces `SurvivorOnly` for premade groups and `ControllerOrSurvivor` for solo groups.
+
+**Owner:** Agent 2 owns ResultValidator/result semantics. A clarification request was posted on PR #66. Agent 1 has not modified ResultValidator; Agent 2 must align the result invariant with OD-067 before this stack is canonical.
