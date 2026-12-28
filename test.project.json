@@ -134,6 +134,27 @@
         },
         "GameplayRuntimeServiceTest": {
           "$path": "tests/GameplayRuntimeServiceTest.server.lua"
+        },
+        "ThreatAbilityPairingTest": {
+          "$path": "tests/ThreatAbilityPairingTest.server.lua"
+        },
+        "MatchResultSnapshotBuilderTest": {
+          "$path": "tests/MatchResultSnapshotBuilderTest.server.lua"
+        },
+        "ThreatFiveMapOrchestrationTest": {
+          "$path": "tests/ThreatFiveMapOrchestrationTest.server.lua"
+        },
+        "MatchServicePausePropagationTest": {
+          "$path": "tests/MatchServicePausePropagationTest.server.lua"
+        },
+        "ObjectiveInteractionAdapterTest": {
+          "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
+        },
+        "GameplayCatalogTest": {
+          "$path": "tests/GameplayCatalogTest.server.lua"
+        },
+        "MapResourceDefinitionCompilerTest": {
+          "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
         }
       }
     },
