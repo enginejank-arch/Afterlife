@@ -105,6 +105,20 @@ function Publisher:_nextRevision(): number
 	return self._domainRevision
 end
 
+-- Only admitted participants may learn this match's identity or state.
+-- Missing/malformed roster data fails closed.
+function Publisher:_isRecipientAdmitted(snapshot: any, player: any): boolean
+	if typeof(player) ~= "Instance" or not player:IsA("Player")
+		or not isPositiveInteger(player.UserId) or typeof(snapshot) ~= "table"
+		or typeof(snapshot.RosterUserIds) ~= "table" then
+		return false
+	end
+	for _, userId in ipairs(snapshot.RosterUserIds) do
+		if userId == player.UserId then return true end
+	end
+	return false
+end
+
 function Publisher:_buildEnvelope(player: Player, snapshot: any, domainRevision: number)
 	local assignment = if typeof(snapshot.Assignments) == "table"
 		then snapshot.Assignments[player.UserId] else nil
@@ -140,7 +154,7 @@ function Publisher:PublishAll()
 	if snapshot == nil then return false, reason end
 	local revision = self:_nextRevision()
 	for _, player in ipairs(self._players:GetPlayers()) do
-		if player.Parent == self._players then
+		if player.Parent == self._players and self:_isRecipientAdmitted(snapshot, player) then
 			self._remotes.Snapshot:FireClient(player, self:_buildEnvelope(player, snapshot, revision))
 		end
 	end
@@ -154,6 +168,7 @@ function Publisher:PublishPlayer(player: Player)
 	end
 	local snapshot, reason = self:_readSnapshot()
 	if snapshot == nil then return false, reason end
+	if not self:_isRecipientAdmitted(snapshot, player) then return false, "PlayerNotInMatchRoster" end
 	local revision = self:_nextRevision()
 	self._remotes.Snapshot:FireClient(player, self:_buildEnvelope(player, snapshot, revision))
 	return true, nil
@@ -164,7 +179,7 @@ function Publisher:_publishPhaseNotification(snapshot: any)
 	local revision = self:_nextRevision()
 	local eventId = self._http:GenerateGUID(false)
 	for _, player in ipairs(self._players:GetPlayers()) do
-		if player.Parent == self._players then
+		if player.Parent == self._players and self:_isRecipientAdmitted(snapshot, player) then
 			self._remotes.Notification:FireClient(player, {
 				ProtocolVersion = PROTOCOL_VERSION,
 				EventId = eventId,
