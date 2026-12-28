@@ -601,7 +601,7 @@ local function renderSnapshot(mode: string, snapshot: any)
 		clearAbilities()
 		GuiService.SelectedObject = nil
 		statusLabel.Text = if match.Phase == "Results" or snapshot.Phase == "Results"
-			then "RESULTS PENDING · WAITING FOR SERVER SUMMARY."
+			then "RESULTS PENDING · REWARD STATUS UNAVAILABLE."
 			elseif match.Phase == "Returning" or snapshot.Phase == "Returning"
 			then "RETURNING · WAITING FOR HUB HANDOFF."
 			else "MATCH CLOSED · WAITING FOR SESSION CLEANUP."
