@@ -171,6 +171,36 @@
         "MatchmakingQueueWorkerTest": {
           "$className": "Script",
           "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
+        },
+        "SurvivorStateConfigProviderTest": {
+          "$path": "tests/SurvivorStateConfigProviderTest.server.lua"
+        },
+        "CombatConfigProviderTest": {
+          "$path": "tests/CombatConfigProviderTest.server.lua"
+        },
+        "ThreatAbilityRuntimeTest": {
+          "$path": "tests/ThreatAbilityRuntimeTest.server.lua"
+        },
+        "ThreatAbilityAllRoutesTest": {
+          "$path": "tests/ThreatAbilityAllRoutesTest.server.lua"
+        },
+        "ThreatEffectCatalogCoverageTest": {
+          "$path": "tests/ThreatEffectCatalogCoverageTest.server.lua"
+        },
+        "ThreatMovementServiceTest": {
+          "$path": "tests/ThreatMovementServiceTest.server.lua"
+        },
+        "MatchOutcomeCoordinatorTest": {
+          "$path": "tests/MatchOutcomeCoordinatorTest.server.lua"
+        },
+        "MatchServiceResultHandoffTest": {
+          "$path": "tests/MatchServiceResultHandoffTest.server.lua"
+        },
+        "MapHazardPauseTest": {
+          "$path": "tests/MapHazardPauseTest.server.lua"
+        },
+        "MatchOutcomePolicyProviderTest": {
+          "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
         }
       }
     },
