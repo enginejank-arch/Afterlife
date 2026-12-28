@@ -242,6 +242,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MapVersion = matchContext.MapVersion,
 		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
+		IsPaused = false,
 		PolicyVersion = config.PolicyVersion,
 		MaxHealth = config.MaxHealth,
 		InitialHealth = config.InitialHealth,
@@ -262,6 +263,8 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		Revives = {},
 		ReviveRequests = {},
 		ActiveReviveByTarget = {},
+		IsPaused = false,
+		PausedAt = nil,
 		Revision = 1,
 	}
 	for _, userId in ipairs(ids) do
@@ -271,6 +274,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	self._matches[matchContext.MatchId] = match
 	return "Succeeded", self:_matchSnapshot(match), nil
 end
+
 
 function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
@@ -322,6 +326,7 @@ function Service:_matchSnapshot(match: any): any
 		MapVersion = match.MapVersion,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
 		Revision = match.Revision,
 		Participants = participants,
 		PolicyVersion = match.PolicyVersion,
@@ -338,10 +343,43 @@ function Service:_recordEffect(match: any, effectId: string, fingerprint: string
 	return status, snapshot, reason
 end
 
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._now()
+	if not isFinite(now) then return false, "CombatClockUnavailable" end
+	if paused then
+		match.IsPaused = true
+		match.PausedAt = now
+		match.Revision += 1
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if not isFinite(pausedAt) or now < pausedAt then return false, "CombatPauseClockInvalid" end
+	local pausedDuration = now - pausedAt
+	for _, statusMap in pairs(match.Statuses) do
+		for _, status in pairs(statusMap) do status.ExpiresAt += pausedDuration end
+	end
+	for _, revive in pairs(match.Revives) do
+		if revive.State == "InProgress" then
+			revive.CompletesAt += pausedDuration
+			revive.StartedAt += pausedDuration
+		end
+	end
+	match.PausedAt = nil
+	match.IsPaused = false
+	match.Revision += 1
+	return true, nil
+end
+
 function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective" then
 		return "Rejected", nil, "CombatEffectsClosedForPhase"
 	end
@@ -481,6 +519,7 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	if not self._isPlayer(reviver) or not isPositiveInteger(reviver.UserId)
 		or not isPositiveInteger(targetUserId) or reviver.UserId == targetUserId
@@ -538,6 +577,7 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	local record = match.Revives[reviveOperationId]
 	if record == nil then return "NotFound", nil, "ReviveOperationNotFound" end
 	if record.State == "Completed" then return "AlreadyApplied", freezeDeep(safeCopy(record)), nil end
