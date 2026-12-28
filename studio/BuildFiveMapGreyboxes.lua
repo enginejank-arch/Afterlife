@@ -414,6 +414,15 @@ local function buildMap(root: Folder, map)
 		MapVersion = "TBD",
 		ContentRevision = "TBD",
 		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
+		SurvivalPillar = if map.mode == "EmbodiedHunter" then "MonsterSurvival" else "DisasterSurvival",
+		ThreatArchetypeId = string.upper(map.threat),
+		ThreatRole = map.threat,
 		NumericTuningApproved = false,
 	})
 	model.Parent = root
