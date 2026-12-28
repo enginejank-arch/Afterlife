@@ -17,6 +17,7 @@ map:
   displayName: "Cinderline Ridge"
   theme: "A remote mountain recreation corridor overtaken by a fast-moving wildfire, where wind, smoke and falling timber threaten the evacuation network."
   threatArchetypeId: WILDFIRE
+  pillar: Disaster
   controllerMode: EnvironmentController
   survivalPillar: DisasterSurvival
   mapModelName: "CinderlineRidge"
