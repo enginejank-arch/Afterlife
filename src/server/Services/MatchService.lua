@@ -187,22 +187,56 @@ end
 function MatchService:_snapshot()
 	local match = self._match
 	if match == nil then return nil end
-	local survivorOutcome = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
+	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local threatSnapshot = self._threats:GetThreatSnapshot(match.MatchId)
+	local escapedUserIds = {}
+	local activeSurvivorCount = 0
+	if participantStatus == "Found" and participantSnapshot ~= nil then
+		for _, participant in ipairs(participantSnapshot.Participants or {}) do
+			if participant.Role == "Survivor" then
+				if participant.ParticipationState == "Escaped" then
+					table.insert(escapedUserIds, participant.UserId)
+				elseif participant.ParticipationState == "Active" or participant.ParticipationState == "Revived"
+					or participant.ParticipationState == "Downed" or participant.ParticipationState == "DisconnectedPending" then
+					activeSurvivorCount += 1
+				end
+			end
+		end
+	end
+	table.sort(escapedUserIds)
+	local mapDefinition = MapCatalog.GetDefinition(match.MapId)
 	return {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		ThreatArchetypeId = MapCatalog.GetThreatRole(match.MapId),
+		ControllerMode = mapDefinition and mapDefinition.ControllerMode or nil,
 		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
+		RosterRevision = match.RosterRevision,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
+		PhaseHistory = table.clone(match.PhaseHistory or {}),
 		Outcome = match.Outcome,
+		OutcomeReason = match.OutcomeReason,
+		StartedAt = match.StartedAt,
+		EndedAt = match.EndedAt,
+		IsPaused = match.IsPaused == true,
+		PausedFromPhase = match.PausedFromPhase,
+		PausedRemainingSeconds = match.PausedRemainingSeconds,
 		RosterUserIds = table.clone(match.RosterUserIds),
 		ThreatUserId = match.ThreatUserId,
-		ActiveSurvivorCount = match.ActiveSurvivorCount,
-		ExtractionReady = survivorOutcome and survivorOutcome.ExtractionReady or false,
-		EscapedUserIds = survivorOutcome and survivorOutcome.EscapedUserIds or {},
-		EscapedCount = survivorOutcome and survivorOutcome.EscapedCount or 0,
+		ActiveSurvivorCount = activeSurvivorCount,
+		ExtractionReady = objectiveSnapshot and objectiveSnapshot.ExtractionReady == true or false,
+		EscapedUserIds = escapedUserIds,
+		EscapedCount = #escapedUserIds,
 		Assignments = safeAssignments(match.Assignments),
+		ParticipantSnapshot = participantSnapshot,
+		ParticipantSnapshotStatus = participantStatus,
+		ObjectiveSnapshot = objectiveSnapshot,
+		ThreatSnapshot = threatSnapshot,
+		ResultAggregate = match.ResultAggregate,
 	}
 end
 
