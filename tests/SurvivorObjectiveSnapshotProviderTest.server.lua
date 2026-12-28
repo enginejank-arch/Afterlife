@@ -152,8 +152,9 @@ local failedVisible = {
 objectiveChanged:Fire("Failed", "match-1", failedVisible)
 objectives[1].State = "Failed"
 local failedBoard = provider:GetSafeSnapshot(survivor, context)
-expect(failedBoard ~= nil and failedBoard.DomainRevision == 2,
-	"advance board revision when a previously visible objective fails")
+expect(failedBoard ~= nil and failedBoard.DomainRevision == 2
+	and failedBoard.Payload.FailedCount == 1,
+	"advance board revision and count a previously visible objective failure")
 local failedVisibleFound = false
 for _, item in ipairs(failedBoard.Payload.Objectives) do
 	if item.ObjectiveId == "HF_GEN_01" and item.State == "Failed" then
