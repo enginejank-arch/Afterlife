@@ -92,6 +92,9 @@
         },
         "MatchServicePhaseRevisionTest": {
           "$path": "tests/MatchServicePhaseRevisionTest.server.lua"
+        },
+        "MatchSnapshotPublisherTest": {
+          "$path": "tests/MatchSnapshotPublisherTest.server.lua"
         }
       }
     },
