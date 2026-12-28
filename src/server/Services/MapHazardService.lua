@@ -55,6 +55,9 @@ function MapHazardService.new(dependencies: any)
 	assert(dependencies.Clock == nil or typeof(dependencies.Clock) == "function", "InvalidClock")
 	local self = setmetatable({}, MapHazardService)
 	self._clock = dependencies.Clock or os.time
+	self._isInstance = dependencies.IsInstance or function(value)
+		return typeof(value) == "Instance"
+	end
 	self._matches = {}
 	self._destroyed = false
 	self.HazardChanged = if typeof(dependencies.CreateSignal) == "function"
@@ -75,7 +78,7 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 	local zones = mapContext.HazardZones
 	if typeof(matchId) ~= "string" or matchId == ""
 		or typeof(mapId) ~= "string" or typeof(mapVersion) ~= "string" or mapVersion == ""
-		or typeof(zones) ~= "Instance" or not zones:IsA("Folder") then
+		or not self._isInstance(zones) or not zones:IsA("Folder") then
 		return false, nil, "HazardMapContextMissing"
 	end
 	if self._matches[matchId] ~= nil then return false, nil, "HazardsAlreadyInitialized" end
