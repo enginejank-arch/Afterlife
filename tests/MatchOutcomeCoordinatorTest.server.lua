@@ -1,5 +1,6 @@
 --!strict
--- Canonical outcome decisions must come from participant state and approved policy versions.
+-- Candidate policy algorithm test with a deliberately injected fake test provider.
+-- This does not approve AtLeastOneEscaped for production; the real provider rejects candidate versions.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Coordinator = require(Services:WaitForChild("MatchOutcomeCoordinator"))
