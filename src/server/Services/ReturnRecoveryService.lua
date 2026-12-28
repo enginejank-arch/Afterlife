@@ -65,7 +65,12 @@ function Service:_recover(player: any)
 		local status, aggregate = self._repository:GetResult(matchId)
 		if status ~= "Found" or aggregate == nil then continue end
 		local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(player.UserId)]
-		if entry == nil then continue end
+		if entry == nil then
+			-- A user index can be published just before the aggregate's return
+			-- projection commits. Re-read after a short delay instead of losing it.
+			self:_scheduleRetry(player)
+			continue
+		end
 		if entry.State == "Failed" or entry.State == "RecoveryRequired" then
 			self:_log("ReturnRequiresManualRecovery", { MatchId = matchId, UserId = player.UserId })
 			continue
