@@ -10,6 +10,10 @@ local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 local HttpService = game:GetService("HttpService")
 
+local settingsFolder = script.Parent:WaitForChild("RuinSeasonMatchClient")
+local MatchClientSettings = require(settingsFolder:WaitForChild("MatchClientSettings"))
+local settings = MatchClientSettings.GetShared()
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -53,7 +57,9 @@ local panel = make("Frame", {
 	BorderSizePixel = 0,
 }, screenGui) :: Frame
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
-make("UIStroke", { Color = Color3.fromRGB(72, 91, 110), Transparency = 0.15, Thickness = 1 }, panel)
+local panelStroke = make("UIStroke", { Color = Color3.fromRGB(72, 91, 110), Transparency = 0.15, Thickness = 1 }, panel) :: UIStroke
+local panelScale = make("UIScale", { Scale = 1 }, panel) :: UIScale
+make("UISizeConstraint", { MinSize = Vector2.new(220, 320), MaxSize = Vector2.new(350, 520) }, panel)
 make("UIPadding", {
 	PaddingTop = UDim.new(0, 12),
 	PaddingBottom = UDim.new(0, 12),
@@ -165,6 +171,7 @@ local selectTargetButton = make("TextButton", {
 	Font = Enum.Font.GothamBold,
 	TextSize = 11,
 	AutoButtonColor = true,
+	Selectable = true,
 }, panel) :: TextButton
 make("UICorner", { CornerRadius = UDim.new(0, 5) }, selectTargetButton)
 
@@ -188,6 +195,8 @@ local abilityScroll = make("ScrollingFrame", {
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 4,
+	Active = true,
+	Selectable = true,
 	ScrollBarImageColor3 = Color3.fromRGB(93, 115, 136),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
@@ -215,6 +224,7 @@ make("UICorner", { CornerRadius = UDim.new(0, 5) }, statusLabel)
 make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, statusLabel)
 
 local abilityButtons: {[string]: TextButton} = {}
+local lastSelectableButton: GuiObject = selectTargetButton
 local abilityDefinitions: {[string]: any} = {}
 local activeRemote: any = nil
 local currentSnapshot: any = nil
@@ -225,10 +235,122 @@ local resultConnection: RBXScriptConnection? = nil
 local cameraMode: string? = nil
 local disasterCameraAnchorPart: BasePart? = nil
 
+local baseTextSizes: {[Instance]: number} = setmetatable({}, { __mode = "k" })
+local baseTextColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
+local baseBackgroundColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
+local baseBackgroundTransparency: {[Instance]: number} = setmetatable({}, { __mode = "k" })
+
+local function isGamepadPreferred(): boolean
+	local preferred = UserInputService.PreferredInput
+	return preferred == Enum.PreferredInput.Gamepad or preferred == Enum.PreferredInput.MicroGamepad
+end
+
+local function getEffectiveTextScale(): number
+	local platformScale = 1
+	local preferred = GuiService.PreferredTextSize
+	if preferred == Enum.PreferredTextSize.Large then
+		platformScale = 1.1
+	elseif preferred == Enum.PreferredTextSize.Larger then
+		platformScale = 1.2
+	elseif preferred == Enum.PreferredTextSize.Largest then
+		platformScale = 1.3
+	end
+	return settings:Get("TextScale") * platformScale
+end
+
+local function applyTextPreferences()
+	local highContrast = settings:Get("HighContrast")
+	local preferredTransparency = GuiService.PreferredTransparency
+	for _, descendant in ipairs(screenGui:GetDescendants()) do
+		if descendant:IsA("TextLabel") or descendant:IsA("TextButton") or descendant:IsA("TextBox") then
+			if baseTextSizes[descendant] == nil then
+				baseTextSizes[descendant] = descendant.TextSize
+				baseTextColors[descendant] = descendant.TextColor3
+			end
+			descendant.TextSize = math.max(10, math.floor(baseTextSizes[descendant] * getEffectiveTextScale()))
+			descendant.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else baseTextColors[descendant]
+		end
+		if descendant:IsA("GuiObject") and descendant.BackgroundTransparency < 1 then
+			if baseBackgroundColors[descendant] == nil then
+				baseBackgroundColors[descendant] = descendant.BackgroundColor3
+				baseBackgroundTransparency[descendant] = descendant.BackgroundTransparency
+			end
+			descendant.BackgroundColor3 = if highContrast then Color3.fromRGB(0, 0, 0) else baseBackgroundColors[descendant]
+			descendant.BackgroundTransparency = (if highContrast then 0 else baseBackgroundTransparency[descendant]) * preferredTransparency
+		end
+	end
+	panelStroke.Color = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(72, 91, 110)
+	panelStroke.Transparency = if highContrast then 0 else 0.15 * preferredTransparency
+end
+
+local function getInputHint(): string
+	local preferred = UserInputService.PreferredInput
+	if preferred == Enum.PreferredInput.Touch then
+		return "TOUCH: tap SELECT TARGET, then tap a visible world point."
+	elseif isGamepadPreferred() then
+		return "GAMEPAD: focus SELECT TARGET, press A, then press A again to aim at screen center."
+	end
+	return "KEYBOARD / MOUSE: click SELECT TARGET, then click a visible world point."
+end
+
+local function updateInputHint()
+	if currentSnapshot == nil then return end
+	local mode = if activeRemote ~= nil then activeRemote.Mode else tostring(currentSnapshot.Mode or "Monster")
+	if mode == "Disaster" then
+		instructions.Text = "ENVIRONMENT COMMAND: select a region. " .. getInputHint()
+	else
+		instructions.Text = "EMBODIED HUNTER: select a route point. " .. getInputHint()
+	end
+end
+
+local function focusThreatHud()
+	if not screenGui.Enabled or not isGamepadPreferred() then return end
+	local selected = GuiService.SelectedObject
+	if selected == nil or not selected:IsDescendantOf(screenGui) then
+		GuiService.SelectedObject = selectTargetButton
+	end
+end
+
+local function updateResponsiveScale()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then return end
+	local viewport = camera.ViewportSize
+	local widthScale = (viewport.X - 24) / 350
+	local heightScale = (viewport.Y - 24) / 520
+	panelScale.Scale = math.clamp(math.min(1, widthScale, heightScale), 0.6, 1)
+end
+
+local function bindViewport(camera: Camera?)
+	if camera == nil then return end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+	updateResponsiveScale()
+end
+
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+	bindViewport(Workspace.CurrentCamera)
+end)
+bindViewport(Workspace.CurrentCamera)
+
+screenGui.DescendantAdded:Connect(function()
+	task.defer(applyTextPreferences)
+end)
+settings:GetChangedSignal():Connect(applyTextPreferences)
+GuiService:GetPropertyChangedSignal("PreferredTextSize"):Connect(applyTextPreferences)
+GuiService:GetPropertyChangedSignal("PreferredTransparency"):Connect(applyTextPreferences)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	updateInputHint()
+	focusThreatHud()
+end)
+
+
 local function clearAbilities()
+	local selected = GuiService.SelectedObject
+	if selected ~= nil and selected:IsDescendantOf(abilityScroll) then GuiService.SelectedObject = selectTargetButton end
 	for _, button in pairs(abilityButtons) do button:Destroy() end
 	table.clear(abilityButtons)
 	table.clear(abilityDefinitions)
+	lastSelectableButton = selectTargetButton
+	selectTargetButton.NextSelectionDown = nil
 end
 
 local function getAimPosition(): Vector3?
@@ -276,9 +398,13 @@ local function createAbilityButton(ability: any, order: number)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = order,
 		AutoButtonColor = true,
+		Selectable = true,
 	}, abilityScroll) :: TextButton
 	make("UICorner", { CornerRadius = UDim.new(0, 5) }, button)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 6) }, button)
+	lastSelectableButton.NextSelectionDown = button
+	button.NextSelectionUp = lastSelectableButton
+	lastSelectableButton = button
 	button.Activated:Connect(function()
 		requestAbility(abilityDefinitions[abilityId] or ability)
 	end)
@@ -424,13 +550,16 @@ local function renderSnapshot(mode: string, snapshot: any)
 		resourceLabel.Text = "RESOURCE: —"
 	end
 	if mode == "Disaster" then
-		instructions.Text = "ENVIRONMENT COMMAND: select a region; use standard camera orbit and zoom controls."
+		instructions.Text = "ENVIRONMENT COMMAND: select a region. " .. getInputHint()
 		selectTargetButton.Text = selectingTarget and "TAP / CLICK A MAP REGION..." or "SELECT HAZARD REGION"
 	else
-		instructions.Text = "EMBODIED HUNTER: select a route point; the server validates range and line of sight."
+		instructions.Text = "EMBODIED HUNTER: select a route point. " .. getInputHint()
 		selectTargetButton.Text = selectingTarget and "TAP / CLICK A HUNT POINT..." or "SELECT HUNT POINT"
 	end
 	updateAbilities(snapshot)
+	updateInputHint()
+	focusThreatHud()
+	applyTextPreferences()
 end
 
 local function invokeSnapshot(remoteSet: any)
@@ -490,20 +619,34 @@ local function refresh()
 		end)
 	end
 	renderSnapshot(selected.Mode, selected.Snapshot)
+	focusThreatHud()
 end
 
 
 selectTargetButton.Activated:Connect(function()
 	selectingTarget = true
 	statusLabel.Text = "Choose a visible world point or region. The server will validate it."
-	selectTargetButton.Text = "TAP / CLICK A MAP POINT..."
+	selectTargetButton.Text = "SELECTING TARGET..."
+	if isGamepadPreferred() or UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		GuiService.SelectedObject = nil
+	end
+	updateInputHint()
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not selectingTarget or processed then return end
-	if input.UserInputType ~= Enum.UserInputType.MouseButton1
-		and input.UserInputType ~= Enum.UserInputType.Touch then return end
-	local position = input.Position
+	local position: Vector2? = nil
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		position = Vector2.new(input.Position.X, input.Position.Y)
+	elseif isGamepadPreferred() and input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonA then
+		local camera = Workspace.CurrentCamera
+		if camera ~= nil then position = Vector2.new(camera.ViewportSize.X * 0.75, camera.ViewportSize.Y * 0.5) end
+	elseif input.UserInputType == Enum.UserInputType.Keyboard
+		and (input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space) then
+		local camera = Workspace.CurrentCamera
+		if camera ~= nil then position = Vector2.new(camera.ViewportSize.X * 0.75, camera.ViewportSize.Y * 0.5) end
+	end
+	if position == nil then return end
 	local guiObjects = GuiService:GetGuiObjectsAtPosition(position.X, position.Y)
 	for _, object in ipairs(guiObjects) do
 		if object:IsDescendantOf(screenGui) then return end
@@ -521,9 +664,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	selectedAim = result.Position
 	selectingTarget = false
+	if isGamepadPreferred() then GuiService.SelectedObject = selectTargetButton end
 	statusLabel.Text = string.format("Target point selected: %.0f, %.0f, %.0f", selectedAim.X, selectedAim.Y, selectedAim.Z)
 	if currentSnapshot ~= nil and activeRemote ~= nil then renderSnapshot(activeRemote.Mode, currentSnapshot) end
 end)
+
+applyTextPreferences()
+updateResponsiveScale()
 
 task.spawn(function()
 	while screenGui.Parent ~= nil do
