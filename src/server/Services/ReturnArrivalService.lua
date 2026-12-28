@@ -26,6 +26,7 @@ function Service.new(dependencies: any)
 	assert(dependencies.DestinationPolicy ~= nil and nonEmpty(dependencies.DestinationPolicy.Version), "ReturnDestinationPolicyRequired")
 	assert(typeof(dependencies.DestinationPolicy.ValidateArrival) == "function", "ReturnArrivalValidatorRequired")
 	assert(dependencies.ContinuityPolicy ~= nil and typeof(dependencies.ContinuityPolicy.Restore) == "function", "ReturnContinuityPolicyRequired")
+	assert(dependencies.ContinuityPolicy.Idempotent == true, "ReturnContinuityRestoreMustBeIdempotent")
 	assert(typeof(dependencies.ScheduleRetry) == "function", "ReturnArrivalRetrySchedulerRequired")
 
 	local self = setmetatable({
@@ -75,7 +76,10 @@ function Service:HandleTransfer(userId: number, joinData: any)
 	if player == nil then return false, "PlayerNotPresent" end
 
 	local readStatus, aggregate, readReason = self._repository:GetResult(transfer.MatchId)
-	if readStatus ~= "Found" or aggregate == nil then return false, readReason or readStatus end
+	if readStatus ~= "Found" or aggregate == nil then
+		if readStatus == "Pending" or readStatus == "Unavailable" then self:_queueRetry(userId, transfer, joinData) end
+		return false, readReason or readStatus
+	end
 	if aggregate.Result == nil or aggregate.Result.ResultId ~= transfer.ResultId then
 		return false, "ReturnResultIdentityMismatch"
 	end
@@ -144,7 +148,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		return true, status
 	end
 	if status == "Pending" or status == "Unavailable" or reason == "RevisionMismatch" then
-		self:_scheduleRetry(userId, transfer, joinData)
+		self:_queueRetry(userId, transfer, joinData)
 	end
 	return false, reason or status
 end
