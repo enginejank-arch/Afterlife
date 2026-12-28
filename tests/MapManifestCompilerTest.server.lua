@@ -202,6 +202,24 @@ local invalidShelterPlacementZoneResult, invalidShelterPlacementZoneReason = Com
 assert(invalidShelterPlacementZoneResult == nil and invalidShelterPlacementZoneReason == "ShelterPlacementZoneMismatch:INT_HF_SHELTER_PLACEMENT_ZONE_BAD",
 	"Shelter placement payload must be pinned to the interaction's canonical zone")
 
+local invalidApprovedShelterBuildables = deepClone(base)
+invalidApprovedShelterBuildables.ShelterZones[1].AllowedBuildables = { "KIT_NOT_A_CANDIDATE" }
+local invalidApprovedShelterResult, invalidApprovedShelterReason = Compiler.CompileManifest(invalidApprovedShelterBuildables, definition, { Purpose = "Authoring" })
+assert(invalidApprovedShelterResult == nil and invalidApprovedShelterReason == "ApprovedShelterBuildableOutsideCandidateSet:HF_SHELTER_FOREST_EDGE",
+	"Approved shelter buildables must be a subset of the reviewed candidate set")
+
+local invalidShelterStructureLimit = deepClone(base)
+invalidShelterStructureLimit.ShelterZones[1].StructureLimit = 0
+local invalidShelterStructureResult, invalidShelterStructureReason = Compiler.CompileManifest(invalidShelterStructureLimit, definition, { Purpose = "Authoring" })
+assert(invalidShelterStructureResult == nil and invalidShelterStructureReason == "InvalidShelterStructureLimit:HF_SHELTER_FOREST_EDGE",
+	"Shelter structure limits must be positive integers when supplied")
+
+local invalidShelterValidationFlag = deepClone(base)
+invalidShelterValidationFlag.ShelterZones[1].PlacementValidationImplemented = "true"
+local invalidShelterValidationResult, invalidShelterValidationReason = Compiler.CompileManifest(invalidShelterValidationFlag, definition, { Purpose = "Authoring" })
+assert(invalidShelterValidationResult == nil and invalidShelterValidationReason == "InvalidShelterPlacementValidationFlag:HF_SHELTER_FOREST_EDGE",
+	"Shelter placement implementation state must be an explicit boolean")
+
 local invalidShelterInteraction = deepClone(base)
 table.insert(invalidShelterInteraction.Interactions, {
 	InteractionId = "INT_HF_SHELTER_BAD", TargetStableId = "INT_HF_SHELTER_BAD",
