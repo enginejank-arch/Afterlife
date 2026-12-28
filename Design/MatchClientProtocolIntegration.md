@@ -141,6 +141,8 @@ The publisher generates EventId and supplies MatchId, MapVersion and PhaseRevisi
 5. Subscribe to player/match lifecycle and domain revision events.
 6. After a player is admitted and match context is initialized, call `PublishAll(player)`.
 7. On an approved domain change, call `PublishDomain(player, domainType)`; send notifications only through `PublishNotification(player, domainType, internalEvent)`.
+
+`PublishAll` is best-effort per domain: one unavailable provider is reported in the aggregate failure string, but does not prevent other safe domain snapshots from being sent. The caller must log/reconcile partial publication and retry missing domains after their providers become ready.
 8. On reconnect, publish fresh safe snapshots; do not recreate unresolved RequestId/OperationId identities.
 9. Destroy the publisher during the MatchPlace-owned shutdown drain.
 
