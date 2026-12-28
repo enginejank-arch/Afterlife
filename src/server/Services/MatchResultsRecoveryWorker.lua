@@ -24,6 +24,8 @@ function Worker.new(dependencies: any)
 	assert(typeof(dependencies.Repository.ReconcileAggregate) == "function", "AggregateReconciliationRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
 	assert(typeof(dependencies.RewardService.DeliverPending) == "function", "RewardDispatcherRequired")
+	assert(dependencies.RewardService._repository == dependencies.Repository,
+		"RecoveryWorkerMustShareResultRepository")
 	assert(typeof(dependencies.ScheduleNextPass) == "function", "RecoveryPassSchedulerRequired")
 	assert(isInteger(dependencies.PageSize) and dependencies.PageSize >= 1 and dependencies.PageSize <= 50,
 		"RecoveryPageSizeRequired")
@@ -32,6 +34,10 @@ function Worker.new(dependencies: any)
 	assert(dependencies.ReturnCoordinator == nil
 		or typeof(dependencies.ReturnCoordinator.RecoverClaimedAttempts) == "function",
 		"ClaimedReturnRecoveryContractInvalid")
+	if dependencies.ReturnCoordinator ~= nil then
+		assert(dependencies.ReturnCoordinator._repository == dependencies.Repository,
+			"ReturnCoordinatorMustShareResultRepository")
+	end
 	assert(dependencies.BuildReturnContext == nil
 		or typeof(dependencies.BuildReturnContext) == "function", "ReturnContextFactoryInvalid")
 
