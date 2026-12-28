@@ -155,6 +155,7 @@ function MatchService:_snapshot()
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		MapVersionBundle = match.MapData and match.MapData.VersionBundle or nil,
 		RosterRevision = match.RosterRevision,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
