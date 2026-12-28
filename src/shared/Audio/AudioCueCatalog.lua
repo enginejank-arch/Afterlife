@@ -9,8 +9,15 @@ local function cue(bus: string, caption: string, priority: number, options: {[st
 		Caption = caption,
 		Priority = priority,
 		AssetId = nil,
-		AssetStatus = "Missing",
+		AssetStatus = "Concept",
 		PrototypeOnly = true,
+		Intent = caption,
+		CooldownSeconds = 0.18,
+		MixBehavior = if bus == "Critical" then "CriticalProtected" else "StateAdaptive",
+		SpatialMode = "2D",
+		Privacy = "RecipientScoped",
+		CaptionEnabled = bus == "Critical" or bus == "Threat" or bus == "UI",
+		VisualEquivalent = if bus == "Critical" or bus == "Threat" or bus == "UI" then caption else nil,
 	}
 	if options then
 		for key, value in pairs(options) do result[key] = value end
