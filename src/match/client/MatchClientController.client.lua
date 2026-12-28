@@ -434,11 +434,23 @@ settingsButton.Activated:Connect(function()
 	end
 end)
 
-settingsCloseButton.Activated:Connect(function()
+local function closeSettings()
 	settingsPanel.Visible = false
 	panel.Visible = true
-	GuiService.SelectedObject = settingsButton
-end)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = settingsButton
+	end
+end
+
+local function closeInventory()
+	inventoryPanel.Visible = false
+	panel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = inventoryLabel
+	end
+end
+
+settingsCloseButton.Activated:Connect(closeSettings)
 
 inventoryLabel.Activated:Connect(function()
 	if not inventoryLabel.Visible then return end
@@ -450,10 +462,15 @@ inventoryLabel.Activated:Connect(function()
 	end
 end)
 
-inventoryCloseButton.Activated:Connect(function()
-	inventoryPanel.Visible = false
-	panel.Visible = true
-	GuiService.SelectedObject = inventoryLabel
+inventoryCloseButton.Activated:Connect(closeInventory)
+
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
+	if inventoryPanel.Visible then
+		closeInventory()
+	elseif settingsPanel.Visible then
+		closeSettings()
+	end
 end)
 
 local function clearInventoryRows()
@@ -578,6 +595,9 @@ local function render()
 	if not isSurvivor and inventoryPanel.Visible then
 		inventoryPanel.Visible = false
 		panel.Visible = true
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = settingsButton
+		end
 	end
 	conditionLabel.Visible = participantRole == nil
 		or (isSurvivor and typeof(survivorPayload.ParticipationState) == "string")
