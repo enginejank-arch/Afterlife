@@ -832,37 +832,174 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	return true, nil
 end
 
+function MatchService:_pauseForThreatDisconnect(disconnectId: string, graceDeadline: number)
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused then
+		if match.ThreatDisconnectId == disconnectId then return true, nil end
+		return false, "ConflictingThreatDisconnect"
+	end
+	local now = self:_now()
+	match.IsPaused = true
+	match.PausedFromPhase = match.Phase
+	match.PausedRemainingSeconds = if finite(match.PhaseDeadline)
+		then math.max(0, match.PhaseDeadline - now) else nil
+	match.ThreatDisconnectId = disconnectId
+	match.ThreatDisconnectGraceDeadline = graceDeadline
+	match.PhaseDeadline = nil
+	self:_stopTimer()
+	self.PhaseChanged:Fire("Paused", self:_snapshot())
+	return true, nil
+end
+
+function MatchService:_resumeAfterThreatRejoin()
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	if not match.IsPaused then return true, nil end
+	local remaining = match.PausedRemainingSeconds
+	match.IsPaused = false
+	match.PausedFromPhase = nil
+	match.PausedRemainingSeconds = nil
+	match.ThreatDisconnectId = nil
+	match.ThreatDisconnectGraceDeadline = nil
+	if finite(remaining) then self:_schedulePhaseTimer(match.Phase, remaining) end
+	self.PhaseChanged:Fire("Resumed", self:_snapshot())
+	return true, nil
+end
+
+function MatchService:_scheduleDisconnectExpiry(userId: number, disconnectId: string, graceDeadline: number)
+	local matchId = self._match.MatchId
+	local ok, scheduled = pcall(
+		self._scheduleDisconnectExpiry,
+		matchId,
+		userId,
+		disconnectId,
+		graceDeadline,
+		function()
+			self:HandleDisconnectGraceExpired(userId, disconnectId, graceDeadline)
+		end
+	)
+	if not ok or scheduled ~= true then
+		self._match.InfrastructureRecoveryPending = true
+		self.PhaseChanged:Fire("DisconnectExpirySchedulingPending", self:_snapshot())
+		return false, "DisconnectExpirySchedulingPending"
+	end
+	return true, nil
+end
+
+function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId: string, graceDeadline: number)
+	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
+	local match = self._match
+	local event = match.DisconnectEvents[userId]
+	if event == nil or event.DisconnectId ~= disconnectId or event.GraceDeadline ~= graceDeadline then
+		return false, "StaleDisconnectExpiry"
+	end
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	local flags = {
+		DeadlineReached = match.DeadlineReached == true,
+		ThreatForfeit = match.ThreatForfeit == true,
+		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true,
+		DownedEnabled = match.DownedEnabled == true,
+	}
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleGraceExpired, self._outcomes,
+		context, userId, disconnectId, graceDeadline, flags
+	)
+	if not ok then
+		match.InfrastructureRecoveryPending = true
+		return false, "DisconnectPolicyRecoveryPending"
+	end
+	if action == "ThreatForfeit" then
+		match.ThreatForfeit = true
+		match.IsPaused = false
+		match.PausedFromPhase = nil
+		match.PausedRemainingSeconds = nil
+		match.ThreatDisconnectId = nil
+		match.ThreatDisconnectGraceDeadline = nil
+		return self:ResolveMatch("SurvivorVictory", reason, detail)
+	elseif action == "MarkDisconnectedTerminal" then
+		return self:EvaluateMatchOutcome()
+	end
+	if action == "Rejected" then return false, reason or "DisconnectExpiryRejected" end
+	return false, reason or "DisconnectExpiryPending"
+end
+
+function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
+	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
+	local match = self._match
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleVerifiedRejoin, self._outcomes, context, player, transferIdentity
+	)
+	if not ok then return false, "ReconnectPolicyUnavailable" end
+	if action ~= "RejoinAccepted" then return false, reason or "ReconnectRejected" end
+	match.DisconnectedUserIds[player.UserId] = nil
+	match.DisconnectEvents[player.UserId] = nil
+	if detail ~= nil and detail.MatchState == "Resume" and player.UserId == match.ThreatUserId then
+		return self:_resumeAfterThreatRejoin()
+	end
+	return true, nil
+end
+
 function MatchService:HandlePlayerRemoving(player: any)
 	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return true, nil
 	end
+	local match = self._match
 	local userId = player.UserId
-	if self._match.Assignments[userId] == nil then return true, nil end
-	local outcomeSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
-	for _, escapedUserId in ipairs(outcomeSnapshot and outcomeSnapshot.EscapedUserIds or {}) do
-		if escapedUserId == userId then return true, nil end
+	if match.Assignments[userId] == nil then return true, nil end
+	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
+		return true, nil
 	end
-	if self._match.DisconnectedUserIds[userId] then return true, nil end
-	self._match.DisconnectedUserIds[userId] = true
-
-	local assignment = self._match.Assignments[userId]
-	if assignment.Role == "Threat" then
-		local ok, policyOutcome = pcall(
-			self._disconnectPolicy,
-			self._match.MatchId,
-			userId,
-			self._match.Phase
-		)
-		if not ok or not VALID_OUTCOMES[policyOutcome] then
-			return false, "ThreatDisconnectPolicyFailed"
+	local participantStatus, participant = self._participants:GetParticipantSnapshot(match.MatchId, userId)
+	if participantStatus == "Found" and participant ~= nil then
+		if participant.ParticipationState == "Escaped" or participant.ParticipationState == "Eliminated"
+			or participant.ParticipationState == "DisconnectedTerminal" then
+			return true, nil
 		end
-		self._match.DisconnectedUserIds[userId] = true
-		return self:ResolveMatch(policyOutcome)
 	end
-
-	self._match.DisconnectedUserIds[userId] = true
-	self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
-	return self:EvaluateMatchOutcome()
+	if match.DisconnectedUserIds[userId] then return true, nil end
+	match.DisconnectedUserIds[userId] = true
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleDisconnect, self._outcomes, context, player
+	)
+	if not ok then
+		match.InfrastructureRecoveryPending = true
+		return false, "DisconnectPolicyUnavailable"
+	end
+	if action == "AbortPreStart" then
+		match.PreStartAborted = true
+		match.EndedAt = self:_now()
+		return self:ResolveMatch("AbortedNoContest", reason, detail)
+	elseif action == "PauseMatch" then
+		match.DisconnectEvents[userId] = {
+			DisconnectId = detail.DisconnectId,
+			GraceDeadline = detail.GraceDeadline,
+			Role = "Threat",
+		}
+		local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
+		if not paused then return false, pauseReason end
+		return self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+	elseif action == "MarkDisconnectedPending" then
+		match.DisconnectEvents[userId] = {
+			DisconnectId = detail.DisconnectId,
+			GraceDeadline = detail.GraceDeadline,
+			Role = match.Assignments[userId].Role,
+		}
+		return self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+	elseif action == "RecoveryPending" or action == "Pending" then
+		match.InfrastructureRecoveryPending = true
+		return false, reason or "DisconnectRecoveryPending"
+	end
+	return false, reason or "DisconnectPolicyRejected"
 end
 
 function MatchService:GetPhase()
