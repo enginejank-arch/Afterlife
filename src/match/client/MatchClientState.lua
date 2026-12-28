@@ -175,6 +175,27 @@ function MatchClientState:ApplyResponse(envelope: any): (boolean, string?)
 	return true, nil
 end
 
+local function copyPayload(value: any): any
+	if typeof(value) ~= "table" then return value end
+	local copy = {}
+	for key, child in pairs(value) do
+		copy[key] = copyPayload(child)
+	end
+	return copy
+end
+
+function MatchClientState:GetDomainSnapshot(domainType: string)
+	if not isNonEmptyString(domainType) then return nil end
+	local snapshot = self._domainSnapshots[domainType]
+	if snapshot == nil then return nil end
+	return table.freeze({
+		SnapshotType = snapshot.SnapshotType,
+		DomainRevision = snapshot.DomainRevision,
+		ServerTimestamp = snapshot.ServerTimestamp,
+		Payload = copyPayload(snapshot.Payload),
+	})
+end
+
 function MatchClientState:GetView()
 	local domains = {}
 	for domainType, snapshot in pairs(self._domainSnapshots) do
