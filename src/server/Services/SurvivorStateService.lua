@@ -286,6 +286,9 @@ function Service:GetParticipantSnapshot(matchId: string, userId: number)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
+		return "Rejected", nil, "ParticipantStateMutationClosedForPhase"
+	end
 	local participant = match.Participants[userId]
 	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
 	return "Found", self:_participantSnapshot(match, participant), nil
@@ -399,6 +402,9 @@ function Service:MarkEscaped(matchId: string, userId: number, escapeOperationId:
 	end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective" then
+		return "Rejected", nil, "InvalidMatchPhase"
+	end
 	if extractionContext.MapVersion ~= match.MapVersion then return "Rejected", nil, "ExtractionMapVersionMismatch" end
 	local participant = match.Participants[userId]
 	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
