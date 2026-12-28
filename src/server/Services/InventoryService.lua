@@ -81,6 +81,10 @@ local function normalizeLines(lines: any): ({any}?, string?)
 	return normalized, nil
 end
 
+local function packFingerprintPart(value: string): string
+	return tostring(#value) .. ":" .. value
+end
+
 local function normalizeContext(context: any): (string?, string?)
 	if context == nil then return "", nil end
 	if typeof(context) ~= "table" then return nil, "InvalidRelatedContext" end
@@ -109,11 +113,7 @@ local function normalizeContext(context: any): (string?, string?)
 		end
 		table.insert(parts, packFingerprintPart(key) .. packFingerprintPart(encoded))
 	end
-	return table.concat(parts, "|"), nil
-end
-
-local function packFingerprintPart(value: string): string
-	return tostring(#value) .. ":" .. value
+	return table.concat(parts), nil
 end
 
 local function encodeLines(lines: {any}): string
