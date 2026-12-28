@@ -106,38 +106,147 @@ run("conflicting result identity is never overwritten", function()
 	service:Destroy(); second:Destroy()
 end)
 local function rewardFixture()
-	local aggregate = {
-		RecordRevision = 1,
-		RewardPlan = { Grants = { { GrantId = "G1", UserId = 10, PayloadFingerprint = "FP1", Payload = { Currency = 5 } } } },
-		GrantDeliveryLedger = { G1 = { State = "Pending", PayloadFingerprint = "FP1" } },
+	local result = {
+		MatchId = "M1",
+		ResultId = "R1",
+		ResultRevision = 1,
+		ResultFingerprint = "RESULT_FP_1",
+		Participants = { { UserId = 10, Role = "Survivor" } },
 	}
-	local repository = {}
-	function repository:GetResult(_) return "Found", aggregate, nil end
+	local grant = {
+		GrantId = "M1:10:TEST_REWARD_V1",
+		UserId = 10,
+		RewardDefinitionVersion = "TEST_REWARD_V1",
+		ResultId = result.ResultId,
+		ResultRevision = result.ResultRevision,
+		PayloadFingerprint = "FP1",
+		Payload = {
+			MatchId = result.MatchId,
+			ResultId = result.ResultId,
+			ResultRevision = result.ResultRevision,
+			ResultFingerprint = result.ResultFingerprint,
+			UserId = 10,
+			Role = "Survivor",
+			Currency = 5,
+		},
+	}
+	local aggregate = {
+		MatchId = "M1",
+		RecordRevision = 1,
+		Result = result,
+		RewardPlan = {
+			RewardPlanId = "M1:reward-plan:TEST_REWARD_V1",
+			RewardDefinitionVersion = "TEST_REWARD_V1",
+			MatchId = result.MatchId,
+			ResultId = result.ResultId,
+			ResultRevision = result.ResultRevision,
+			ResultFingerprint = result.ResultFingerprint,
+			Fingerprint = "PLAN_FP_1",
+			Grants = { grant },
+		},
+		GrantDeliveryLedger = {
+			G1 = {
+				GrantId = grant.GrantId,
+				UserId = grant.UserId,
+				PayloadFingerprint = grant.PayloadFingerprint,
+				State = "Pending",
+				AttemptCount = 0,
+			},
+		},
+	}
+	local players = {}
+	local player = { UserId = 10, Parent = players }
+	function players:GetPlayerByUserId(userId: number)
+		return if userId == 10 then player else nil
+	end
+	local repository = { Aggregate = aggregate }
+	function repository:GetResult(_)
+		return "Found", self.Aggregate, nil
+	end
 	function repository:ClaimGrant(_, grantId, claimIdentity, expectedRevision)
-		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
-		local entry = aggregate.GrantDeliveryLedger[grantId]
-		if entry.State == "Applied" then return "Applied", aggregate, nil end
-		entry.State = "Claimed"; entry.ClaimIdentity = claimIdentity; aggregate.RecordRevision += 1
-		return "Claimed", aggregate, nil
+		local current = self.Aggregate
+		if current.RecordRevision ~= expectedRevision then return "Conflict", current, "RevisionMismatch" end
+		local entry = current.GrantDeliveryLedger[grantId]
+		if entry.State == "Applied" then return "Applied", current, nil end
+		if entry.State == "Claimed" and entry.ClaimUntil > 1000 then return "AlreadyClaimed", current, nil end
+		entry.State = "Claimed"
+		entry.ClaimIdentity = claimIdentity
+		entry.ClaimUntil = 1030
+		entry.AttemptCount += 1
+		current.RecordRevision += 1
+		return "Claimed", current, nil
 	end
 	function repository:MarkGrantApplied(_, grantId, claimIdentity, profileRevision, expectedRevision)
-		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
-		local entry = aggregate.GrantDeliveryLedger[grantId]
-		if entry.ClaimIdentity ~= claimIdentity then return "Conflict", nil, "ClaimMismatch" end
-		entry.State = "Applied"; entry.ProfileRevision = profileRevision; aggregate.RecordRevision += 1
-		return "Applied", aggregate, nil
+		local current = self.Aggregate
+		local entry = current.GrantDeliveryLedger[grantId]
+		if current.RecordRevision ~= expectedRevision or entry.ClaimIdentity ~= claimIdentity then
+			return "Conflict", current, "GrantClaimMismatch"
+		end
+		entry.State = "Applied"
+		entry.ProfileRevision = profileRevision
+		entry.ClaimUntil = nil
+		current.RecordRevision += 1
+		return "Applied", current, nil
 	end
-	function repository:MarkGrantConflict() return "Conflict", aggregate, nil end
-	local player = { UserId = 10 }
-	local players = {}; function players:GetPlayerByUserId(userId) return if userId == 10 then player else nil end
-	local playerData = {}; function playerData:ApplyDurableRewardGrant(_, envelope) return envelope.PayloadFingerprint == "FP1", 9, nil end
-	local profiles = { ProfileLoaded = { Event = { Connect = function() return { Disconnect = function() end } end } } }
-	function profiles:IsLoaded(_) return true end
-	local http = { GenerateGUID = function() return "CLAIM1" end }
-	local service = RewardService.new({ Repository = repository, PlayerDataService = playerData, Players = players,
-		ProfileSessionService = profiles, HttpService = http, ScheduleRetry = function() return true end })
-	return service, aggregate, players, profiles, playerData
+	function repository:MarkGrantConflict(_, grantId, reasonCode, expectedRevision)
+		local current = self.Aggregate
+		if current.RecordRevision ~= expectedRevision then return "Conflict", current, "RevisionMismatch" end
+		local entry = current.GrantDeliveryLedger[grantId]
+		entry.State = "Conflict"
+		entry.LastReason = reasonCode
+		entry.ClaimUntil = nil
+		current.RecordRevision += 1
+		return "Conflict", current, nil
+	end
+	function repository:ReleaseGrantClaim(_, grantId, claimIdentity, reasonCode, expectedRevision)
+		local current = self.Aggregate
+		local entry = current.GrantDeliveryLedger[grantId]
+		if current.RecordRevision ~= expectedRevision or entry.ClaimIdentity ~= claimIdentity then
+			return "Conflict", current, "GrantClaimMismatch"
+		end
+		entry.State = "Pending"
+		entry.ClaimIdentity = nil
+		entry.ClaimUntil = nil
+		entry.LastReason = reasonCode
+		current.RecordRevision += 1
+		return "Released", current, nil
+	end
+
+	local playerData = { Failure = nil, Calls = 0 }
+	function playerData:ApplyDurableRewardGrant(_, envelope)
+		self.Calls += 1
+		if self.Failure ~= nil then return false, nil, self.Failure end
+		return envelope.PayloadFingerprint == "FP1", 9, nil
+	end
+
+	local scheduled = {}
+	local retry = { LastAttempt = {}, IntervalSeconds = 30, MaximumAttempts = 4 }
+	function retry:GetIntervalSeconds() return self.IntervalSeconds end
+	function retry:GetStatus(_, grantId) return { LastAttempt = self.LastAttempt[grantId] or 0 } end
+	function retry:ScheduleRewardRetry(_, grantId, attempt, callback)
+		if attempt > self.MaximumAttempts then return false, "RetryAttemptsExhausted" end
+		if scheduled[grantId] ~= nil then return false, "RetryAlreadyScheduled" end
+		self.LastAttempt[grantId] = attempt
+		scheduled[grantId] = callback
+		return true, nil
+	end
+
+	local nextClaim = 0
+	local service = RewardService.new({
+		Repository = repository,
+		PlayerDataService = playerData,
+		Players = players,
+		HttpService = { GenerateGUID = function()
+			nextClaim += 1
+			return "CLAIM_" .. tostring(nextClaim)
+		end },
+		RewardRetryScheduler = retry,
+		ClaimLeaseSeconds = 30,
+		Clock = function() return 1000 end,
+	})
+	return service, aggregate, players, retry, playerData, scheduled
 end
+
 run("reward delivery claims then applies durable profile grant", function()
 	local service, aggregate = rewardFixture()
 	local status, summary = service:DeliverPending("M1")
@@ -151,18 +260,26 @@ run("offline participant remains pending without user-id-only mutation", functio
 	expect(status, "Pending", "status"); expect(summary.SkippedOffline, 1, "offline count")
 	expect(aggregate.GrantDeliveryLedger.G1.State, "Pending", "ledger"); service:Destroy()
 end)
-run("unloaded profile preserves the durable grant", function()
-	local service, aggregate, _, profiles = rewardFixture()
-	function profiles:IsLoaded(_) return false end
+run("unavailable profile preserves the durable grant and releases its claim", function()
+	local service, aggregate, _, _, playerData = rewardFixture()
+	playerData.Failure = "ProfileNotLoaded"
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
-	expect(aggregate.GrantDeliveryLedger.G1.State, "Pending", "ledger"); service:Destroy()
+	expect(aggregate.GrantDeliveryLedger.G1.State, "Pending", "ledger")
+	expect(aggregate.GrantDeliveryLedger.G1.ClaimIdentity, nil, "claim released")
+	service:Destroy()
 end)
 run("another worker's live claim is not applied twice", function()
 	local service, aggregate = rewardFixture()
-	function service._repository:ClaimGrant(_, _, _, _) return "AlreadyClaimed", aggregate, nil end
+	local entry = aggregate.GrantDeliveryLedger.G1
+	entry.State = "Claimed"
+	entry.ClaimIdentity = "OTHER_WORKER"
+	entry.ClaimUntil = 1020
+	entry.AttemptCount = 1
 	local status, summary = service:DeliverPending("M1")
-	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count"); service:Destroy()
+	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
+	expect(entry.ClaimIdentity, "OTHER_WORKER", "claim identity preserved")
+	service:Destroy()
 end)
 run("profile fingerprint conflict is surfaced for recovery", function()
 	local service, _, _, _, playerData = rewardFixture()
@@ -171,14 +288,13 @@ run("profile fingerprint conflict is surfaced for recovery", function()
 	expect(status, "RecoveryRequired", "status"); expect(summary.Conflict, 1, "conflict count"); service:Destroy()
 end)
 
-run("pending grant schedules retry through injected policy", function()
-	local service, _, _, _, playerData = rewardFixture()
-	local scheduled = false
-	function playerData:ApplyDurableRewardGrant(_, _) return false, nil, "PersistencePending" end
-	function service._scheduleRetry(_, _, callback) scheduled = true; return true end
+run("pending grant schedules retry through the bounded retry adapter", function()
+	local service, aggregate, _, _, playerData, scheduled = rewardFixture()
+	playerData.Failure = "PersistencePending"
 	local status = service:DeliverPending("M1")
 	expect(status, "Pending", "pending status")
-	expect(scheduled, true, "retry scheduled")
+	expect(scheduled["M1:10:TEST_REWARD_V1"] ~= nil, true, "retry scheduled")
+	expect(aggregate.GrantDeliveryLedger.G1.State, "Pending", "released before retry")
 	service:Destroy()
 end)
 
