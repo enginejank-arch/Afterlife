@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "note": "Required suites are registration contracts. Passing this inventory audit does not prove that the scripts ran in Luau, Lune, or Roblox Studio.",
+  "areas": {
+    "runtime-integration": {
+      "owner": "Agent 1",
+      "required": [
+        "MatchPlaceStartupCoordinatorTest.server.lua",
+        "MatchRuntimeServiceTest.server.lua",
+        "GameplayRuntimeFactoryTest.server.lua",
+        "GameplayRuntimeServiceTest.server.lua",
+        "MatchPlaceReadinessGateTest.server.lua",
+        "MatchSnapshotPublisherTest.server.lua",
+        "OwnedServiceCleanupTest.server.lua",
+        "MatchSnapshotPublisherLifecycleAdapterTest.server.lua",
+        "MatchRuntimePublicationPreparationTest.server.lua"
+      ]
+    },
+    "admission-and-transfer": {
+      "owner": "Agent 1",
+      "required": [
+        "MatchmakingPolicyTest.server.lua",
+        "MatchmakingQueueAdmissionServiceTest.server.lua",
+        "MatchmakingQueueRepositoryV2Test.server.lua",
+        "MatchmakingQueueWorkerTest.server.lua",
+        "MatchBackendTransferAttemptTest.server.lua",
+        "MatchBackendPartyGroupsTest.server.lua",
+        "PartyContinuityPolicyTest.server.lua",
+        "MatchRemoteProvisionerTest.server.lua"
+      ]
+    },
+    "gameplay-and-threat": {
+      "owner": "Agent 2",
+      "required": [
+        "ObjectiveInteractionAdapterTest.server.lua",
+        "GameplayCatalogTest.server.lua",
+        "MapResourceDefinitionCompilerTest.server.lua",
+        "CombatServiceTest.server.lua",
+        "SurvivorStateServiceTest.server.lua",
+        "ThreatServiceTest.server.lua",
+        "ThreatAbilityRuntimeTest.server.lua",
+        "ThreatAbilityPairingTest.server.lua",
+        "ThreatAbilityAllRoutesTest.server.lua",
+        "ThreatEffectCatalogCoverageTest.server.lua",
+        "ThreatFiveMapOrchestrationTest.server.lua",
+        "ThreatMovementServiceTest.server.lua",
+        "MapHazardPauseTest.server.lua",
+        "MatchServicePausePropagationTest.server.lua",
+        "DisconnectPolicyTest.server.lua",
+        "MatchServiceDisconnectRecoveryTest.server.lua"
+      ]
+    },
+    "maps-and-world-content": {
+      "owner": "Agent 3",
+      "required": [
+        "MapManifestCompilerTest.server.lua",
+        "MapManifestCatalogIdentityTest.server.lua",
+        "FiveMapIdentityContractTest.server.lua",
+        "MapLoaderFiveMapTemplateContractTest.server.lua",
+        "MapLoaderRuntimeReadinessTest.server.lua",
+        "MapInteractionManifestResolverTest.server.lua"
+      ]
+    },
+    "results-and-rewards": {
+      "owner": "Agents 1 and 2",
+      "required": [
+        "MatchOutcomeCoordinatorTest.server.lua",
+        "MatchServiceResultHandoffTest.server.lua",
+        "MatchResultSnapshotBuilderTest.server.lua",
+        "ResultBuilderValidatorTest.server.lua",
+        "MatchResultsRepositoryTest.server.lua",
+        "MatchResultsRewardIntegrationTest.server.lua",
+        "MatchResultsStoreProviderTest.server.lua",
+        "RewardPolicyTest.server.lua",
+        "RewardServiceTest.server.lua",
+        "MatchResultsServiceTest.server.lua"
+      ]
+    },
+    "persistence-and-recovery": {
+      "owner": "Agents 1 and 2",
+      "required": [
+        "MatchRecordRepositoryTest.server.lua",
+        "PlayerDataServiceShutdownTest.server.lua",
+        "RetrySchedulersTest.server.lua",
+        "MatchStartRetrySchedulerTest.server.lua",
+        "ShutdownCoordinatorTest.server.lua",
+        "ReturnFailurePolicyTest.server.lua",
+        "ReturnTransferBackendTest.server.lua",
+        "ReturnToHubCoordinatorTest.server.lua",
+        "ReturnArrivalServiceTest.server.lua",
+        "ReturnDestinationPolicyTest.server.lua",
+        "ReturnServiceAdaptersTest.server.lua",
+        "RequeueCoordinatorTest.server.lua"
+      ]
+    },
+    "client-state": {
+      "owner": "Agent 4",
+      "required": [
+        "MatchClientStateTest.server.lua",
+        "MatchServicePhaseRevisionTest.server.lua",
+        "MatchSnapshotPublisherTest.server.lua",
+        "MatchPhaseSnapshotProviderTest.server.lua",
+        "MatchSnapshotPublisherLifecycleAdapterTest.server.lua",
+        "SurvivorClientSnapshotProvidersTest.server.lua",
+        "SurvivorObjectiveSnapshotProviderTest.server.lua",
+        "SurvivorShelterSnapshotProviderTest.server.lua",
+        "MatchClientPublicationCoordinatorTest.server.lua",
+        "MatchClientPublicationFactoryTest.server.lua",
+        "SurvivorClientPublicationBridgeTest.server.lua"
+      ]
+    }
+  },
+  "crossAgentContracts": {
+    "1-runtime-admission": {
+      "owner": "Agents 1 and 2",
+      "required": [
+        "MatchPlaceStartupCoordinatorTest.server.lua",
+        "GameplayRuntimeFactoryTest.server.lua",
+        "MatchRuntimeServiceTest.server.lua",
+        "MatchBackendTransferAttemptTest.server.lua",
+        "MatchResultsServiceTest.server.lua",
+        "OwnedServiceCleanupTest.server.lua",
+        "MatchRuntimePublicationPreparationTest.server.lua"
+      ]
+    },
+    "2-threat-outcome-recovery": {
+      "owner": "Agent 2",
+      "required": [
+        "ThreatFiveMapOrchestrationTest.server.lua",
+        "MatchOutcomeCoordinatorTest.server.lua",
+        "MatchServiceDisconnectRecoveryTest.server.lua"
+      ]
+    },
+    "3-map-runtime-identity": {
+      "owner": "Agents 1 and 3",
+      "required": [
+        "FiveMapIdentityContractTest.server.lua",
+        "MapManifestCompilerTest.server.lua",
+        "MapLoaderFiveMapTemplateContractTest.server.lua",
+        "MapLoaderRuntimeReadinessTest.server.lua",
+        "MapInteractionManifestResolverTest.server.lua"
+      ]
+    },
+    "4-client-snapshot-state": {
+      "owner": "Agents 1 and 4",
+      "required": [
+        "MatchClientStateTest.server.lua",
+        "MatchServicePhaseRevisionTest.server.lua",
+        "MatchSnapshotPublisherTest.server.lua",
+        "MatchPhaseSnapshotProviderTest.server.lua",
+        "MatchSnapshotPublisherLifecycleAdapterTest.server.lua",
+        "SurvivorClientSnapshotProvidersTest.server.lua",
+        "SurvivorObjectiveSnapshotProviderTest.server.lua",
+        "SurvivorShelterSnapshotProviderTest.server.lua",
+        "MatchClientPublicationCoordinatorTest.server.lua",
+        "MatchClientPublicationFactoryTest.server.lua",
+        "SurvivorClientPublicationBridgeTest.server.lua"
+      ]
+    }
+  }
+}
