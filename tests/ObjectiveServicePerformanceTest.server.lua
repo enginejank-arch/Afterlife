@@ -40,6 +40,15 @@ for index = 1, objectiveCount do
 	addDefinition(objectiveId, dependency, 1)
 end
 addDefinition("LedgerObjective", nil, 1000)
+addDefinition("FanoutRoot", nil, 1)
+local fanoutCount = 64
+for index = 1, fanoutCount do
+	addDefinition(
+		string.format("Fanout%03d", index),
+		"FanoutRoot",
+		1
+	)
+end
 
 local mapLoader = {}
 function mapLoader:GetLoadedMap(_requestedMatchId: string)
@@ -108,8 +117,19 @@ local overflowApplied, _, overflowReason = service:UpdateProgress(
 )
 assert(not overflowApplied and overflowReason == "InteractionLedgerFull", "Per-player ledger cap must remain enforced")
 
+local rootApplied, rootSnapshot, rootReason = service:UpdateProgress(
+	player, "FanoutRoot", 1, "fanout-root-interaction", matchId
+)
+assert(rootApplied and rootSnapshot.State == "Completed", "Fanout root failed: " .. tostring(rootReason))
+for index = 1, fanoutCount do
+	local fanoutObjective = service:GetObjectiveSnapshot(matchId, string.format("Fanout%03d", index))
+	assert(fanoutObjective ~= nil and fanoutObjective.State == "Available",
+		"Direct dependent failed to unlock: " .. tostring(index))
+end
+
 local snapshots, snapshotReason = service:GetAllObjectiveSnapshots(matchId)
-assert(snapshots ~= nil and #snapshots == objectiveCount + 1, "Unexpected snapshot count: " .. tostring(snapshotReason))
+assert(snapshots ~= nil and #snapshots == objectiveCount + fanoutCount + 2,
+	"Unexpected snapshot count: " .. tostring(snapshotReason))
 local lastChainObjective = service:GetObjectiveSnapshot(matchId, string.format("Chain%03d", objectiveCount))
 assert(lastChainObjective ~= nil and lastChainObjective.State == "Completed", "Final chain objective missing")
 local ledgerObjective = service:GetObjectiveSnapshot(matchId, "LedgerObjective")
@@ -128,7 +148,8 @@ Diagnostics.Reset()
 Diagnostics.Enabled = diagnosticsWasEnabled
 
 print(string.format(
-	"ObjectiveServicePerformanceTest: %d dependency-chain completions and 256 accepted ledger interactions passed; chain_ms=%.3f",
+	"ObjectiveServicePerformanceTest: %d dependency-chain completions, %d direct fanout unlocks and 256 accepted ledger interactions passed; chain_ms=%.3f",
 	objectiveCount,
+	fanoutCount,
 	chainElapsedMs
 ))
