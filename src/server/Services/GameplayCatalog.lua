@@ -242,6 +242,169 @@ function Catalog.CompileInventoryDefinitions(approval: any)
 	return table.freeze(compiled), nil
 end
 
+local VALID_PHASES = table.freeze({
+	Preparation = true,
+	Active = true,
+	Escalation = true,
+	FinalObjective = true,
+})
+
+local function validPositiveInteger(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+		and value > 0 and value % 1 == 0
+end
+
+local function compileRecipeDefinition(recipeId: string, recipe: any, mapId: string)
+	local candidate = recipeCandidates[recipeId]
+	if candidate == nil or candidate.MapIds[mapId] ~= true or typeof(recipe) ~= "table" then
+		return nil, "UnknownOrDisallowedRecipe:" .. recipeId
+	end
+	if typeof(recipe.RecipeVersion) ~= "string" or recipe.RecipeVersion == ""
+		or typeof(recipe.Inputs) ~= "table" or #recipe.Inputs == 0
+		or typeof(recipe.Outputs) ~= "table" or #recipe.Outputs == 0 then
+		return nil, "InvalidRecipeDefinition:" .. recipeId
+	end
+
+	local function normalizeLines(lines: {any})
+		local normalized = {}
+		for _, line in ipairs(lines) do
+			if typeof(line) ~= "table" or not validPositiveInteger(line.Quantity) then
+				return nil, "InvalidRecipeLine:" .. recipeId
+			end
+			local itemId, itemReason = Catalog.NormalizeItemId(line.ItemId)
+			if itemId == nil then return nil, itemReason .. ":" .. recipeId end
+			if itemCandidates[itemId].AllowedMaps[mapId] ~= true then
+				return nil, "RecipeItemNotAllowedOnMap:" .. itemId
+			end
+			table.insert(normalized, { ItemId = itemId, Quantity = line.Quantity })
+		end
+		table.sort(normalized, function(a, b)
+			if a.ItemId == b.ItemId then return a.Quantity < b.Quantity end
+			return a.ItemId < b.ItemId
+		end)
+		return normalized, nil
+	end
+
+	local inputs, inputReason = normalizeLines(recipe.Inputs)
+	if inputs == nil then return nil, inputReason end
+	local outputs, outputReason = normalizeLines(recipe.Outputs)
+	if outputs == nil then return nil, outputReason end
+
+	local allowedPhases = {}
+	if typeof(recipe.AllowedPhases) ~= "table" then return nil, "RecipeAllowedPhasesRequired:" .. recipeId end
+	for phase, enabled in pairs(recipe.AllowedPhases) do
+		if VALID_PHASES[phase] ~= true or enabled ~= true then
+			return nil, "InvalidRecipeAllowedPhase:" .. recipeId
+		end
+		allowedPhases[phase] = true
+	end
+	if next(allowedPhases) == nil then return nil, "RecipeAllowedPhasesEmpty:" .. recipeId end
+
+	if recipe.RequiredStationTag ~= nil and
+		(typeof(recipe.RequiredStationTag) ~= "string" or recipe.RequiredStationTag == "") then
+		return nil, "InvalidRecipeStationTag:" .. recipeId
+	end
+	return {
+		RecipeId = recipeId,
+		RecipeVersion = recipe.RecipeVersion,
+		DisplayName = if typeof(recipe.DisplayName) == "string" then recipe.DisplayName else recipeId,
+		Description = if typeof(recipe.Description) == "string" then recipe.Description else "",
+		Category = if typeof(recipe.Category) == "string" then recipe.Category else "General",
+		Inputs = inputs,
+		Outputs = outputs,
+		AllowedPhases = allowedPhases,
+		RequiredStationTag = recipe.RequiredStationTag,
+	}, nil
+end
+
+function Catalog.CompileRecipeCatalog(approval: any, mapId: string)
+	if Catalog.RuntimeReady ~= true or Catalog.Status ~= "Approved"
+		or Catalog.NumericTuningApproved ~= true then
+		return nil, "GameplayCatalogNotApproved"
+	end
+	if ALL_MAPS[mapId] ~= true then return nil, "UnknownMap" end
+	if typeof(approval) ~= "table" or approval.ApprovalStatus ~= "Approved"
+		or approval.CatalogVersion ~= Catalog.Version or typeof(approval.Recipes) ~= "table" then
+		return nil, "ApprovedRecipeCatalogRequired"
+	end
+
+	local compiled = {}
+	for _, recipeId in ipairs(Catalog.GetRecipeIds(mapId)) do
+		local recipe, reason = compileRecipeDefinition(recipeId, approval.Recipes[recipeId], mapId)
+		if recipe == nil then return nil, reason end
+		compiled[recipeId] = recipe
+	end
+	for recipeId in pairs(approval.Recipes) do
+		if recipeCandidates[recipeId] == nil or recipeCandidates[recipeId].MapIds[mapId] ~= true then
+			return nil, "UnknownOrDisallowedRecipe:" .. tostring(recipeId)
+		end
+	end
+	return table.freeze(compiled), nil
+end
+
+function Catalog.CompileBuildableDefinitions(approval: any, mapId: string)
+	if Catalog.RuntimeReady ~= true or Catalog.Status ~= "Approved"
+		or Catalog.NumericTuningApproved ~= true then
+		return nil, "GameplayCatalogNotApproved"
+	end
+	if ALL_MAPS[mapId] ~= true then return nil, "UnknownMap" end
+	if typeof(approval) ~= "table" or approval.ApprovalStatus ~= "Approved"
+		or approval.CatalogVersion ~= Catalog.Version or typeof(approval.Buildables) ~= "table" then
+		return nil, "ApprovedBuildableCatalogRequired"
+	end
+
+	local recipes, recipeReason = Catalog.CompileRecipeCatalog(approval, mapId)
+	if recipes == nil then return nil, recipeReason end
+	local compiled = {}
+	for _, buildableId in ipairs(Catalog.GetBuildableIds(mapId)) do
+		local candidate = buildableCandidates[buildableId]
+		local definition = approval.Buildables[buildableId]
+		if typeof(definition) ~= "table" or candidate.MapIds[mapId] ~= true
+			or typeof(definition.RequiredRecipeId) ~= "string"
+			or typeof(definition.BuildableTokenItemId) ~= "string"
+			or typeof(definition.RepairTokenItemId) ~= "string"
+			or typeof(definition.DefinitionVersion) ~= "string"
+			or definition.DefinitionVersion == ""
+			or typeof(definition.MaximumHealth) ~= "number"
+			or definition.MaximumHealth ~= definition.MaximumHealth
+			or definition.MaximumHealth == math.huge or definition.MaximumHealth == -math.huge
+			or definition.MaximumHealth <= 0
+			or typeof(definition.RepairAmount) ~= "number"
+			or definition.RepairAmount ~= definition.RepairAmount
+			or definition.RepairAmount == math.huge or definition.RepairAmount == -math.huge
+			or definition.RepairAmount <= 0 then
+			return nil, "InvalidApprovedBuildable:" .. buildableId
+		end
+
+		local recipe = recipes[definition.RequiredRecipeId]
+		local tokenId = Catalog.NormalizeItemId(definition.BuildableTokenItemId)
+		local repairTokenId = Catalog.NormalizeItemId(definition.RepairTokenItemId)
+		if recipe == nil or tokenId == nil or repairTokenId == nil
+			or #recipe.Outputs ~= 1 or recipe.Outputs[1].ItemId ~= tokenId
+			or recipe.Outputs[1].Quantity ~= 1
+			or itemCandidates[repairTokenId].AllowedMaps[mapId] ~= true then
+			return nil, "BuildableRecipeTokenMismatch:" .. buildableId
+		end
+
+		compiled[buildableId] = {
+			BuildableId = buildableId,
+			DefinitionVersion = definition.DefinitionVersion,
+			RequiredRecipeId = definition.RequiredRecipeId,
+			BuildableTokenItemId = tokenId,
+			RepairTokenItemId = repairTokenId,
+			MaximumHealth = definition.MaximumHealth,
+			RepairAmount = definition.RepairAmount,
+		}
+	end
+	for buildableId in pairs(approval.Buildables) do
+		if buildableCandidates[buildableId] == nil or buildableCandidates[buildableId].MapIds[mapId] ~= true then
+			return nil, "UnknownOrDisallowedBuildable:" .. tostring(buildableId)
+		end
+	end
+	return table.freeze(compiled), nil
+end
+
 function Catalog.GetReadiness()
 	return {
 		Ready = Catalog.RuntimeReady == true
