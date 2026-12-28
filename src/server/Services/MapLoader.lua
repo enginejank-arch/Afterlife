@@ -8,6 +8,13 @@ MapLoader.__index = MapLoader
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 local MapManifestCompiler = require(script.Parent:WaitForChild("MapManifestCompiler"))
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function isFolder(parent: Instance, name: string): boolean
 	local child = parent:FindFirstChild(name)
 	return child ~= nil and child:IsA("Folder")
@@ -59,7 +66,7 @@ function MapLoader.new(dependencies: any)
 	return self
 end
 
-function MapLoader:LoadMap(mapId: string, matchId: string)
+function MapLoader:LoadMap(mapId: string, matchId: string, expectedMapVersion: string?, expectedVersionBundle: any?)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not MapCatalog.IsSupportedMap(mapId) then return false, nil, "InvalidMap" end
 	if not self._isMapRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
@@ -91,6 +98,14 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		return false, nil, "MapVersionMismatch"
 	end
 	local versionBundle = MapCatalog.GetVersionBundle(mapId)
+	if expectedMapVersion ~= nil or expectedVersionBundle ~= nil then
+		if typeof(expectedMapVersion) ~= "string" or expectedMapVersion == ""
+			or typeof(expectedVersionBundle) ~= "table"
+			or expectedMapVersion ~= mapVersion
+			or not mapsEqual(expectedVersionBundle, versionBundle) then
+			return false, nil, "PinnedMapVersionBundleMismatch"
+		end
+	end
 	if typeof(versionBundle) ~= "table" then return false, nil, "MapVersionBundleMissing" end
 	for key, expectedValue in pairs(versionBundle) do
 		if typeof(expectedValue) ~= "string" or expectedValue == ""
