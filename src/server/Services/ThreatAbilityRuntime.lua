@@ -102,11 +102,6 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or typeof(profile.AllowedRegionIds) ~= "table" or #profile.AllowedRegionIds == 0 then
 		return false, "ThreatTelegraphOrTargetProfileMissing"
 	end
-	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
-		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
-			or not nonEmpty(profile.EffectDefinitionVersion) then
-			return false, "ThreatMapEffectProfileMissing"
-		end
 	if definition.AbilityId == "HF_POUNCE" or definition.AbilityId == "AF_RIPPER_CHARGE" then
 		local movement = profile.MovementParameters
 		local expectedMode = if definition.AbilityId == "HF_POUNCE" then "Pounce" else "Charge"
@@ -117,6 +112,11 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 			return false, "ThreatEmbodiedMovementProfileMissing"
 		end
 	end
+	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
+		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
+			or not nonEmpty(profile.EffectDefinitionVersion) then
+			return false, "ThreatMapEffectProfileMissing"
+		end
 	if definition.AbilityId == "HF_ROOT_SNARE" then
 		local parameters = profile.EffectParameters
 		if typeof(parameters) ~= "table" or not positive(parameters.TargetWalkSpeed) then
