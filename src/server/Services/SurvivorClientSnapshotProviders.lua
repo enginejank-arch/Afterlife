@@ -4,6 +4,7 @@
 
 local Providers = {}
 local SurvivorObjectiveSnapshotProvider = require(script.Parent:WaitForChild("SurvivorObjectiveSnapshotProvider"))
+local SurvivorShelterSnapshotProvider = require(script.Parent:WaitForChild("SurvivorShelterSnapshotProvider"))
 
 local function validRevision(value: any): boolean
 	return typeof(value) == "number" and value == value and value > 0
@@ -167,6 +168,18 @@ function Providers.new(dependencies: any)
 			}
 		end
 		providers.Inventory = inventoryProvider
+	end
+	if dependencies.ShelterService ~= nil or dependencies.GetShelterRegionIds ~= nil then
+		assert(dependencies.ShelterService ~= nil and dependencies.RoleService ~= nil
+			and typeof(dependencies.GetShelterRegionIds) == "function",
+			"ShelterServiceRoleServiceAndRegionResolverRequired")
+		providers.Shelters = SurvivorShelterSnapshotProvider.new({
+			ShelterService = dependencies.ShelterService,
+			RoleService = dependencies.RoleService,
+			GetShelterRegionIds = dependencies.GetShelterRegionIds,
+			MatchId = dependencies.MatchId,
+			IsPlayer = isPlayer,
+		})
 	end
 	return table.freeze(providers)
 end
