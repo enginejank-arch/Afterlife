@@ -11,6 +11,10 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
 local function contains(values: any, wanted: string): boolean
 	if typeof(values) ~= "table" then return false end
 	for _, value in ipairs(values) do if value == wanted then return true end end
