@@ -1,5 +1,5 @@
 --!strict
--- Party continuity preserves OD-067 Survivor-only premade parties; solo requeue remains independent.
+-- OD-070 party continuity preserves the intact group regardless of prior role; solo requeue remains independent.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Policy = require(Services:WaitForChild("PartyContinuityPolicy"))
@@ -49,7 +49,7 @@ local partySnapshot = {
 	},
 }
 local partyApproved, partyReason = Policy.ValidateRequeue({ UserId = 1001 }, result, partySnapshot, aggregate, { 1001, 1002 })
-assert(partyApproved == false and partyReason == "PartyContinuitySurvivorsOnly", "A party containing the Threat Controller must not be requeued as a premade Survivor party")
+assert(partyApproved == true and partyReason == nil, "An intact returned party remains continuous when one member was the Threat Controller")
 
 local survivorResult = table.clone(result)
 survivorResult.Participants = table.clone(result.Participants)
