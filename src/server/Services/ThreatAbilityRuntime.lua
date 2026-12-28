@@ -58,10 +58,19 @@ end
 
 local function copyTarget(target: any): any
 	if typeof(target) ~= "table" then return nil end
-	local ids = {}
-	for _, player in ipairs(target.TargetPlayers or {}) do
-		if typeof(player) == "Instance" and player:IsA("Player") then
-			table.insert(ids, player.UserId)
+	local ids, seen = {}, {}
+	for _, userId in ipairs(target.TargetUserIds or {}) do
+		if positive(userId) and userId % 1 == 0 and not seen[userId] then
+			seen[userId] = true
+			table.insert(ids, userId)
+		end
+	end
+	if #ids == 0 then
+		for _, player in ipairs(target.TargetPlayers or {}) do
+			if typeof(player) == "Instance" and player:IsA("Player") and not seen[player.UserId] then
+				seen[player.UserId] = true
+				table.insert(ids, player.UserId)
+			end
 		end
 	end
 	table.sort(ids)
