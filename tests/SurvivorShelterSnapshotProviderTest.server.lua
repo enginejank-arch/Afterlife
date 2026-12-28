@@ -80,6 +80,21 @@ expect(threatBoard ~= nil and threatBoard.DomainRevision == 0
 	and threatBoard.Payload.Eligible == false and #threatBoard.Payload.Structures == 0,
 	"do not expose shelter board to Threat role")
 
+local sparseProvider = Provider.new({
+	ShelterService = shelterService,
+	RoleService = {
+		IsSurvivor = function(_, targetPlayer) return targetPlayer == survivorA end,
+	},
+	GetShelterRegionIds = function()
+		return { [1] = "forest", [3] = "facility" }
+	end,
+	MatchId = "match-1",
+	IsPlayer = function(targetPlayer) return targetPlayer == survivorA end,
+})
+expect(sparseProvider:GetSafeSnapshot(survivorA, context) == nil,
+	"reject sparse shelter region arrays")
+sparseProvider:Destroy()
+
 structureChanged:Fire("StructureDamaged", {
 	MatchId = "match-1", OwnerUserId = 1002, RegionId = "forest",
 })
