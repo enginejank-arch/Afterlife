@@ -611,6 +611,7 @@ function Runtime:_applyCombatEffect(context: any, player: any, definition: any, 
 					})
 					operation = { Fingerprint = fingerprint, EffectId = childEffectId, Status = "Pending" }
 					reservation.CombatOperations[userId] = operation
+					reservation.PartialCommit = true
 					local applyOk, status, snapshot, reason = pcall(
 						self._combat.ApplyEffect,
 						self._combat,
@@ -642,6 +643,13 @@ function Runtime:_applyCombatEffect(context: any, player: any, definition: any, 
 					elseif status == "Rejected" then
 						operation.Status = "Rejected"
 						operation.Reason = reason
+						if profile.MovementParameters == nil then
+							local hasPartialOperation = false
+						for _, prior in pairs(reservation.CombatOperations) do
+							if prior.Status == "Pending" or prior.Status == "Succeeded" then hasPartialOperation = true break end
+						end
+						reservation.PartialCommit = hasPartialOperation
+						end
 						skippedCount += 1
 						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
 					elseif status == "Conflict" then
@@ -824,21 +832,51 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 			movementSnapshot = movementRecord.Snapshot
 		end
 		local results = {}
+		reservation.CombatOperations = reservation.CombatOperations or {}
 		for _, userId in ipairs(reservation.Target.TargetUserIds) do
 			local childId = effectId .. ":" .. tostring(userId)
-			local status, recordSnapshot, reason = self._combat:GetEffectStatus(matchId, childId)
-			if status == "NotFound" then return "NotFound", nil, reason end
-			if status ~= "Found" or typeof(recordSnapshot) ~= "table" then
-				return status, nil, reason or "ThreatCombatEffectStatusPending"
+			local operation = reservation.CombatOperations[userId]
+			if operation == nil then
+				operation = { EffectId = childId, Status = "Unknown" }
+				reservation.CombatOperations[userId] = operation
 			end
-			if recordSnapshot.Status ~= "Succeeded" then
-				if movementSnapshot ~= nil and recordSnapshot.Status == "Rejected" then
-					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = recordSnapshot.Reason })
+			if operation.Status == "Succeeded" then
+				table.insert(results, { UserId = userId, Snapshot = operation.Snapshot })
+			elseif operation.Status == "Rejected" then
+				if movementSnapshot ~= nil then
+					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
 				else
-					return recordSnapshot.Status, nil, recordSnapshot.Reason
+					return "Rejected", nil, operation.Reason or "ThreatCombatTargetRejected"
 				end
 			else
-				table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+				local statusOk, status, recordSnapshot, reason = pcall(
+					self._combat.GetEffectStatus, self._combat, matchId, childId
+				)
+				if not statusOk then return "Pending", nil, "ThreatCombatEffectReconciliationUnavailable" end
+				if status == "NotFound" then
+					if operation.Status == "Pending" then
+						return "Pending", nil, "ThreatCombatEffectOutcomeUncertain"
+					end
+					return "NotFound", nil, reason
+				end
+				if status ~= "Found" or typeof(recordSnapshot) ~= "table" then
+					return status == "Conflict" and "Conflict" or "Pending", nil, reason or "ThreatCombatEffectStatusPending"
+				end
+				if recordSnapshot.Status == "Succeeded" or recordSnapshot.Status == "AlreadyApplied" then
+					operation.Status = "Succeeded"
+					operation.Snapshot = recordSnapshot.Snapshot
+					table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+				elseif recordSnapshot.Status == "Rejected" then
+					operation.Status = "Rejected"
+					operation.Reason = recordSnapshot.Reason
+					if movementSnapshot ~= nil then
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
+					else
+						return "Rejected", nil, operation.Reason or "ThreatCombatTargetRejected"
+					end
+				else
+					return "Pending", nil, "ThreatCombatEffectOutcomeUncertain"
+				end
 			end
 		end
 		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
