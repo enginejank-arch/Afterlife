@@ -44,6 +44,7 @@ local function fixture()
 		BindingsProvider = function() return "Ready", {} end,
 		Players = { GetPlayerByUserId = function() return nil end },
 		Workspace = {},
+		RunService = { IsServer = function() return true end },
 		MapLoader = mapLoader,
 		RoleService = {},
 		MapHazardService = {},
@@ -230,7 +231,12 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local bindings = {
 		InventoryConfig = {}, GameplayCatalogApproval = {},
-		TrustedInteractionPolicy = { AllowRequest = function() return true end, RateConfig = {} },
+		TrustedInteractionPolicy = {
+			AllowRequest = function() return true end,
+			GetMovementPolicy = function() return {} end,
+			OnMovementViolation = function() end,
+			RateConfig = {}, MovementConfig = {},
+		},
 		IsInventoryEligible = function() return true end,
 		ValidateResourceCollector = function() return true end,
 		ValidateCraftingPlayer = function() return true end,
@@ -244,7 +250,7 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local factory = Factory.new({
 		Modules = modules, BindingsProvider = function() return "Ready", bindings end,
-		Players = players, Workspace = workspace, MapLoader = mapLoader,
+		Players = players, Workspace = workspace, RunService = { IsServer = function() return true end }, MapLoader = mapLoader,
 		RoleService = {}, MapHazardService = hazards, ObjectiveService = objectives,
 	})
 	local record = {
