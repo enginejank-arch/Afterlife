@@ -245,6 +245,14 @@
         "MatchClientPublicationCoordinatorTest": {
           "$className": "Script",
           "$path": "tests/MatchClientPublicationCoordinatorTest.server.lua"
+        },
+        "TrustedInteractionAdapterSecurityTest": {
+          "$className": "Script",
+          "$path": "tests/TrustedInteractionAdapterSecurityTest.server.lua"
+        },
+        "MovementValidatorTest": {
+          "$className": "Script",
+          "$path": "tests/MovementValidatorTest.server.lua"
         }
       }
     },
