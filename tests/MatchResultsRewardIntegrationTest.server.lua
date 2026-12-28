@@ -319,6 +319,7 @@ end
 
 run("reward delivery claims then applies durable profile grant", function()
 	local service, aggregate = rewardFixture()
+	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "Complete", "status"); expect(summary.Applied, 1, "applied count")
 	expect(aggregate.GrantDeliveryLedger["M1:10:TEST_REWARD_V1"].State, "Applied", "ledger"); service:Destroy()
@@ -326,6 +327,7 @@ end)
 run("offline participant remains pending without user-id-only mutation", function()
 	local service, aggregate, players = rewardFixture()
 	function players:GetPlayerByUserId(_) return nil end
+	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
 	expect(aggregate.GrantDeliveryLedger["M1:10:TEST_REWARD_V1"].State, "Pending", "ledger"); service:Destroy()
@@ -333,6 +335,7 @@ end)
 run("unavailable profile preserves the durable grant and releases its claim", function()
 	local service, aggregate, _, _, playerData = rewardFixture()
 	playerData.Failure = "ProfileNotLoaded"
+	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
 	expect(aggregate.GrantDeliveryLedger["M1:10:TEST_REWARD_V1"].State, "Pending", "ledger")
@@ -346,6 +349,7 @@ run("another worker's live claim is not applied twice", function()
 	entry.ClaimIdentity = "OTHER_WORKER"
 	entry.ClaimUntil = 1020
 	entry.AttemptCount = 1
+	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
 	expect(entry.ClaimIdentity, "OTHER_WORKER", "claim identity preserved")
@@ -354,6 +358,7 @@ end)
 run("profile fingerprint conflict is surfaced for recovery", function()
 	local service, _, _, _, playerData = rewardFixture()
 	function playerData:ApplyDurableRewardGrant(_, _) return false, nil, "DurableGrantFingerprintConflict" end
+	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "RecoveryRequired", "status"); expect(summary.Conflict, 1, "conflict count"); service:Destroy()
 end)
