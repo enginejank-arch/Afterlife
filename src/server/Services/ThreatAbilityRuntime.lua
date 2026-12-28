@@ -84,7 +84,8 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or profile.CatalogVersion ~= definition.CatalogVersion
 		or profile.DefinitionVersion ~= definition.DefinitionVersion
 		or profile.TargetingMode ~= definition.TargetingMode
-		or profile.EffectRoute ~= definition.EffectRoute then
+		or profile.EffectRoute ~= definition.EffectRoute
+		or profile.TelegraphEffectDefinitionId ~= definition.EffectDefinitionId then
 		return false, "ThreatAbilityProfileIdentityMismatch"
 	end
 	if not positive(profile.CooldownSeconds) or not nonNegative(profile.ResourceCost)
@@ -103,7 +104,7 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 	end
 	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement"
 		or profile.EffectRoute == "Shelter" then
-		if not nonEmpty(profile.EffectDefinitionId)
+		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
 			or not nonEmpty(profile.EffectDefinitionVersion) then
 			return false, "ThreatMapEffectProfileMissing"
 		end
@@ -164,7 +165,7 @@ function Runtime:_getMatch(context: any, threatUserId: number)
 	local existing = self._matches[matchId]
 	if existing ~= nil then
 		if existing.MapId ~= context.MapId or existing.MapVersion ~= context.MapVersion
-			or existing.RosterRevision ~= context.RosterRevision then
+			or existing.RosterRevision ~= context.RosterRevision or existing.ThreatUserId ~= threatUserId then
 			return nil, "ThreatRuntimeContextConflict"
 		end
 		return existing, nil
@@ -229,6 +230,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	if typeof(context) ~= "table" or not nonEmpty(context.MatchId)
 		or not nonEmpty(context.MapId) or not nonEmpty(context.MapVersion)
 		or not positive(context.PhaseRevision) or not positive(context.RosterRevision)
+		or not positive(context.ThreatUserId) or player.UserId ~= context.ThreatUserId
 		or typeof(definition) ~= "table" or not nonEmpty(definition.AbilityId)
 		or not self._isPlayer(player) or not nonEmpty(clientRequestId)
 		or not nonEmpty(abilityRequestId) or not nonEmpty(effectId) then
@@ -405,34 +407,72 @@ end
 
 function Runtime:_applyCombatEffect(context: any, player: any, definition: any, reservation: any)
 	local profile = reservation.Profile
-	local results = {}
+	local results, appliedCount, skippedCount = {}, 0, 0
 	for _, userId in ipairs(reservation.Target.TargetUserIds) do
-		local targetPlayer = findPlayer(self._players, userId)
-		if targetPlayer == nil then
-			return "Rejected", nil, "ThreatCombatTargetDeparted"
-		end
 		local effectId = reservation.EffectId .. ":" .. tostring(userId)
-		local status, snapshot, reason = self._combat:ApplyEffect(context.MatchId, targetPlayer, {
-			EffectId = effectId,
-			EffectDefinitionId = profile.CombatEffectDefinitionId,
-			EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
-			SourceContext = {
-				SourceService = "ThreatService",
-				SourceUserId = player.UserId,
-				AbilityId = definition.AbilityId,
-				AbilityRequestId = reservation.AbilityRequestId,
-				ParentEffectId = reservation.EffectId,
-				TargetUserId = userId,
-			},
-			MapVersion = context.MapVersion,
-			PhaseRevision = context.PhaseRevision,
-		})
-		if status ~= "Succeeded" and status ~= "AlreadyApplied" then
-			return status, { TargetResults = results }, reason or "ThreatCombatEffectPending"
+		local existingStatus, existingRecord, existingReason = self._combat:GetEffectStatus(context.MatchId, effectId)
+		if existingStatus == "Found" and typeof(existingRecord) == "table" then
+			if existingRecord.Status ~= "Succeeded" and existingRecord.Status ~= "AlreadyApplied" then
+				return existingRecord.Status, { TargetResults = results }, existingRecord.Reason
+			end
+			appliedCount += 1
+			table.insert(results, { UserId = userId, Snapshot = existingRecord.Snapshot })
+		elseif existingStatus == "Unavailable" then
+			return "Unavailable", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusUnavailable"
+		elseif existingStatus == "NotFound" then
+			local targetPlayer = findPlayer(self._players, userId)
+			if targetPlayer == nil then
+				-- A participant who has left before this child effect commits is skipped.
+				-- Existing child EffectIds are still reconciled above and never replayed.
+				skippedCount += 1
+				table.insert(results, { UserId = userId, Status = "SkippedDisconnected" })
+			else
+				local targetRoleOk, targetRoleMatches = pcall(function()
+					if profile.TargetRole == "Survivor" then return self._roles:IsSurvivor(targetPlayer) end
+					if profile.TargetRole == "Threat" then return self._roles:IsThreat(targetPlayer) end
+					return false
+				end)
+				if not targetRoleOk then return "Unavailable", { TargetResults = results }, "ThreatTargetRoleValidationUnavailable" end
+				if targetRoleMatches ~= true then
+					skippedCount += 1
+					table.insert(results, { UserId = userId, Status = "SkippedIneligible" })
+				else
+					local status, snapshot, reason = self._combat:ApplyEffect(context.MatchId, targetPlayer, {
+						EffectId = effectId,
+						EffectDefinitionId = profile.CombatEffectDefinitionId,
+						EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
+						SourceContext = {
+							SourceService = "ThreatService",
+							SourceUserId = player.UserId,
+							AbilityId = definition.AbilityId,
+							AbilityRequestId = reservation.AbilityRequestId,
+							ParentEffectId = reservation.EffectId,
+							TargetUserId = userId,
+						},
+						MapVersion = context.MapVersion,
+						PhaseRevision = context.PhaseRevision,
+					})
+					if status == "Succeeded" or status == "AlreadyApplied" then
+						appliedCount += 1
+						table.insert(results, { UserId = userId, Snapshot = snapshot })
+					elseif status == "Pending" or status == "Unavailable" then
+						return status, { TargetResults = results }, reason or "ThreatCombatEffectPending"
+					else
+						-- One target may become ineligible while other child effects have
+						-- committed. Preserve the parent operation and reconcile all IDs.
+					skippedCount += 1
+					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
+					end
+				end
+			end
+		else
+			return "Pending", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusPending"
 		end
-		table.insert(results, { UserId = userId, Snapshot = snapshot })
 	end
-	return "Succeeded", { TargetResults = results }, nil
+	if appliedCount == 0 and skippedCount > 0 then
+		return "Rejected", { TargetResults = results }, "NoThreatCombatTargetsCommitted"
+	end
+	return "Succeeded", { TargetResults = results, AppliedCount = appliedCount, SkippedCount = skippedCount }, nil
 end
 
 function Runtime:CommitEffect(context: any, player: any, definition: any, reservation: any,
