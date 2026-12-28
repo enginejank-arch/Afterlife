@@ -482,7 +482,7 @@ function Runtime:_startInternal(): (boolean, any?, string?)
 		RunService = self._runService,
 		Players = self._players,
 		Workspace = self._workspace,
-		HttpService = b.HttpService,
+		HttpService = self._factory._http,
 		MapLoader = self._factory._mapLoader,
 		InventoryService = inventory,
 		CraftingService = crafting,
