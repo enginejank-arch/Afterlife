@@ -152,9 +152,12 @@ function Service:ApplyMovement(matchId: string, mapVersion: string, phaseRevisio
 			return "Rejected", nil, "ThreatMovementCrossesProtectedVolume"
 		end
 	end
-	local direction = if parameters.DirectionMode == "Horizontal"
-		then Vector3.new(offset.X, 0, offset.Z).Unit else offset.Unit
-	if direction.Magnitude < 0.5 then return "Rejected", nil, "ThreatMovementDirectionInvalid" end
+	local directionVector = if parameters.DirectionMode == "Horizontal"
+		then Vector3.new(offset.X, 0, offset.Z) else offset
+	if not positive(directionVector.Magnitude) then return "Rejected", nil, "ThreatMovementDirectionInvalid" end
+	local direction = directionVector.Unit
+	local startedAt = self._now()
+	if not finite(startedAt) then return "Unavailable", nil, "ThreatMovementClockUnavailable" end
 	local snapshot = {
 		EffectId = effectId,
 		Mode = mode,
@@ -163,7 +166,7 @@ function Service:ApplyMovement(matchId: string, mapVersion: string, phaseRevisio
 		TargetPosition = targetPosition,
 		MapVersion = mapVersion,
 		PhaseRevision = phaseRevision,
-		StartedAt = self._now(),
+		StartedAt = startedAt,
 	}
 	match.Effects[effectId] = { Fingerprint = fingerprint, Status = "Pending", Snapshot = snapshot }
 	root:SetAttribute("ThreatMovementEffectId", effectId)
@@ -176,7 +179,9 @@ function Service:ApplyMovement(matchId: string, mapVersion: string, phaseRevisio
 		return "Pending", snapshot, "ThreatMovementCommitUncertain:" .. tostring(applyError)
 	end
 	snapshot.AfterVelocity = root.AssemblyLinearVelocity
-	snapshot.CommittedAt = self._now()
+	local committedAt = self._now()
+	if not finite(committedAt) then return "Pending", snapshot, "ThreatMovementCommitClockUncertain" end
+	snapshot.CommittedAt = committedAt
 	root:SetAttribute("ThreatMovementCommitState", "Committed")
 	match.Effects[effectId].Status = "Succeeded"
 	match.Effects[effectId].Snapshot = snapshot
