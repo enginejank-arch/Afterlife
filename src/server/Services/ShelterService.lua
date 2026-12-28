@@ -208,6 +208,7 @@ function ShelterService.new(dependencies: any)
 	assert(dependencies.RunService ~= nil, "RunServiceRequired")
 	assert(dependencies.RunService:IsServer() == true, "ServerOnly")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.Workspace ~= nil, "WorkspaceRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.InventoryService ~= nil, "InventoryServiceRequired")
@@ -230,6 +231,7 @@ function ShelterService.new(dependencies: any)
 	assert(typeof(dependencies.CraftingService.GetCraftStatus) == "function", "CraftStatusInterfaceRequired")
 	assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustInterfaceRequired")
 	assert(typeof(dependencies.Players.GetPlayerByUserId) == "function", "PlayerLookupInterfaceRequired")
+	assert(typeof(dependencies.Workspace.Raycast) == "function", "WorldRaycastInterfaceRequired")
 
 	local policy = dependencies.Policy
 	assert(typeof(policy) == "table", "ShelterPolicyRequired")
@@ -249,6 +251,7 @@ function ShelterService.new(dependencies: any)
 	local self = setmetatable({}, ShelterService)
 	self._runService = dependencies.RunService
 	self._players = dependencies.Players
+	self._workspace = dependencies.Workspace
 	self._http = dependencies.HttpService
 	self._mapLoader = dependencies.MapLoader
 	self._inventory = dependencies.InventoryService
@@ -1386,12 +1389,19 @@ function ShelterService:_applyRepairState(operation: any): (string, any?, string
 		operation.Reason = "RepairStructureModelUnavailable"
 		return "Pending", self:_repairSnapshot(operation), operation.Reason
 	end
+	if operation.StructureWriteInProgress == true then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Pending"
+		operation.Reason = "RepairStructureWriteInProgress"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
 	if structure.Revision ~= operation.PreviousRevision then
 		operation.Status = "Pending"
 		operation.StructureStatus = "Conflict"
 		operation.Reason = "RepairStructureRevisionChanged"
 		return "Pending", self:_repairSnapshot(operation), operation.Reason
 	end
+	operation.StructureWriteInProgress = true
 	local applyOk, applied, applyReason = pcall(
 		self._applyStructureState,
 		structure.Model,
@@ -1406,6 +1416,7 @@ function ShelterService:_applyRepairState(operation: any): (string, any?, string
 			RepairAmount = operation.RepairAmount,
 		}
 	)
+	operation.StructureWriteInProgress = false
 	if not applyOk then
 		operation.Status = "Pending"
 		operation.StructureStatus = "Pending"
@@ -1588,9 +1599,32 @@ function ShelterService:RepairStructure(player: any, structureId: string, reques
 		return "Rejected", self:_structureSnapshot(structureId),
 			if movementOk then tostring(movementReason or "MovementUntrusted") else "MovementValidatorError"
 	end
-	local character, _, humanoid = getCharacterParts(player)
-	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+	local character, root, humanoid = getCharacterParts(player)
+	if character == nil or root == nil or humanoid == nil or humanoid.Health <= 0 then
 		return "Rejected", self:_structureSnapshot(structureId), "CharacterUnavailable"
+	end
+	local structureModel = structure.Model
+	local repairTarget = if structureModel ~= nil then structureModel.PrimaryPart else nil
+	local repairRadius = if structureModel ~= nil
+		then structureModel:GetAttribute("AfterlifeRepairInteractionRadius") else nil
+	if repairTarget == nil or not repairTarget:IsA("BasePart")
+		or not isFinite(repairRadius) or repairRadius <= 0 then
+		return "Unavailable", self:_structureSnapshot(structureId), "RepairInteractionMetadataUnavailable"
+	end
+	local repairDistance = (root.Position - repairTarget.Position).Magnitude
+	if repairDistance > repairRadius then
+		return "Rejected", self:_structureSnapshot(structureId), "RepairOutOfRange"
+	end
+	local direction = repairTarget.Position - root.Position
+	if direction.Magnitude > 0 then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		params.IgnoreWater = true
+		local raycast = self._workspace:Raycast(root.Position, direction, params)
+		if raycast == nil or not raycast.Instance:IsDescendantOf(structureModel) then
+			return "Rejected", self:_structureSnapshot(structureId), "RepairLineOfSightBlocked"
+		end
 	end
 	local itemOk, itemStatus, hasToken, itemReason = pcall(
 		self._inventory.HasItem,
@@ -1648,6 +1682,7 @@ function ShelterService:RepairStructure(player: any, structureId: string, reques
 		Status = "Committing",
 		InventoryStatus = "NotStarted",
 		StructureStatus = "NotStarted",
+		StructureWriteInProgress = false,
 		CompensationStatus = "NotRequired",
 		CreatedAt = self._clock(),
 		CompletedAt = nil,
@@ -1708,7 +1743,7 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 		if previous.StructureId ~= structureId then
 			return "Conflict", self:_structureSnapshot(structureId), "DamageEffectStructureConflict"
 		end
-		if record.MutationInProgress ~= nil and record.MutationInProgress ~= effectId then
+		if record.MutationInProgress ~= nil then
 			return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 		end
 	else
@@ -1768,7 +1803,7 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 	if previous.Status == "Succeeded" then
 		return "AlreadyApplied", self:_structureSnapshot(structureId), nil
 	end
-	if record.MutationInProgress ~= nil and record.MutationInProgress ~= effectId then
+	if record.MutationInProgress ~= nil then
 		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 	end
 	if record.Revision + 1 ~= previous.NewRevision then
