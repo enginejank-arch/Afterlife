@@ -129,7 +129,14 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 		local failureStatus = self._repository:RecordReturnFailure(
 			aggregate.Result.MatchId, userId, attemptId, launchReason, claimed.RecordRevision
 		)
-		return if failureStatus == "RetryEligible" then "Pending" else "RecoveryRequired", launchReason
+		if failureStatus == "RetryEligible" then return "Pending", launchReason end
+		if failureStatus == "Failed" then return "RecoveryRequired", launchReason end
+		local readStatus, current = self._repository:GetResult(aggregate.Result.MatchId)
+		local currentEntry = if readStatus == "Found" and current ~= nil
+			then current.ReturnLedger[tostring(userId)] else nil
+		if currentEntry ~= nil and currentEntry.State == "RetryEligible" then return "Pending", launchReason end
+		if currentEntry ~= nil and currentEntry.State == "Failed" then return "RecoveryRequired", launchReason end
+		return "Pending", "ReturnFailurePersistencePending"
 	end
 	return "Pending", "ReturnLaunchOutcomeUnknown"
 end
@@ -221,10 +228,12 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 	matchRecord = matchRecord or self._matchRecords[matchId]
 	local completed, pending, failed = 0, 0, 0
 	local policyBlocked = false
+	local retryNeeded = false
 	for _, participant in ipairs(aggregate.Result.Participants) do
 		local latest, latestStatus = self:_read(matchId)
 		if latest == nil then
 			pending += 1
+			retryNeeded = true
 			continue
 		end
 		local entry = latest.ReturnLedger[tostring(participant.UserId)]
@@ -237,7 +246,10 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 		else
 			if matchRecord ~= nil then
 				local dispatchStatus = self:_dispatch(matchRecord, latest, participant)
-				if dispatchStatus == "RecoveryRequired" then policyBlocked = true end
+				if dispatchStatus == "RecoveryRequired" then policyBlocked = true
+				elseif dispatchStatus == "Pending" then retryNeeded = true end
+			else
+				retryNeeded = true
 			end
 			pending += 1
 		end
@@ -262,7 +274,7 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 		end
 		return "Complete", summary, nil
 	end
-	if pending > 0 and not policyBlocked then self:_schedule(matchId) end
+	if pending > 0 and retryNeeded then self:_schedule(matchId) end
 	return if failed > 0 or policyBlocked then "RecoveryRequired" else "Pending", summary, nil
 end
 
