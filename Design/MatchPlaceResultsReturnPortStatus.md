@@ -110,4 +110,4 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - ResultValidator requires the final immutable result to preserve the exact MatchRecord PartyGroups snapshot and verifies the groups partition the participant roster. It does not constrain which party member has which role.
 - PartyContinuityPolicy requires the same PartyId, membership generation, leader and exact member set at requeue, and requires every member's return ledger entry to be Completed.
 - A party member may be the sole Threat Controller while the other party members are Survivors in the same match. The policy does not filter by Role.
-- Tests cover atomic group snapshots, changed membership/generation, complete return and Threat/Suvivor mixed-role party continuity.
+- Tests cover atomic group snapshots, changed membership/generation, complete return and Threat/Survivor mixed-role party continuity.
