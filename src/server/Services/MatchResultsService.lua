@@ -23,6 +23,19 @@ local function payloadFingerprint(payload: any): string
 	}, "_")
 end
 
+local function stableFingerprint(parts: {string}): string
+	local source = table.concat(parts, "|")
+	local first, second = 2166136261, 2246822519
+	for index = 1, #source do
+		local byte = string.byte(source, index)
+		first = bit32.bxor(first, byte)
+		first = (first * 16777619) % 4294967296
+		second = bit32.bxor(second, byte)
+		second = (second * 3266489917) % 4294967296
+	end
+	return string.format("%08x%08x", first, second)
+end
+
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Repository ~= nil, "MatchResultsRepositoryRequired")
@@ -104,7 +117,7 @@ function Service:FinalizeMatch(matchSnapshot: any, outcome: string, matchRecord:
 			participant.ThreatRole or "",
 		}, "_"))
 	end
-	local resultFingerprint = table.concat(fingerprintParts, "_")
+	local resultFingerprint = stableFingerprint(fingerprintParts)
 	local result = {
 		ResultId = matchSnapshot.MatchId .. "_RESULT_V1",
 		ResultRevision = 1,
@@ -129,7 +142,7 @@ function Service:FinalizeMatch(matchSnapshot: any, outcome: string, matchRecord:
 	end
 	local rewardPlan = {
 		Version = self._rewardPolicy.Version,
-		Fingerprint = table.concat(grantParts, "_"),
+		Fingerprint = stableFingerprint(grantParts),
 		Grants = grants,
 	}
 	local status, aggregate, reason = self._repository:FinalizeResult(
