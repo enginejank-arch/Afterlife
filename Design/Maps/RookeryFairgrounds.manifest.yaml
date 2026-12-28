@@ -213,31 +213,37 @@ interactions:
 objectivePoints:
   - pointId: INT_RF_MAINTENANCE_ACCESS
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_POWER_CONTROL
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_PERIMETER_RELEASE
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_RESCUE_SIGNAL
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_INCIDENT_LEDGER
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_PUBLIC_LIGHTS
     objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    regionId: RF_MAINTENANCE_TUNNEL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
