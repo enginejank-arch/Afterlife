@@ -319,14 +319,25 @@ settingsHeader.Parent = settingsPanel
 
 local settingsTitle = Instance.new("TextLabel")
 settingsTitle.BackgroundTransparency = 1
-settingsTitle.Position = UDim2.fromOffset(2, 8)
-settingsTitle.Size = UDim2.new(1, -82, 0, 24)
+settingsTitle.Position = UDim2.fromOffset(2, 2)
+settingsTitle.Size = UDim2.new(1, -82, 0, 20)
 settingsTitle.Font = Enum.Font.GothamSemibold
 settingsTitle.TextSize = 14
 settingsTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
 settingsTitle.Text = "PREFERENCES"
 settingsTitle.Parent = settingsHeader
+
+local settingsSubtitle = Instance.new("TextLabel")
+settingsSubtitle.BackgroundTransparency = 1
+settingsSubtitle.Position = UDim2.fromOffset(2, 24)
+settingsSubtitle.Size = UDim2.new(1, -82, 0, 14)
+settingsSubtitle.Font = Enum.Font.Gotham
+settingsSubtitle.TextSize = 8
+settingsSubtitle.TextColor3 = Color3.fromRGB(166, 181, 195)
+settingsSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+settingsSubtitle.Text = "SESSION ONLY · NOT SAVED"
+settingsSubtitle.Parent = settingsHeader
 
 local settingsCloseButton = Instance.new("TextButton")
 settingsCloseButton.Name = "CloseSettings"
@@ -502,6 +513,8 @@ local function refreshSettings()
 	title.TextSize = math.floor(16 * scale)
 	phase.TextSize = math.floor(13 * scale)
 	settingsTitle.TextSize = math.floor(14 * scale)
+	settingsSubtitle.TextSize = math.floor(8 * scale)
+	settingsSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	settingsCloseButton.TextSize = math.floor(10 * scale)
 	inventoryTitle.TextSize = math.floor(14 * scale)
 	inventoryCloseButton.TextSize = math.floor(10 * scale)
