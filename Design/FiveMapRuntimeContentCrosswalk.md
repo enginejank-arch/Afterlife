@@ -111,3 +111,32 @@ The source PR #21 manifests contained objective-point copy/paste errors:
 Agent 3 corrected each point's ObjectiveId and RegionId to match its corresponding interaction record and the map's objective-region assignment. A static source cross-check now confirms six interactions, six objective points and six generated marker definitions per map, with matching IDs, objectives, regions, actions, roles and phases. The Studio validator checks exact point IDs, valid objective/region references, disabled prompts and absence of unapproved numeric attributes.
 
 These YAML corrections were posted for review on PR #21 comment 8144083105; the marker mapping was posted to PR #59 comment 8144083725. Neither comment is an owner approval.
+
+
+## 2026-12-28 — ProtectedVolumes and compiled interaction projection
+
+### ProtectedVolumes
+The five canonical map manifests and MapManifestCatalog carry two exact protected-volume identities per map:
+- HF: HF_SPAWN_PROTECTION_VOLUME; HF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+- FV: FV_SPAWN_PROTECTION_VOLUME; FV_FIRST_OBJECTIVE_PROTECTION_VOLUME
+- RF: RF_SPAWN_PROTECTION_VOLUME; RF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+- AF: AF_SPAWN_PROTECTION_VOLUME; AF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+- CR: CR_SPAWN_PROTECTION_VOLUME; CR_FIRST_OBJECTIVE_PROTECTION_VOLUME
+
+The greybox generator authors these as prototype-only BaseParts in a ProtectedVolumes folder with VolumeId and RegionId. MapLoader validates exact IDs and retains the source folder server-side. The geometry remains prototype-only and GameplayProtectionImplemented=false.
+
+### Objective interaction projection
+MapManifestCatalog now carries six objective interactions per map (30 total). Each record includes InteractionId, TargetStableId, IntentType=Objective, ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases. The compiler emits a frozen dictionary keyed by InteractionId and validates:
+- stable interaction/target identity;
+- unique interaction and target IDs;
+- objective and region references;
+- allowed role/phase sets;
+- complete interaction coverage for every non-FinalEscape objective;
+- no generic interaction for FinalEscape, which remains EscapeCoordinator-owned.
+
+ActionType is retained as authored presentation/semantic metadata; the trusted runtime intent is Objective. FinalEscape remains a dedicated extraction marker path.
+
+### Tuning and remaining owner gates
+RequiredProgress, ProgressAmount, MaxDistance and CooldownSeconds are intentionally absent from the current source catalog. Authoring compilation preserves missing values; production compilation rejects them. This corrects the former greybox RequiredProgress=1 placeholder. Resource, Crafting and Shelter interaction targets still require owner-approved definitions and physical references; they are not inferred from the objective interaction list.
+
+Draft implementation handoff: PR #70 (stable resolver) and PR #72 (compiler/catalog integration) in enginejank-arch/Afterlife. Both remain unmerged drafts.
