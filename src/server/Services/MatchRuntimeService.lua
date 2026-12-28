@@ -11,6 +11,7 @@ local RETRYABLE = table.freeze({
 	RoleHistoryBusy = true,
 	RoleHistoryCommitFailed = true,
 	PersistencePending = true,
+	GameplayRuntimePending = true,
 })
 
 function MatchRuntimeService.new(dependencies: any)
@@ -19,10 +20,10 @@ function MatchRuntimeService.new(dependencies: any)
 	assert(dependencies.MatchArrivalService ~= nil, "MatchArrivalServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
-	assert(dependencies.GameplayRuntimeCoordinator ~= nil
-		and typeof(dependencies.GameplayRuntimeCoordinator.Initialize) == "function"
-		and typeof(dependencies.GameplayRuntimeCoordinator.DestroyMatch) == "function",
-		"GameplayRuntimeCoordinatorRequired")
+	assert(dependencies.GameplayRuntimeService ~= nil
+		and typeof(dependencies.GameplayRuntimeService.InitializeMatch) == "function"
+		and typeof(dependencies.GameplayRuntimeService.DestroyMatch) == "function",
+		"GameplayRuntimeServiceRequired")
 	assert(dependencies.StartRetryScheduler ~= nil
 		and typeof(dependencies.StartRetryScheduler.ScheduleStartRetry) == "function"
 		and typeof(dependencies.StartRetryScheduler.GetStatus) == "function"
@@ -34,7 +35,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
-	self._gameplayRuntime = dependencies.GameplayRuntimeCoordinator
+	self._gameplayRuntime = dependencies.GameplayRuntimeService
 	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
 	self._logger = dependencies.Logger
@@ -108,20 +109,20 @@ function MatchRuntimeService:_tryStart()
 			end
 		end
 
-		if self._initialized then
-			if not self._gameplayInitialized then
-				local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
-					return self._gameplayRuntime:Initialize(self._matchRecord)
-				end)
-				if not gameplayOk or not gameplayReady then
-					reason = "GameplayRuntimeInitializationFailed:" .. tostring(if gameplayOk then gameplayReason else gameplayReady)
-					pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "GameplayInitializationFailed") end)
-					pcall(function() self._matchService:Destroy() end)
-				else
-					self._gameplayInitialized = true
-				end
+		if self._initialized and not self._gameplayInitialized then
+			local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
+				return self._gameplayRuntime:InitializeMatch(self._matchRecord, self._matchService)
+			end)
+			if not gameplayOk then
+				reason = "GameplayRuntimeInitializationFailed"
+			elseif gameplayReady ~= true then
+				reason = gameplayReason or "GameplayRuntimeInitializationFailed"
+			else
+				self._gameplayInitialized = true
 			end
-			if reason == nil then
+		end
+
+		if self._initialized then
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
 			-- those departures before StartMatch so no admitted participant is
 			-- silently omitted from the authoritative match lifecycle.
@@ -160,7 +161,6 @@ function MatchRuntimeService:_tryStart()
 					reason = "UnexpectedMatchPhaseAfterAdmission:" .. phase
 				end
 			end
-			end
 		end
 
 		self._starting = false
@@ -187,21 +187,11 @@ function MatchRuntimeService:_tryStart()
 				self:_log("MatchStartPending", reason)
 			else
 				self._failed = true
-				if self._gameplayInitialized then
-					pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRetryExhausted") end)
-					self._gameplayInitialized = false
-				end
-				pcall(function() self._matchService:Destroy() end)
 				self:_log("MatchStartRetryExhausted", scheduleReason or "RetrySchedulerUnavailable")
 				self:_rejectRoster("The match could not be initialized. Please return to the lobby.")
 			end
 		else
 			self._failed = true
-			if self._gameplayInitialized then
-				pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRejected") end)
-				self._gameplayInitialized = false
-			end
-			pcall(function() self._matchService:Destroy() end)
 			self:_log("MatchStartRejected", reason)
 			self:_rejectRoster("The match could not be initialized.")
 		end
@@ -233,15 +223,15 @@ function MatchRuntimeService:Start()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		if self._destroyed or player == nil then return end
-		if self._initialized then
+		if self._starting and (not self._initialized or not self._gameplayInitialized) then
+			self._pendingRemovals[player.UserId] = player
+		elseif self._initialized then
 			local ok, handled, reason = pcall(function()
 				return self._matchService:HandlePlayerRemoving(player)
 			end)
 			if not ok or handled ~= true then
 				self:_log("ParticipantRemovalReconciliationFailed", reason or "MatchServiceCallFailed")
 			end
-		elseif self._starting then
-			self._pendingRemovals[player.UserId] = player
 		else
 			self._preStartRemovalUserIds[player.UserId] = true
 			self:_tryStart()
@@ -253,19 +243,15 @@ end
 function MatchRuntimeService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
-	if self._matchRecord ~= nil and self._gameplayInitialized then
-		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchRuntimeDestroyed") end)
-		self._gameplayInitialized = false
-	end
-	if self._matchRecord ~= nil then
-		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchRuntimeDestroyed") end)
-	end
 	for _, connection in ipairs(self._connections) do
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
 	if self._matchRecord ~= nil then
 		pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
+	end
+	if self._matchRecord ~= nil then
+		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId) end)
 	end
 	table.clear(self._pendingRemovals)
 	table.clear(self._preStartRemovalUserIds)
