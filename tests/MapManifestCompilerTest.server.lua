@@ -1,3 +1,4 @@
+-- Design-only compiler coverage. Passing these tests does not approve map content or set RuntimeReady.
 --!strict
 -- MapManifestCompiler authoring/production and graph validation tests.
 local ServerScriptService = game:GetService("ServerScriptService")
