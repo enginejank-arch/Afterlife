@@ -114,10 +114,24 @@ run("empty output transactions are rejected", function()
 	expect(reason, "InvalidResourceOutputs", "reason")
 end)
 
-run("duplicate resource node identity is rejected by normalized caller contract", function()
-	local first = ResourceService.ValidateNodeDefinition(validNode(), { "FV_RESIDENTIAL_DISTRICT" })
-	local second = ResourceService.ValidateNodeDefinition(validNode(), { "FV_RESIDENTIAL_DISTRICT" })
-	expect(first.NodeInstanceId, second.NodeInstanceId, "duplicate identity comparison")
+run("duplicate node instance identity is rejected", function()
+	local definition = validNode()
+	local result, reason = ResourceService.ValidateNodeDefinitions(
+		{ definition, table.clone(definition) },
+		{ "FV_RESIDENTIAL_DISTRICT" }
+	)
+	expect(result, nil, "result")
+	expect(reason, "DuplicateResourceNodeInstanceId", "reason")
 end)
 
-print(string.format("ResourceService schema self-test: %d/9 passed", passed))
+run("sparse node manifests are rejected", function()
+	local definition = validNode()
+	local result, reason = ResourceService.ValidateNodeDefinitions(
+		{ [1] = definition, [3] = table.clone(definition) },
+		{ "FV_RESIDENTIAL_DISTRICT" }
+	)
+	expect(result, nil, "result")
+	expect(reason, "InvalidResourceNodes", "reason")
+end)
+
+print(string.format("ResourceService schema self-test: %d/10 passed", passed))
