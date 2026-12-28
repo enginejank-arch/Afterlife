@@ -68,7 +68,10 @@ for _, spec in ipairs(mapSpecs) do
 	forge:SetAttribute("ThreatLockable", true)
 	forge:SetAttribute("RuinedSeasonLocked", false)
 	addEmitter("WindEffects", "Wind")
-	local flood = addPart("FloodSurface", "FloodSurface")
+	local flood = Instance.new("Part")
+	flood.Name = "FloodSurface"
+	flood.Anchored = true
+	flood.Parent = region
 	flood:SetAttribute("FloodRiseStuds", 1)
 	flood:SetAttribute("FloodRiseSeconds", 0.01)
 	local light = addPart("PowerLights", "PowerLight")
