@@ -225,6 +225,7 @@ The work order is not complete until these are resolved:
 - PR #26 is the MatchPlace results/return port and the base of this stacked change.
 - PR #29 is a separate profile shutdown/failure-propagation effort. It needs Agent 1's lifecycle coordination before integration.
 - `Research/114 - AFTERLIFE Persistence Reliability Implementation Transaction Recovery and Failure Injection Update.md` records the initial transfer/profile hardening phase.
+- [PR #85](https://github.com/enginejank-arch/Afterlife/pull/85) contains the durable result discovery/recovery worker continuation, stacked on Agent 7 PR #80.
 - `Research/115 - AFTERLIFE Durable Result Discovery Restart Recovery Worker DataStore Budget and Composition Contract.md` records the global result discovery implementation and its remaining runtime composition gates.
 
 This branch does not merge or rewrite those PRs. The next merge target is the MatchPlace port branch; production/main integration remains dependent on the open approval and verification gates above.
