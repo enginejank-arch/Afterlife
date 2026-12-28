@@ -94,7 +94,8 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	if self._destroyed or not self._isPlayer(player)
 		or not positiveInteger(player.UserId)
 		or typeof(matchContext) ~= "table"
-		or not nonEmpty(matchContext.MatchId, 128) then
+		or not nonEmpty(matchContext.MatchId, 128)
+		or not nonEmpty(matchContext.MapId, 64) then
 		return nil
 	end
 
@@ -134,6 +135,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 		if typeof(objective) ~= "table" then return nil end
 		local objectiveType = objective.ObjectiveType
 		if SURVIVOR_OBJECTIVE_TYPES[objectiveType] then
+			if objective.MapId ~= matchContext.MapId then return nil end
 			local state = objective.State
 			local visible = REVISION_STATES[state]
 				or (state == "Failed" and previouslyVisible[objective.ObjectiveId] == true)
@@ -182,6 +184,13 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 			CompletedCount = completedCount,
 		},
 	}
+end
+
+function Provider:DestroyMatch(matchId: string)
+	if not nonEmpty(matchId, 128) then return false end
+	self._revisions[matchId] = nil
+	self._visibleObjectiveIds[matchId] = nil
+	return true
 end
 
 function Provider:Destroy()
