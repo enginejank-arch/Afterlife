@@ -29,6 +29,7 @@ function EscapeCoordinator.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._http = dependencies.HttpService
+	self._movementValidator = dependencies.MovementValidator
 	self._clock = dependencies.MonotonicClock or os.clock
 	self._matchContexts = {}
 	self._destroyed = false
