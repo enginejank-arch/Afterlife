@@ -50,7 +50,7 @@ local function validateCurrencyPair(value: any, label: string): boolean
 end
 
 local function freezeConfig(input: any)
-	if typeof(input) ~= "table" or not nonEmpty(input.Version) then
+	if typeof(input) ~= "table" or not nonEmpty(input.Version) or #input.Version > 32 then
 		return nil, "RewardDefinitionVersionRequired"
 	end
 	if typeof(input.BaseParticipationByRole) ~= "table"
@@ -176,7 +176,7 @@ function Policy:Calculate(finalizedResult: any, rewardDefinitionVersion: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if self._config == nil then return "Unavailable", nil, self._configError or "RewardDefinitionUnavailable" end
 	if typeof(finalizedResult) ~= "table" or not nonEmpty(finalizedResult.MatchId)
-		or not nonEmpty(finalizedResult.ResultId) or not nonEmpty(finalizedResult.ResultFingerprint)
+		or #finalizedResult.MatchId > 64 or not nonEmpty(finalizedResult.ResultId) or not nonEmpty(finalizedResult.ResultFingerprint)
 		or not isFinite(finalizedResult.ResultRevision) or finalizedResult.ResultRevision < 1
 		or typeof(finalizedResult.Participants) ~= "table" then
 		return "Rejected", nil, "InvalidFinalizedResult"
