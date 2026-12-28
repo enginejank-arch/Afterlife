@@ -68,38 +68,65 @@ expect(not accepted and reason == "ProtocolOrConfigMismatch", "reject protocol v
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
-	MapVersion = "map-v1", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
-	EventType = "ObjectiveChanged",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
+	EventType = "ObjectiveChanged", Payload = { ObjectiveId = "HF_GEN_01" },
 })
 expect(accepted, "accept fresh notification")
 expect(state:GetView().LastNotification.EventType == "ObjectiveChanged", "retain safe notification type")
+accepted, reason = state:ApplySnapshot(snapshot({
+	SnapshotType = "ObjectiveSummary", DomainType = "Objectives", DomainRevision = 3,
+	Payload = { Completed = 1, Required = 4 },
+}))
+expect(accepted and state:GetDomainSnapshot("Objectives").DomainRevision == 3,
+	"accept snapshot at notification revision when previous snapshot is older")
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
-	MapVersion = "map-v1", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
-	EventType = "ObjectiveChanged",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
+	EventType = "ObjectiveChanged", Payload = { ObjectiveId = "HF_GEN_01" },
 })
 expect(not accepted and reason == "DuplicateEvent", "deduplicate event")
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-old", MatchId = "match-1",
-	MapVersion = "map-v1", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 2,
-	EventType = "ObjectiveChanged",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 2,
+	EventType = "ObjectiveChanged", Payload = {},
 })
 expect(not accepted and reason == "StaleDomainRevision", "reject stale domain revision")
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-phase-old", MatchId = "match-1",
-	MapVersion = "map-v1", PhaseRevision = 1, DomainType = "Match", DomainRevision = 2,
-	EventType = "PhaseChanged",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 1, DomainType = "Match", DomainRevision = 2,
+	EventType = "PhaseChanged", Payload = {},
 })
 expect(not accepted and reason == "StalePhaseRevision", "reject stale notification phase")
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-map-drift", MatchId = "match-1",
-	MapVersion = "map-v2", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 4,
-	EventType = "ObjectiveChanged",
+	MapId = "HollowForest", MapVersion = "map-v2", MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 4,
+	EventType = "ObjectiveChanged", Payload = {},
 })
 expect(not accepted and reason == "NotificationIdentityMismatch", "reject notification map version drift")
+
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-future-phase", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 3, DomainType = "Objectives", DomainRevision = 4,
+	EventType = "ObjectiveChanged", Payload = {},
+})
+expect(not accepted and reason == "FuturePhaseRevision", "reject notification from a phase not yet snapshotted")
+
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-no-payload", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 4,
+	EventType = "ObjectiveChanged",
+})
+expect(not accepted and reason == "InvalidNotificationEnvelope", "require notification payload table")
 
 accepted, reason = state:ApplyResponse({
 	ProtocolVersion = "1", RequestId = "request-1", Status = "Succeeded",
