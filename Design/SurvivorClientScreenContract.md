@@ -1,0 +1,76 @@
+# Survivor Client Screen and State Contract
+
+**Owner:** Agent 4 — Survivor Gameplay and Client Experience  
+**Protocol authority:** OD-071 / Match Client and Remote Protocol  
+**Status:** Implementation crosswalk; not a claim that all 17 screens or gameplay contracts are complete.
+
+## Product and presentation principles
+
+Ruin Season's Survivor client must support two distinct threat pillars and all five map/threat pairings. It should present danger, objective choice, route and recovery decisions without revealing hidden information or inventing server state.
+
+The UI direction follows the vault's production brief: midnight-blue/charcoal surfaces, storm-grey borders, restrained muted teal, amber attention/interaction, muted red danger, muted green completion/safety and neutral moonlight information. Use readable type, safe areas, high-value contrast and responsive touch/gamepad/keyboard navigation. Avoid neon/cyberpunk styling, excessive bloom, full-screen notification stacks and color-only warnings.
+
+Critical threat/hazard cues need a visual shape/icon and text/caption equivalent, with audio where available. Reduced-effects presentation must preserve meaning and timing.
+
+## 17-screen implementation crosswalk
+
+| # | Screen | Authoritative source / owner | Client behavior and current gate |
+|---:|---|---|---|
+| 1 | Lobby | Lobby client / Agent 1 | Existing lobby protocol remains unchanged. No lobby migration in OD-071. |
+| 2 | Match loading/admission | MatchArrivalService, MatchRuntimeService / Agent 1 | Show connecting/admission state; never infer arrival or match readiness from local loading completion. Requires safe Match snapshot. |
+| 3 | Role reveal | RoleService / Agent 1 | Render only the invoking player's server-confirmed role. No role selection or role ticket. Requires safe self-role projection. |
+| 4 | Active HUD | MatchService, SurvivorStateService, CombatService, ObjectiveService / service owners | Show match phase and only approved self/objective state. Current PR renders map/phase only. |
+| 5 | Objective board | ObjectiveService / Agent 1 or objective owner | Show owner-approved objective names, dependencies, progress and availability. Never infer progress from interaction animation. |
+| 6 | Inventory | InventoryService / transaction owner | Show server-owned item IDs/counts and revisions. No local inventory decrement or optimistic success. |
+| 7 | Crafting | CraftingService / transaction owner | Show approved recipes, station/region eligibility and authoritative preview/commit status. Blocked by #59/#60 recipe and MapVersion schema reconciliation. |
+| 8 | Shelter placement | ShelterService / transaction owner | Show approved buildable/repair state and server-confirmed placement. Blocked by #59/#61 manifest/placement contract reconciliation. |
+| 9 | Threat ability controls / threat cues | ThreatService, CombatService, MapHazardService / Agent 2 | Survivor receives only sanitized telegraph, hazard, duration and counterplay cues; never hidden controller intelligence or exact Survivor tracking. |
+| 10 | Pings/team communication | PingService / service owner | Enable only when composed, ready and enabled by pinned policy. Communication cannot advance objectives or reveal hidden positions. |
+| 11 | Downed/revive | CombatService / Agent 2 | Conditional screen only if the mechanic and per-player safe state are approved. Do not infer revive eligibility or add a new Second Wind mechanic from proposed GDD text. |
+| 12 | Final objective/extraction | ObjectiveService + EscapeCoordinator + SurvivorStateService | Separate shared ExtractionReady from individual escape state. Escape success is displayed only after server confirmation. |
+| 13 | Results | MatchService / Agent 2 | Render immutable per-player outcome and match result from safe durable result projection. |
+| 14 | Reward delivery | RewardService / Agent 2 | Distinguish Accepted/Pending/Unavailable from committed delivery. No speculative currency or item grant display. |
+| 15 | Return | ReturnToHubCoordinator / Agent 1 and Agent 2 | Show transfer/return status only from server-confirmed lifecycle state. |
+| 16 | Recovery overlay | MatchStatusRequest + owning service | Reconcile own outstanding RequestId/OperationId and fresh safe snapshots only. Current request handler and exact request format are not implemented. |
+| 17 | Settings/accessibility | Client-local settings module / Agent 4 | Current session-only preferences: text scale, contrast, captions, reduced motion, low effects and audio preference state. Persistence and full system integration remain open. |
+
+## Map-specific Survivor presentation requirements
+
+### Hollow Forest — Warden
+- Emphasize tracking counterplay, quiet movement, facility restoration and safe route choices.
+- Forest fog/foliage must not hide objective markers, Warden telegraphs or interaction prompts.
+- Threat silhouette and wind-up/recovery cues must separate from tree trunks, roots and facility geometry.
+
+### Rookery Fairgrounds — Bellman
+- Emphasize misdirection counterplay, landmark verification and sound information.
+- Use genuine landmark cues; never create fake objective markers or deceptive critical UI.
+- Bellman silhouette must remain distinct from ride frames, signage and hanging dressing.
+
+### Ashglass Foundry — Breaker
+- Emphasize machinery restoration, attack-lane awareness and route opening.
+- Heavy committed attacks require visible approach/wind-up lanes and fair recovery cues.
+- Smoke and furnace glow must not erase threat telegraphs, objective props or navigation.
+
+### Forgotten Valley — Tempest
+- Emphasize storm forecasting, power/flood-control mitigation, high-ground routes and evacuation.
+- The Controller is an environmental player, not an embodied monster.
+- Forecasts must communicate danger zone, response window and viable counterplay without color-only cues.
+
+### Cinderline Ridge — Wildfire
+- Emphasize firebreaks, water systems, smoke and evacuation-route decisions.
+- Fire spread and route warnings require bounded, readable zones and low-effects equivalents.
+- The Controller is an environmental player, not an embodied monster.
+
+## Contract and privacy rules
+
+- Client sends intent only; server derives Player/UserId, role, phase, position, target Instance, range/LOS, costs, progress, damage, item counts, escape and outcomes.
+- MatchId, MapVersion, MatchConfigVersion, PhaseRevision and DomainRevision fence stale state.
+- RequestId is a client correlation nonce; OperationId is server-generated mutation identity. They are not interchangeable.
+- Duplicate requests reuse the same identity; Pending/Unavailable do not authorize a new operation.
+- MatchStatusRequest may query only the invoking player's own request/operation or approved safe domain snapshots.
+- No hidden Survivor positions, controller-only information, private profile/lease data or transfer credentials may enter client payloads.
+- Every new domain screen needs an owner-approved snapshot/event schema, revision owner, pending/success/rejected/conflict/unavailable states, device variants and accessibility equivalents before implementation.
+
+## Current source implementation
+
+PR #62 currently implements the transport foundation, opaque client snapshot store, map/phase HUD, preferred-input hint, session-only settings panel, remote provisioner and safe snapshot publisher. It does not implement the 17 domain screens end-to-end. Several screens are blocked on service-owner contracts and MatchPlace composition. See `Design/MatchClientProtocolIntegration.md` for the server integration handoff.
