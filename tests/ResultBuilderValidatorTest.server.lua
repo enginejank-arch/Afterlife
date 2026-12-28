@@ -167,6 +167,31 @@ assert(threatPartyStatus == true and threatPartyReason == nil,
 	"OD-070 must allow exactly one Threat Controller inside an intact premade party")
 
 
+local twoPlayerThreatPartyResult = makeResult({
+	{ UserId = 1001, Role = "Threat" },
+	{ UserId = 2001, Role = "Survivor" },
+})
+local twoPlayerThreatPartyGroups = {
+	{
+		GroupId = "PARTY_1001",
+		GroupKind = "Party",
+		PartyId = "PARTY_1001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		PartyGeneration = 3,
+		PartyRevision = 2,
+		MemberUserIds = { 1001, 2001 },
+	},
+}
+record.PartyGroups = twoPlayerThreatPartyGroups
+twoPlayerThreatPartyResult.PartyGroups = table.clone(twoPlayerThreatPartyGroups)
+twoPlayerThreatPartyResult.PartyGroups[1] = table.clone(twoPlayerThreatPartyGroups[1])
+local twoPlayerThreatPartyValid, twoPlayerThreatPartyReason =
+	Validator.ValidateCandidate(twoPlayerThreatPartyResult, record, "SurvivorVictory")
+assert(twoPlayerThreatPartyValid == true and twoPlayerThreatPartyReason == nil,
+	"OD-070 permits a two-member premade party to form the minimum 1v1 roster with one Threat and one Survivor")
+
+
 local cycle = {}
 cycle.Self = cycle
 local cyclicResult = makeResult(makeParticipants(1))
