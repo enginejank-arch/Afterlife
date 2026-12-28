@@ -1,0 +1,113 @@
+--!strict
+-- Candidate policy algorithm test with a deliberately injected fake test provider.
+-- This does not approve AtLeastOneEscaped for production; the real provider rejects candidate versions.
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local Coordinator = require(Services:WaitForChild("MatchOutcomeCoordinator"))
+local SurvivorVictoryPolicy = require(Services:WaitForChild("SurvivorVictoryPolicy"))
+local DisconnectPolicy = require(Services:WaitForChild("DisconnectPolicy"))
+
+local function expect(actual: any, expected: any, label: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", label, tostring(expected), tostring(actual)))
+	end
+end
+
+local participantSnapshot = {
+	MatchId = "MATCH_OUTCOME_TEST",
+	RosterRevision = 1,
+	Participants = {
+		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
+		{ UserId = 2001, Role = "Survivor", ParticipationState = "Escaped" },
+		{ UserId = 2002, Role = "Survivor", ParticipationState = "Active" },
+	},
+}
+local participants = {
+	GetReadiness = function() return true, nil end,
+	GetOutcomeSnapshot = function() return "Found", participantSnapshot, nil end,
+}
+local objectives = {
+	GetOutcomeSnapshot = function()
+		return { ExtractionReady = true, Objectives = {} }
+	end,
+}
+local policyProvider = {
+	GetPolicies = function()
+		return "Found", {
+			PolicyRevision = "OWNER-APPROVED-TEST-1",
+			SurvivorVictoryPolicyVersion = SurvivorVictoryPolicy.Version,
+			DisconnectPolicyVersion = "OWNER-APPROVED-DISCONNECT-TEST-1",
+			DisconnectGraceSeconds = 15,
+			ResultDefinitionVersion = "OWNER-APPROVED-RESULT-TEST-1",
+		}, nil
+	end,
+}
+local coordinator = Coordinator.new({
+	SurvivorStateService = participants,
+	ObjectiveService = objectives,
+	SurvivorVictoryPolicy = SurvivorVictoryPolicy,
+	DisconnectPolicy = DisconnectPolicy,
+	PolicyProvider = policyProvider,
+	Now = function() return 100 end,
+	OperationIdFactory = function(matchId, userId, operationType)
+		return table.concat({ matchId, tostring(userId), operationType }, ":")
+	end,
+})
+local context = {
+	MatchId = "MATCH_OUTCOME_TEST",
+	MapId = "HollowForest",
+	MapVersion = "HF_MAP_TEST_1",
+	RosterRevision = 1,
+	Phase = "Active",
+	PhaseRevision = 2,
+	IsPaused = false,
+}
+local initialized, _, initializeReason = coordinator:Initialize(context)
+expect(initialized, "Succeeded", "outcome initialization")
+expect(initializeReason, nil, "outcome initialization reason")
+expect(coordinator:GetReadiness(context), true, "outcome readiness")
+
+local decision, snapshot, reason = coordinator:Evaluate(context, {})
+expect(decision, "SurvivorVictory", "individual escape victory")
+expect(snapshot.ExtractionReady, true, "objective extraction readiness")
+expect(snapshot.Participants[2].ParticipationState, "Escaped", "individual escape state")
+expect(reason, "AtLeastOneIndividualEscape", "escape outcome reason")
+
+context.IsPaused = true
+local pausedDecision, _, pausedReason = coordinator:Evaluate(context, {})
+expect(pausedDecision, "Pending", "paused match outcome")
+expect(pausedReason, "MatchPaused", "paused match reason")
+context.IsPaused = false
+
+participantSnapshot = {
+	MatchId = context.MatchId,
+	RosterRevision = context.RosterRevision,
+	Participants = {
+		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
+		{ UserId = 2001, Role = "Survivor", ParticipationState = "Eliminated" },
+		{ UserId = 2002, Role = "Survivor", ParticipationState = "DisconnectedTerminal" },
+	},
+}
+local noSurvivorsDecision = coordinator:Evaluate(context, {})
+expect(noSurvivorsDecision, "ThreatVictory", "all survivors terminal")
+
+participantSnapshot = {
+	MatchId = context.MatchId,
+	RosterRevision = context.RosterRevision,
+	Participants = {
+		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
+		{ UserId = 2001, Role = "Survivor", ParticipationState = "Active" },
+	},
+}
+local timeoutDecision, _, timeoutReason = coordinator:Evaluate(context, { DeadlineReached = true })
+expect(timeoutDecision, "ThreatVictory", "timeout outcome")
+expect(timeoutReason, "ExtractionDeadlineExpiredWithoutEscape", "timeout reason")
+
+local abortDecision = coordinator:Evaluate(context, { PreStartAborted = true })
+expect(abortDecision, "AbortedNoContest", "pre-start abort outcome")
+local forfeitDecision = coordinator:Evaluate(context, { ThreatForfeit = true })
+expect(forfeitDecision, "SurvivorVictory", "threat disconnect forfeit")
+
+expect(coordinator:DestroyMatch(context.MatchId), true, "outcome match cleanup")
+expect(coordinator:Destroy(), true, "outcome coordinator cleanup")
+print("MatchOutcomeCoordinatorTest: canonical victory, timeout, abort and pause rules passed")
