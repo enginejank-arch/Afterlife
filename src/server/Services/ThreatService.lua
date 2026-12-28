@@ -776,6 +776,7 @@ function Service:GetThreatSnapshot(matchId: string)
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapVersion,
+		RosterRevision = match.RosterRevision,
 		ThreatUserId = match.ThreatUserId,
 		ThreatArchetypeId = match.ThreatRole,
 		ControllerMode = match.ControllerMode,
