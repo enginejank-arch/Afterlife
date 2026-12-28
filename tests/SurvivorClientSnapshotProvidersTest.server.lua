@@ -62,7 +62,31 @@ local dependencies = {
 }
 local originalInventoryGetter = dependencies.InventoryService.GetInventorySnapshot
 local providers = Providers.new(dependencies)
-local context = { MatchId = "match-1", PhaseRevision = 3 }
+local context = { MatchId = "match-1", MapId = "HollowForest", PhaseRevision = 3 }
+
+local objectiveChanged = Instance.new("BindableEvent")
+local combinedProviders = Providers.new({
+	SurvivorStateService = dependencies.SurvivorStateService,
+	CombatService = dependencies.CombatService,
+	InventoryService = dependencies.InventoryService,
+	ObjectiveService = {
+		ObjectiveChanged = objectiveChanged,
+		GetAllObjectiveSnapshots = function() return {} end,
+	},
+	RoleService = {
+		IsSurvivor = function(_, targetPlayer) return targetPlayer == player end,
+	},
+	IsPlayer = function(targetPlayer) return targetPlayer == player end,
+	MatchId = context.MatchId,
+})
+expect(combinedProviders.Objectives ~= nil,
+	"optionally register the safe Survivor objective board provider")
+local initialObjectiveBoard = combinedProviders.Objectives:GetSafeSnapshot(player, context)
+expect(initialObjectiveBoard ~= nil and initialObjectiveBoard.DomainRevision == 0
+	and initialObjectiveBoard.Payload.Eligible == true,
+	"compose an empty initial Survivor objective board")
+combinedProviders.Objectives:Destroy()
+objectiveChanged:Destroy()
 
 local survivor = providers.SurvivorState:GetSafeSnapshot(player, context)
 expect(survivor ~= nil and survivor.SnapshotType == "SelfParticipantState", "build self participant snapshot")
