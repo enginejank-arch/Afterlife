@@ -367,3 +367,10 @@ No production-ready map or complete runtime is claimed.
 **Regression coverage:** MatchmakingPolicyTest, PartyServiceGroupSnapshotTest, MatchServiceInitialRoleEligibilityTest, ResultBuilderValidatorTest and PartyContinuityPolicyTest are registered in the test project and QA coverage contract.
 
 **Remaining verification:** Workflow status must be refreshed against the current branch head; TestEZ and multiplayer role-selection/party-continuity tests have not been run in Studio. OD-070 does not clear separate transfer, queue dispatch, MatchPlace composition, map production, PlaceId, role-history store, or external configuration gates.
+
+
+### C23 — Durable result-key discovery and DataStore budget gates
+
+The MatchResultsRepository now enumerates aggregate keys from the same DataStore that stores FinalizationIntent, Result and delivery ledgers. Discovery requires an explicit prefix and reverse MatchId parser, validates every decoded identifier through the canonical KeyBuilder round-trip, excludes deleted keys, and preserves a continuation cursor even when a page is empty.
+
+GetAsync is preflight-gated by StandardRead; UpdateAsync by StandardRead and StandardWrite; ListKeysAsync by StandardList. Budget reads are observations rather than reservations, so backend throttling and error handling remain in place. The provider supplies the key parser and modern budget callbacks. Current Agent 2 aggregate/finalization logic is preserved. No second index or dual-write is introduced.

@@ -23,6 +23,10 @@ local function config()
 		KeyPrefix = "test:match-result:",
 		SchemaVersion = "TEST_SCHEMA_V1",
 		ClaimLeaseSeconds = 45,
+		MatchIdFromKey = function(keyName: string)
+			return string.match(keyName, "^test:match%-result:(.+)$")
+		end,
+		ReturnFailurePolicy = function() return false end,
 	}
 end
 
@@ -31,6 +35,11 @@ local function fakeStore()
 		GetAsync = function() return nil end,
 		UpdateAsync = function(_key: string, transform: (any) -> any)
 			return transform(nil)
+		end,
+		ListKeysAsync = function()
+			local pages = { IsFinished = true, Cursor = "" }
+			function pages:GetCurrentPage() return {} end
+			return pages
 		end,
 	}
 end
@@ -56,7 +65,7 @@ run("missing storage identity remains unavailable and does not open a default st
 end)
 
 run("all storage identity and schema fields are required", function()
-	for _, field in ipairs({ "StoreName", "Scope", "KeyPrefix", "SchemaVersion", "ClaimLeaseSeconds" }) do
+	for _, field in ipairs({ "StoreName", "Scope", "KeyPrefix", "SchemaVersion", "ClaimLeaseSeconds", "MatchIdFromKey", "ReturnFailurePolicy" }) do
 		local cfg = config()
 		cfg[field] = nil
 		local provider = Provider.new({
@@ -130,9 +139,33 @@ run("repository dependencies use explicit schema, lease and collision namespace"
 	expect(dependencies.Store, store, "store handle")
 	expect(dependencies.SchemaVersion, "TEST_SCHEMA_V1", "schema version")
 	expect(dependencies.ClaimLeaseSeconds, 45, "claim lease")
+	expect(dependencies.ListKeyPrefix, "test:match-result:", "list prefix")
+	expect(dependencies.MatchIdFromKey("test:match-result:match-123"), "match-123", "reverse parser")
+	expect(typeof(dependencies.ReturnFailurePolicy), "function", "failure policy")
 	expect(dependencies.KeyBuilder("match-123"), "test:match-result:match-123", "generated key")
 	expect(dependencies.KeyBuilder(""), nil, "empty match id")
 	expect(dependencies.KeyBuilder(string.rep("x", 65)), nil, "oversized match id")
+end)
+
+run("repository dependencies expose modern DataStore budget adapters", function()
+	local requested = {}
+	local provider = Provider.new({
+		DataStoreService = {
+			GetDataStore = function() return fakeStore() end,
+			GetRequestBudgetForRequestType = function(_self, requestType)
+				table.insert(requested, requestType)
+				return 7
+			end,
+		},
+		RequestTypes = { StandardRead = "read", StandardWrite = "write", StandardList = "list" },
+		Config = config(),
+	})
+	expect(provider:Open(), true, "open")
+	local dependencies = assert(provider:GetRepositoryDependencies())
+	expect(dependencies.GetReadRequestBudget(), 7, "StandardRead")
+	expect(dependencies.GetWriteRequestBudget(), 7, "StandardWrite")
+	expect(dependencies.GetListRequestBudget(), 7, "StandardList")
+	expect(table.concat(requested, ","), "read,write,list", "budget category order")
 end)
 
 run("store identity diagnostics exclude the DataStore handle", function()
@@ -161,4 +194,4 @@ run("destroy is idempotent and permanently closes the provider", function()
 	expect(reason, "ServiceUnavailable", "reopen reason")
 end)
 
-print(string.format("MatchResultsStoreProvider self-test: %d/7 passed", passed))
+print(string.format("MatchResultsStoreProvider self-test: %d/8 passed", passed))

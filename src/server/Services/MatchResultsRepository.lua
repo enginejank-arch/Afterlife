@@ -308,6 +308,30 @@ function Repository.new(dependencies: any)
 	self._spawn = dependencies.Spawn or task.spawn
 	self._queues = {}
 	self._destroyed = false
+
+	-- Recovery discovery is opt-in and uses the exact result store.
+	-- The composition root owns the key prefix and reverse parser.
+	self._listKeyPrefix = dependencies.ListKeyPrefix
+	self._matchIdFromKey = dependencies.MatchIdFromKey
+	self._getListRequestBudget = dependencies.GetListRequestBudget
+	self._getReadRequestBudget = dependencies.GetReadRequestBudget
+	self._getWriteRequestBudget = dependencies.GetWriteRequestBudget
+	local discoveryConfigured = self._listKeyPrefix ~= nil
+		or self._matchIdFromKey ~= nil
+		or self._getListRequestBudget ~= nil
+	if discoveryConfigured then
+		assert(nonEmpty(self._listKeyPrefix), "ResultListKeyPrefixRequired")
+		assert(typeof(self._matchIdFromKey) == "function", "MatchIdFromResultKeyParserRequired")
+		assert(typeof(self._getListRequestBudget) == "function", "StandardListBudgetProviderRequired")
+		assert(typeof(self._store.ListKeysAsync) == "function", "ResultStoreListKeysAsyncRequired")
+		assert(typeof(self._getReadRequestBudget) == "function", "StandardReadBudgetProviderRequired")
+		assert(typeof(self._getWriteRequestBudget) == "function", "StandardWriteBudgetProviderRequired")
+	end
+	if self._getReadRequestBudget ~= nil or self._getWriteRequestBudget ~= nil then
+		assert(typeof(self._getReadRequestBudget) == "function", "StandardReadBudgetProviderRequired")
+		assert(typeof(self._getWriteRequestBudget) == "function", "StandardWriteBudgetProviderRequired")
+	end
+	self._discoveryEnabled = discoveryConfigured
 	return self
 end
 
@@ -354,7 +378,25 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 	return result[2], result[3], result[4]
 end
 
+function Repository:_checkStandardReadBudget(): (boolean, string?)
+	if self._getReadRequestBudget == nil then return true, nil end
+	local ok, budget = pcall(self._getReadRequestBudget)
+	if not ok or not isFinite(budget) then return false, "StandardReadBudgetUnavailable" end
+	if budget < 1 then return false, "StandardReadBudgetExhausted" end
+	return true, nil
+end
+
+function Repository:_checkStandardWriteBudget(): (boolean, string?)
+	if self._getWriteRequestBudget == nil then return true, nil end
+	local ok, budget = pcall(self._getWriteRequestBudget)
+	if not ok or not isFinite(budget) then return false, "StandardWriteBudgetUnavailable" end
+	if budget < 1 then return false, "StandardWriteBudgetExhausted" end
+	return true, nil
+end
+
 function Repository:_read(matchId: string)
+	local budgetOk, budgetReason = self:_checkStandardReadBudget()
+	if not budgetOk then return "Pending", nil, budgetReason end
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
 	-- Bypass the engine's local GetAsync cache for recovery and unknown-write
@@ -373,6 +415,12 @@ function Repository:_read(matchId: string)
 end
 
 function Repository:_update(matchId: string, transform: (any) -> (any, string, string?))
+	-- UpdateAsync consumes StandardRead and StandardWrite. These are preflight
+	-- observations, not reservations against later backend throttling.
+	local readBudgetOk, readBudgetReason = self:_checkStandardReadBudget()
+	if not readBudgetOk then return "Pending", nil, readBudgetReason end
+	local writeBudgetOk, writeBudgetReason = self:_checkStandardWriteBudget()
+	if not writeBudgetOk then return "Pending", nil, writeBudgetReason end
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
 	local decision = nil
@@ -548,6 +596,73 @@ function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId:
 	end)
 end
 
+function Repository:ListMatchIds(cursor: string?, pageSize: number)
+	if self._destroyed then return "Unavailable", nil, nil, true, "ServiceUnavailable" end
+	if not self._discoveryEnabled then
+		return "Unavailable", nil, nil, true, "ResultKeyDiscoveryNotConfigured"
+	end
+	if typeof(pageSize) ~= "number" or pageSize % 1 ~= 0 or pageSize < 1 or pageSize > 50
+		or (cursor ~= nil and typeof(cursor) ~= "string") then
+		return "Invalid", nil, nil, true, "InvalidResultListRequest"
+	end
+
+	local budgetOk, budget = pcall(self._getListRequestBudget)
+	if not budgetOk or not isFinite(budget) then
+		return "Unavailable", nil, cursor, false, "StandardListBudgetUnavailable"
+	end
+	if budget < 1 then
+		return "Pending", nil, cursor, false, "StandardListBudgetExhausted"
+	end
+
+	local pagesOk, pages = pcall(function()
+		return self._store:ListKeysAsync(self._listKeyPrefix, pageSize, cursor or "", true)
+	end)
+	if not pagesOk or pages == nil then
+		return "Pending", nil, cursor, false, "ResultKeyEnumerationUnavailable"
+	end
+
+	local currentOk, currentPage = pcall(function()
+		return pages:GetCurrentPage()
+	end)
+	if not currentOk or typeof(currentPage) ~= "table" then
+		return "Pending", nil, cursor, false, "ResultKeyPageUnavailable"
+	end
+
+	local matchIds, seen = {}, {}
+	for _, keyInfo in ipairs(currentPage) do
+		local keyName = nil
+		local keyReadOk = pcall(function()
+			keyName = keyInfo.KeyName
+		end)
+		if not keyReadOk or not nonEmpty(keyName)
+			or string.sub(keyName, 1, #self._listKeyPrefix) ~= self._listKeyPrefix then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyPrefixMismatch"
+		end
+
+		local parseOk, matchId = pcall(self._matchIdFromKey, keyName)
+		if not parseOk or not self:_validMatchId(matchId) then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyIdentityUnparseable"
+		end
+		local canonicalKey = self:_key(matchId)
+		if canonicalKey ~= keyName then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyIdentityMismatch"
+		end
+		if not seen[matchId] then
+			seen[matchId] = true
+			table.insert(matchIds, matchId)
+		end
+	end
+
+	local finishedOk, isFinished = pcall(function() return pages.IsFinished end)
+	local cursorOk, nextCursor = pcall(function() return pages.Cursor end)
+	if not finishedOk or typeof(isFinished) ~= "boolean" or not cursorOk
+		or (not isFinished and (typeof(nextCursor) ~= "string" or nextCursor == "")) then
+		return "Pending", nil, cursor, false, "ResultKeyCursorUnavailable"
+	end
+	return "Found", matchIds, if isFinished then nil else nextCursor, isFinished, nil
+end
+
+
 function Repository:GetResult(matchId: string)
 	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
 	return self:_serialize(matchId, function()
@@ -560,6 +675,11 @@ function Repository:GetResult(matchId: string)
 		end
 		return "Found", aggregate, nil
 	end)
+end
+
+function Repository:GetResultFresh(matchId: string)
+	-- _read always disables the GetAsync local cache.
+	return self:GetResult(matchId)
 end
 
 function Repository:_validMatchId(matchId: any): boolean

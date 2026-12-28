@@ -33,6 +33,9 @@
         "MatchResultsRepositoryTest": {
           "$path": "tests/MatchResultsRepositoryTest.server.lua"
         },
+        "MatchResultsKeyDiscoveryTest": {
+          "$path": "tests/MatchResultsKeyDiscoveryTest.server.lua"
+        },
         "MatchResultsRewardIntegrationTest": {
           "$path": "tests/MatchResultsRewardIntegrationTest.server.lua"
         },
