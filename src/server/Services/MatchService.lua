@@ -663,6 +663,20 @@ function MatchService:StartMatch()
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if self._match == nil then return false, nil, "MatchNotInitialized" end
 	if self._match.Phase ~= "Lobby" then return false, nil, "MatchAlreadyStarted" end
+	local matchId = self._match.MatchId
+	local checks = {
+		{ Name = "SurvivorStateService", Call = function() return self._participants:GetReadiness(matchId) end },
+		{ Name = "CombatService", Call = function() return self._combat:GetReadiness(matchId) end },
+		{ Name = "ThreatService", Call = function() return self._threats:GetReadiness(matchId) end },
+		{ Name = "MapHazardService", Call = function() return self._hazards:GetReadiness(matchId) end },
+		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
+	}
+	for _, check in ipairs(checks) do
+		local ok, ready, reason = pcall(check.Call)
+		if not ok or ready ~= true then
+			return false, nil, reason or (check.Name .. "NotReady")
+		end
+	end
 	self._match.StartedAt = self:_now()
 	local transitioned, reason = self:_setPhase("Preparation")
 	if not transitioned then return false, nil, reason end
@@ -678,7 +692,8 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 	elseif phase == "Escalation" then
 		self:_setPhase("FinalObjective")
 	elseif phase == "FinalObjective" then
-		self:ResolveMatch("ThreatVictory")
+		self._match.DeadlineReached = true
+		self:EvaluateMatchOutcome()
 	elseif phase == "Results" then
 		local began = self._returns:BeginReturn(self._match.MatchRecord)
 		if began then self:_setPhase("Returning") end
