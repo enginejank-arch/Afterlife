@@ -53,9 +53,15 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 
 	local connections = {}
 	local cooldowns = {}
+	local boundObjectiveIds = {}
 	local boundCount = 0
+	local function reject(reason: string)
+		for _, connection in ipairs(connections) do connection:Disconnect() end
+		table.clear(connections)
+		return false, nil, reason
+	end
 	for _, marker in ipairs(points:GetChildren()) do
-		if not marker:IsA("BasePart") then return false, nil, "InvalidObjectivePoint" end
+		if not marker:IsA("BasePart") then return reject("InvalidObjectivePoint") end
 		local objectiveId = marker:GetAttribute("ObjectiveId")
 		local amount = marker:GetAttribute("ProgressAmount")
 		local cooldownSeconds = marker:GetAttribute("InteractionCooldownSeconds")
@@ -65,8 +71,12 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 			or objectiveType == nil or prompt == nil
 			or not finite(amount) or amount <= 0
 			or not finite(cooldownSeconds) or cooldownSeconds < 0 then
-			return false, nil, "InvalidObjectivePointDefinition"
+			return reject("InvalidObjectivePointDefinition")
 		end
+		if objectiveType == "FinalEscape" then
+			return reject("FinalEscapeMustUseExtractionPoints")
+		end
+		boundObjectiveIds[objectiveId] = true
 		if objectiveType ~= "FinalEscape" then
 			prompt.RequiresLineOfSight = true
 			local connection = prompt.Triggered:Connect(function(player)
@@ -105,6 +115,11 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 			end)
 			table.insert(connections, connection)
 			boundCount += 1
+		end
+	end
+	for objectiveId, objectiveType in pairs(objectiveTypes) do
+		if objectiveType ~= "FinalEscape" and not boundObjectiveIds[objectiveId] then
+			return reject("ObjectivePointMissing:" .. objectiveId)
 		end
 	end
 	self._matchesById[matchContext.MatchId] = {
