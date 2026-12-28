@@ -824,7 +824,7 @@ local function addObjectiveRow(objective: any, order: number)
 	stateLabel.TextSize = math.floor(9 * scale)
 	stateLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 204, 190)
 	stateLabel.TextXAlignment = Enum.TextXAlignment.Right
-	stateLabel.Text = string.upper(objective.State)
+	stateLabel.Text = string.upper(string.gsub(objective.State, "([%l])([%u])", "%1 %2"))
 	stateLabel.Parent = frame
 
 	local descriptionLabel = Instance.new("TextLabel")
