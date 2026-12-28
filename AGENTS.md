@@ -97,3 +97,10 @@ OD-070 is ratified: party membership is atomic for queue admission and continuit
 
 This ratification applies to the current V1 corpus, not archived/legacy material or explicitly post-V1/deferred ideas. It approves design direction only; it does not certify code, authored Studio templates, runtime readiness, tests, Studio execution, multiplayer playtesting, publication or deployment. Never invent PlaceIds, asset/product IDs, platform prices, credentials, legal clearances or verification evidence. Continue implementation and verification without waiting for further routine owner approval.
 
+
+
+## Blanket owner approval — authored Ruined Season V1 documentation (28 December 2026)
+
+The Project Owner has approved all authored current Ruined Season V1 design documentation and the design choices expressed in it, including map dossiers/manifests, all five Threats, Survivor mechanics, lobby/party/matchmaking, objectives/resources/crafting/shelters, combat/state/escape/outcomes, results/rewards/progression, shop/economy, architecture/API contracts, art/model/material/animation/audio/VFX/UI/accessibility, and production/QA/operations handoffs. Previously proposed/provisional in-scope V1 design choices are approved; fill TBDs and reconcile alternatives with creative/technical judgment without seeking routine owner approval. The canonical detailed precedence and cross-reference record is in the Obsidian vault at `Architecture/2026-12-28 Ruined Season Authored V1 Documentation Cross-Reference and Blanket Approval.md`.
+
+This does not promote legacy/archive/research or post-V1 expansion ideas into V1, override explicit invariants except the specific OD-070 supersession, or certify code/assets/tests/Studio/runtime readiness/publication. Never invent platform IDs, prices, credentials, licensing or verification evidence. Keep the implementation and evidence gates truthful.
