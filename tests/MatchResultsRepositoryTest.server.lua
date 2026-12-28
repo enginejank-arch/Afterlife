@@ -443,7 +443,7 @@ run("reconciliation detects an unexpected grant ledger entry", function()
 	}
 	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
 	expect(status, "RecoveryRequired", "reconcile")
-	expect(reason, "UnexpectedGrantLedgerEntry", "reason")
+	expect(reason, "GrantLedgerSetMismatch", "unexpected grant ledger set reason")
 	repository:Destroy()
 end)
 
