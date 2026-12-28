@@ -120,6 +120,10 @@ do
 	local attempts, operationIds = 0, {}
 	local service, expiryCalls, operationCount = makeService(function(_context, _player, request)
 		attempts += 1
+		if attempts == 1 then
+			request.GraceDeadline = 145
+			request.PolicyRevision = "OWNER_POLICY_TEST_V1"
+		end
 		table.insert(operationIds, {
 			Id = request.DisconnectId,
 			OccurredAt = request.OccurredAt,
@@ -127,8 +131,6 @@ do
 			PolicyRevision = request.PolicyRevision,
 		})
 		if attempts == 1 then
-			request.GraceDeadline = 145
-			request.PolicyRevision = "OWNER_POLICY_TEST_V1"
 			return "Pending", request, "InjectedPolicyStoreUnavailable"
 		end
 		return "MarkDisconnectedPending", {
@@ -178,13 +180,17 @@ do
 	local coordinatorAttempts = 0
 	local service, expiryCalls, operationCount = makeService(function(_context, _player, request)
 		coordinatorAttempts += 1
-		if coordinatorAttempts == 1 then return "Pending", request, "InjectedStateStoreUnavailable" end
+		if coordinatorAttempts == 1 then
+			request.GraceDeadline = 150
+			request.PolicyRevision = "OWNER_POLICY_TEST_V1"
+			return "Pending", request, "InjectedStateStoreUnavailable"
+		end
 		return "MarkDisconnectedPending", {
 			UserId = request.UserId,
 			DisconnectId = request.DisconnectId,
 			OccurredAt = request.OccurredAt,
-			GraceDeadline = 150,
-			PolicyRevision = "OWNER_POLICY_TEST_V1",
+			GraceDeadline = request.GraceDeadline,
+			PolicyRevision = request.PolicyRevision,
 		}, nil
 	end, function(_key, _attempt, _callback)
 		scheduleAttempts += 1
