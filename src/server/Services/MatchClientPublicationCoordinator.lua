@@ -129,6 +129,7 @@ function Coordinator:_contextFor(session: any, player: any)
 	end
 	if not admitted then return nil end
 	return {
+		UserId = player.UserId,
 		MatchId = snapshot.MatchId,
 		MapId = snapshot.MapId,
 		MapVersion = snapshot.MapVersion,
