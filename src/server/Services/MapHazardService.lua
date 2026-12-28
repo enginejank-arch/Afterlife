@@ -20,6 +20,20 @@ local function finiteNumber(value: any): boolean
 		and value ~= -math.huge
 end
 
+local function copyPendingSnapshot(effect: any): any
+	return {
+		EffectId = effect.EffectId,
+		MatchId = effect.MatchId,
+		MapId = effect.MapId,
+		MapVersion = effect.MapVersion,
+		EffectDefinitionId = effect.EffectDefinitionId,
+		RegionId = effect.RegionId,
+		State = "Pending",
+		PayloadFingerprint = effect.PayloadFingerprint,
+		StartedAt = effect.StartedAt,
+	}
+end
+
 local function copySnapshot(effect: any): any
 	return {
 		EffectId = effect.EffectId,
@@ -96,7 +110,10 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 		Definitions = definitions,
 		Regions = regionInstances,
 		Effects = {},
+		PendingEffects = {},
 		EffectsByRegion = {},
+		IsPaused = false,
+		PausedAt = nil,
 	}
 	return true, {
 		MatchId = matchId,
@@ -135,6 +152,101 @@ function MapHazardService:_refreshRegion(match: any, regionId: string)
 	region:SetAttribute("RuinedSeasonHazardExpiresAt", latest and latest.ExpiresAt or nil)
 end
 
+function MapHazardService:_scheduleExpiry(matchId: string, effect: any)
+	local scheduledExpiry = effect.ExpiresAt
+	task.delay(math.max(0, scheduledExpiry - self._clock()), function()
+		local currentMatch = self._matches[matchId]
+		local currentEffect = currentMatch and currentMatch.Effects[effect.EffectId]
+		if currentMatch == nil or currentEffect == nil or currentEffect.State == "Cleared"
+			or currentMatch.IsPaused == true then
+			return
+		end
+		if currentEffect.ExpiresAt == scheduledExpiry then
+			self:ClearHazard(matchId, effect.EffectId, "Expired")
+		end
+	end)
+end
+
+function MapHazardService:_setEffectPaused(match: any, effect: any, paused: boolean): (boolean, string?)
+	local definition = match.Definitions[effect.EffectDefinitionId]
+	local region = match.Regions[effect.RegionId]
+	if definition == nil or region == nil then return false, "HazardPauseDefinitionMissing" end
+	local callback = if paused then definition.Pause else definition.Resume
+	if callback == nil then return true, nil end
+	local ok, result, reason = pcall(callback, region, effect.UndoState)
+	if not ok then return false, "HazardAdapterPauseFailed:" .. tostring(result) end
+	if result == false then return false, reason or "HazardAdapterPauseRejected" end
+	return true, nil
+end
+
+function MapHazardService:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "HazardsNotInitialized" end
+	if match.IsPaused == paused and match.PausePropagationPending ~= true then return true, nil end
+	local now = self._clock()
+	if not finiteNumber(now) then return false, "HazardClockUnavailable" end
+
+	local activeEffects = {}
+	for _, effect in pairs(match.Effects) do
+		if effect.State ~= "Cleared" then table.insert(activeEffects, effect) end
+	end
+	table.sort(activeEffects, function(a, b) return a.EffectId < b.EffectId end)
+
+	if paused then
+		if match.IsPaused ~= true then
+			match.IsPaused = true
+			match.PausedAt = now
+			for _, effect in ipairs(activeEffects) do
+				effect.PausedRemaining = math.max(0, effect.ExpiresAt - now)
+			end
+		end
+		local failures = {}
+		for _, effect in ipairs(activeEffects) do
+			local ok, reason = self:_setEffectPaused(match, effect, true)
+			if not ok then table.insert(failures, effect.EffectId .. ":" .. tostring(reason)) end
+		end
+		match.PausePropagationPending = #failures > 0
+		if #failures > 0 then return false, table.concat(failures, "|") end
+		return true, nil
+	end
+
+	if match.IsPaused ~= true then return true, nil end
+	local pausedAt = match.PausedAt
+	if not finiteNumber(pausedAt) or now < pausedAt then return false, "HazardPauseClockInvalid" end
+
+	-- Resume every physical/environmental adapter before reopening hazard expiry.
+	-- If one fails, re-pause all adapters already resumed and retain the original
+	-- remaining-time ledger so retries cannot add the pause duration twice.
+	local resumedEffects = {}
+	for _, effect in ipairs(activeEffects) do
+		local ok, reason = self:_setEffectPaused(match, effect, false)
+		if not ok then
+			for _, previous in ipairs(resumedEffects) do
+				self:_setEffectPaused(match, previous, true)
+			end
+			match.PausePropagationPending = true
+			return false, effect.EffectId .. ":" .. tostring(reason)
+		end
+		table.insert(resumedEffects, effect)
+	end
+
+	match.IsPaused = false
+	match.PausePropagationPending = false
+	match.PausedAt = nil
+	for _, effect in ipairs(activeEffects) do
+		local remaining = effect.PausedRemaining
+		if not finiteNumber(remaining) then remaining = math.max(0, effect.ExpiresAt - pausedAt) end
+		effect.ExpiresAt = now + remaining
+		effect.PausedRemaining = nil
+		self:_refreshRegion(match, effect.RegionId)
+		self.HazardChanged:Fire("Refreshed", matchId, copySnapshot(effect))
+		self:_scheduleExpiry(matchId, effect)
+	end
+	return true, nil
+end
+
 function MapHazardService.CreateEffectFingerprint(
 	matchId: string,
 	mapId: string,
@@ -161,6 +273,7 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	local match = self._matches[matchId]
 	if match == nil then return "Rejected", nil, "HazardsNotInitialized" end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if typeof(effectEnvelope) ~= "table" then return "Rejected", nil, "InvalidEffectEnvelope" end
 
 	local effectId = effectEnvelope.EffectId
@@ -184,6 +297,11 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		if existing.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
 		return "AlreadyApplied", copySnapshot(existing), nil
 	end
+	local pending = match.PendingEffects[effectId]
+	if pending ~= nil then
+		if pending.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
+		return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain"
+	end
 	local definition = match.Definitions[definitionId]
 	local region = match.Regions[regionId]
 	if definition == nil or region == nil then return "Rejected", nil, "UnknownHazardTarget" end
@@ -206,8 +324,22 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		end
 	end
 
+	local pendingRecord = {
+		EffectId = effectId,
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		EffectDefinitionId = definitionId,
+		RegionId = regionId,
+		State = effectEnvelope.State,
+		PayloadFingerprint = fingerprint,
+		StartedAt = self._clock(),
+	}
+	match.PendingEffects[effectId] = pendingRecord
 	local applyOk, undoState = pcall(definition.Apply, region, effectEnvelope)
-	if not applyOk then return "Unavailable", nil, "HazardEffectApplicationFailed" end
+	if not applyOk or undoState == nil then
+		return "Pending", copyPendingSnapshot(pendingRecord), "HazardEffectOutcomeUncertain"
+	end
 	local effect = {
 		EffectId = effectId,
 		MatchId = matchId,
@@ -223,19 +355,12 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		UndoState = undoState,
 	}
 	match.Effects[effectId] = effect
+	match.PendingEffects[effectId] = nil
 	match.EffectsByRegion[regionId] = match.EffectsByRegion[regionId] or {}
 	match.EffectsByRegion[regionId][effectId] = true
 	self:_refreshRegion(match, regionId)
 	self.HazardChanged:Fire("Applied", matchId, copySnapshot(effect))
-	local scheduledExpiry = effect.ExpiresAt
-	task.delay(math.max(0, scheduledExpiry - self._clock()), function()
-		local currentMatch = self._matches[matchId]
-		local currentEffect = currentMatch and currentMatch.Effects[effectId]
-		if currentEffect ~= nil and currentEffect.State ~= "Cleared"
-			and currentEffect.ExpiresAt == scheduledExpiry then
-			self:ClearHazard(matchId, effectId, "Expired")
-		end
-	end)
+	self:_scheduleExpiry(matchId, effect)
 	return "Succeeded", copySnapshot(effect), nil
 end
 
@@ -243,7 +368,11 @@ function MapHazardService:GetHazardStatus(matchId: string, effectId: string)
 	local match = self._matches[matchId]
 	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
 	local effect = match.Effects[effectId]
-	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	if effect == nil then
+		local pending = match.PendingEffects[effectId]
+		if pending ~= nil then return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain" end
+		return "Rejected", nil, "EffectNotFound"
+	end
 	return "Succeeded", copySnapshot(effect), nil
 end
 
@@ -273,7 +402,11 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	local match = self._matches[matchId]
 	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
 	local effect = match.Effects[effectId]
-	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	if effect == nil then
+		local pending = match.PendingEffects[effectId]
+		if pending ~= nil then return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain" end
+		return "Rejected", nil, "EffectNotFound"
+	end
 	if effect.State == "Cleared" then return "AlreadyApplied", copySnapshot(effect), nil end
 	local definition = match.Definitions[effect.EffectDefinitionId]
 	local region = match.Regions[effect.RegionId]
@@ -286,6 +419,24 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	return "Succeeded", copySnapshot(effect), nil
 end
 
+function MapHazardService:ValidateEffectDefinition(matchId: string, effectDefinitionId: string, requireActive: boolean?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(effectDefinitionId) ~= "string" or effectDefinitionId == "" then
+		return false, "InvalidEffectDefinitionId"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return false, "HazardMatchNotInitialized" end
+	local definition = match.Definitions[effectDefinitionId]
+	if typeof(definition) ~= "table" or typeof(definition.Apply) ~= "function"
+		or typeof(definition.Clear) ~= "function" then
+		return false, "HazardEffectDefinitionMissing:" .. effectDefinitionId
+	end
+	if requireActive == true and definition.SupportsActive ~= true then
+		return false, "HazardEffectActiveRouteUnsupported:" .. effectDefinitionId
+	end
+	return true, nil
+end
+
 function MapHazardService:GetReadiness(matchId: string)
 	local match = self._matches[matchId]
 	if match == nil then return nil, "HazardsNotInitialized" end
@@ -293,23 +444,28 @@ function MapHazardService:GetReadiness(matchId: string)
 	for _ in pairs(match.Regions) do regionCount += 1 end
 	local definitionCount = 0
 	for _ in pairs(match.Definitions) do definitionCount += 1 end
+	local pendingEffectCount = 0
+	for _ in pairs(match.PendingEffects) do pendingEffectCount += 1 end
 	return {
 		MatchId = matchId,
 		MapId = match.MapId,
 		MapVersion = match.MapVersion,
 		RegionCount = regionCount,
 		DefinitionCount = definitionCount,
+		PendingEffectCount = pendingEffectCount,
 	}, nil
 end
 
 function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
 	local match = self._matches[matchId]
 	if match == nil then return true, nil end
+	if next(match.PendingEffects) ~= nil then return false, "HazardEffectOutcomeUncertain" end
 	for effectId, effect in pairs(match.Effects) do
 		if effect.State ~= "Cleared" then
 			local definition = match.Definitions[effect.EffectDefinitionId]
 			local region = match.Regions[effect.RegionId]
-			pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			local clearOk = pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			if not clearOk then return false, "HazardCleanupFailed:" .. effectId end
 			effect.State = "Cleared"
 		end
 	end
@@ -322,12 +478,16 @@ end
 
 function MapHazardService:Destroy()
 	if self._destroyed then return true end
-	self._destroyed = true
-	for matchId in pairs(self._matches) do
-		self:DestroyMatch(matchId, "ServiceDestroyed")
+	local matchIds = {}
+	for matchId in pairs(self._matches) do table.insert(matchIds, matchId) end
+	table.sort(matchIds)
+	for _, matchId in ipairs(matchIds) do
+		local destroyed, reason = self:DestroyMatch(matchId, "ServiceDestroyed")
+		if not destroyed then return false, reason end
 	end
+	self._destroyed = true
 	self.HazardChanged:Destroy()
-	return true
+	return true, nil
 end
 
 return MapHazardService
