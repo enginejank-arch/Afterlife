@@ -20,6 +20,20 @@ local function finiteNumber(value: any): boolean
 		and value ~= -math.huge
 end
 
+local function copyPendingSnapshot(effect: any): any
+	return {
+		EffectId = effect.EffectId,
+		MatchId = effect.MatchId,
+		MapId = effect.MapId,
+		MapVersion = effect.MapVersion,
+		EffectDefinitionId = effect.EffectDefinitionId,
+		RegionId = effect.RegionId,
+		State = "Pending",
+		PayloadFingerprint = effect.PayloadFingerprint,
+		StartedAt = effect.StartedAt,
+	}
+end
+
 local function copySnapshot(effect: any): any
 	return {
 		EffectId = effect.EffectId,
@@ -96,6 +110,7 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 		Definitions = definitions,
 		Regions = regionInstances,
 		Effects = {},
+		PendingEffects = {},
 		EffectsByRegion = {},
 		IsPaused = false,
 		PausedAt = nil,
@@ -240,6 +255,11 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		if existing.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
 		return "AlreadyApplied", copySnapshot(existing), nil
 	end
+	local pending = match.PendingEffects[effectId]
+	if pending ~= nil then
+		if pending.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
+		return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain"
+	end
 	local definition = match.Definitions[definitionId]
 	local region = match.Regions[regionId]
 	if definition == nil or region == nil then return "Rejected", nil, "UnknownHazardTarget" end
@@ -262,8 +282,22 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		end
 	end
 
+	local pendingRecord = {
+		EffectId = effectId,
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		EffectDefinitionId = definitionId,
+		RegionId = regionId,
+		State = effectEnvelope.State,
+		PayloadFingerprint = fingerprint,
+		StartedAt = self._clock(),
+	}
+	match.PendingEffects[effectId] = pendingRecord
 	local applyOk, undoState = pcall(definition.Apply, region, effectEnvelope)
-	if not applyOk then return "Unavailable", nil, "HazardEffectApplicationFailed" end
+	if not applyOk or undoState == nil then
+		return "Pending", copyPendingSnapshot(pendingRecord), "HazardEffectOutcomeUncertain"
+	end
 	local effect = {
 		EffectId = effectId,
 		MatchId = matchId,
@@ -279,6 +313,7 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		UndoState = undoState,
 	}
 	match.Effects[effectId] = effect
+	match.PendingEffects[effectId] = nil
 	match.EffectsByRegion[regionId] = match.EffectsByRegion[regionId] or {}
 	match.EffectsByRegion[regionId][effectId] = true
 	self:_refreshRegion(match, regionId)
@@ -291,7 +326,11 @@ function MapHazardService:GetHazardStatus(matchId: string, effectId: string)
 	local match = self._matches[matchId]
 	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
 	local effect = match.Effects[effectId]
-	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	if effect == nil then
+		local pending = match.PendingEffects[effectId]
+		if pending ~= nil then return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain" end
+		return "Rejected", nil, "EffectNotFound"
+	end
 	return "Succeeded", copySnapshot(effect), nil
 end
 
@@ -341,23 +380,28 @@ function MapHazardService:GetReadiness(matchId: string)
 	for _ in pairs(match.Regions) do regionCount += 1 end
 	local definitionCount = 0
 	for _ in pairs(match.Definitions) do definitionCount += 1 end
+	local pendingEffectCount = 0
+	for _ in pairs(match.PendingEffects) do pendingEffectCount += 1 end
 	return {
 		MatchId = matchId,
 		MapId = match.MapId,
 		MapVersion = match.MapVersion,
 		RegionCount = regionCount,
 		DefinitionCount = definitionCount,
+		PendingEffectCount = pendingEffectCount,
 	}, nil
 end
 
 function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
 	local match = self._matches[matchId]
 	if match == nil then return true, nil end
+	if next(match.PendingEffects) ~= nil then return false, "HazardEffectOutcomeUncertain" end
 	for effectId, effect in pairs(match.Effects) do
 		if effect.State ~= "Cleared" then
 			local definition = match.Definitions[effect.EffectDefinitionId]
 			local region = match.Regions[effect.RegionId]
-			pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			local clearOk = pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			if not clearOk then return false, "HazardCleanupFailed:" .. effectId end
 			effect.State = "Cleared"
 		end
 	end
@@ -370,12 +414,16 @@ end
 
 function MapHazardService:Destroy()
 	if self._destroyed then return true end
-	self._destroyed = true
-	for matchId in pairs(self._matches) do
-		self:DestroyMatch(matchId, "ServiceDestroyed")
+	local matchIds = {}
+	for matchId in pairs(self._matches) do table.insert(matchIds, matchId) end
+	table.sort(matchIds)
+	for _, matchId in ipairs(matchIds) do
+		local destroyed, reason = self:DestroyMatch(matchId, "ServiceDestroyed")
+		if not destroyed then return false, reason end
 	end
+	self._destroyed = true
 	self.HazardChanged:Destroy()
-	return true
+	return true, nil
 end
 
 return MapHazardService
