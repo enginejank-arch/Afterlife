@@ -261,10 +261,7 @@ local function bindRemote(remote: Instance)
 	if remote.Name == REMOTE_NAMES.MatchSnapshot then
 		remote.OnClientEvent:Connect(function(envelope)
 			local accepted = state:ApplySnapshot(envelope)
-			if accepted then render() else
-				local _, reason = state:ApplySnapshot(envelope)
-				if reason ~= nil then remoteStatus = "SNAPSHOT REJECTED" end
-			end
+			if accepted then render() end
 		end)
 	elseif remote.Name == REMOTE_NAMES.MatchNotification then
 		remote.OnClientEvent:Connect(function(envelope)
