@@ -54,6 +54,17 @@ map:
     - AF_CONTROL_LOFT
     - AF_SHIPPING_BAY
     - AF_BREAK_ROOM_SHELTER
+protectedVolumes:
+  - volumeId: AF_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: AF_RECEIVING_YARD
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: AF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: AF_CONTROL_LOFT
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
