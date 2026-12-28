@@ -63,7 +63,7 @@ The older `GrantRewardTransaction` API is also hardened. It stores the normalize
 
 ### 2.4 Return transfer event identity
 
-`ReturnTransferBackend:OnTeleportInitFailed` now obtains `ReturnId`, `ReturnAttemptId`, `MatchId`, `ResultId`, and `UserId` from the exact event `TeleportOptions` payload, then checks the matching local attempt snapshot. It no longer chooses an attempt from a mutable current-attempt-by-UserId pointer. The durable `ReturnLedger` remains the authority for whether a particular return is claimed, failed, or completed.
+`ReturnTransferBackend:OnTeleportInitFailed` now obtains `ReturnId`, `ReturnAttemptId`, `MatchId`, `ResultId`, and `UserId` from the exact event `TeleportOptions` payload, then checks the matching local attempt snapshot. It no longer chooses an attempt from a mutable current-attempt-by-UserId pointer. The backend exposes the declared `ReconcileReturnAttempt` adapter method, and `ReturnToHubCoordinator` uses that contract to inspect the exact attempt.
 
 When the coordinator sees `NotFound` for a still-claimed attempt, it now asks the repository to mark that exact attempt `RecoveryRequired` only after the durable claim lease has expired. The state change is guarded by MatchId, UserId, ReturnAttemptId, and aggregate revision. It does not retry or relaunch. The recovery reason and attempt ID remain durable for an operator/owner-approved recovery procedure.
 
