@@ -156,4 +156,114 @@ run("duplicate roster identity fails closed", function()
 	expect(reason, "InvalidDurableGameplayContext", "reason")
 end)
 
-print(string.format("GameplayRuntimeFactory identity tests: %d/9 passed", passed))
+
+run("constructs only auxiliary gameplay services after MatchService core readiness", function()
+	local rosterPlayers = {
+		[100] = { UserId = 100 },
+		[200] = { UserId = 200 },
+	}
+	local players = {}
+	function players:GetPlayerByUserId(userId)
+		local player = rosterPlayers[userId]
+		if player then player.Parent = self end
+		return player
+	end
+	local snapshot = {
+		MatchId = "MATCH_READY", MapId = "HollowForest", MapVersion = "MAP_V1",
+		Phase = "Lobby", PhaseRevision = 3, RosterRevision = 7,
+		ThreatUserId = 100, RosterUserIds = { 100, 200 },
+		Assignments = {
+			[100] = { UserId = 100, Role = "Threat", ThreatRole = "Warden" },
+			[200] = { UserId = 200, Role = "Survivor" },
+		},
+	}
+	local matchService = { GetMatchSnapshot = function() return table.clone(snapshot) end }
+	local template = Instance.new("Model")
+	local mapData = {
+		MatchId = "MATCH_READY", MapId = "HollowForest", MapVersion = "MAP_V1",
+		VersionBundle = { MapVersion = "MAP_V1", ItemCatalogVersion = "ITEM_V1" },
+		Manifest = { MapId = "HollowForest", MapVersion = "MAP_V1" },
+		ControllerMode = "EmbodiedHunter",
+	}
+	local mapLoader = {
+		GetLoadedMapData = function() return mapData, nil end,
+		GetTemplate = function() return template, nil end,
+	}
+	local hazards = { GetReadiness = function() return true, nil end }
+	local objectives = { GetOutcomeSnapshot = function() return {} end }
+	local constructedCore = 0
+	local destroyed = {}
+	local function auxiliaryModule(name, initializeMethod)
+		return {
+			new = function()
+				return {
+					CreateInventory = function() return true end,
+					Initialize = function() return true, nil, nil end,
+					GetReadiness = function() return true, nil end,
+					Destroy = function() table.insert(destroyed, name) return true end,
+				}
+			end,
+		}
+	end
+	local modules = {
+		GameplayCatalog = {
+			GetReadiness = function() return { Ready = true } end,
+			CompileInventoryDefinitions = function() return {} end,
+			CompileRecipeCatalog = function() return {} end,
+			CompileBuildableDefinitions = function() return {} end,
+		},
+		MapResourceDefinitionCompiler = {
+			Compile = function(_, manifest)
+				return { RuntimeReady = true, MapId = manifest.MapId, MapVersion = manifest.MapVersion, Definitions = {} }
+			end,
+		},
+		InventoryService = auxiliaryModule("InventoryService"),
+		ResourceService = auxiliaryModule("ResourceService"),
+		CraftingService = auxiliaryModule("CraftingService"),
+		ShelterService = auxiliaryModule("ShelterService"),
+		TrustedInteractionAdapter = auxiliaryModule("TrustedInteractionAdapter"),
+		SurvivorStateService = { new = function() constructedCore += 1 error("DuplicateSurvivorStateService") end },
+		CombatService = { new = function() constructedCore += 1 error("DuplicateCombatService") end },
+		ThreatService = { new = function() constructedCore += 1 error("DuplicateThreatService") end },
+		ThreatAbilityRuntime = { new = function() constructedCore += 1 error("DuplicateThreatAbilityRuntime") end },
+		ThreatMovementService = { new = function() constructedCore += 1 error("DuplicateThreatMovementService") end },
+	}
+	local bindings = {
+		InventoryConfig = {}, GameplayCatalogApproval = {},
+		TrustedInteractionPolicy = { AllowRequest = function() return true end, RateConfig = {} },
+		IsInventoryEligible = function() return true end,
+		ValidateResourceCollector = function() return true end,
+		ValidateCraftingPlayer = function() return true end,
+		ValidateCraftingStation = function() return true end,
+		ValidateShelterPlayer = function() return true end,
+		ValidateShelterPlacement = function() return true end,
+		SpawnStructure = function() return true end,
+		Clock = function() return os.clock() end,
+		GetPhase = function() return "Lobby" end,
+		ResolveInteractionManifest = function() return { Interactions = {} } end,
+	}
+	local factory = Factory.new({
+		Modules = modules, BindingsProvider = function() return "Ready", bindings end,
+		Players = players, Workspace = workspace, MapLoader = mapLoader,
+		RoleService = {}, MapHazardService = hazards, ObjectiveService = objectives,
+	})
+	local record = {
+		MatchId = "MATCH_READY", MapId = "HollowForest", MapVersion = "MAP_V1",
+		MapVersionBundle = table.clone(mapData.VersionBundle), RosterRevision = 7,
+		RosterUserIds = { 100, 200 },
+	}
+	local runtime, reason = factory:CreateRuntime(record, matchService, snapshot)
+	assert(runtime ~= nil, "Runtime creation failed: " .. tostring(reason))
+	local started, readiness, startReason = runtime:Start()
+	assert(started == true, "Runtime start failed: " .. tostring(startReason))
+	assert(readiness.Domains.CoreMatchService == true and readiness.Domains.TrustedInteraction == true,
+		"Readiness must include core and auxiliary domains")
+	assert(constructedCore == 0, "Factory must not duplicate MatchService-owned core services")
+	local destroyedOk = runtime:Destroy()
+	assert(destroyedOk == true, "Auxiliary runtime cleanup failed")
+	assert(#destroyed == 5, "All five auxiliary services must be destroyed")
+	template:Destroy()
+	factory:Destroy()
+end)
+
+print(string.format("GameplayRuntimeFactory identity tests: %d/10 passed", passed))
