@@ -60,10 +60,14 @@ function Service.new(dependencies: any)
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(typeof(dependencies.Now) == "function", "MonotonicClockRequired")
+	local isPlayer = dependencies.IsPlayer or function(candidate)
+		return typeof(candidate) == "Instance" and candidate:IsA("Player")
+	end
 	return setmetatable({
 		_players = dependencies.Players,
 		_roles = dependencies.RoleService,
 		_now = dependencies.Now,
+		_isPlayer = isPlayer,
 		_matches = {},
 		_destroyed = false,
 	}, Service)
@@ -96,9 +100,29 @@ function Service:InitializeMatch(matchContext: any, mapContext: any)
 		ThreatUserId = matchContext.ThreatUserId,
 		MapContext = mapContext,
 		Effects = {},
+		IsPaused = false,
 		Destroyed = false,
 	}
 	return true, self._matches[matchContext.MatchId], nil
+end
+
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return false, "ThreatMovementMatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	if paused then
+		local player = self._players:GetPlayerByUserId(match.ThreatUserId)
+		local character = player and player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root ~= nil and root:IsA("BasePart") then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+	match.IsPaused = paused
+	return true, nil
 end
 
 function Service:GetReadiness(matchId: string)
@@ -114,6 +138,7 @@ function Service:ApplyMovement(matchId: string, mapVersion: string, phaseRevisio
 	local match = self._matches[matchId]
 	if match == nil or match.Destroyed then return "NotFound", nil, "ThreatMovementMatchNotInitialized" end
 	if mapVersion ~= match.MapVersion then return "Rejected", nil, "ThreatMovementMapVersionMismatch" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not positive(phaseRevision) or not nonEmpty(effectId) or not nonEmpty(fingerprint)
 		or typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
 		or player.UserId ~= match.ThreatUserId or not self._roles:IsThreat(player)
