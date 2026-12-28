@@ -38,7 +38,9 @@ local snapshot = {
 	},
 }
 
-local survivorEnvelope = publisher:_buildEnvelope({ UserId = 123 }, snapshot, 9)
+local survivorPlayer = { UserId = 123 } :: any
+local threatPlayer = { UserId = 456 } :: any
+local survivorEnvelope = publisher:_buildEnvelope(survivorPlayer, snapshot, 9)
 expect(survivorEnvelope.ProtocolVersion == "1", "protocol version is explicit")
 expect(survivorEnvelope.MatchConfigVersion == "match-config.test-v1", "config version is explicit")
 expect(survivorEnvelope.PhaseRevision == 2 and survivorEnvelope.DomainRevision == 9, "revisions are forwarded")
@@ -47,7 +49,7 @@ expect(survivorEnvelope.Payload.ThreatUserId == nil, "recipient does not receive
 expect(survivorEnvelope.Payload.Assignments == nil, "recipient does not receive the full assignment table")
 expect(survivorEnvelope.Payload.RosterUserIds == nil, "recipient does not receive the roster identity list")
 
-local threatEnvelope = publisher:_buildEnvelope({ UserId = 456 }, snapshot, 10)
+local threatEnvelope = publisher:_buildEnvelope(threatPlayer, snapshot, 10)
 expect(threatEnvelope.Payload.OwnRole == "Threat", "Threat receives only its own role")
 expect(threatEnvelope.Payload.OwnRole ~= survivorEnvelope.Payload.OwnRole, "role projection is recipient-specific")
 expect(survivorEnvelope.ServerTimestamp == 1234, "server timestamp is injected")
