@@ -5,9 +5,10 @@ local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local ThreatService = require(Services:WaitForChild("ThreatService"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
+local ThreatAbilityCatalog = require(Services:WaitForChild("ThreatAbilityCatalog"))
 
 local mapId = "HollowForest"
-local profile = MapCatalog.GetMapProfile(mapId)
+local profile = ThreatAbilityCatalog.GetMapProfile(mapId)
 local sourceManifest = MapManifestCatalog.Get(mapId)
 local mapVersion = MapCatalog.Get(mapId).MapVersion
 local manifest = {
@@ -33,7 +34,7 @@ local roles = {
 }
 
 local catalog = {
-	GetMapProfile = function(id) return MapCatalog.GetMapProfile(id) end,
+	GetMapProfile = function(id) return ThreatAbilityCatalog.GetMapProfile(id) end,
 	ValidateManifest = function(_id, _ids) return true, nil end,
 	IsProductionReady = function(_id) return true, nil end,
 	Get = function(_id, abilityId)
@@ -109,10 +110,9 @@ local cancelApplied = service:CancelAbility(player, abilityId, "client-001", "Us
 assert(cancelApplied == "Rejected", "An applied effect cannot be cancelled")
 
 runtime.PendingValidationOnce = true
-local pendingValidation = service:RequestAbility(player, abilityId, "client-validate-pending")
-assert(pendingValidation == "Pending", "Transient validation must remain pending")
-local recoveredValidation = service:GetAbilityRequestStatus(context.MatchId,
-	service:GetThreatSnapshot(context.MatchId).Requests[#service:GetThreatSnapshot(context.MatchId).Requests].AbilityRequestId)
+local pendingValidation, pendingValidationSnapshot = service:RequestAbility(player, abilityId, "client-validate-pending")
+assert(pendingValidation == "Pending" and pendingValidationSnapshot.State == "RecoveryPending", "Transient validation must remain pending")
+local recoveredValidation = service:GetAbilityRequestStatus(context.MatchId, pendingValidationSnapshot.AbilityRequestId)
 assert(recoveredValidation == "Succeeded", "Validation recovery did not resume the same request")
 
 runtime.PendingCommitOnce = true
