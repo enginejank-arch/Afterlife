@@ -653,7 +653,6 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if escapedUserId == userId then return true, nil end
 	end
 	if self._match.DisconnectedUserIds[userId] then return true, nil end
-	self._match.DisconnectedUserIds[userId] = true
 
 	local assignment = self._match.Assignments[userId]
 	if assignment.Role == "Threat" then
