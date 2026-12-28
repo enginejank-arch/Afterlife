@@ -286,7 +286,7 @@ local maps = {
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 	},
 	{
-		id = "ForgottenValley", display = "The Forgotten Valley", threat = "Tempest", mode = "EnvironmentalSystem",
+		id = "ForgottenValley", display = "The Forgotten Valley", threat = "Tempest", mode = "EnvironmentController",
 		regions = {
 			{"FV_RESIDENTIAL_DISTRICT","TownBlock",-165,0,"Residential district"},
 			{"FV_CIVIC_EMERGENCY_DISTRICT","CivicHall",-55,-105,"Civic / emergency district"},
@@ -406,7 +406,7 @@ local maps = {
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 	},
 	{
-		id = "CinderlineRidge", display = "Cinderline Ridge", threat = "Wildfire", mode = "EnvironmentalSystem",
+		id = "CinderlineRidge", display = "Cinderline Ridge", threat = "Wildfire", mode = "EnvironmentController",
 		regions = {
 			{"CR_RANGER_STATION","RangerStation",-170,0,"Ranger station"},
 			{"CR_WATER_TANK_CREEK","WaterTank",-65,-105,"Water tank / creek"},
@@ -587,7 +587,7 @@ local function buildMap(root: Folder, map)
 		spawn.Name = "ThreatSpawn"
 		addLabel(spawn, map.threatSpawn .. " / PROVISIONAL")
 	else
-		local anchor = marker(model, "ControllerAnchor", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentalSystem", PrototypeOnly = true})
+		local anchor = marker(model, "ControllerAnchor", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true})
 		anchor.Name = "ControllerAnchor"
 		addLabel(anchor, map.controllerAnchor .. " / COMMAND ONLY")
 	end
