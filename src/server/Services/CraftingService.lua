@@ -214,6 +214,16 @@ function CraftingService.ValidateProductionManifestHeader(matchContext: any, rec
 	return validateProductionManifestHeader(matchContext, recipeManifest)
 end
 
+function CraftingService.GetNonReconcileStatus(operationStatus: string): string?
+	if operationStatus == "Ready" then return "Ready" end
+	if operationStatus == "Succeeded" then return "AlreadyApplied" end
+	if operationStatus == "Rejected" or operationStatus == "Conflict" or operationStatus == "Cancelled" then
+		return operationStatus
+	end
+	return nil
+end
+
+
 function CraftingService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -320,7 +330,12 @@ function CraftingService:Initialize(matchContext: any, recipeManifest: any)
 		RecipeCount = 0,
 	}
 	for _ in pairs(recipes) do self._active.RecipeCount += 1 end
-	return "Ready", self:GetReadiness(matchContext.MatchId), nil
+	local readinessStatus, readinessSnapshot, readinessReason = self:GetReadiness(matchContext.MatchId)
+	if readinessStatus ~= "Ready" then
+		self._active = nil
+		return "Unavailable", nil, readinessReason or "CraftingReadinessFailed"
+	end
+	return "Ready", readinessSnapshot, nil
 end
 
 function CraftingService:GetReadiness(matchId: string)
@@ -596,11 +611,9 @@ function CraftingService:_deliverPendingEvent(operation: any): (string, any?, st
 end
 
 function CraftingService:_reconcile(operation: any): (string, any?, string?)
-	if operation.Status == "Succeeded" then
-		return "AlreadyApplied", self:_operationSnapshot(operation), nil
-	end
-	if operation.Status == "Rejected" or operation.Status == "Conflict" or operation.Status == "Cancelled" then
-		return operation.Status, self:_operationSnapshot(operation), operation.Reason
+	local nonReconcileStatus = CraftingService.GetNonReconcileStatus(operation.Status)
+	if nonReconcileStatus ~= nil then
+		return nonReconcileStatus, self:_operationSnapshot(operation), operation.Reason
 	end
 	if operation.InventoryStatus == "Succeeded" then
 		return self:_deliverPendingEvent(operation)
@@ -729,6 +742,34 @@ function CraftingService:BeginCraft(player: any, recipeId: string, stationRef: a
 		return "Unavailable", nil, tostring(previewReason or "InventoryPreviewUnavailable")
 	end
 	if preview == nil then return "Conflict", nil, "InventoryPreviewRetryBudgetExhausted" end
+
+	-- An injected authorization callback may yield. Recheck the request key and
+	-- operation capacity immediately before writing the new operation so two
+	-- concurrent retries cannot create separate CraftOperationIds.
+	local latestRequests = self._requestsByPlayer[player.UserId]
+	local racedRequest = if latestRequests ~= nil then latestRequests[clientRequestId] else nil
+	if racedRequest ~= nil then
+		if racedRequest.Fingerprint ~= fingerprint then
+			return "Conflict", nil, "ClientRequestPayloadConflict"
+		end
+		local racedOperation = self._operationsById[racedRequest.CraftOperationId]
+		if racedOperation == nil then return "Unavailable", nil, "CraftOperationRecordMissing" end
+		local racedStatus = CraftingService.GetNonReconcileStatus(racedOperation.Status)
+		if racedStatus == "Ready" then
+			return "AlreadyReady", self:_operationSnapshot(racedOperation), nil
+		end
+		if racedStatus == "AlreadyApplied" then
+			return "AlreadyReady", self:_operationSnapshot(racedOperation), nil
+		end
+		if racedStatus ~= nil then
+			return "Conflict", self:_operationSnapshot(racedOperation), racedOperation.Reason or "CraftRequestNotReusable"
+		end
+		return self:_reconcile(racedOperation)
+	end
+	local latestCount = self._requestCounts[player.UserId] or 0
+	if latestCount >= self._policy.MaxOperationsPerPlayer then
+		return "Unavailable", nil, "CraftOperationLedgerFull"
+	end
 
 	local guidOk, guid = pcall(self._http.GenerateGUID, self._http, false)
 	if not guidOk or typeof(guid) ~= "string" or #guid == 0 then
