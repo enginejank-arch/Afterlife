@@ -61,6 +61,21 @@ expect(initialized, true, "movement initialization")
 expect(initializeReason, nil, "movement initialization reason")
 expect(service:GetReadiness(context.MatchId), true, "movement readiness")
 
+local pauseSet, pauseReason = service:SetMatchPaused(context.MatchId, true)
+expect(pauseSet, true, "movement pause")
+expect(pauseReason, nil, "movement pause reason")
+local pausedApply = service:ApplyMovement(
+	context.MatchId, context.MapVersion, 1, player,
+	"SERVER-MOVE-PAUSED", "FINGERPRINT-PAUSED", Vector3.new(0, 10, 20), {
+		Mode = "Pounce", Speed = 50, VerticalSpeed = 15,
+		MaxTravelStuds = 100, DirectionMode = "Horizontal",
+	}
+)
+expect(pausedApply, "Rejected", "movement impulse while paused")
+local resumeSet, resumeReason = service:SetMatchPaused(context.MatchId, false)
+expect(resumeSet, true, "movement resume")
+expect(resumeReason, nil, "movement resume reason")
+
 local parameters = {
 	Mode = "Pounce",
 	Speed = 50,
