@@ -47,6 +47,7 @@ map:
     - FV_FLOOD_CORRIDOR
     - FV_MOUNTAIN_EVAC_ROUTE
     - FV_HIGH_GROUND_SHELTER_ZONES
+    - FV_UNDERGROUND_SHELTER
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -156,6 +157,11 @@ shelters:
       regionId: FV_HIGH_GROUND_SHELTER_ZONES
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_SIGNAL_BEACON, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+    - zoneId: FV_SHELTER_UNDERGROUND
+      regionId: FV_UNDERGROUND_SHELTER
+      footprintBounds: TBD_MAP_ASSET
+      allowedBuildables: [KIT_FLOOD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_FV_POWER_PANEL
