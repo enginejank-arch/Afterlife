@@ -82,3 +82,10 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Adds PlayerDataServiceShutdownTest for release failure, queue pending, repeated Destroy and successful completion.
 
 - Shutdown drain callbacks receive a live remaining-budget provider, so cleanup services obtain the current global time remaining at the moment their drain begins rather than using a stale snapshot from the start of shutdown.
+
+
+## ResultBuilder / ResultValidator
+- `ResultBuilder.BuildCandidate` requires an authoritative `terminalSnapshot.Result`; it deep-copies and freezes the supplied result and rejects cycles, unsupported values, non-finite numbers and invalid keys. It does not invent ResultId, fingerprint, version, revision, winner or reward policy.
+- `ResultValidator.ValidateCandidate` validates required immutable identity/version/revision fields, exact match/outcome/map/Threat identity, unique participant IDs, a contiguous participant array, exactly one Threat Controller and 1–11 Survivors.
+- Winner semantics remain the responsibility of the separately approved SurvivorVictoryPolicy; the builder/validator do not infer an outcome.
+- Adds ResultBuilderValidatorTest for immutability, cycle rejection, identity mismatches, duplicate/sparse rosters and the approved 1v1-to-1v11 roster envelope.
