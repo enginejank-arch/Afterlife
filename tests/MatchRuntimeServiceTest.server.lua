@@ -78,6 +78,10 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		GameplayRuntimeCoordinator = {
+			Initialize = function() return true, nil, nil end,
+			DestroyMatch = function() return true, nil end,
+		},
 		StartRetryScheduler = newRetryScheduler(),
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
