@@ -42,6 +42,14 @@ run("complete dependency inventory and one ready map pass", function()
 			if moduleName == "MatchSnapshotPublisher" then publisherRequired = true end
 		end
 		expect(publisherRequired, true, "snapshot publisher is a required runtime module")
+		local boundedRetryRequired = false
+		local matchStartRetryRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "BoundedRetryScheduler" then boundedRetryRequired = true end
+			if moduleName == "MatchStartRetryScheduler" then matchStartRetryRequired = true end
+		end
+		expect(boundedRetryRequired, true, "bounded retry core is a required runtime module")
+		expect(matchStartRetryRequired, true, "match start retry adapter is a required runtime module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
