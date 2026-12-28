@@ -89,6 +89,14 @@ expect(inventory.Payload.CurrentWeight == 2.5 and inventory.Payload.MaxWeight ==
 	"project inventory items and capacity")
 expect(inventory.Payload.UserId == nil and inventory.Payload.Items[1].UniqueId == nil
 	and inventory.Payload.Items[1].Metadata == nil, "omit inventory private identity and metadata")
+dependencies.InventoryService.GetInventorySnapshot = function()
+	return {
+		MatchId = "other-match", UserId = player.UserId, Revision = 7,
+		CurrentWeight = 1, MaxWeight = 10, Items = {},
+	}
+end
+expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
+	"reject inventory from another match")
 expect(providers.SurvivorState:GetSafeSnapshot({ UserId = 999 }, context) == nil,
 	"reject a caller that is not the invoking player")
 
