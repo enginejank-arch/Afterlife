@@ -100,6 +100,12 @@ for mapId, spec in pairs(expected) do
 	if model:GetAttribute("MapVersion") ~= "TBD" or model:GetAttribute("NumericTuningApproved") ~= false then
 		fail(mapId, "PrototypeVersionOrTuningGuardMissing")
 	end
+	for _, versionKey in ipairs({
+		"ContentRevision", "ObjectiveGraphVersion", "ItemCatalogVersion", "ResourceNodeSetVersion",
+		"RecipeCatalogVersion", "ShelterRegionSetVersion", "ThreatAbilityCatalogVersion", "AccessibilityProfileVersion",
+	}) do
+		if model:GetAttribute(versionKey) ~= "TBD" then fail(mapId, "PrototypeVersionBundleMustRemainTBD:" .. versionKey) end
+	end
 	if model:GetAttribute("ControllerMode") ~= spec.mode then fail(mapId, "ControllerModeMismatch") end
 	local spawnMarker = model:FindFirstChild(spec.spawn)
 	if spawnMarker == nil or not spawnMarker:IsA("BasePart") then fail(mapId, "ControllerMarkerMissing") end
