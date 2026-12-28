@@ -114,6 +114,7 @@ service._match = {
 	PhaseRevision = 1,
 	PhaseStartedAt = 100,
 	PhaseDeadline = nil,
+	PhaseHistory = {},
 	Outcome = nil,
 	RosterUserIds = {},
 	Assignments = {},
