@@ -346,3 +346,8 @@ ObjectiveInteractionAdapter now requires a MovementValidator dependency and reje
 ### Concurrent catalog integration constraint
 
 PR #59's GameplayCatalog compiler is not directly compatible with CraftingService's strict runtime RecipeManifest: keyed outputs, missing role/station/operation-schema policy and string MapVersion need an explicit owner-approved adapter/schema reconciliation. Catalog readiness remains closed. See Research/106.
+
+
+## ShelterService placement implementation — 2026-12-27
+
+`src/server/Services/ShelterService.lua` adds read-only CanPlace, server-derived placement validation, reserved slot leases with injected expiry, source CraftOperationId verification for the matching BuildableKit, one idempotent kit-consumption transaction, idempotent structure creation, same-operation uncertainty reconciliation, linked BuildableKit compensation after definitive structure-creation rejection, and server-authorized structure damage. The service fails closed without production-approved buildable policy and mandatory map/world adapters. Sixteen schema/state-classifier cases are authored but not registered or run. RepairStructure is the next source slice. See Research/107.
