@@ -270,6 +270,62 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	return "Succeeded", self:_matchSnapshot(match), nil
 end
 
+function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or not nonEmpty(phase) or not isPositiveInteger(phaseRevision) then
+		return "Rejected", nil, "InvalidPhaseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if phaseRevision < match.PhaseRevision then return "Conflict", nil, "StalePhaseRevision" end
+	if phaseRevision == match.PhaseRevision then
+		if match.Phase == nil then
+			match.Phase = phase
+			return "Succeeded", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision, Revision = match.Revision }, nil
+		end
+		if match.Phase ~= phase then return "Conflict", nil, "PhaseRevisionConflict" end
+		return "AlreadyApplied", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision, Revision = match.Revision }, nil
+	end
+	match.Phase = phase
+	match.PhaseRevision = phaseRevision
+	match.Revision += 1
+	return "Succeeded", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision, Revision = match.Revision }, nil
+end
+
+function Service:GetParticipantCombatSnapshot(matchId: string, player: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not self._isPlayer(player) or not isPositiveInteger(player.UserId) then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	local userId = player.UserId
+	if match.Health[userId] == nil then return "NotFound", nil, "ParticipantNotFound" end
+	local now = self._now()
+	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
+	local raw = self:_combatSnapshot(match, userId)
+	local statusEffects = {}
+	for _, status in ipairs(raw.StatusEffects) do
+		if isFinite(status.ExpiresAt) and status.ExpiresAt > now then
+			table.insert(statusEffects, {
+				StatusId = status.StatusId,
+				RemainingSeconds = status.ExpiresAt - now,
+			})
+		end
+	end
+	local participantState = raw.ParticipantState
+	return "Found", freezeDeep({
+		MatchId = match.MatchId,
+		Health = raw.Health,
+		MaxHealth = raw.MaxHealth,
+		StatusEffects = statusEffects,
+		ParticipationState = if typeof(participantState) == "table" then participantState.ParticipationState else nil,
+		ParticipantStateRevision = if typeof(participantState) == "table" then participantState.StateRevision else nil,
+		CombatRevision = match.Revision,
+		PhaseRevision = match.PhaseRevision,
+	}), nil
+end
+
 function Service:_combatSnapshot(match: any, userId: number): any
 	local statusEffects = {}
 	for statusId, status in pairs(match.Statuses[userId] or {}) do
