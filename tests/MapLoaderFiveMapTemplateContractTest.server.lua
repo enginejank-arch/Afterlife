@@ -69,6 +69,16 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 		marker.Name = "ControllerAnchor"
 		marker.Parent = model
 	end
+	local protected = Instance.new("Folder")
+	protected.Name = "ProtectedVolumes"
+	protected.Parent = model
+	for _, volumeId in ipairs(MapManifestCatalog.Get(mapId).ProtectedVolumes) do
+		local volume = Instance.new("Part")
+		volume.Name = volumeId
+		volume.Anchored = true
+		volume:SetAttribute("VolumeId", volumeId)
+		volume.Parent = protected
+	end
 	addFolder("ObjectiveDefinitions")
 	addFolder("ObjectivePoints")
 	addFolder("ExtractionPoints")
@@ -86,7 +96,7 @@ local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, d
 		Workspace = world,
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates }, nil
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes }, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
@@ -100,6 +110,8 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	expect(data.Manifest.MapId, "HollowForest", "compiled manifest identity")
 	expect(data.ControllerMode, "EmbodiedHunter", "controller mode")
 	expect(data.ThreatSpawn:IsA("BasePart"), true, "threat spawn")
+	expect(data.ProtectedVolumes:IsA("Folder"), true, "server-only protected volumes")
+	expect(data.ProtectedVolumes:IsDescendantOf(storage), true, "protected volumes retained in template")
 	expect(data.ControllerAnchor, nil, "controller anchor")
 	loader:Destroy()
 	storage:Destroy()
