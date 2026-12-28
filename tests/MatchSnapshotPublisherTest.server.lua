@@ -46,6 +46,15 @@ local provider = {
 			Payload = { Completed = 2, Required = 4 },
 		}
 	end,
+	ProjectSafeNotification = function(_, _, _, raw)
+		if raw ~= "safe-objective-change" then return nil end
+		return {
+			EventType = "ObjectiveChanged",
+			DomainRevision = 8,
+			Payload = { NodeId = "HF_GEN_01" },
+			OperationId = "operation-1",
+		}
+	end,
 }
 local ok, reason = publisher:RegisterDomain("Objectives", provider)
 expect(ok and reason == nil, "register safe domain provider")
@@ -64,14 +73,16 @@ expect(not ok and reason == "MatchContextUnavailable", "deny player without matc
 ok, reason = publisher:PublishDomain(player, "ThreatPositions")
 expect(not ok and reason == "DomainUnavailable", "deny unregistered domain")
 
-ok, reason = publisher:PublishNotification(player, "Objectives", "ObjectiveChanged", { NodeId = "HF_GEN_01" }, 8, "operation-1")
+ok, reason = publisher:PublishNotification(player, "Objectives", "safe-objective-change")
 expect(ok and #notificationCalls == 1, "publish safe notification")
 local notification = notificationCalls[1].Envelope
 expect(notification.EventId == "event-guid-1", "server generates event id")
 expect(notification.OperationId == "operation-1" and notification.DomainRevision == 8, "preserve operation and revision")
 
-ok, reason = publisher:PublishNotification(player, "ThreatPositions", "Position", {}, 9, nil)
+ok, reason = publisher:PublishNotification(player, "ThreatPositions", "raw-threat-state")
 expect(not ok and reason == "DomainUnavailable", "deny unregistered notification domain")
+ok, reason = publisher:PublishNotification(player, "Objectives", "unapproved-raw-state")
+expect(not ok and reason == "InvalidNotificationProjection", "reject unsafe notification projection")
 
 expect(publisher:Destroy(), "destroy publisher")
 ok, reason = publisher:PublishDomain(player, "Objectives")
