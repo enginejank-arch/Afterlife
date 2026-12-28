@@ -19,10 +19,10 @@ Do not enable an interaction because a RemoteEvent exists. Each mutation require
 | Party creation / party continuity | No MatchPlace client replacement. | Agent 1: party client and approved party membership/leader contracts. |
 | Matchmaking / queue | No match HUD queue controls. PR #69 explicitly keeps queue admission fail-closed because dispatch has no consumer. | Agent 1: queue dispatch consumer and client request/response contract. |
 | Transfer / loading | MatchPlace HUD begins in a truthful connecting/waiting state; local loading is not treated as admission. | Agent 1: durable transfer and admission lifecycle; explicit loading status projection remains needed. |
-| Match arrival / recovery | Server-created snapshot channels are discovered; no client-created remotes. Publisher PlayerAdded snapshot supports fresh client admission. | Agent 1: compose publisher before admission; status-request handler and reconnect request schema are absent. |
-| Role reveal | Dedicated one-time card; reads recipient-projected Match.OwnRole with self SurvivorState.Role fallback. | Agent 1: keep OwnRole recipient-only and publish before role reveal. |
+| Match arrival / recovery | Client discovers the canonical server-created remote folder; publisher/bridge are not yet composed in PR #69, so live arrival/reconnect is not verified. | Agent 1: instantiate MatchRemoteProvisioner, publisher and bridge before admission; add status-request handler and recovery response. |
+| Role reveal | Dedicated one-time card; consumes recipient-projected Match.Payload.OwnRole with self SurvivorState.Role fallback. PR #71 adds MatchClientRoleSnapshotProvider, which validates the invoking player against the pinned roster/RoleService and emits only OwnRole at RosterRevision. | Agent 1: register the provider as the Match domain and publish it before role reveal; do not expose global roster roles. |
 | Preparation | Phase label; Survivor panels appear only after self role/participant projection is present. | Agent 1/2: phase fan-out and domain providers. |
-| Active gameplay | Self participant state, health/status, read-only inventory, filtered objective and candidate self-owned shelter boards. | Agent 1/2/3: full service composition and approved providers; shelter projection still awaits Agent 3 review. |
+| Active gameplay | Read-only health/condition, combat, inventory, filtered objective and candidate self-owned shelter boards are implemented. They remain unavailable until the provider/bridge graph is composed in MatchPlace. | Agent 1/2/3: compose providers and confirm shelter/resource projections; mutation controls remain disabled until server contracts are approved. |
 | Escalation | Phase label and in-play panels remain phase-gated. | Agent 2: final phase/Threat effects and safe warning projections. |
 | Final objective | Phase label; only server-visible final objective entries can appear in the filtered board. | Agent 2: extraction/final-objective safe projection. |
 | Objective progression | Filtered read-only board with server-projected state/progress/required players. | Agent 1/objective owner: mutation handler and interaction contract remain disabled. |
@@ -33,7 +33,7 @@ Do not enable an interaction because a RemoteEvent exists. Each mutation require
 | Combat / condition | Health and status projection accepted only when Survivor/Combat revisions agree. | Agent 2: safe telegraph, revive and effect detail contracts. |
 | Downed / revive | Server-confirmed Downed state is visible; no client-inferred revive eligibility or progress. | Agent 2: per-player revive UI projection and approved revive intent if enabled. |
 | Survivor threat warnings | No generic hidden-intelligence or raw threat telemetry is exposed. | Agent 2: sanitized telegraph/hazard/counterplay projection for Survivors. |
-| Threat role / abilities | Agent 2's separate ThreatController exists on PR #69 branch for Monster/Disaster modes; it consumes its own server snapshot/request/result remotes. | Agent 2 owns behavior and payload safety; reconcile this controller into the final MatchPlace composition and align it with role reveal. |
+| Threat role / abilities | PR #71 imports Agent 2's ThreatController, maps it into MatchPlace StarterPlayerScripts, shares session accessibility settings, and adds touch/mouse/gamepad/keyboard target presentation plus server-confirmed movement-result feedback. PR #69 still lacks this mapping and does not provision/compose the Threat remotes. | Agent 1: port mapping/provisioning into MatchPlace. Agent 2: confirm allowed ability phases and publish ongoing self-only movement state if intended. |
 | Individual extraction | No attempt button or success state is fabricated. | Agent 2: EscapeCoordinator safe self projection and approved attempt transaction. |
 | Shared objective completion | Read-only objective state only. | Agent 2/objective owner: canonical completion and final outcome publication. |
 | Match results | Truthful RESULTS waiting-for-player-summary placeholder; in-play panels are hidden. | Agent 2: durable per-player result projection and result schema. |
@@ -47,19 +47,19 @@ Do not enable an interaction because a RemoteEvent exists. Each mutation require
 - The canonical client/provisioner remote folder is `ReplicatedStorage/RuinedSeasonRemotes`.
 - `MatchRemoteProvisioner.GetOrCreate` creates the folder and channels; the generic snapshot publisher receives injected remote references and must not create a second folder.
 - Match identity is pinned by ProtocolVersion, MatchId, MapId, MapVersion and MatchConfigVersion.
-- PhaseRevision is positive and monotonic. Only the server defines legal phase transitions.
-- Client accepts only known phases: Lobby, Preparation, Active, Escalation, FinalObjective, Results, Returning and Closed. Snapshots may skip intermediate phases during recovery; the client does not require adjacent revisions.
+- PhaseRevision is positive and monotonic. The server defines legal phase transitions; MatchClientState mirrors MatchService.ALLOWED_TRANSITIONS for presentation validation.
+- Client accepts only known phases: Lobby, Preparation, Active, Escalation, FinalObjective, Results, Returning and Closed. It rejects backward/unreachable transitions and same-revision conflicts; forward skips are accepted only when a legal path exists and the PhaseRevision delta is sufficient.
 - Snapshot DomainRevision is a non-negative integer. Revision zero is valid for an initial empty domain snapshot; committed notifications remain positive-revision only.
 - Per-domain snapshots are independently published. A Match snapshot does not mean every domain provider is ready. The UI explicitly describes domains as independently syncing and leaves missing domains in a waiting state.
-- Duplicate EventIds, stale PhaseRevision, stale DomainRevision, identity mismatch and unknown phases are rejected.
-- A future-phase notification updates the phase view and triggers a render so terminal phases immediately hide in-play panels.
+- Duplicate EventIds, stale PhaseRevision, stale DomainRevision, identity mismatch, unknown phases and invalid phase transitions are rejected.
+- A valid future-phase notification updates the phase view and triggers a render so terminal phases immediately hide in-play panels; invalid transitions are rejected before mutation.
 - The client never creates remotes or infers success from local UI state.
 
 ## Accessibility and input behavior
 
 | Capability | Current behavior | Remaining work |
 |---|---|---|
-| Text scale | Session preference plus Roblox PreferredTextSize multiplier. | Studio verify all rows/labels at Largest and narrow screens. |
+| Text scale | Session TextScale adjusts base text sizes; Roblox applies GuiService.PreferredTextSize natively in its text-rendering pipeline (no double scaling). | Studio verify all rows/labels at Largest and narrow screens. |
 | High contrast | Opaque surfaces, white borders/text and non-color-only state labels. | Contrast audit with every screen and effect cue. |
 | Preferred transparency | Major panels respond to GuiService.PreferredTransparency. | Verify nested labels/cards and role overlay. |
 | Reduced motion | Session preference and GuiService.ReducedMotionEnabled suppress role-reveal motion. | Apply to all future screen/Threat animations. |
@@ -74,12 +74,12 @@ Do not enable an interaction because a RemoteEvent exists. Each mutation require
 
 ## Tests and validation targets
 
-Registered client state/settings tests cover envelope validation, revision fencing, identity mismatch, duplicate notifications, response statuses and session preferences. This branch extends client-state coverage for zero-revision initial domains and unknown phases.
+Registered client state/settings/provider tests cover envelope validation, revision fencing, identity mismatch, duplicate notifications, response statuses, session preferences, zero-revision initial domains, invalid phase transitions and self-only Match role projection. The test project now registers 36 unique test paths; CI statically compiled 109 Luau files.
 
 Still required:
-- role-specific visibility tests for Survivor versus Threat;
-- partial provider publication and late-domain arrival tests;
-- phase notification terminal re-render test;
+- live role-specific HUD visibility and late-domain arrival in Studio;
+- reconnect/new-client snapshot recovery and status-request test once Agent 1 publishes the handler;
+- terminal phase re-render verification in Studio;
 - reconnect/new-client snapshot recovery test;
 - controller focus/scroll behavior verification;
 - viewport/rotation/responsive layout verification;
@@ -162,3 +162,13 @@ MatchClientState now mirrors the current MatchService ALLOWED_TRANSITIONS graph.
 - MatchClientState now mirrors MatchService.ALLOWED_TRANSITIONS and validates both snapshots and notifications. It permits only legal forward paths with sufficient revision delta, rejecting backward/unreachable phases and same-revision conflicts.
 - The test project now registers 36 unique test paths. GitHub Actions run [#251](https://github.com/enginejank-arch/Afterlife/actions/runs/52273620750) passed three Rojo builds, compiled 109 Luau files and validated all 36 paths. Tests were not executed in TestEZ/Studio.
 - PR #69 remains blocked by unconstructed required services in MatchPlaceBootstrap, missing remote provisioning, missing provider/bridge registration, missing Match provider registration, ObjectiveService:SetRoster's missing fourth baseContext argument, and the missing ThreatController project mapping. Agent 1 has the consolidated handoff on PR #69.
+
+
+## Current integration gates — 2026-12-28
+
+- PR #71 includes the self-only MatchClientRoleSnapshotProvider, current provider-based MatchSnapshotPublisher API and Phase/ServerTimestamp notification tests. The latest PR #69 publisher has the same notification fields, but its MatchPlaceBootstrap still passes nil required services and does not instantiate the remote provisioner, register providers, or start SurvivorClientPublicationBridge.
+- PR #71's MatchClientRoleSnapshotProvider must be registered as the Match domain. SurvivorState/Combat/Inventory/Objective/Shelter providers must also be registered before PublishAll can succeed.
+- PR #69 still calls ObjectiveService:SetRoster with three arguments; Agent 2's current signature requires the fourth pinned baseContext. PR #69's match.project.json also still needs the ThreatController mapping from PR #71.
+- No safe resource, crafting, extraction, results, rewards, return or reconnect/recovery client provider contract is currently composed. Agent 1/2/3 have been asked to publish only approved self-only/public projections; Agent 4 will not invent payload fields or mutation semantics.
+- Threat HUD currently displays server-projected abilities/resources/cooldowns/hazards and movement effect results. Ongoing movement state and the allowed phase set remain Agent 2 dependencies.
+- GitHub Actions run #251 passed three Rojo builds, 109 Luau compiles and 36 registered test-path checks. No TestEZ, Studio, device, multiplayer or live-service verification is claimed.
