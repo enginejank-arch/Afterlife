@@ -18,7 +18,7 @@ local function run(name: string, callback: () -> ())
 	print("PASS " .. name)
 end
 
-local function fixture()
+local function fixture(dispatchReady: boolean?)
 	local player = { UserId = 101 }
 	local ticket = {
 		GroupId = "PARTY_A", GroupKind = "Party", GroupGeneration = 2, GroupRevision = 4,
@@ -39,7 +39,7 @@ local function fixture()
 		return { Disconnect = function() partyEvent.Callback = nil end }
 	end
 	local parties = {
-		Queued = false, Ticket = ticket, UnqueueCalls = 0, LeaderUserId = 101,
+		Queued = false, Ticket = ticket, UnqueueCalls = 0, QueueGroupCalls = 0, LeaderUserId = 101,
 		PartyChanged = { Event = partyEvent },
 	}
 	function parties:FireChange(changeType, snapshot, groupId, queueStatus)
@@ -48,6 +48,7 @@ local function fixture()
 		end
 	end
 	function parties:QueueGroup(_)
+		self.QueueGroupCalls += 1
 		if self.Queued then return false, nil, "AlreadyQueued" end
 		self.Queued = true
 		return true, self.Ticket, nil
@@ -94,6 +95,7 @@ local function fixture()
 	end
 	local service = Admission.new({
 		Players = players, LobbyService = lobbies, PartyService = parties, Repository = repository,
+		DispatchConsumerReady = function() return dispatchReady ~= false end,
 	})
 	return service, player, ticket, parties, repository
 end
@@ -233,4 +235,15 @@ run("repository read uncertainty preserves source state", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchmakingQueueAdmissionService self-test: %d/11 passed", passed))
+
+run("queue admission fails closed when no dispatch consumer is ready", function()
+	local service, player, _, parties, repository = fixture(false)
+	local ok, _, reason = service:Enqueue(player)
+	expect(ok, false, "enqueue")
+	expect(reason, "MatchmakingDispatchUnavailable", "dispatch readiness reason")
+	expect(parties.QueueGroupCalls, 0, "source party queue untouched")
+	expect(repository.EnqueueCalls, 0, "durable queue untouched")
+	service:Destroy()
+end)
+
+print(string.format("MatchmakingQueueAdmissionService self-test: %d/12 passed", passed))
