@@ -38,7 +38,7 @@ end
 function Service:_scheduleRetry(player: any)
 	if player == nil or self._destroyed or self._retryScheduled[player.UserId] then return end
 	self._retryScheduled[player.UserId] = true
-	task.delay(15, function()
+	task.delay(15 * (0.8 + math.random() * 0.4), function()
 		self._retryScheduled[player.UserId] = nil
 		if not self._destroyed and player.Parent == self._players then self:_recover(player) end
 	end)
