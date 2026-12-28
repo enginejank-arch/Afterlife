@@ -212,4 +212,47 @@ do
 	service:Destroy()
 end
 
-print("MatchServiceDisconnectRecoveryTest: stable retries, commit ordering and bounded manual recovery passed")
+-- A grace-expiry timer is also a durable obligation. If the policy/state
+-- path is pending when the timer fires, the same expiry is retried and cannot
+-- silently disappear after the scheduler callback has been consumed.
+do
+	local scheduled = {}
+	local graceAttempts = 0
+	local service, expiryCalls = makeService(function(_context, _player, request)
+		return "MarkDisconnectedPending", {
+			UserId = request.UserId,
+			DisconnectId = request.DisconnectId,
+			OccurredAt = request.OccurredAt,
+			GraceDeadline = 150,
+		}, nil
+	end, function(key, attempt, callback)
+		table.insert(scheduled, { Key = key, Attempt = attempt, Callback = callback })
+		return true, nil
+	end)
+	service._outcomes.HandleGraceExpired = function()
+		graceAttempts += 1
+		if graceAttempts == 1 then return "Pending", nil, "InjectedExpiryPolicyUnavailable" end
+		return "MarkDisconnectedTerminal", nil, nil
+	end
+	service._outcomes.Evaluate = function() return "Continue", nil, nil end
+
+	local accepted = service:_startDisconnectRecovery(7001, { UserId = 7001 })
+	expect(accepted, true, "initial pending participant state accepted")
+	expect(#expiryCalls, 1, "one grace expiry obligation created")
+	expect(expiryCalls[1].Callback ~= nil, true, "expiry callback retained")
+	expiryCalls[1].Callback()
+	expect(graceAttempts, 1, "grace expiry first attempt")
+	expect(service._match.DisconnectEvents[7001].GraceExpiryPending, true, "pending grace expiry retained")
+	expect(service._match.DisconnectRecoveryPending, true, "pending expiry blocks match outcome")
+	expect(#scheduled, 1, "bounded retry scheduled for pending expiry")
+
+	scheduled[1].Callback()
+	expect(graceAttempts, 2, "grace expiry retried")
+	expect(service._match.DisconnectEvents[7001].ExpiryCompleted, true, "terminal grace obligation completed")
+	expect(service._match.DisconnectEvents[7001].GraceExpiryPending, false, "pending expiry flag cleared")
+	expect(service._match.DisconnectRecoveryPending, false, "outcome gate clears after terminal transition")
+	service._match = nil
+	service:Destroy()
+end
+
+print("MatchServiceDisconnectRecoveryTest: stable disconnect, expiry retries and manual recovery passed")
