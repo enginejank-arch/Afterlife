@@ -32,7 +32,6 @@ end
 function RewardService:DeliverPending(matchId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if typeof(matchId) ~= "string" or matchId == "" then return "Invalid", nil, "InvalidMatchId" end
-	self._retryScheduled[matchId] = nil
 	local readStatus, aggregate, readReason = self._repository:GetResult(matchId)
 	if readStatus ~= "Found" or aggregate == nil then return readStatus, nil, readReason end
 	local summary = { MatchId = matchId, Applied = 0, Pending = 0, Conflict = 0, SkippedOffline = 0 }
