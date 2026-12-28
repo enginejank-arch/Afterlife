@@ -98,6 +98,8 @@ function Repository.new(dependencies: any)
 	self._listKeyPrefix = dependencies.ListKeyPrefix
 	self._matchIdFromKey = dependencies.MatchIdFromKey
 	self._getListRequestBudget = dependencies.GetListRequestBudget
+	self._getReadRequestBudget = dependencies.GetReadRequestBudget
+	self._getWriteRequestBudget = dependencies.GetWriteRequestBudget
 	local discoveryConfigured = self._listKeyPrefix ~= nil
 		or self._matchIdFromKey ~= nil
 		or self._getListRequestBudget ~= nil
@@ -106,6 +108,12 @@ function Repository.new(dependencies: any)
 		assert(typeof(self._matchIdFromKey) == "function", "MatchIdFromResultKeyParserRequired")
 		assert(typeof(self._getListRequestBudget) == "function", "StandardListBudgetProviderRequired")
 		assert(typeof(self._store.ListKeysAsync) == "function", "ResultStoreListKeysAsyncRequired")
+		assert(typeof(self._getReadRequestBudget) == "function", "StandardReadBudgetProviderRequired")
+		assert(typeof(self._getWriteRequestBudget) == "function", "StandardWriteBudgetProviderRequired")
+	end
+	if self._getReadRequestBudget ~= nil or self._getWriteRequestBudget ~= nil then
+		assert(typeof(self._getReadRequestBudget) == "function", "StandardReadBudgetProviderRequired")
+		assert(typeof(self._getWriteRequestBudget) == "function", "StandardWriteBudgetProviderRequired")
 	end
 	self._discoveryEnabled = discoveryConfigured
 	return self
@@ -154,7 +162,29 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 	return result[2], result[3], result[4]
 end
 
+function Repository:_checkStandardReadBudget(): (boolean, string?)
+	if self._getReadRequestBudget == nil then return true, nil end
+	local ok, budget = pcall(self._getReadRequestBudget)
+	if not ok or typeof(budget) ~= "number" or budget ~= budget then
+		return false, "StandardReadBudgetUnavailable"
+	end
+	if budget < 1 then return false, "StandardReadBudgetExhausted" end
+	return true, nil
+end
+
+function Repository:_checkStandardWriteBudget(): (boolean, string?)
+	if self._getWriteRequestBudget == nil then return true, nil end
+	local ok, budget = pcall(self._getWriteRequestBudget)
+	if not ok or typeof(budget) ~= "number" or budget ~= budget then
+		return false, "StandardWriteBudgetUnavailable"
+	end
+	if budget < 1 then return false, "StandardWriteBudgetExhausted" end
+	return true, nil
+end
+
 function Repository:_read(matchId: string, bypassCache: boolean?)
+	local budgetOk, budgetReason = self:_checkStandardReadBudget()
+	if not budgetOk then return "Pending", nil, budgetReason end
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
 	local ok, record = pcall(function()
@@ -177,6 +207,13 @@ function Repository:_read(matchId: string, bypassCache: boolean?)
 end
 
 function Repository:_update(matchId: string, transform: (any) -> (any, string, string?))
+	-- UpdateAsync is charged against both StandardRead and StandardWrite.
+	-- This preflight avoids sending requests into an already exhausted budget;
+	-- it is not a reservation, so platform throttling remains a possible Pending.
+	local readBudgetOk, readBudgetReason = self:_checkStandardReadBudget()
+	if not readBudgetOk then return "Pending", nil, readBudgetReason end
+	local writeBudgetOk, writeBudgetReason = self:_checkStandardWriteBudget()
+	if not writeBudgetOk then return "Pending", nil, writeBudgetReason end
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
 	local decision = nil
