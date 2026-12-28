@@ -121,6 +121,17 @@ run("stale TeleportInitFailed event cannot poison a newer return attempt", funct
 	backend:Destroy()
 end)
 
+run("failure event payload must match exact durable return attempt identity", function()
+	local backend, _, failedEvent, player, optionsList, snapshot, identity = fixture()
+	backend:LaunchReturn(player, snapshot, identity)
+	optionsList[1].TeleportData.ReturnAttemptId = "FORGED_ATTEMPT"
+	failedEvent:Fire(player, "Failure", "mismatched attempt", 2000, optionsList[1])
+	local status, current = backend:GetAttemptStatus("RET1", "ATTEMPT1")
+	expect(status, "Found", "attempt lookup")
+	expect(current.State, "TeleportRequested", "mismatched event cannot mutate attempt")
+	backend:Destroy()
+end)
+
 run("unclassified raw error text remains LaunchUnknown and is not persisted", function()
 	local backend, teleport, _, player, _, snapshot, identity = fixture()
 	teleport.ShouldFail = true
@@ -132,4 +143,4 @@ run("unclassified raw error text remains LaunchUnknown and is not persisted", fu
 	backend:Destroy()
 end)
 
-print(string.format("ReturnTransferBackend self-test: %d/8 passed", passed))
+print(string.format("ReturnTransferBackend self-test: %d/9 passed", passed))
