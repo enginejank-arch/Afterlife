@@ -1,0 +1,167 @@
+--!strict
+-- MatchPlace MapLoader template contract tests. Uses temporary Instances only.
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local MapLoader = require(Services:WaitForChild("MapLoader"))
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+
+local passed = 0
+local function expect(actual: any, expected: any, label: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", label, tostring(expected), tostring(actual)))
+	end
+end
+local function run(name: string, callback: () -> ())
+	local ok, reason = pcall(callback)
+	if not ok then error("FAIL " .. name .. ": " .. tostring(reason)) end
+	passed += 1
+	print("PASS " .. name)
+end
+
+local sequence = 0
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?)
+	sequence += 1
+	local storage = Instance.new("Folder")
+	local templates = Instance.new("Folder")
+	templates.Name = "RuinedSeasonMaps"
+	templates.Parent = storage
+	local world = Instance.new("Folder")
+	local model = Instance.new("Model")
+	model.Name = mapId
+	model:SetAttribute("MapVersion", if versionMismatch then "WRONG" else "TBD")
+	if prototypeOnly then model:SetAttribute("PrototypeOnly", true) end
+	local bundle = MapCatalog.GetVersionBundle(mapId)
+	for key, value in pairs(bundle) do model:SetAttribute(key, value) end
+	model.Parent = templates
+
+	local spawns = Instance.new("Folder")
+	spawns.Name = "SurvivorSpawns"
+	spawns.Parent = model
+	for index = 1, spawnCount or 11 do
+		local spawn = Instance.new("Part")
+		spawn.Name = if duplicateNames then "DUPLICATE" else string.format("SURVIVOR_%02d", index)
+		spawn.Anchored = true
+		spawn.Parent = spawns
+	end
+
+	local function addFolder(name: string, withChild: boolean?)
+		local folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = model
+		if withChild then
+			local child = Instance.new("Folder")
+			child.Name = "AuthoredChild"
+			child.Parent = folder
+		end
+	end
+	if markerMode == "EmbodiedHunter" or markerMode == "Both" then
+		local marker = Instance.new("Part")
+		marker.Name = "ThreatSpawn"
+		marker.Parent = model
+	end
+	if markerMode == "EnvironmentController" or markerMode == "Both" then
+		local marker = Instance.new("Part")
+		marker.Name = "ControllerAnchor"
+		marker.Parent = model
+	end
+	addFolder("ObjectiveDefinitions")
+	addFolder("ObjectivePoints")
+	addFolder("ExtractionPoints")
+	addFolder("ResourceSpawns")
+	addFolder("ShelterZones")
+	addFolder("HazardZones", true)
+	addFolder("ThreatAbilityDefinitions")
+	return storage, world
+end
+
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly)
+	local loader = MapLoader.new({
+		ServerStorage = storage,
+		Workspace = world,
+		TemplateFolderName = "RuinedSeasonMaps",
+		IsMapRuntimeReady = function(_) return true end,
+	})
+	local ok, data, reason = loader:LoadMap(mapId, "MATCH_CONTRACT_" .. tostring(sequence))
+	return loader, storage, world, ok, data, reason
+end
+
+run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", function()
+	local loader, storage, world, ok, data, reason = tryLoad("HollowForest", "EmbodiedHunter")
+	expect(ok, true, "load")
+	expect(reason, nil, "reason")
+	expect(data.ControllerMode, "EmbodiedHunter", "controller mode")
+	expect(data.ThreatSpawn:IsA("BasePart"), true, "threat spawn")
+	expect(data.ControllerAnchor, nil, "controller anchor")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("Disaster map requires ControllerAnchor and omits ThreatSpawn", function()
+	local loader, storage, world, ok, data, reason = tryLoad("ForgottenValley", "EnvironmentController")
+	expect(ok, true, "load")
+	expect(reason, nil, "reason")
+	expect(data.ControllerMode, "EnvironmentController", "controller mode")
+	expect(data.ControllerAnchor:IsA("BasePart"), true, "controller anchor")
+	expect(data.ThreatSpawn, nil, "threat spawn")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("Disaster map with legacy ThreatSpawn is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("ForgottenValley", "EmbodiedHunter")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("Monster map with ControllerAnchor is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "Both")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("ten Survivor spawns are rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 10)
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("duplicate Survivor spawn names are rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, true)
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("map version mismatch is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, true)
+	expect(ok, false, "load")
+	expect(reason, "MapVersionMismatch", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("prototype-only map is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, false, true)
+	expect(ok, false, "load")
+	expect(reason, "PrototypeMapNotLoadable", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/8 passed", passed))
