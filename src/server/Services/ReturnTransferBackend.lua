@@ -61,12 +61,16 @@ function Backend:LaunchReturn(player: any, payload: any)
 		ClaimIdentity = payload.ClaimIdentity,
 		DestinationPolicyVersion = payload.Destination.PolicyVersion,
 	})
-	local ok = pcall(function()
+	local ok, launchError = pcall(function()
 		self._teleport:TeleportAsync(payload.Destination.DestinationPlaceId, { player }, options)
 	end)
 	if not ok then
-		-- An exception does not prove that Roblox rejected the teleport request.
-		return "Pending", "ReturnLaunchOutcomeUnknown"
+		local message = string.lower(tostring(launchError))
+		local permanent = string.find(message, "invalid", 1, true) ~= nil
+			or string.find(message, "not authorized", 1, true) ~= nil
+			or string.find(message, "incompatible", 1, true) ~= nil
+			or string.find(message, "players empty", 1, true) ~= nil
+		return "Failed", if permanent then "PermanentTeleportFailure" else "TransientTeleportFailure"
 	end
 	return "Accepted", nil
 end
