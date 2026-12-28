@@ -116,3 +116,12 @@ A further server interface mismatch remains open: `SurvivorClientPublicationBrid
 Imported the current Agent 2 `src/client/ThreatController.client.lua` source byte-for-byte (source SHA `c1b6c11c53b75e7b764385e3eda526f29ac1e0ce`) and added an explicit `RuinSeasonThreatController` mapping in `match.project.json` under MatchPlace StarterPlayerScripts. The current MonsterControllerService and DisasterControllerService snapshot handlers gate the invoking Player, match context, ThreatUserId and RoleService:IsThreat before returning Threat-only ability snapshots; those services provision the corresponding top-level ReplicatedStorage remotes.
 
 This closes the Rojo source-mapping omission on PR #71, not runtime composition verification. Agent 1's PR #69 branch still needs to port the script and mapping. The Survivor domain bridge/provider publisher API mismatch and lack of bridge composition in MatchPlaceBootstrap remain open.
+
+
+## Threat presentation and Agent 2 contract review — 2026-12-28
+
+The imported ThreatController now consumes the same session-only MatchClientSettings instance as the Survivor HUD. It honors native GuiService.PreferredTextSize, PreferredTransparency and HighContrast; observes PreferredInput; exposes selectable gamepad ability controls; supports touch/mouse target selection and a gamepad/keyboard center-screen target hint; supports B/Escape/tapping the target button to cancel; scales to viewport; and presents server-returned EffectSnapshot.Movement results without computing movement outcomes locally.
+
+Two Agent 2 contracts remain open and were raised on PR #66:
+- The current Threat ability snapshot includes Resource, Cooldowns, PendingOperations and IsPaused, but no ongoing self-only movement state. The HUD can show movement effect results, not current movement state between effects. A safe server projection is needed if that state should be visible.
+- The HUD disables abilities unless Phase == Active, but the current ThreatService/ThreatAbilityRuntime snapshot does not expose an allowed-phase set or CanActivate projection. Agent 2 must confirm whether this is intentionally Active-only or whether Escalation/FinalObjective are supported. Agent 4 will not invent a field or override server policy.
