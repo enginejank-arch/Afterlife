@@ -26,6 +26,8 @@ function MatchRuntimeService.new(dependencies: any)
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
 	self._admissionFailureRecorder = dependencies.AdmissionFailureRecorder
+	self._admissionFailureHandler = dependencies.AdmissionFailureHandler
+	self._admissionRetryAttempts = 0
 	self._admissionTimeoutSeconds = dependencies.AdmissionTimeoutSeconds or 90
 	self._admissionRejected = false
 	self._logger = dependencies.Logger
@@ -57,6 +59,21 @@ function MatchRuntimeService:_allProfilesLoaded(): boolean
 	return true
 end
 
+function MatchRuntimeService:_scheduleAdmissionRecovery(message: string)
+	if self._destroyed or typeof(self._admissionFailureHandler) ~= "function" then return end
+	self._admissionRetryAttempts += 1
+	local delaySeconds = math.min(30, 2 ^ math.min(self._admissionRetryAttempts - 1, 5))
+	local matchRecord = self._matchRecord
+	task.delay(delaySeconds, function()
+		if self._destroyed or matchRecord == nil or self._matchRecord ~= matchRecord then return end
+		local ok, handled, reason = pcall(self._admissionFailureHandler, matchRecord, message)
+		if not ok or not handled then
+			self:_log("AdmissionFailureReturnPending", tostring(reason or handled))
+			self:_scheduleAdmissionRecovery(message)
+		end
+	end)
+end
+
 function MatchRuntimeService:_rejectRoster(message: string)
 	if self._matchRecord == nil or self._admissionRejected then return end
 	self._admissionRejected = true
@@ -65,10 +82,16 @@ function MatchRuntimeService:_rejectRoster(message: string)
 		if not ok or not recorded then self:_log("AdmissionFailureRecordPending", tostring(reason or recorded)) end
 	end
 	pcall(function() self._matchService:Destroy() end)
-	for _, userId in ipairs(self._matchRecord.RosterUserIds) do
-		local player = self._players:GetPlayerByUserId(userId)
-		if player ~= nil and player.Parent == self._players then
-			player:Kick(message)
+	if typeof(self._admissionFailureHandler) == "function" then
+		local ok, handled, reason = pcall(self._admissionFailureHandler, self._matchRecord, message)
+		if not ok or not handled then
+			self:_log("AdmissionFailureReturnPending", tostring(reason or handled))
+			self:_scheduleAdmissionRecovery(message)
+		end
+	else
+		for _, userId in ipairs(self._matchRecord.RosterUserIds) do
+			local player = self._players:GetPlayerByUserId(userId)
+			if player ~= nil and player.Parent == self._players then player:Kick(message) end
 		end
 	end
 end
