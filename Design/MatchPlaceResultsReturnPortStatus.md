@@ -30,7 +30,7 @@ The test project includes these suites alongside the existing matchmaking and fi
 
 - No MatchPlace runtime composition root constructs and wires these services.
 - ResultBuilder, ResultValidator, RewardPolicy, DisconnectPolicy, SurvivorVictoryPolicy, PartyContinuityPolicy, retry schedulers, StoreProvider, KeyBuilder, schema/key/claim policy and destination configuration remain explicit dependencies.
-- MatchRecordRepository and the remaining policy/retry/store-provider modules remain missing or unresolved. ThreatService, CombatService and SurvivorStateService source modules are present but not yet composed into a live MatchPlace runtime.
+- MatchRecordRepository, ThreatService, CombatService, SurvivorStateService and other readiness-gate modules remain missing or unresolved.
 - Inventory/resource/crafting/shelter/interaction modules are present from the gameplay transaction port but still need approved catalogs, adapters and composition.
 - LobbyPlace ReturnArrivalService and WaitingRoomBootstrap are not yet composed with the return and requeue coordinators.
 - No live DataStore, TeleportService, MessagingService, Studio or end-to-end test is claimed.
@@ -41,13 +41,10 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 43 required modules. 35 are present on this branch; these 8 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 41 are present on this branch; this 1 remains absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `ReturnFailurePolicy`
-- `DisconnectPolicy`, `SurvivorVictoryPolicy`
-- `MatchResultsStoreProvider`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
 
@@ -67,7 +64,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 8 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the bounded-retry-schedulers branch, 1 required module remains missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -143,11 +140,86 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - The service is not yet constructed by MatchPlace runtime composition; no live combat or revive experience is claimed.
 
 
-## Five-map Threat ability catalog and orchestration
-- Adds a versioned ThreatAbilityCatalog covering all 21 map-manifest ability IDs across Hollow Forest/Warden, Forgotten Valley/Tempest, Rookery Fairgrounds/Bellman, Ashglass Foundry/Breaker and Cinderline Ridge/Wildfire.
-- Each ability has a thematic function, readable telegraph concept, counterplay concept, target mode and effect route. Warden, Tempest, Bellman, Breaker and Wildfire retain distinct identities.
-- Cooldown, range, resource, telegraph, animation, audio, VFX, accessibility and concurrency profile references remain explicitly TBD. Every entry is DesignOnly and NumericTuningApproved=false; the catalog correctly fails production readiness.
-- Adds ThreatService orchestration for exact map/archetype/controller identity, single human Threat role, map-manifest ability allowlist, phase revision fencing, idempotent client request IDs, server request/effect IDs, resource reservation, telegraph lifecycle, effect commit and same-EffectId recovery.
-- Pre-commit abilities are cancelled on phase revision changes. Uncertain effect commits are reconciled or retried only with the same EffectId; no second effect identity is generated.
-- ThreatService requires an injected AbilityRuntime for actual server-side resource, telegraph and effect execution. That runtime and the MatchPlace composition root remain outstanding.
-- Adds/registers ThreatAbilityCatalogTest and ThreatServiceTest. Tests are authored/registered, not executed in Studio.
+## ThreatService facade implementation
+
+- Adds `ThreatService.lua` as the single five-map facade over the archetype-specific MonsterControllerService and DisasterControllerService.
+- The MapCatalog controller mode is authoritative: Hollow Forest / Warden, Rookery Fairgrounds / Bellman and Ashglass Foundry / Breaker route to the embodied Monster controller; Forgotten Valley / Tempest and Cinderline Ridge / Wildfire route to the environment Disaster controller.
+- Requires the exact map version to match the runtime catalog and `MapCatalog.IsRuntimeReady(mapId) == true`; DesignOnly/TBD maps fail closed before controller initialization.
+- Validates one Threat plus at least one Survivor, the expected ThreatRole, and equality with the authoritative RoleService assignment snapshot.
+- Exposes GetArchetype, GetAbilitySnapshot, RequestAbility, ApplyMatchPhase, GetReadiness, GetThreatSnapshot, DestroyMatch and retryable Destroy.
+- Ability intent forwards only the approved region identifier and request ID. Target user, damage, timing and effect values in client data are ignored; the lower-level controller independently validates phase, map, role, region, cooldown and effect policy.
+- MatchService remains the owner of phase transitions and outcomes. ThreatService verifies phase against MatchService rather than maintaining a parallel phase source.
+- Cleanup failures retain service context and can be retried; failed whole-service destruction is not promoted to success.
+- Adds 14 deterministic facade test cases across controller routing, all five pairings, readiness/version/roster guards, role gating, sanitized client intent, phase revision and retryable cleanup.
+
+The facade closes one structural readiness requirement. The MatchPlace runtime composition still does not construct and start the required gameplay graph, and the remaining six source modules are not placeholders. The five map catalogs remain RuntimeReady=false, so this source addition does not make any map or MatchPlace launch-ready. Tests are authored and registered, not executed in Roblox Studio.
+
+
+## MatchResultsStoreProvider implementation
+
+- Adds an explicitly configured MatchResultsStoreProvider that opens exactly the configured DataStore name and scope.
+- Requires an explicit key prefix, schema version and positive claim-lease duration; none are defaulted or taken from unapproved constants.
+- Exposes a repository dependency bundle containing the configured DataStore handle, collision-namespaced MatchId key builder, schema version and claim lease duration expected by MatchResultsRepository.
+- Rejects missing configuration before calling DataStoreService and rejects a returned store without GetAsync/UpdateAsync.
+- Caches a successful store handle; acquisition failures remain retryable; Destroy is idempotent and does not pretend to destroy the platform DataStore.
+- Adds 7 deterministic tests using an injected fake DataStoreService. They test missing/partial config, acquisition failures, caching, repository dependency construction, key validation, diagnostics and cleanup.
+- Production MatchResultsStoreName, scope, key prefix, schema version and claim-lease values remain unset in current MultiplayerConfig; the module therefore remains unready until those approved settings are supplied. The module does not select or invent a production store.
+
+
+## ReturnFailurePolicy implementation
+
+- Adds a pure, deterministic evaluator for MatchResultsRepository.RecordReturnFailure.
+- The policy copies and freezes an explicit versioned failure-class rule set at construction time; it does not read services or mutate the supplied record during DataStore UpdateAsync.
+- Every configured class must explicitly state Retryable and MaximumAttempts. Retry eligibility is calculated against the current claimed ledger entry's exact AttemptCount.
+- Unknown failure classes, stale attempt context and non-Claimed records return an unclassified/pending result rather than being silently marked failed or retried.
+- No failure classes or retry limits are defaulted. The current Config still needs owner-approved failure mappings before this evaluator can be constructed.
+- Adds 8 deterministic tests and registers the suite.
+
+This satisfies the pure function interface required by MatchResultsRepository once the evaluator is constructed from the approved rule catalog. The repository/return coordinator still require their complete runtime composition and platform verification.
+
+
+## Bounded retry scheduler implementation
+
+- Adds one BoundedRetryScheduler core and the three required ResultRetryScheduler, RewardRetryScheduler and ReturnRetryScheduler adapters.
+- Every scheduler requires an explicit policy version, positive interval and positive maximum retry callback count. No delay or attempt ceiling is defaulted.
+- Result adapter matches MatchService's `ScheduleResultRetry(matchId, outcome, callback)` shape and prevents a conflicting pending outcome.
+- Return adapter matches ReturnToHubCoordinator's `ScheduleRetry(matchId, attempt, callback)` shape.
+- Reward adapter schedules independently by MatchId + GrantId and exposes attempt-scoped status/cancel methods.
+- The core deduplicates active schedules, rejects stale attempt numbers, restores attempt state when timer creation fails, suppresses callbacks after cancellation/destruction, and records callback errors without crashing the scheduler.
+- Exposes bound callback functions for injection into service constructors.
+- Adds 9 deterministic tests with an injected timer queue; no wall-clock sleeps are used.
+
+The production configuration sections for result, reward and return retry policy are not yet approved/populated. These modules validate and enforce supplied policy only; MatchPlace runtime composition must continue to fail closed until exact configs are supplied. No provisional TransferRecovery or RewardRecovery values are silently reused.
+
+
+## RewardPolicy implementation
+
+- Adds `RewardPolicy.lua` with both the `Calculate(finalizedResult, rewardDefinitionVersion)` contract and the exact `BuildRewardPlan(candidate)` interface consumed by MatchResultsService.
+- Uses an explicitly versioned definition with per-role base participation values, per-role individual-outcome bonuses, per-role contribution metric weights/maximum units, and per-role maximum grant caps.
+- Requires the finalized result to state whether the match reached Active. Pre-start abort/no-contest yields an empty ordinary-grant plan; no consolation reward is invented.
+- Requires each active-match participant to have a server-authored RewardEligible boolean, auditable eligibility reason, individual outcome and validated contribution summary. Missing eligibility/contribution/outcome data returns Pending and MatchResultsService now preserves that Pending/Unavailable status without writing the result aggregate.
+- Applies the same configured rule set to disconnected participants; there is no separate connectivity penalty or shortcut.
+- Builds deterministic `GrantId = MatchId:UserId:RewardDefinitionVersion`, immutable payload envelopes, payload fingerprints and a fingerprinted RewardPlan. Fingerprinting is injected as a deterministic function; no weak/random fingerprint is generated by the module.
+- Rejects invalid role roster, duplicate user IDs, unknown metrics, metrics above configured bounds and grants above configured maximum caps.
+- Adds 12 policy tests and one MatchResultsService integration test for Pending propagation; registers the suite.
+
+### Exact configuration still required
+
+The structural gate is now 43/43 on this branch, but production use remains blocked until the owner-approved configuration supplies:
+- Reward definition version;
+- currency/experience participation values;
+- outcome bonuses for each role and individual outcome;
+- validated contribution metric names and per-unit weights;
+- metric maximums and per-role grant caps;
+- an authoritative eligibility producer/AFK rule;
+- a deterministic canonical fingerprint implementation;
+- result candidate fields `ReachedActive`, `RewardEligible`, `RewardEligibilityReason`, `ValidatedContribution` and individual participant `Outcome`.
+
+These are inputs to the versioned policy, not inferred defaults. The present MatchService/MatchPlace composition has not yet been updated to produce them, and no production reward config is active. A structural 43/43 result does not mean MatchPlace starts or a reward can be granted.
+
+
+## Threat ability catalog/orchestrator integration
+
+This branch is based on PR #40 and preserves its server-authoritative `ThreatService`, 21-ability five-map `ThreatAbilityCatalog`, effect/telegraph orchestration, request idempotency and phase-revision recovery. It does not replace that implementation with a thinner facade.
+
+The gate therefore includes the additional required `ThreatAbilityCatalog` module and is measured as 43 required modules. The branch is structurally complete at 43/43 source-module presence; the ability catalog and all five map runtime bundles remain DesignOnly until numeric tuning, assets, counterplay and complete production bundles are approved and built.
