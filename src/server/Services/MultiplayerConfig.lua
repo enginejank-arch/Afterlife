@@ -87,6 +87,8 @@ local Config = {
 		GetLobbySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
 		StartLobby = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 20 }),
 		CancelStart = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 10 }),
+		QueueGroup = table.freeze({ Capacity = 1, RefillPerSecond = 1 / 10 }),
+		UnqueueGroup = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 3 }),
 	}),
 }
 
