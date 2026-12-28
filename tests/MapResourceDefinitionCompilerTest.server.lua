@@ -30,15 +30,16 @@ local function fixture()
 	local part = Instance.new("Part")
 	part.Name = "WoodNode"
 	part.Anchored = true
-	part:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_001")
+	part:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_01")
 	part:SetAttribute("ResourceId", "HF_WOOD_CACHE")
 	part:SetAttribute("ItemId", "ITEM_WOOD")
+	part:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	part:SetAttribute("Quantity", 2)
 	part.Parent = folder
 
 	local context = {
 		MapId = "HollowForest",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		Model = model,
 		ResourceSpawns = folder,
 		VersionBundle = MapCatalog.GetVersionBundle("HollowForest"),
@@ -53,11 +54,29 @@ run("authoring compiler emits exact ResourceService tuple and canonicalizes item
 	expect(result.Purpose, "Authoring", "purpose")
 	expect(result.RuntimeReady, false, "runtime gate")
 	expect(result.NodeCount, 1, "node count")
-	expect(result.Definitions[1].NodeInstanceId, "HF_NODE_WOOD_001", "node id")
+	expect(result.Definitions[1].NodeInstanceId, "HF_NODE_WOOD_01", "node id")
 	expect(result.Definitions[1].ItemId, "MAT_WOOD", "canonical item id")
 	expect(result.Definitions[1].Quantity, 2, "quantity")
 	expect(result.Definitions[1].Instance, part, "server part instance")
 	expect(result.Definitions[1].DefinitionVersion, "AUTHORING_ONLY", "authoring version")
+	model:Destroy()
+end)
+
+run("node identities must be present in the map manifest", function()
+	local model, _, part, context = fixture()
+	part:SetAttribute("NodeInstanceId", "HF_NODE_UNREGISTERED")
+	local result, reason = Compiler.Compile(context, MapManifestCatalog.Get("HollowForest"))
+	expect(result, nil, "result")
+	expect(reason, "ResourceNodeIdNotInManifest:HF_NODE_UNREGISTERED", "reason")
+	model:Destroy()
+end)
+
+run("resource node region must match its canonical resource group", function()
+	local model, _, part, context = fixture()
+	part:SetAttribute("RegionId", "HF_FACILITY_EXTERIOR")
+	local result, reason = Compiler.Compile(context, MapManifestCatalog.Get("HollowForest"))
+	expect(result, nil, "result")
+	expect(reason, "ResourceNodeRegionMismatch:HF_NODE_WOOD_01", "reason")
 	model:Destroy()
 end)
 
@@ -84,9 +103,10 @@ run("node identities must be unique", function()
 	local second = Instance.new("Part")
 	second.Name = "DuplicateWoodNode"
 	second.Anchored = true
-	second:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_001")
+	second:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_01")
 	second:SetAttribute("ResourceId", "HF_WOOD_CACHE")
 	second:SetAttribute("ItemId", "ITEM_WOOD")
+	second:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	second:SetAttribute("Quantity", 1)
 	second.Parent = folder
 	local result, reason = Compiler.Compile(context, MapManifestCatalog.Get("HollowForest"))
@@ -139,4 +159,4 @@ run("wrong map identity is rejected", function()
 	model:Destroy()
 end)
 
-print(string.format("MapResourceDefinitionCompiler self-test: %d/9 passed", passed))
+print(string.format("MapResourceDefinitionCompiler self-test: %d/11 passed", passed))
