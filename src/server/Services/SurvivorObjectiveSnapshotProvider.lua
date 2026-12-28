@@ -37,6 +37,11 @@ local function positiveInteger(value: any): boolean
 	return finiteNumber(value) and value > 0 and value % 1 == 0
 end
 
+local function validMapVersion(value: any): boolean
+	if typeof(value) == "number" then return finiteNumber(value) and value >= 0 end
+	return nonEmpty(value, 64)
+end
+
 local function validDomainRevision(value: any): boolean
 	return finiteNumber(value) and value >= 0 and value % 1 == 0
 end
@@ -64,6 +69,8 @@ function Provider.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._isPlayer = dependencies.IsPlayer or isPlayerInstance
 	self._matchId = dependencies.MatchId
+	self._mapVersion = nil
+	self._matchConfigVersion = nil
 	self._revisions = {}
 	self._visibleObjectiveIds = {}
 	self._destroyed = false
@@ -97,7 +104,10 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 		or not positiveInteger(player.UserId)
 		or typeof(matchContext) ~= "table"
 		or not nonEmpty(matchContext.MatchId, 128)
-		or not nonEmpty(matchContext.MapId, 64) then
+		or not nonEmpty(matchContext.MapId, 64)
+		or not validMapVersion(matchContext.MapVersion)
+		or not nonEmpty(matchContext.MatchConfigVersion, 64)
+		or not positiveInteger(matchContext.PhaseRevision) then
 		return nil
 	end
 
@@ -106,6 +116,13 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	local matchId = matchContext.MatchId
 	if self._matchId == nil then self._matchId = matchId end
 	if self._matchId ~= matchId then return nil end
+	if self._mapVersion == nil then
+		self._mapVersion = matchContext.MapVersion
+		self._matchConfigVersion = matchContext.MatchConfigVersion
+	elseif self._mapVersion ~= matchContext.MapVersion
+		or self._matchConfigVersion ~= matchContext.MatchConfigVersion then
+		return nil
+	end
 	local domainRevision = self._revisions[matchId] or 0
 	if not validDomainRevision(domainRevision) then return nil end
 
@@ -203,6 +220,8 @@ function Provider:DestroyMatch(matchId: string)
 	self._revisions[matchId] = nil
 	self._visibleObjectiveIds[matchId] = nil
 	self._matchId = nil
+	self._mapVersion = nil
+	self._matchConfigVersion = nil
 	return true
 end
 
@@ -215,6 +234,9 @@ function Provider:Destroy()
 	end
 	table.clear(self._revisions)
 	table.clear(self._visibleObjectiveIds)
+	self._matchId = nil
+	self._mapVersion = nil
+	self._matchConfigVersion = nil
 	return true
 end
 
