@@ -74,7 +74,7 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 	if entry == nil then return "RecoveryRequired", "ReturnObligationMissing" end
 	if entry.State == "Completed" then return "Completed", nil end
 	if entry.State == "Failed" or entry.State == "RecoveryRequired" then return entry.State, entry.LastFailureClass end
-	if entry.State == "Claimed" or entry.State == "TeleportRequested" then
+	if entry.State == "Claimed" then
 		local reconcileOk, reconcileStatus = pcall(function()
 			return self._backend:ReconcileReturnAttempt({
 				MatchId = aggregate.Result.MatchId,
