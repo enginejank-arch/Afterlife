@@ -36,7 +36,7 @@ function RewardService:_scheduleRetry(matchId: string, userId: number)
 	local key = matchId .. ":" .. tostring(userId)
 	if self._retryScheduled[key] or self._destroyed then return end
 	self._retryScheduled[key] = true
-	task.delay(65, function()
+	task.delay(65 * (0.8 + math.random() * 0.4), function()
 		self._retryScheduled[key] = nil
 		if not self._destroyed then self:DispatchPendingGrants(matchId) end
 	end)
@@ -46,7 +46,7 @@ function RewardService:_scheduleUserRetry(userId: number)
 	local key = "USER_" .. tostring(userId)
 	if self._retryScheduled[key] or self._destroyed then return end
 	self._retryScheduled[key] = true
-	task.delay(15, function()
+	task.delay(15 * (0.8 + math.random() * 0.4), function()
 		self._retryScheduled[key] = nil
 		if not self._destroyed then self:DispatchPendingGrantsForUser(userId) end
 	end)
