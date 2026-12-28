@@ -17,6 +17,12 @@
         },
         "MatchmakingQueueAdmissionServiceTest": {
           "$path": "tests/MatchmakingQueueAdmissionServiceTest.server.lua"
+        },
+        "MatchPlaceReadinessGateTest": {
+          "$path": "tests/MatchPlaceReadinessGateTest.server.lua"
+        },
+        "MapLoaderRuntimeReadinessTest": {
+          "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
         }
       }
     }

@@ -34,6 +34,8 @@ function MapLoader.new(dependencies: any)
 	self._serverStorage = dependencies.ServerStorage
 	self._workspace = dependencies.Workspace
 	self._templateFolderName = dependencies.TemplateFolderName or "RuinedSeasonMaps"
+	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
+	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._loaded = {}
 	self._loadedData = {}
 	self._destroyed = false
@@ -43,6 +45,7 @@ end
 function MapLoader:LoadMap(mapId: string, matchId: string)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not MapCatalog.IsSupportedMap(mapId) then return false, nil, "InvalidMap" end
+	if not self._isMapRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
 	local suffix = safeMatchSuffix(matchId)
 	if suffix == nil then return false, nil, "InvalidMatchId" end
 	if self._loaded[matchId] ~= nil then return false, nil, "MapAlreadyLoaded" end
