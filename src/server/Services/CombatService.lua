@@ -134,7 +134,7 @@ end
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Now) == "function", "CombatClockRequired")
-	return setmetatable({
+	local self = setmetatable({
 		_now = dependencies.Now,
 		_isPlayer = dependencies.IsPlayer or function(player)
 			return typeof(player) == "Instance" and player:IsA("Player")
@@ -142,6 +142,9 @@ function Service.new(dependencies: any)
 		_matches = {},
 		_destroyed = false,
 	}, Service)
+	-- Projection-only event emitted after a committed combat mutation.
+	self.ParticipantChanged = Instance.new("BindableEvent")
+	return self
 end
 
 function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: any, config: any)
@@ -537,7 +540,9 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if statusPlan then match.Statuses[userId][statusPlan.StatusId] = statusPlan end
 	match.Revision += 1
 	local snapshot = self:_combatSnapshot(match, userId)
-	return self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Succeeded", snapshot, nil)
+	local status, result, reason = self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Succeeded", snapshot, nil)
+	self.ParticipantChanged:Fire(matchId, userId, "EffectApplied")
+	return status, result, reason
 end
 
 function Service:GetEffectStatus(matchId: string, effectId: string)
@@ -638,6 +643,7 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	record.ParticipantState = stateSnapshot
 	match.ActiveReviveByTarget[record.TargetUserId] = nil
 	match.Revision += 1
+	self.ParticipantChanged:Fire(matchId, record.TargetUserId, "ReviveCommitted")
 	return "Succeeded", freezeDeep(safeCopy(record)), nil
 end
 
@@ -688,6 +694,7 @@ function Service:Destroy()
 	if self._destroyed then return true, nil end
 	self._destroyed = true
 	table.clear(self._matches)
+	self.ParticipantChanged:Destroy()
 	return true, nil
 end
 
