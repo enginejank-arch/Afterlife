@@ -93,9 +93,15 @@ run("stale deadline cannot terminate a newer disconnect", function()
 	expect(a, "RejectStaleEvent", "action")
 	expect(reason, "StaleOrEarlyGraceExpiry", "reason")
 end)
-run("infrastructure failure enters recovery not forfeit", function()
-	local a, _, m, _, reason = Policy.Evaluate(fixture("Threat"), event("InfrastructureFailure"), "RS_DISCONNECT_V1")
+run("infrastructure failure enters recovery without a participant ID", function()
+	local input = {
+		Type = "InfrastructureFailure",
+		MatchId = "match-disconnect-01",
+		RosterRevision = 4,
+	}
+	local a, state, m, _, reason = Policy.Evaluate(fixture("Threat"), input, "RS_DISCONNECT_V1")
 	expect(a, "RecoveryPending", "action")
+	expect(state, nil, "participant")
 	expect(m, "RecoveryPending", "match")
 	expect(reason, "InfrastructureFailure", "reason")
 end)
