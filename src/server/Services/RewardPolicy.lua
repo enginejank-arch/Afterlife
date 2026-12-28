@@ -275,10 +275,12 @@ end
 
 function Policy:BuildRewardPlan(finalizedResult: any)
 	local version = self._config and self._config.Version or nil
-	if not nonEmpty(version) then return nil, self._configError or "RewardDefinitionUnavailable" end
+	if not nonEmpty(version) then
+		return nil, self._configError or "RewardDefinitionUnavailable", "Unavailable"
+	end
 	local status, plan, reason = self:Calculate(finalizedResult, version)
-	if status ~= "Calculated" then return nil, reason or status end
-	return plan, nil
+	if status ~= "Calculated" then return nil, reason or status, status end
+	return plan, nil, "Calculated"
 end
 
 function Policy:Destroy()
