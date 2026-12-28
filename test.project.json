@@ -71,6 +71,12 @@
         },
         "MatchBackendPartyGroupsTest": {
           "$path": "tests/MatchBackendPartyGroupsTest.server.lua"
+        },
+        "MapManifestCompilerTest": {
+          "$path": "tests/MapManifestCompilerTest.server.lua"
+        },
+        "MapManifestCatalogIdentityTest": {
+          "$path": "tests/MapManifestCatalogIdentityTest.server.lua"
         }
       }
     }

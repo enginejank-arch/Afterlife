@@ -9,6 +9,8 @@ local REQUIRED_MODULES = table.freeze({
 	"MatchRecordRepository",
 	"RoleHistoryStore",
 	"RoleService",
+	"MapManifestCatalog",
+	"MapManifestCompiler",
 	"MapLoader",
 	"MapHazardService",
 	"WildfireSpreadService",

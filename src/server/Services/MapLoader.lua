@@ -6,6 +6,7 @@ local MapLoader = {}
 MapLoader.__index = MapLoader
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+local MapManifestCompiler = require(script.Parent:WaitForChild("MapManifestCompiler"))
 
 local function isFolder(parent: Instance, name: string): boolean
 	local child = parent:FindFirstChild(name)
@@ -39,6 +40,8 @@ function MapLoader.new(dependencies: any)
 	self._templateFolderName = dependencies.TemplateFolderName or "RuinedSeasonMaps"
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
 	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
+	self._compileManifest = dependencies.CompileManifest or MapManifestCompiler.Compile
+	assert(typeof(self._compileManifest) == "function", "InvalidMapManifestCompiler")
 	self._loaded = {}
 	self._loadedData = {}
 	self._destroyed = false
@@ -49,6 +52,10 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not MapCatalog.IsSupportedMap(mapId) then return false, nil, "InvalidMap" end
 	if not self._isMapRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
+	local compiledManifest, manifestReason = self._compileManifest(mapId, { Purpose = "Production" })
+	if compiledManifest == nil then
+		return false, nil, "MapManifestNotReady:" .. tostring(manifestReason)
+	end
 	local suffix = safeMatchSuffix(matchId)
 	if suffix == nil then return false, nil, "InvalidMatchId" end
 	if self._loaded[matchId] ~= nil then return false, nil, "MapAlreadyLoaded" end
@@ -128,6 +135,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		MapId = mapId,
 		MapVersion = mapVersion,
 		VersionBundle = MapCatalog.GetVersionBundle(mapId),
+		Manifest = compiledManifest,
 		ControllerMode = controllerMode,
 		HazardZones = clone:FindFirstChild("HazardZones"),
 		ThreatAbilityDefinitions = threatAbilityDefinitions,

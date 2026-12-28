@@ -1,0 +1,22 @@
+--!strict
+-- Map manifest identity must exactly match the canonical runtime MapCatalog.
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
+
+local ids = MapCatalog.GetIds()
+assert(#ids == 5, "Exactly five V1 maps are required")
+for _, mapId in ipairs(ids) do
+	local definition = MapCatalog.Get(mapId)
+	local manifest = MapManifestCatalog.Get(mapId)
+	assert(definition ~= nil and manifest ~= nil, "Map definition/manifest missing: " .. mapId)
+	assert(manifest.MapId == definition.MapId, "MapId mismatch: " .. mapId)
+	assert(manifest.Pillar == definition.Pillar, "Pillar mismatch: " .. mapId)
+	assert(manifest.SurvivalPillar == definition.SurvivalPillar, "SurvivalPillar mismatch: " .. mapId)
+	assert(manifest.ThreatArchetypeId == definition.ThreatArchetypeId, "Threat identity mismatch: " .. mapId)
+	assert(manifest.ControllerMode == definition.ControllerMode, "ControllerMode mismatch: " .. mapId)
+	assert(manifest.RuntimeReady == false and manifest.ManifestStatus == "DesignOnly", "Design-only manifest must remain fail-closed: " .. mapId)
+end
+
+print("MapManifestCatalogIdentity self-test: passed")
