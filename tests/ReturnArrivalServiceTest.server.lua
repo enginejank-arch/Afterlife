@@ -38,7 +38,7 @@ local function fixture()
 	function policy.ValidateArrival(context, entry, current)
 		return policy.Approved and context.DestinationPlaceId == 2000, if policy.Approved then nil else "DestinationNotApproved"
 	end
-	local continuity = { Status = "Restored", Calls = 0 }
+	local continuity = { Status = "Restored", Calls = 0, Idempotent = true }
 	local calls = { Scheduled = 0 }
 	function continuity.Restore(_, context) continuity.Calls += 1; return continuity.Status, nil end
 	local service = ReturnArrivalService.new({
