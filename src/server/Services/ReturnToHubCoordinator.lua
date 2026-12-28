@@ -1,0 +1,240 @@
+--!strict
+-- RUINED SEASON | ReturnToHubCoordinator
+-- Coordinates per-player return obligations; transport and destination policy are injected.
+-- This module never calls TeleportService and never chooses a fallback destination.
+
+local Coordinator = {}
+Coordinator.__index = Coordinator
+
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function isPositiveInteger(value: any): boolean
+	return typeof(value) == "number" and value == value and value > 0
+		and value ~= math.huge and value ~= -math.huge and value % 1 == 0
+end
+
+function Coordinator.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.Repository ~= nil, "MatchResultsRepositoryRequired")
+	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
+	assert(dependencies.DestinationPolicy ~= nil, "ReturnDestinationPolicyRequired")
+	assert(nonEmpty(dependencies.DestinationPolicy.Version), "ReturnDestinationPolicyVersionRequired")
+	assert(typeof(dependencies.DestinationPolicy.ResolveDestination) == "function", "ReturnDestinationResolverRequired")
+	assert(dependencies.TransferBackend ~= nil, "ReturnTransferBackendRequired")
+	assert(typeof(dependencies.TransferBackend.LaunchReturn) == "function", "ReturnTransferLaunchRequired")
+	assert(typeof(dependencies.TransferBackend.ReconcileReturnAttempt) == "function", "ReturnTransferReconciliationRequired")
+	assert(typeof(dependencies.ScheduleRetry) == "function", "ReturnRetrySchedulerRequired")
+
+	local self = setmetatable({
+		_repository = dependencies.Repository,
+		_players = dependencies.Players,
+		_http = dependencies.HttpService,
+		_policy = dependencies.DestinationPolicy,
+		_backend = dependencies.TransferBackend,
+		_scheduleRetry = dependencies.ScheduleRetry,
+		_retryAttempts = {},
+		_retryScheduled = {},
+		_destroyed = false,
+	}, Coordinator)
+	self.ReturnCompleted = Instance.new("BindableEvent")
+	return self
+end
+
+function Coordinator:_read(matchId: string)
+	local status, aggregate, reason = self._repository:GetResult(matchId)
+	if status ~= "Found" or aggregate == nil then return nil, status, reason end
+	if aggregate.Result == nil or aggregate.Result.MatchId ~= matchId
+		or typeof(aggregate.Result.Participants) ~= "table" then
+		return nil, "RecoveryRequired", "InvalidReturnResult"
+	end
+	return aggregate, "Found", nil
+end
+
+function Coordinator:_resolveDestination(matchRecord: any, participant: any, aggregate: any)
+	local ok, destination, reason = pcall(function()
+		return self._policy:ResolveDestination(matchRecord, participant, aggregate)
+	end)
+	if not ok or typeof(destination) ~= "table" or destination.Approved ~= true
+		or destination.PolicyVersion ~= self._policy.Version
+		or not isPositiveInteger(destination.DestinationPlaceId) then
+		return nil, reason or "ReturnDestinationNotApproved"
+	end
+	return destination, nil
+end
+
+function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: any)
+	local userId = participant.UserId
+	local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
+	if entry == nil then return "RecoveryRequired", "ReturnObligationMissing" end
+	if entry.State == "Completed" then return "Completed", nil end
+	if entry.State == "Failed" or entry.State == "RecoveryRequired" then return entry.State, entry.LastFailureClass end
+	if entry.State == "Claimed" or entry.State == "TeleportRequested" then
+		local reconcileOk, reconcileStatus = pcall(function()
+			return self._backend:ReconcileReturnAttempt({
+				MatchId = aggregate.Result.MatchId,
+				ResultId = aggregate.Result.ResultId,
+				ReturnId = entry.ReturnId,
+				UserId = userId,
+				ReturnAttemptId = entry.ReturnAttemptId,
+				ClaimIdentity = entry.ClaimIdentity,
+			})
+		end)
+		if not reconcileOk or (reconcileStatus ~= "NotLaunched" and reconcileStatus ~= "RetrySafe") then
+			-- Launched/unknown remains claimed. Never issue a second teleport on ambiguity.
+			return "Pending", "ReturnLaunchUncertain"
+		end
+	end
+
+	local player = self._players:GetPlayerByUserId(userId)
+	if player == nil or player.Parent ~= self._players then return "Pending", "ParticipantOffline" end
+	local destination, destinationReason = self:_resolveDestination(matchRecord, participant, aggregate)
+	if destination == nil then return "RecoveryRequired", destinationReason end
+
+	local attemptId = self._http:GenerateGUID(false)
+	local claimIdentity = self._http:GenerateGUID(false)
+	if not nonEmpty(attemptId) or not nonEmpty(claimIdentity) then return "Pending", "ReturnIdentityUnavailable" end
+	local status, claimed, claimReason = self._repository:ClaimReturn(
+		aggregate.Result.MatchId, userId, attemptId, claimIdentity, aggregate.RecordRevision
+	)
+	if status ~= "Claimed" or claimed == nil then
+		if status == "Completed" then return "Completed", nil end
+		return "Pending", claimReason or status
+	end
+	local claimedEntry = claimed.ReturnLedger and claimed.ReturnLedger[tostring(userId)]
+	if claimedEntry == nil or claimedEntry.ClaimIdentity ~= claimIdentity
+		or claimedEntry.ReturnAttemptId ~= attemptId then
+		return "Pending", "ReturnClaimIdentityMismatch"
+	end
+
+	local launchOk, launchStatus, launchReason = pcall(function()
+		return self._backend:LaunchReturn(player, {
+			MatchId = aggregate.Result.MatchId,
+			ResultId = aggregate.Result.ResultId,
+			ReturnId = claimedEntry.ReturnId,
+			UserId = userId,
+			ReturnAttemptId = attemptId,
+			ClaimIdentity = claimIdentity,
+			Destination = destination,
+		})
+	end)
+	if not launchOk then return "Pending", "ReturnLaunchOutcomeUnknown" end
+	if launchStatus == "Accepted" or launchStatus == "Pending" then return "Pending", launchReason end
+	if launchStatus == "Failed" and nonEmpty(launchReason) then
+		local failureStatus = self._repository:RecordReturnFailure(
+			aggregate.Result.MatchId, userId, attemptId, launchReason, claimed.RecordRevision
+		)
+		return if failureStatus == "RetryEligible" then "Pending" else "RecoveryRequired", launchReason
+	end
+	return "Pending", "ReturnLaunchOutcomeUnknown"
+end
+
+function Coordinator:_schedule(matchId: string)
+	if self._retryScheduled[matchId] then return end
+	local attempt = (self._retryAttempts[matchId] or 0) + 1
+	self._retryAttempts[matchId] = attempt
+	local ok, scheduled = pcall(self._scheduleRetry, matchId, attempt, function()
+		self._retryScheduled[matchId] = nil
+		if not self._destroyed then self:ReconcileReturn(matchId) end
+	end)
+	self._retryScheduled[matchId] = ok and scheduled == true
+end
+
+function Coordinator:BeginReturn(matchRecord: any, resultAggregate: any)
+	if self._destroyed then return false, nil, "ServiceUnavailable" end
+	if typeof(matchRecord) ~= "table" or typeof(resultAggregate) ~= "table"
+		or typeof(resultAggregate.Result) ~= "table"
+		or not nonEmpty(resultAggregate.Result.MatchId)
+		or matchRecord.MatchId ~= resultAggregate.Result.MatchId
+		or not nonEmpty(resultAggregate.Result.ResultId) then
+		return false, nil, "InvalidReturnContext"
+	end
+	local matchId = resultAggregate.Result.MatchId
+	local status, aggregate, reason = self._repository:CreateReturnObligations(
+		matchId, self._policy.Version, resultAggregate.RecordRevision
+	)
+	if status ~= "Created" and status ~= "AlreadyCreated" then
+		local read, current, readReason = self:_read(matchId)
+		if read ~= nil and current.ReturnPolicyVersion == self._policy.Version
+			and current.ReturnObligationsCreatedAt ~= nil then
+			aggregate = current
+		else
+			self:_schedule(matchId)
+			return false, nil, reason or readReason or "ReturnObligationsPending"
+		end
+	else
+		aggregate = aggregate
+	end
+	local reconcileStatus, summary = self:ReconcileReturn(matchId, matchRecord)
+	return true, { Status = reconcileStatus, Summary = summary, RecordRevision = aggregate and aggregate.RecordRevision }, nil
+end
+
+function Coordinator:HandleVerifiedArrival(arrivalContext: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(arrivalContext) ~= "table" or not nonEmpty(arrivalContext.MatchId)
+		or not isPositiveInteger(arrivalContext.UserId) or not nonEmpty(arrivalContext.ReturnAttemptId) then
+		return "Invalid", nil, "InvalidVerifiedArrival"
+	end
+	local aggregate, readStatus, readReason = self:_read(arrivalContext.MatchId)
+	if aggregate == nil then return readStatus, nil, readReason end
+	local status, updated, reason = self._repository:RecordReturnArrival(
+		arrivalContext.MatchId, arrivalContext.UserId, arrivalContext.ReturnAttemptId,
+		arrivalContext, aggregate.RecordRevision
+	)
+	if status == "Completed" or status == "AlreadyCompleted" then
+		self:ReconcileReturn(arrivalContext.MatchId)
+	end
+	return status, updated, reason
+end
+
+function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local aggregate, status, reason = self:_read(matchId)
+	if aggregate == nil then return status, nil, reason end
+	if aggregate.ReturnObligationsCreatedAt == nil or aggregate.ReturnPolicyVersion ~= self._policy.Version then
+		return "RecoveryRequired", nil, "ReturnObligationsNotReady"
+	end
+	local completed, pending, failed = 0, 0, 0
+	for _, participant in ipairs(aggregate.Result.Participants) do
+		local entry = aggregate.ReturnLedger[tostring(participant.UserId)]
+		if entry == nil then
+			failed += 1
+		elseif entry.State == "Completed" then
+			completed += 1
+		elseif entry.State == "Failed" or entry.State == "RecoveryRequired" then
+			failed += 1
+		else
+			pending += 1
+			if matchRecord ~= nil then self:_dispatch(matchRecord, aggregate, participant) end
+		end
+	end
+	local summary = { MatchId = matchId, Total = #aggregate.Result.Participants, Completed = completed, Pending = pending, Failed = failed }
+	if completed == summary.Total then
+		self._retryAttempts[matchId] = nil
+		self._retryScheduled[matchId] = nil
+		self.ReturnCompleted:Fire(matchId, summary)
+		return "Complete", summary, nil
+	end
+	if pending > 0 then self:_schedule(matchId) end
+	return if failed > 0 then "RecoveryRequired" else "Pending", summary, nil
+end
+
+function Coordinator:DestroyMatch(matchId: string, _reason: string?)
+	-- Durable obligations are deliberately retained. This is only an in-memory scheduler fence.
+	self._retryAttempts[matchId] = nil
+	self._retryScheduled[matchId] = nil
+	return true
+end
+
+function Coordinator:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	table.clear(self._retryAttempts)
+	table.clear(self._retryScheduled)
+	self.ReturnCompleted:Destroy()
+	return true
+end
+
+return Coordinator
