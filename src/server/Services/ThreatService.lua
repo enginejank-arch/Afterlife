@@ -170,8 +170,6 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	local existing = self._matches[matchContext.MatchId]
 	local fingerprint = stableEncode({
 		MatchId = matchContext.MatchId,
-		Context = table.clone(matchContext),
-		Runtime = self._runtime,
 		MapId = matchContext.MapId,
 		MapVersion = matchContext.MapVersion,
 		RosterRevision = matchContext.RosterRevision,
@@ -189,6 +187,8 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
 	local match = {
 		MatchId = matchContext.MatchId,
+		Context = table.clone(matchContext),
+		Runtime = self._runtime,
 		MapId = matchContext.MapId,
 		MapVersion = matchContext.MapVersion,
 		RosterRevision = matchContext.RosterRevision,
@@ -256,11 +256,12 @@ function Service:_requestSnapshot(record: any): any
 end
 
 function Service:_commitRequest(match: any, record: any)
-	if record.State ~= "Telegraphing" then return end
+	if record.Stage ~= "EffectCommit" then return end
+	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
 	record.State = "EffectCommitted"
-	record.EffectCommitStartedAt = self._now()
+	record.EffectCommitStartedAt = record.EffectCommitStartedAt or self._now()
 	local ok, status, effectSnapshot, reason = pcall(
-		match.Runtime.CommitEffect, match.Runtime, match.Context, record.Player,
+		match.Runtime.CommitEffect, match.Runtime, record.Context, record.Player,
 		record.Definition, record.Reservation, record.AbilityRequestId, record.EffectId
 	)
 	if not ok then
@@ -277,9 +278,80 @@ function Service:_commitRequest(match: any, record: any)
 	else
 		record.State = "Rejected"
 		record.Reason = reason or "EffectCommitRejected"
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, match.Context, record.Reservation, record.Reason)
+		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
 	end
 	match.Revision += 1
+end
+
+function Service:_advanceRequest(match: any, record: any)
+	if record.Stage == "Validation" then
+		local ok, status, reservation, reason = pcall(
+			match.Runtime.ValidateAndReserve, match.Runtime, record.Context, record.Player,
+			record.Definition, record.AimHint, record.ClientRequestId, record.AbilityRequestId, record.EffectId
+		)
+		if not ok or status == "Pending" or status == "Unavailable" then
+			record.State = "RecoveryPending"
+			record.Reason = reason or "AbilityValidationPending"
+			return "Pending", self:_requestSnapshot(record), record.Reason
+		end
+		if status ~= "Succeeded" and status ~= "AlreadyApplied" then
+			record.State = "Rejected"
+			record.Reason = reason or "AbilityValidationRejected"
+			return "Rejected", self:_requestSnapshot(record), record.Reason
+		end
+		record.Reservation = reservation
+		record.Stage = "Telegraph"
+		record.State = "ResourceReserved"
+	end
+	if record.Stage == "Telegraph" then
+		local ok, status, telegraphSnapshot, reason = pcall(
+			match.Runtime.StartTelegraph, match.Runtime, record.Context, record.Player,
+			record.Definition, record.Reservation, record.AbilityRequestId, record.EffectId
+		)
+		if not ok or status == "Pending" or status == "Unavailable" then
+			record.State = "RecoveryPending"
+			record.Reason = reason or "TelegraphStartPending"
+			return "Pending", self:_requestSnapshot(record), record.Reason
+		end
+		if status ~= "Succeeded" and status ~= "AlreadyApplied" then
+			record.State = "Rejected"
+			record.Reason = reason or "TelegraphStartRejected"
+			pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+			return "Rejected", self:_requestSnapshot(record), record.Reason
+		end
+		if typeof(telegraphSnapshot) ~= "table" or not isFinite(telegraphSnapshot.DurationSeconds)
+			or telegraphSnapshot.DurationSeconds < 0 then
+			record.State = "Rejected"
+			record.Reason = "InvalidTelegraphSnapshot"
+			pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+			return "Rejected", self:_requestSnapshot(record), record.Reason
+		end
+		record.Stage = "EffectCommit"
+		record.State = "Telegraphing"
+		record.TelegraphSnapshot = telegraphSnapshot
+		record.TelegraphStartedAt = self._now()
+		record.TelegraphEndsAt = record.TelegraphStartedAt + telegraphSnapshot.DurationSeconds
+		match.Revision += 1
+		if telegraphSnapshot.DurationSeconds > 0 then
+			task.delay(telegraphSnapshot.DurationSeconds, function()
+				local currentMatch = self._matches[match.MatchId]
+				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
+				if currentRecord ~= nil and currentRecord.State == "Telegraphing" then
+					self:_commitRequest(currentMatch, currentRecord)
+				end
+			end)
+			return "Pending", self:_requestSnapshot(record), nil
+		end
+	end
+	if record.Stage == "EffectCommit" then
+		if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) and self._now() < record.TelegraphEndsAt then
+			return "Pending", self:_requestSnapshot(record), nil
+		end
+		self:_commitRequest(match, record)
+	end
+	local status = if record.State == "Applied" then "Succeeded"
+		elseif record.State == "Rejected" then "Rejected" else "Pending"
+	return status, self:_requestSnapshot(record), record.Reason
 end
 
 function Service:RequestAbility(player: any, abilityId: string, clientRequestId: string, clientAimData: any?)
@@ -347,62 +419,14 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 		TelegraphSnapshot = nil,
 		EffectSnapshot = nil,
 		Reason = nil,
+		Stage = "Validation",
+		AimHint = aimHint,
+		Context = table.clone(match.Context),
 	}
 	match.Requests[abilityRequestId] = record
 	match.RequestsByClientId[clientKey] = record
 
-	local validateOk, validateStatus, reservation, validateReason = pcall(
-		match.Runtime.ValidateAndReserve, match.Runtime, match.Context, player,
-		definition, aimHint, clientRequestId, abilityRequestId, effectId
-	)
-	if not validateOk then
-		record.State = "RecoveryPending"
-		record.Reason = "AbilityValidationOutcomeUnknown"
-		return "Pending", self:_requestSnapshot(record), record.Reason
-	end
-	if validateStatus ~= "Succeeded" and validateStatus ~= "AlreadyApplied" then
-		record.State = if validateStatus == "Pending" or validateStatus == "Unavailable" then "RecoveryPending" else "Rejected"
-		record.Reason = validateReason or "AbilityValidationRejected"
-		return validateStatus, self:_requestSnapshot(record), record.Reason
-	end
-	record.Reservation = reservation
-	record.State = "ResourceReserved"
-	local telegraphOk, telegraphStatus, telegraphSnapshot, telegraphReason = pcall(
-		match.Runtime.StartTelegraph, match.Runtime, match.Context, player,
-		definition, reservation, abilityRequestId, effectId
-	)
-	if not telegraphOk or (telegraphStatus ~= "Succeeded" and telegraphStatus ~= "AlreadyApplied") then
-		record.State = if telegraphStatus == "Pending" or not telegraphOk or telegraphStatus == "Unavailable"
-			then "RecoveryPending" else "Rejected"
-		record.Reason = telegraphReason or "TelegraphStartFailed"
-		if record.State == "Rejected" then
-			pcall(match.Runtime.ReleaseReservation, match.Runtime, match.Context, reservation, record.Reason)
-		end
-		return if record.State == "RecoveryPending" then "Pending" else "Rejected", self:_requestSnapshot(record), record.Reason
-	end
-	if typeof(telegraphSnapshot) ~= "table" or not isFinite(telegraphSnapshot.DurationSeconds)
-		or telegraphSnapshot.DurationSeconds < 0 then
-		record.State = "Rejected"
-		record.Reason = "InvalidTelegraphSnapshot"
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, match.Context, reservation, record.Reason)
-		return "Rejected", self:_requestSnapshot(record), record.Reason
-	end
-	record.State = "Telegraphing"
-	record.TelegraphSnapshot = telegraphSnapshot
-	record.TelegraphStartedAt = self._now()
-	record.TelegraphEndsAt = record.TelegraphStartedAt + telegraphSnapshot.DurationSeconds
-	match.Revision += 1
-	if telegraphSnapshot.DurationSeconds <= 0 then
-		self:_commitRequest(match, record)
-	else
-		task.delay(telegraphSnapshot.DurationSeconds, function()
-			local currentMatch = self._matches[match.MatchId]
-			local currentRecord = currentMatch and currentMatch.Requests[abilityRequestId]
-			if currentRecord ~= nil and currentRecord.State == "Telegraphing" then self:_commitRequest(currentMatch, currentRecord) end
-		end)
-	end
-	local status = if record.State == "Applied" then "Succeeded" else "Pending"
-	return status, self:_requestSnapshot(record), record.Reason
+	return self:_advanceRequest(match, record)
 end
 
 function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: string)
