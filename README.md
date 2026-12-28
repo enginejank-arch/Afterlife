@@ -399,3 +399,8 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 ## Match snapshot publisher implementation — 2026-12-28
 
 [Research/108](Research/108%20-%20AFTERLIFE%20Match%20Snapshot%20Publisher%20Phase%20Revision%20Contract%20and%20Roblox%20Networking%20Re-Audit.md) records the first server-side implementation paired with the version-fenced MatchPlace client foundation: monotonic MatchService phase revisions, explicit MatchConfigVersion, server-owned snapshot/notification remotes and per-recipient safe state projection. The publisher module is implemented but is not yet constructed by MatchPlaceBootstrap. Tests are authored and registered, not executed. No Luau analysis, Rojo build, Studio/runtime execution, multiplayer validation, publish or deployment is claimed.
+
+
+## Branch reconciliation and MatchPlace composition audit — 2026-12-28
+
+[Research/109](Research/109%20-%20AFTERLIFE%20Git%20Branch%20Stack%20Reconciliation%20and%20MatchPlace%20Composition%20Safety%20Audit.md) records the current Git branch divergence and the exact dependency/event-order blockers to reconcile before MatchPlace composition. Parallel implementation branches must be reconciled by module/API ownership; no blind merge or runtime readiness claim is made.
