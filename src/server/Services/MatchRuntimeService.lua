@@ -25,6 +25,9 @@ function MatchRuntimeService.new(dependencies: any)
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
+	self._admissionFailureRecorder = dependencies.AdmissionFailureRecorder
+	self._admissionTimeoutSeconds = dependencies.AdmissionTimeoutSeconds or 90
+	self._admissionRejected = false
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
 	self._initialized = false
@@ -55,7 +58,12 @@ function MatchRuntimeService:_allProfilesLoaded(): boolean
 end
 
 function MatchRuntimeService:_rejectRoster(message: string)
-	if self._matchRecord == nil then return end
+	if self._matchRecord == nil or self._admissionRejected then return end
+	self._admissionRejected = true
+	if typeof(self._admissionFailureRecorder) == "function" then
+		local ok, recorded, reason = pcall(self._admissionFailureRecorder, self._matchRecord, message)
+		if not ok or not recorded then self:_log("AdmissionFailureRecordPending", tostring(reason or recorded)) end
+	end
 	for _, userId in ipairs(self._matchRecord.RosterUserIds) do
 		local player = self._players:GetPlayerByUserId(userId)
 		if player ~= nil and player.Parent == self._players then
@@ -120,10 +128,23 @@ function MatchRuntimeService:Start()
 			return
 		end
 		self._matchRecord = matchRecord
+		self._admissionRejected = false
+		task.delay(self._admissionTimeoutSeconds, function()
+			if not self._destroyed and not self._started and self._matchRecord ~= nil
+				and self._matchRecord.MatchId == matchRecord.MatchId and not self:_allProfilesLoaded() then
+				self:_log("RosterAdmissionTimeout", "ProfileAdmissionDeadlineExceeded")
+				self:_rejectRoster("The match could not load every player profile.")
+			end
+		end)
 		self:_tryStart()
 	end))
 	table.insert(self._connections, self._profiles.ProfileLoaded.Event:Connect(function()
 		self:_tryStart()
+	end))
+	table.insert(self._connections, self._arrival.PlayerAdmitted.Event:Connect(function(player)
+		if self._started then
+			self._matchService:HandlePlayerRejoined(player)
+		end
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		if self._started then
