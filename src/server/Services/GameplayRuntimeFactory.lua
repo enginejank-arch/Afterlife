@@ -66,6 +66,17 @@ local function requiredFunction(bindings: any, key: string): boolean
 	return typeof(bindings[key]) == "function"
 end
 
+local function requireReadiness(service: any, matchId: string, label: string): (boolean, string?)
+	if typeof(service) ~= "table" or typeof(service.GetReadiness) ~= "function" then
+		return false, label .. "ReadinessMethodMissing"
+	end
+	local ok, ready, reason = pcall(function()
+		return service:GetReadiness(matchId)
+	end)
+	if not ok or ready ~= true then return false, label .. ":" .. tostring(reason or ready or "NotReady") end
+	return true, nil
+end
+
 function Factory.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Modules) == "table", "RuntimeModulesRequired")
@@ -362,6 +373,22 @@ function Runtime:Start()
 		c, self._mapData, self._interactionManifest, self._objectives, resource, crafting, shelter
 	)
 	if not interactionOk then return false, nil, interactionReason end
+
+	for _, entry in ipairs({
+			{ "SurvivorState", survivorState }, { "Combat", combat },
+			{ "Inventory", inventory }, { "Resource", resource },
+			{ "Crafting", crafting }, { "Shelter", shelter },
+			{ "Threat", threat }, { "TrustedInteraction", trusted },
+		}) do
+		local ready, reason = requireReadiness(entry[2], c.MatchId, entry[1])
+		if not ready then return false, nil, reason end
+	end
+	if c.ControllerMode == "EmbodiedHunter" then
+		local movementReady, movementReason = requireReadiness(movement, c.MatchId, "ThreatMovement")
+		if not movementReady then return false, nil, movementReason end
+	end
+	local objectiveReady, objectiveReason = requireReadiness(self._objectives, c.MatchId, "Objective")
+	if not objectiveReady then return false, nil, objectiveReason end
 
 	local readiness = {
 		MatchId = c.MatchId, MapId = c.MapId, MapVersion = c.MapVersion,
