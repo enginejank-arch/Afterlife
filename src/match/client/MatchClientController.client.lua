@@ -965,7 +965,7 @@ local function addObjectiveRow(objective: any, order: number)
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.BackgroundTransparency = 1
 	titleLabel.Position = UDim2.fromOffset(10, 7)
-	titleLabel.Size = UDim2.new(1, -112, 0, 20)
+	titleLabel.Size = UDim2.new(1, -128, 0, 20)
 	titleLabel.Font = Enum.Font.GothamSemibold
 	titleLabel.TextSize = math.floor(12 * scale)
 	titleLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
