@@ -410,3 +410,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Agent 2 Threat Runtime / MatchPlace Integration Contract (2026-12-28)
 
 - [[Design/Agent2ThreatRuntimeIntegrationContract]] — source-audited MatchService constructor contract, ownership boundary with Agent 1 PR #69, 38-commit Agent 2 delta, fail-closed policy gates, verification truth, and official Roblox security/simulation references.
+
+
+## Disconnect transition replay and grace-expiry recovery — 2026-12-28
+
+113. [[113 - AFTERLIFE Disconnect Transition Replay Grace Expiry Recovery and Pause Reconciliation]] — source-aligned stable disconnect IDs/deadlines, bounded per-match retry, pause reconciliation, replayable grace-expiry terminalization, early-timer re-arm, regression coverage and Agent 1 scheduler injection contract.
