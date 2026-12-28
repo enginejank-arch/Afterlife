@@ -1,4 +1,3 @@
---!strict
 -- RUINED SEASON | Five-map greybox authoring generator
 -- Run manually from Roblox Studio's Command Bar.
 -- Output is PROTOTYPE geometry only: not a production map, not runtime-ready,
