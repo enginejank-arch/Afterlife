@@ -21,7 +21,7 @@ function dataStoreService:GetDataStore(_name: string)
 	return store
 end
 
-local config = { MinimumPlayers = 2, MaximumPlayers = 12 }
+local config = { MinimumPlayers = 2, PreferredPlayers = 12, MaximumPlayers = 12, MatchmakingFillSeconds = 30 }
 local repository = RepositoryModule.new({
 	DataStoreService = dataStoreService,
 	Config = config,
@@ -225,5 +225,89 @@ run("abort creates unlock work for every selected group including an unacknowled
 	expect(restoredSolo.QueuedAt, solo.QueuedAt, "solo queue age preserved")
 end)
 
+run("one solo participant can open a Forming match and append a whole party", function()
+	local solo = group("SOLO_FORMING", "LOBBY_FORMING", "JOB_FORMING", 7001, 1)
+	expect(repository:EnqueueGroup(solo), true, "enqueue initial solo")
+	local lease = repository:Read().WorkerLease
+	local begun, reservation = repository:BeginReservation(lease.OwnerId, lease.Fence, {
+		ReservationId = "RES_FORMING", MatchId = "MATCH_FORMING", MapId = "HollowForest",
+		GroupIds = { solo.GroupId },
+	})
+	expect(begun, true, "begin one-player Forming reservation")
+	local soloSnapshot = reservation.SelectedGroups[1]
+	expect(repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_FORMING", solo.GroupId, lockAck(soloSnapshot, "TOKEN_FORMING_SOLO")), true, "ack initial solo lock")
+	local opened, forming = repository:OpenFormingReservation(lease.OwnerId, lease.Fence, "RES_FORMING")
+	expect(opened, true, "open Forming reservation")
+	expect(forming.State, "Forming", "Forming state")
+	expect(forming.QueueGeneration, 1, "initial queue generation")
+
+	local party = group("PARTY_FORMING", "LOBBY_FORMING", "JOB_FORMING_PARTY", 7100, 2)
+	expect(repository:EnqueueGroup(party), true, "enqueue complete party")
+	local renewed = repository:RenewWorkerLease(lease.OwnerId, lease.Fence, 90)
+	expect(renewed, true, "renew worker lease across fill window")
+	local appended, saved = repository:AppendReservationGroups(
+		lease.OwnerId, lease.Fence, "RES_FORMING", forming.QueueGeneration, { party.GroupId }
+	)
+	expect(appended, true, "append party to existing Forming match")
+	expect(#saved.SelectedGroups, 2, "both groups remain intact")
+	local pending = repository:GetPendingLockRequests(lease.OwnerId, lease.Fence)
+	local partyLock = nil
+	for _, request in ipairs(pending) do if request.GroupId == party.GroupId then partyLock = request end end
+	expect(partyLock ~= nil, true, "appended group requires source lock acknowledgement")
+	local partySnapshot = saved.SelectedGroups[2]
+	expect(repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_FORMING", party.GroupId, lockAck(partySnapshot, "TOKEN_FORMING_PARTY")), true, "ack appended party lock")
+
+	local roster = {}
+	for _, selectedGroup in ipairs(saved.SelectedGroups) do
+		for _, member in ipairs(selectedGroup.Members) do table.insert(roster, rosterEntry(selectedGroup, member)) end
+	end
+	local early, _, earlyReason = repository:CommitReservation(lease.OwnerId, lease.Fence, "RES_FORMING", roster)
+	expect(early, false, "underfilled match cannot commit before deadline")
+	expect(earlyReason, "ReservationNotReadyOrInvalidRoster", "early commit reason")
+	now = saved.CreatedAt + 30
+	local committed, committedReservation = repository:CommitReservation(lease.OwnerId, lease.Fence, "RES_FORMING", roster)
+	expect(committed, true, "underfilled match commits at fill deadline")
+	expect(committedReservation.State, "Committed", "Forming reservation committed")
+end)
+
+run("Forming reservation preserves the solo Threat-candidate slot", function()
+	local partyA = group("PARTY_ONLY_A", "LOBBY_PARTY_ONLY", "JOB_PARTY_ONLY", 8000, 3)
+	local partyB = group("PARTY_ONLY_B", "LOBBY_PARTY_ONLY", "JOB_PARTY_ONLY_B", 8100, 3)
+	local partyC = group("PARTY_ONLY_C", "LOBBY_PARTY_ONLY", "JOB_PARTY_ONLY_C", 8200, 3)
+	for _, party in ipairs({ partyA, partyB, partyC }) do
+		expect(repository:EnqueueGroup(party), true, "enqueue Survivor-only party")
+	end
+	local lease = repository:Read().WorkerLease
+	local begun, reservation = repository:BeginReservation(lease.OwnerId, lease.Fence, {
+		ReservationId = "RES_PARTY_ONLY", MatchId = "MATCH_PARTY_ONLY", MapId = "HollowForest",
+		GroupIds = { partyA.GroupId, partyB.GroupId, partyC.GroupId },
+	})
+	expect(begun, true, "begin party-only Forming reservation")
+	for _, selectedGroup in ipairs(reservation.SelectedGroups) do
+		expect(repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_PARTY_ONLY",
+			selectedGroup.GroupId, lockAck(selectedGroup, "TOKEN_" .. selectedGroup.GroupId)), true, "ack party lock")
+	end
+	local opened, forming = repository:OpenFormingReservation(lease.OwnerId, lease.Fence, "RES_PARTY_ONLY")
+	expect(opened, true, "open party-only Forming match")
+
+	local finalParty = group("PARTY_FINAL_SLOT", "LOBBY_PARTY_ONLY", "JOB_PARTY_FINAL", 8300, 3)
+	local solo = group("SOLO_FINAL_SLOT", "LOBBY_PARTY_ONLY", "JOB_SOLO_FINAL", 8400, 1)
+	expect(repository:EnqueueGroup(finalParty), true, "enqueue party candidate")
+	expect(repository:EnqueueGroup(solo), true, "enqueue solo candidate")
+	local partyAppend = repository:AppendReservationGroups(
+		lease.OwnerId, lease.Fence, "RES_PARTY_ONLY", forming.QueueGeneration, { finalParty.GroupId }
+	)
+	expect(partyAppend, false, "party cannot occupy twelfth slot without a solo candidate")
+	local soloAppend, saved = repository:AppendReservationGroups(
+		lease.OwnerId, lease.Fence, "RES_PARTY_ONLY", forming.QueueGeneration, { solo.GroupId }
+	)
+	expect(soloAppend, true, "solo may occupy reserved candidate slot")
+	expect(#saved.SelectedGroups, 4, "only complete parties and solo are selected")
+	local stillQueued = repository:GetQueuedGroups()
+	local partyStillQueued = false
+	for _, queued in ipairs(stillQueued) do if queued.GroupId == finalParty.GroupId then partyStillQueued = true end end
+	expect(partyStillQueued, true, "deferred party remains queued intact")
+end)
+
 repository:Destroy()
-print(string.format("MatchmakingQueueRepository V2 self-test: %d/8 passed", passed))
+print(string.format("MatchmakingQueueRepository V2 self-test: %d/10 passed", passed))
