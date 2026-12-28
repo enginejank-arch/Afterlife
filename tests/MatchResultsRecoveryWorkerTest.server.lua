@@ -5,6 +5,7 @@ local Worker = require(Services:WaitForChild("MatchResultsRecoveryWorker"))
 
 local callbacks = {}
 local scheduledCursors = {}
+local scheduledReasons = {}
 local scanned = {}
 local rewardCalls = {}
 local returnClaimCalls = {}
@@ -62,6 +63,7 @@ local worker = Worker.new({
 	ReturnCoordinator = returns,
 	ScheduleNextPass = function(cursor, reason, callback)
 		table.insert(scheduledCursors, cursor)
+		table.insert(scheduledReasons, reason)
 		table.insert(callbacks, callback)
 		return true
 	end,
@@ -71,6 +73,7 @@ local worker = Worker.new({
 local started, startReason = worker:Start()
 assert(started == true and startReason == nil, "worker must schedule initial scan")
 assert(#callbacks == 1 and scheduledCursors[1] == nil, "initial pass starts at the first key")
+assert(scheduledReasons[1] == "InitialDiscovery", "initial scan scheduling reason")
 
 local first = callbacks[1]
 first()
@@ -79,11 +82,54 @@ assert(returnClaimCalls.MATCH_A == nil, "matches without return obligations need
 assert(returnClaimCalls.MATCH_B == 1, "existing claimed return obligations must be reconciled")
 assert(returnDispatchCalls == 0, "worker must not launch new returns without an approved context factory")
 assert(#callbacks == 2 and scheduledCursors[2] == "NEXT_PAGE", "bounded pass must schedule exact continuation")
+assert(scheduledReasons[2] == "ContinueResultKeyScan", "page continuation scheduling reason")
 
 local second = callbacks[2]
 second()
 assert(rewardCalls.MATCH_C == 1, "second page result must be dispatched")
 assert(#callbacks == 3 and scheduledCursors[3] == nil, "completed scan must schedule a fresh full sweep")
+assert(scheduledReasons[3] == "NextFullReconciliationSweep", "full sweep scheduling reason")
+
+local budgetCallbacks = {}
+local budgetCursors = {}
+local budgetReasons = {}
+local budgetListCalls = 0
+local budgetRepository = {}
+function budgetRepository:ListMatchIds(cursor, pageSize)
+	budgetListCalls += 1
+	return "Found", { "MATCH_BUDGET" }, "NEXT_BUDGET_PAGE", false, nil
+end
+function budgetRepository:GetResultFresh(_)
+	return "Pending", nil, "StandardReadBudgetExhausted"
+end
+function budgetRepository:ReconcileAggregate()
+	error("budget-exhausted reads must stop before aggregate reconciliation")
+end
+local budgetRewards = { _repository = budgetRepository }
+function budgetRewards:DeliverPending()
+	error("budget-exhausted reads must stop before reward dispatch")
+end
+local budgetWorker = Worker.new({
+	Repository = budgetRepository,
+	RewardService = budgetRewards,
+	ScheduleNextPass = function(cursor, reason, callback)
+		table.insert(budgetCursors, cursor)
+		table.insert(budgetReasons, reason)
+		table.insert(budgetCallbacks, callback)
+		return true
+	end,
+	PageSize = 1,
+	MaxPagesPerPass = 1,
+})
+assert(budgetWorker:Start() == true, "budget worker starts")
+budgetCallbacks[1]()
+assert(budgetListCalls == 1, "one page should be requested before budget exhaustion")
+assert(#budgetCallbacks == 2, "budget exhaustion must schedule a retry")
+assert(budgetCursors[2] == nil, "budget exhaustion must preserve the current page cursor")
+assert(budgetReasons[2] == "RetryPendingResultRecovery",
+	"budget exhaustion must use the pending recovery interval")
+assert(budgetWorker:GetStatus().Cursor == nil, "worker cursor must not advance past unprocessed results")
+budgetWorker:Destroy()
 
 local mismatchedRepository = {}
 local mismatchOk = pcall(function()
