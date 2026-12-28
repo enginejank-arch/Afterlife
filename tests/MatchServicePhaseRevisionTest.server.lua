@@ -23,9 +23,28 @@ local config = {
 	end,
 }
 
-local objectiveChanged = Instance.new("BindableEvent")
-local returnReady = Instance.new("BindableEvent")
-local returnCompleted = Instance.new("BindableEvent")
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	signal.Event = signal
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		return { Disconnect = function()
+			for i, candidate in ipairs(listeners) do
+				if candidate == callback then table.remove(listeners, i) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
+end
+
+local objectiveChanged = newSignal()
+local returnReady = newSignal()
+local returnCompleted = newSignal()
 local objectiveService = {
 	ObjectiveChanged = objectiveChanged,
 	GetOutcomeSnapshot = function()
@@ -53,6 +72,7 @@ local service = MatchService.new({
 	ScheduleResultRetry = function() end,
 	DisconnectPolicy = function() return "Draw" end,
 	Clock = function() return 100 end,
+	CreateSignal = newSignal,
 })
 
 service._match = {
