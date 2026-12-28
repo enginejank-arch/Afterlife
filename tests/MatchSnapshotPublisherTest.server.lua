@@ -113,11 +113,19 @@ partialPublisher:RegisterDomain("ZAvailable", {
 		return { SnapshotType = "Available", DomainRevision = 1, Payload = { Ready = true } }
 	end,
 })
+partialPublisher:RegisterDomain("MInitialState", {
+	GetSafeSnapshot = function()
+		return { SnapshotType = "Initial", DomainRevision = 0, Payload = { Empty = true } }
+	end,
+})
 ok, reason = partialPublisher:PublishAll(player)
 expect(not ok and string.find(reason, "AUnavailable:SafeSnapshotUnavailable", 1, true) ~= nil,
 	"report unavailable optional provider without claiming full success")
-expect(#partialSnapshotCalls == 1 and partialSnapshotCalls[1].Envelope.DomainType == "ZAvailable",
-	"continue publishing independent domains after one provider is unavailable")
+expect(#partialSnapshotCalls == 2
+	and partialSnapshotCalls[1].Envelope.DomainType == "MInitialState"
+	and partialSnapshotCalls[1].Envelope.DomainRevision == 0
+	and partialSnapshotCalls[2].Envelope.DomainType == "ZAvailable",
+	"accept zero-based initial snapshots and continue independent domains after a provider gap")
 partialPublisher:Destroy()
 
 local spatialProvider = {
