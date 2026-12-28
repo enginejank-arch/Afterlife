@@ -404,3 +404,8 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 ## Branch reconciliation and MatchPlace composition audit — 2026-12-28
 
 [Research/109](Research/109%20-%20AFTERLIFE%20Git%20Branch%20Stack%20Reconciliation%20and%20MatchPlace%20Composition%20Safety%20Audit.md) records the current Git branch divergence and the exact dependency/event-order blockers to reconcile before MatchPlace composition. Parallel implementation branches must be reconciled by module/API ownership; no blind merge or runtime readiness claim is made.
+
+
+## Policy/results and bounded admission implementation port — 2026-12-28
+
+[Research/110](Research/110%20-%20AFTERLIFE%20Policy%20Durable%20Results%20Reward%20Replay%20and%20Bounded%20Match%20Admission%20Port.md) records the current port of versioned result/reward/disconnect policies, durable grant outbox/replay, ThreatService, bounded match-start retry and roster-loss recovery. The modules are present on this feature branch, but MatchPlaceBootstrap composition, explicit policy/store configuration, approved map bundles and runtime verification remain incomplete.
