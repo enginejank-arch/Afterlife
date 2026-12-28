@@ -15,7 +15,7 @@ This slice reconciles the current source and the following project contracts:
 - PR #54 InventoryService: match-local atomic no-yield `ApplyInventoryTransaction`, revision precondition, operation fingerprint, per-player idempotency ledger and `GetTransactionStatus`.
 - PR #54 MapLoader: `GetLoadedMap(matchId)` exposes the active cloned Model, but the template's `ResourceSpawns` folder is removed from the clone and separately returned. A live node cannot safely be assumed to be inside that stripped folder.
 
-The approved resource/item catalog is candidate identity data only. It does not establish production grants or numeric balance. Therefore the service requires a versioned manifest to supply each node instance, region, item outputs, allowed phases, interaction radius and cooldown. Missing values fail closed.
+The approved resource/item catalog is candidate identity data only. It does not establish production grants or numeric balance. Therefore the service requires a versioned manifest to supply each node instance, region, item outputs, allowed phases and interaction radius. Missing values fail closed.
 
 ## 2. Source added
 
