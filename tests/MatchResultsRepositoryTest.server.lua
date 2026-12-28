@@ -51,6 +51,12 @@ local function fixture()
 		ResultRevision = 1,
 		ResultFingerprint = "result-fingerprint-1",
 		RosterRevision = 1,
+		Outcome = "SurvivorVictory",
+		MapId = "HollowForest",
+		MapVersion = "HF_TEST_V1",
+		ThreatArchetypeId = "WARDEN",
+		ControllerMode = "EmbodiedHunter",
+		ReachedActive = true,
 		Participants = {
 			{ UserId = 101, Role = "Survivor", Outcome = "Escaped" },
 			{ UserId = 202, Role = "Threat", Outcome = "ThreatVictory" },
@@ -95,6 +101,28 @@ run("finalization atomically stores immutable result plan and grant ledger", fun
 	expect(aggregate.RewardPlan.Fingerprint, plan.Fingerprint, "plan fingerprint")
 	expect(aggregate.GrantDeliveryLedger.GRANT_101.State, "Pending", "grant state")
 	expect(data["RESULT:MATCH_001"] ~= nil, true, "durable aggregate")
+	repository:Destroy()
+end)
+
+run("sparse participant arrays and reward grant arrays are rejected", function()
+	local repository, _, _, candidate, plan = fixture()
+	local sparseCandidate = clone(candidate)
+	sparseCandidate.Participants[3] = sparseCandidate.Participants[2]
+	sparseCandidate.Participants[2] = nil
+	local participantStatus, _, participantReason = repository:FinalizeResult(
+		sparseCandidate, plan, "OP_SPARSE_PARTICIPANTS", 0
+	)
+	expect(participantStatus, "Invalid", "sparse participant status")
+	expect(participantReason, "InvalidResultParticipants", "sparse participant reason")
+
+	local sparsePlan = clone(plan)
+	sparsePlan.Grants[3] = sparsePlan.Grants[2]
+	sparsePlan.Grants[2] = nil
+	local grantStatus, _, grantReason = repository:FinalizeResult(
+		candidate, sparsePlan, "OP_SPARSE_GRANTS", 0
+	)
+	expect(grantStatus, "Invalid", "sparse grant status")
+	expect(grantReason, "InvalidRewardPlan", "sparse grant reason")
 	repository:Destroy()
 end)
 
