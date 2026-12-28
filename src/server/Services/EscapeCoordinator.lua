@@ -11,6 +11,14 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
+local function failInitialization(connections: {RBXScriptConnection}, reason: string)
+	for _, connection in ipairs(connections) do
+		connection:Disconnect()
+	end
+	table.clear(connections)
+	return false, nil, reason
+end
+
 function EscapeCoordinator.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -46,14 +54,16 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 	local connections = {}
 	local cooldowns = {}
 	for _, marker in ipairs(points:GetChildren()) do
-		if not marker:IsA("BasePart") then return false, nil, "InvalidExtractionMarker" end
+		if not marker:IsA("BasePart") then
+			return failInitialization(connections, "InvalidExtractionMarker")
+		end
 		local markerId = marker:GetAttribute("ExtractionMarkerId")
 		local cooldownSeconds = marker:GetAttribute("InteractionCooldownSeconds")
 		local prompt = marker:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if typeof(markerId) ~= "string" or markerId == "" or #markerId > 64
 			or not finite(cooldownSeconds) or cooldownSeconds < 0 or prompt == nil
 			or markers[markerId] ~= nil then
-			return false, nil, "InvalidExtractionMarkerDefinition"
+			return failInitialization(connections, "InvalidExtractionMarkerDefinition")
 		end
 		markers[markerId] = { Part = marker, Prompt = prompt, CooldownSeconds = cooldownSeconds }
 		prompt.RequiresLineOfSight = true
@@ -62,7 +72,9 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		end)
 		table.insert(connections, connection)
 	end
-	if next(markers) == nil then return false, nil, "NoExtractionMarkers" end
+	if next(markers) == nil then
+		return failInitialization(connections, "NoExtractionMarkers")
+	end
 	self._matchContexts[matchContext.MatchId] = {
 		Markers = markers,
 		Connections = connections,
