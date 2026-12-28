@@ -36,6 +36,7 @@ local dependencies = {
 				StatusEffects = { { StatusId = "Slow", RemainingSeconds = 4 } },
 				ParticipationState = "Downed",
 				ParticipantStateRevision = 4,
+				ParticipantPhaseRevision = 3,
 				CombatRevision = 9,
 				PhaseRevision = 3,
 				UserId = 123,
