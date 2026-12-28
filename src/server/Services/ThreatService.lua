@@ -660,6 +660,7 @@ function Service:GetThreatSnapshot(matchId: string)
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		ProductionReady = match.ProductionReady,
+		RuntimeReadiness = match.RuntimeReadiness,
 		Revision = match.Revision,
 		Requests = requests,
 	})
@@ -670,6 +671,10 @@ function Service:GetReadiness(matchId: string)
 	local match = self._matches[matchId]
 	if match == nil then return false, "MatchNotInitialized" end
 	if not match.ProductionReady then return false, "ThreatAbilityCatalogNotProductionReady" end
+	if typeof(match.RuntimeReadiness) ~= "table"
+		or match.RuntimeReadiness.AbilityProfileCount ~= #match.Abilities then
+		return false, "ThreatRuntimeProfilesNotReady"
+	end
 	return true, nil
 end
 
