@@ -650,10 +650,11 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if escapedUserId == userId then return true, nil end
 	end
 	if self._match.DisconnectedUserIds[userId] then return true, nil end
-	self._match.DisconnectedUserIds[userId] = true
 
 	local assignment = self._match.Assignments[userId]
 	if assignment.Role == "Threat" then
+		-- Commit idempotency only after the policy has returned a valid outcome.
+		-- A failed policy call must remain retryable on the next departure event.
 		local ok, policyOutcome = pcall(
 			self._disconnectPolicy,
 			self._match.MatchId,
