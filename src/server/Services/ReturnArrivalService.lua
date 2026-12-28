@@ -99,7 +99,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		return false, "ReturnDestinationPolicyVersionMismatch"
 	end
 	if entry.State == "Completed" then return true, "AlreadyReturned" end
-	if entry.State ~= "Claimed" and entry.State ~= "TeleportRequested" then
+	if entry.State ~= "Claimed" then
 		return false, "ReturnNotInFlight"
 	end
 
