@@ -47,6 +47,32 @@ local function regionBounds(region: Instance): (CFrame?, Vector3?)
 	return nil, nil
 end
 
+local function worldBounds(frame: CFrame, size: Vector3)
+	local half = size * 0.5
+	local minimum = Vector3.new(math.huge, math.huge, math.huge)
+	local maximum = Vector3.new(-math.huge, -math.huge, -math.huge)
+	for xSign = -1, 1, 2 do
+		for ySign = -1, 1, 2 do
+			for zSign = -1, 1, 2 do
+				local corner = frame:PointToWorldSpace(Vector3.new(
+					half.X * xSign, half.Y * ySign, half.Z * zSign
+				))
+				minimum = Vector3.new(math.min(minimum.X, corner.X), math.min(minimum.Y, corner.Y), math.min(minimum.Z, corner.Z))
+				maximum = Vector3.new(math.max(maximum.X, corner.X), math.max(maximum.Y, corner.Y), math.max(maximum.Z, corner.Z))
+			end
+		end
+	end
+	return minimum, maximum
+end
+
+local function boundsOverlap(aFrame: CFrame, aSize: Vector3, bFrame: CFrame, bSize: Vector3): boolean
+	local aMin, aMax = worldBounds(aFrame, aSize)
+	local bMin, bMax = worldBounds(bFrame, bSize)
+	return aMin.X <= bMax.X and aMax.X >= bMin.X
+		and aMin.Y <= bMax.Y and aMax.Y >= bMin.Y
+		and aMin.Z <= bMax.Z and aMax.Z >= bMin.Z
+end
+
 local function regionContains(region: Instance, position: Vector3): boolean
 	local frame, size = regionBounds(region)
 	if frame == nil or size == nil then return false end
@@ -108,10 +134,28 @@ function Resolver:_regions(context: any, profile: any)
 	local mapContext = context.MapContext
 	local manifest = mapContext and mapContext.Manifest
 	local folder = mapContext and mapContext.HazardZones
-	if typeof(manifest) ~= "table" or not denseStrings(manifest.Regions)
+	local protectedFolder = mapContext and mapContext.ProtectedVolumes
+	if typeof(mapContext) ~= "table" or mapContext.MapId ~= context.MapId or mapContext.MapVersion ~= context.MapVersion
+		or typeof(manifest) ~= "table" or not denseStrings(manifest.Regions)
+		or not denseStrings(manifest.ProtectedVolumes)
 		or typeof(folder) ~= "Instance" or not folder:IsA("Folder")
+		or typeof(protectedFolder) ~= "Instance" or not protectedFolder:IsA("Folder")
 		or not denseStrings(profile.AllowedRegionIds) then
-		return nil, "ThreatRegionManifestUnavailable"
+		return nil, "ThreatRegionOrProtectedVolumeManifestUnavailable"
+	end
+	local protectedVolumes = {}
+	local protectedIds = {}
+	for _, volume in ipairs(protectedFolder:GetChildren()) do
+		if not volume:IsA("BasePart") then return nil, "InvalidProtectedVolumeInstance" end
+		local volumeId = volume:GetAttribute("VolumeId") or volume.Name
+		if not contains(manifest.ProtectedVolumes, volumeId) or protectedIds[volumeId] then
+			return nil, "ProtectedVolumeIdentityMismatch"
+		end
+		protectedIds[volumeId] = true
+		table.insert(protectedVolumes, volume)
+	end
+	for _, volumeId in ipairs(manifest.ProtectedVolumes) do
+		if not protectedIds[volumeId] then return nil, "ProtectedVolumeMissing:" .. volumeId end
 	end
 	local allowed = {}
 	for _, id in ipairs(profile.AllowedRegionIds) do
@@ -123,6 +167,16 @@ function Resolver:_regions(context: any, profile: any)
 		local regionId = child:GetAttribute("RegionId") or child.Name
 		if allowed[regionId] then
 			if regions[regionId] ~= nil then return nil, "DuplicateThreatRegionIdentity" end
+			if child:GetAttribute("Protected") == true or child:GetAttribute("SpawnExclusion") == true then
+				return nil, "ThreatAbilityRegionProtected:" .. regionId
+			end
+			local regionFrame, regionSize = regionBounds(child)
+			if regionFrame == nil or regionSize == nil then return nil, "ThreatAbilityRegionBoundsMissing:" .. regionId end
+			for _, volume in ipairs(protectedVolumes) do
+				if boundsOverlap(regionFrame, regionSize, volume.CFrame, volume.Size) then
+					return nil, "ThreatAbilityRegionOverlapsProtectedVolume:" .. regionId
+				end
+			end
 			regions[regionId] = child
 		end
 	end
@@ -145,6 +199,33 @@ function Resolver:_lineOfSight(origin: Vector3, destination: Vector3, exclude: I
 	return result == nil or result.Instance:IsDescendantOf(region)
 end
 
+function Resolver:ValidateMapContext(context: any, profiles: {any})
+	if typeof(context) ~= "table" or typeof(context.MapContext) ~= "table"
+		or typeof(profiles) ~= "table" or #profiles == 0 then
+		return false, "InvalidThreatMapValidationContext"
+	end
+	local mapContext = context.MapContext
+	if mapContext.MapId ~= context.MapId or mapContext.MapVersion ~= context.MapVersion then
+		return false, "ThreatMapVersionMismatch"
+	end
+	if context.ControllerMode == "EnvironmentController" then
+		if typeof(mapContext.ControllerAnchor) ~= "Instance" or not mapContext.ControllerAnchor:IsA("BasePart") then
+			return false, "DisasterControllerAnchorMissing"
+		end
+	elseif context.ControllerMode == "EmbodiedHunter" then
+		if typeof(mapContext.ThreatSpawn) ~= "Instance" or not mapContext.ThreatSpawn:IsA("BasePart") then
+			return false, "EmbodiedThreatSpawnMissing"
+		end
+	else
+		return false, "InvalidThreatControllerMode"
+	end
+	for _, profile in ipairs(profiles) do
+		local regions, reason = self:_regions(context, profile)
+		if regions == nil then return false, reason or "ThreatAbilityMapRegionsUnavailable" end
+	end
+	return true, nil
+end
+
 function Resolver:ResolveTarget(context: any, player: any, definition: any, aimHint: any, profile: any)
 	if typeof(context) ~= "table" or typeof(player) ~= "Instance" or not player:IsA("Player")
 		or typeof(definition) ~= "table" or typeof(profile) ~= "table" then
@@ -165,7 +246,7 @@ function Resolver:ResolveTarget(context: any, player: any, definition: any, aimH
 					RegionId = regionId,
 					RegionInstance = region,
 					Position = origin,
-					TargetPlayers = {},
+					TargetPlayers = if profile.TargetRole == "Threat" then { player } else {},
 					TargetingMode = definition.TargetingMode,
 					TargetFingerprint = context.MapId .. ":" .. regionId .. ":self",
 				}, nil
@@ -208,11 +289,14 @@ function Resolver:ResolveTarget(context: any, player: any, definition: any, aimH
 		if #targetPlayers == 0 then return nil, "NoEligibleThreatTargets" end
 		if #targetPlayers > profile.MaxTargets then return nil, "ThreatTargetLimitExceeded" end
 	end
+	local targetUserIds = {}
+	for _, candidate in ipairs(targetPlayers) do table.insert(targetUserIds, candidate.UserId) end
 	return {
 		RegionId = selectedId,
 		RegionInstance = selectedRegion,
 		Position = selectedCenter,
 		TargetPlayers = targetPlayers,
+		TargetUserIds = targetUserIds,
 		TargetingMode = definition.TargetingMode,
 		TargetFingerprint = context.MapId .. ":" .. selectedId .. ":" .. table.concat(
 			(function()
