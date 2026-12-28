@@ -34,6 +34,10 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `Design/MapTemplateAuthoringContract.md` — five-map template hierarchy, server-only markers, and embodied-monster versus environment-controller requirements.
 - `default.project.json` — Rojo mapping for the server source tree.
 
+## Map readiness boundary
+
+The five V1 map identities are catalogued, but every map remains `RuntimeReady=false` until its authored manifest, version bundle, geometry, objectives, threat definitions and runtime validation are complete. MatchService fails closed for non-ready maps.
+
 ## Runtime integration boundary
 
 The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, MatchService bootstrap integration, objective interaction adapters, and progression/level rules.
