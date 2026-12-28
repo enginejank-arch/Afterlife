@@ -118,7 +118,7 @@ local function rewardFixture()
 	function profiles:IsLoaded(_) return true end
 	local http = { GenerateGUID = function() return "CLAIM1" end }
 	local service = RewardService.new({ Repository = repository, PlayerDataService = playerData, Players = players,
-		ProfileSessionService = profiles, HttpService = http })
+		ProfileSessionService = profiles, HttpService = http, ScheduleRetry = function() return true end })
 	return service, aggregate, players, profiles, playerData
 end
 run("reward delivery claims then applies durable profile grant", function()
@@ -153,4 +153,16 @@ run("profile fingerprint conflict is surfaced for recovery", function()
 	local status, summary = service:DeliverPending("M1")
 	expect(status, "RecoveryRequired", "status"); expect(summary.Conflict, 1, "conflict count"); service:Destroy()
 end)
-print(string.format("MatchResultsRewardIntegration self-test: %d/8 passed", passed))
+
+run("pending grant schedules retry through injected policy", function()
+	local service, _, _, _, playerData = rewardFixture()
+	local scheduled = false
+	function playerData:ApplyDurableRewardGrant(_, _) return false, nil, "PersistencePending" end
+	function service._scheduleRetry(_, _, callback) scheduled = true; return true end
+	local status = service:DeliverPending("M1")
+	expect(status, "Pending", "pending status")
+	expect(scheduled, true, "retry scheduled")
+	service:Destroy()
+end)
+
+print(string.format("MatchResultsRewardIntegration self-test: %d/9 passed", passed))
