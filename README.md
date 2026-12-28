@@ -419,3 +419,8 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 - Updated `SurvivorStateService` pending/terminal disconnect states and bounded `MatchRuntimeService` admission recovery with reward replay on profile load.
 
 These modules are present and registered on the feature branch; they are not proof of production configuration, composition, test execution or runtime readiness. See [Research/110](Research/110%20-%20AFTERLIFE%20Policy%20Durable%20Results%20Reward%20Replay%20and%20Bounded%20Match%20Admission%20Port.md).
+
+
+## MatchPlace startup composition gate — 2026-12-28
+
+Added `MatchPlaceStartupCoordinator` and wired MatchPlaceBootstrap to fail closed until the full gameplay/results/reward/return service graph is constructed. MatchArrivalService is now explicitly last in the startup order, after ProfileSessionService, MatchRuntimeService, MatchSnapshotPublisher and MonetizationService. The current graph is still incomplete, so startup intentionally reports missing composition dependencies rather than admitting players into an unhandled match. See [Research/111](Research/111%20-%20AFTERLIFE%20MatchPlace%20Startup%20Composition%20Gate%20and%20Admission%20Ordering.md).
