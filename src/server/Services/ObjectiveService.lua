@@ -239,6 +239,9 @@ function ObjectiveService:SetRoster(matchId: string, userIds: {number})
 end
 
 function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amount: number, interactionId: string, matchId: string)
+	if not PerformanceDiagnostics.Enabled then
+		return self:_updateProgress(player, objectiveId, amount, interactionId, matchId)
+	end
 	return PerformanceDiagnostics.Measure("ObjectiveService.UpdateProgress", function()
 		return self:_updateProgress(player, objectiveId, amount, interactionId, matchId)
 	end)
