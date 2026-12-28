@@ -910,7 +910,7 @@ function MatchBackend:LaunchCompositeGroup(matchId: string, dispatch: any)
 	end
 	if alreadyLaunched then
 		self._inFlight[operationKey] = nil
-		return true, "Launched"
+		return true, record.TransferId
 	end
 	if not claimed then
 		self._inFlight[operationKey] = nil
@@ -954,7 +954,7 @@ function MatchBackend:LaunchCompositeGroup(matchId: string, dispatch: any)
 	self._inFlight[operationKey] = nil
 	if finalRecord == nil then return false, "Pending" end
 	if not teleportOk then return false, "Pending" end
-	return true, "Launched"
+	return true, record.TransferId
 end
 
 function MatchBackend:_recordCompositeTeleportFailure(player: any, teleportData: any)
@@ -1014,7 +1014,8 @@ function MatchBackend:RecordCompositeArrival(matchId: string, transferId: string
 		if not memberAllowed then return previous end
 		local transfer = previous.GroupTransfers and previous.GroupTransfers[groupId]
 		local attempt = transfer and transfer.PlayerAttempts and transfer.PlayerAttempts[tostring(player.UserId)]
-		if transfer == nil or attempt == nil or attempt.PlayerTransferAttemptId ~= playerAttemptId then return previous end
+		if transfer == nil or attempt == nil or attempt.PlayerTransferAttemptId ~= playerAttemptId
+			or transfer.LaunchAttemptId ~= teleportData.LaunchAttemptId then return previous end
 		local existing = previous.Arrivals and previous.Arrivals[tostring(player.UserId)]
 		if existing ~= nil then
 			arrived = existing.PlayerTransferAttemptId == playerAttemptId
