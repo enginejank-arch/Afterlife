@@ -175,7 +175,7 @@ end
 function Repository:_checkStandardWriteBudget(): (boolean, string?)
 	if self._getWriteRequestBudget == nil then return true, nil end
 	local ok, budget = pcall(self._getWriteRequestBudget)
-	if not ok or typeof(budget) ~= "number" or budget ~= budget then
+	if not ok or not isFinite(budget) then
 		return false, "StandardWriteBudgetUnavailable"
 	end
 	if budget < 1 then return false, "StandardWriteBudgetExhausted" end
