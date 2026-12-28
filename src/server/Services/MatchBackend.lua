@@ -3,6 +3,8 @@
 -- Durable reserved-match preparation and transfer reconciliation.
 -- Uses ReservedServerId + TeleportAsync; legacy access codes are intentionally omitted.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
 
@@ -74,6 +76,8 @@ function MatchBackend.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
+	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
+	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_MatchTransfers_v1")
 	self._inFlight = {}
 	self._activeByUserId = {}
@@ -188,6 +192,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 	if typeof(snapshot.MapId) ~= "string" or snapshot.MapId == "" or #snapshot.MapId > 64 then
 		return false, nil, "MapSelectionRequired"
 	end
+	if not self._isMapRuntimeReady(snapshot.MapId) then return false, nil, "MapNotRuntimeReady" end
 	for _, userId in ipairs(roster) do
 		local connected = self._players:GetPlayerByUserId(userId)
 		if connected == nil or connected.Parent ~= self._players then
