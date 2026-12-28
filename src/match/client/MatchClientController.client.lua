@@ -822,9 +822,9 @@ local function showRoleReveal(role: string, mapId: string?)
 	local mapName = if typeof(mapId) == "string"
 		then string.gsub(mapId, "([%l])([%u])", "%1 %2") else "MATCH"
 	roleRevealMap.Text = "MAP · " .. string.upper(mapName)
-	local reducedMotion = settings:Get("ReducedMotion") or settings:Get("LowEffects")
-	roleReveal.BackgroundTransparency = if reducedMotion then 0.2 else 1
-	roleRevealCard.BackgroundTransparency = if reducedMotion then 0.02 else 1
+	local reducedMotion = settings:Get("ReducedMotion") or settings:Get("LowEffects") or GuiService.ReducedMotionEnabled
+	roleReveal.BackgroundTransparency = if reducedMotion then 0.2 * GuiService.PreferredTransparency else 1
+	roleRevealCard.BackgroundTransparency = if reducedMotion then 0.02 * GuiService.PreferredTransparency else 1
 	roleRevealTitle.TextTransparency = if reducedMotion then 0 else 1
 	roleRevealRole.TextTransparency = if reducedMotion then 0 else 1
 	roleRevealMap.TextTransparency = if reducedMotion then 0 else 1
@@ -950,6 +950,19 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 
+local function getEffectiveTextScale(): number
+	local platformScale = 1
+	local preferred = GuiService.PreferredTextSize
+	if preferred == Enum.PreferredTextSize.Large then
+		platformScale = 1.1
+	elseif preferred == Enum.PreferredTextSize.Larger then
+		platformScale = 1.2
+	elseif preferred == Enum.PreferredTextSize.Largest then
+		platformScale = 1.3
+	end
+	return settings:Get("TextScale") * platformScale
+end
+
 local function clearObjectiveRows()
 	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
 	table.clear(objectiveRows)
@@ -957,7 +970,7 @@ end
 
 local function addObjectiveRow(objective: any, order: number)
 	local highContrast = settings:Get("HighContrast")
-	local scale = settings:Get("TextScale")
+	local scale = getEffectiveTextScale()
 	local frame = Instance.new("Frame")
 	frame.Name = "ObjectiveRow"
 	frame.LayoutOrder = order
@@ -1161,7 +1174,7 @@ local function addInventoryRow(textValue: string, order: number)
 	row.BackgroundTransparency = 0.08
 	row.BorderSizePixel = 0
 	row.Font = Enum.Font.Gotham
-	row.TextSize = math.floor(12 * settings:Get("TextScale"))
+	row.TextSize = math.floor(12 * getEffectiveTextScale())
 	row.TextColor3 = if settings:Get("HighContrast")
 		then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(220, 228, 235)
 	row.TextXAlignment = Enum.TextXAlignment.Left
@@ -1187,6 +1200,12 @@ end
 
 local function refreshSettings()
 	local contrast = settings:Get("HighContrast")
+	local preferredTransparency = GuiService.PreferredTransparency
+	panel.BackgroundTransparency = (if contrast then 0 else 0.12) * preferredTransparency
+	settingsPanel.BackgroundTransparency = (if contrast then 0 else 0.04) * preferredTransparency
+	inventoryPanel.BackgroundTransparency = (if contrast then 0 else 0.04) * preferredTransparency
+	objectivePanel.BackgroundTransparency = (if contrast then 0 else 0.04) * preferredTransparency
+	shelterPanel.BackgroundTransparency = (if contrast then 0 else 0.04) * preferredTransparency
 	panel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	inventoryPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
@@ -1288,6 +1307,14 @@ local function refreshSettings()
 	applyAudioSettings()
 end
 settings:GetChangedSignal():Connect(refreshSettings)
+GuiService:GetPropertyChangedSignal("PreferredTextSize"):Connect(refreshSettings)
+GuiService:GetPropertyChangedSignal("PreferredTransparency"):Connect(refreshSettings)
+GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
+	if roleReveal.Visible and GuiService.ReducedMotionEnabled then
+		roleReveal.BackgroundTransparency = 0.2 * GuiService.PreferredTransparency
+		roleRevealCard.BackgroundTransparency = 0.02 * GuiService.PreferredTransparency
+	end
+end)
 SoundService.ChildAdded:Connect(function(child)
 	if child.Name == "Music" or child.Name == "SFX" then applyAudioSettings() end
 end)
