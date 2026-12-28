@@ -56,6 +56,8 @@ function Policy.new(config: any?)
 			or context.MatchId ~= aggregate.Result.MatchId
 			or context.ResultId ~= aggregate.Result.ResultId
 			or context.UserId ~= entry.UserId
+			or context.MatchId ~= entry.MatchId
+			or context.ResultId ~= entry.ResultId
 			or context.ReturnId ~= entry.ReturnId
 			or context.ReturnAttemptId ~= entry.ReturnAttemptId
 			or context.DestinationPlaceId ~= self._LobbyPlaceId
