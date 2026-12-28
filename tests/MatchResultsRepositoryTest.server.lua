@@ -23,8 +23,9 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
-	local store = { FailRead = false, FailUpdate = false, FailAfterUpdate = false }
-	function store:GetAsync(key)
+	local store = { FailRead = false, FailUpdate = false, FailAfterUpdate = false, LastGetOptions = nil }
+	function store:GetAsync(key, options)
+		self.LastGetOptions = options
 		if self.FailRead then error("ReadUnavailable") end
 		return clone(data[key])
 	end
@@ -93,6 +94,16 @@ local function fixture()
 	}
 	return repository, store, data, candidate, plan
 end
+
+run("durable verification reads bypass local GetAsync cache", function()
+	local repository, store, _, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	local status = repository:GetResult(candidate.MatchId)
+	expect(status, "Found", "result read")
+	expect(store.LastGetOptions ~= nil, true, "GetAsync options supplied")
+	expect(store.LastGetOptions.UseCache, false, "fresh backend read required")
+	repository:Destroy()
+end)
 
 run("terminal intent survives repository restart and upgrades atomically to result plus reward plan", function()
 	local repository, store, _, candidate, plan = fixture()
