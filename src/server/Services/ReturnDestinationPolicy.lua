@@ -17,7 +17,7 @@ function Policy:ResolveDestination(_matchRecord: any, _participant: any, _aggreg
 	}, nil
 end
 
-function Policy:ValidateArrival(context: any, entry: any, _aggregate: any)
+function Policy.ValidateArrival(context: any, entry: any, _aggregate: any)
 	local config = require(script.Parent:WaitForChild("MultiplayerConfig"))
 	return typeof(context) == "table" and typeof(entry) == "table"
 		and context.DestinationPlaceId == config.LobbyPlaceId
