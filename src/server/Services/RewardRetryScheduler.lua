@@ -25,6 +25,12 @@ function RewardRetryScheduler:ScheduleRewardRetry(matchId: string, grantId: stri
 	return self._core:Schedule(key, attempt, callback)
 end
 
+function RewardRetryScheduler:GetCallback()
+	return function(...)
+		return self:ScheduleRewardRetry(...)
+	end
+end
+
 function RewardRetryScheduler:GetStatus(matchId: string, grantId: string)
 	if not nonEmpty(matchId) or not nonEmpty(grantId) then return nil end
 	return self._core:GetStatus("reward:" .. matchId .. ":" .. grantId)
