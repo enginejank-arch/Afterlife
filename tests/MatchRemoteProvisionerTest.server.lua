@@ -41,7 +41,24 @@ expect(invalidFolder == nil and invalidRemotes == nil and invalidReason == "Remo
 	"fail on remote class conflict")
 expect(existingFolder:FindFirstChild("MatchSnapshot") == nil, "avoid partial provisioning after collision")
 
+local duplicateRoot = Instance.new("Folder")
+local duplicateFolder = Instance.new("Folder")
+duplicateFolder.Name = "RuinedSeasonRemotes"
+duplicateFolder.Parent = duplicateRoot
+for _ = 1, 2 do
+	local duplicateRemote = Instance.new("RemoteEvent")
+	duplicateRemote.Name = "MatchIntent"
+	duplicateRemote.Parent = duplicateFolder
+end
+local duplicateResult, duplicateRemotes, duplicateReason = MatchRemoteProvisioner.GetOrCreate(duplicateRoot)
+expect(duplicateResult == nil and duplicateRemotes == nil
+	and duplicateReason == "RemoteNameCollision:MatchIntent",
+	"fail closed when an approved remote name is duplicated")
+expect(duplicateFolder:FindFirstChild("MatchSnapshot") == nil,
+	"do not partially provision after duplicate-name collision")
+
 root:Destroy()
 conflictRoot:Destroy()
 remoteConflictRoot:Destroy()
+duplicateRoot:Destroy()
 print("MatchRemoteProvisionerTest: passed")
