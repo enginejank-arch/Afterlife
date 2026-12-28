@@ -144,7 +144,7 @@ A 60 FPS target corresponds to 16.67 ms per client frame. The server script budg
 ## 7. Test harnesses added
 
 - `tests/PerformanceDiagnosticsTest.server.lua`: verifies multi-return preservation, error propagation, bounded sample statistics and counter aggregation.
-- `tests/ObjectiveServicePerformanceTest.server.lua`: builds a 128-objective dependency chain and checks completion propagation, duplicate interaction rejection, the 256-per-player ledger cap, the snapshot count and timing counters.
+- `tests/ObjectiveServicePerformanceTest.server.lua`: builds a 128-objective dependency chain plus a 64-child fan-out graph and checks completion propagation, duplicate interaction rejection, the 256-per-player ledger cap, the snapshot count and timing counters.
 
 These tests are committed source only. They have **not** been executed in Roblox Studio in this work session. The current Rojo project mappings do not map `tests/`; QA/automation integration is a required follow-up with Agent 5. The objective stress test requires one connected Studio test player.
 
