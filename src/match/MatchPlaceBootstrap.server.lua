@@ -264,6 +264,16 @@ local ok, startupError = pcall(function()
 				matchRecord.MatchId, game.PrivateServerId, tostring(reasonCode)
 			)
 		end,
+		AdmissionFailureHandler = function(matchRecord, reasonCode)
+			local resultStatus, aggregate, resultReason = resultsService:FinalizeAdmissionFailure(
+				matchRecord, tostring(reasonCode)
+			)
+			if resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized" then
+				return false, resultReason or resultStatus
+			end
+			local returnStarted, _, returnReason = returnCoordinator:BeginReturn(matchRecord, aggregate)
+			return returnStarted, returnReason
+		end,
 	}))
 	local runtimeStarted, runtimeStartReason = matchRuntimeService:Start()
 	if not runtimeStarted then error("Match runtime failed to start: " .. tostring(runtimeStartReason)) end
