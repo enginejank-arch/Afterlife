@@ -92,6 +92,24 @@
         },
         "ThreatServiceTest": {
           "$path": "tests/ThreatServiceTest.server.lua"
+        },
+        "DisconnectPolicyTest": {
+          "$path": "tests/DisconnectPolicyTest.server.lua"
+        },
+        "SurvivorVictoryPolicyTest": {
+          "$path": "tests/SurvivorVictoryPolicyTest.server.lua"
+        },
+        "MatchResultsStoreProviderTest": {
+          "$path": "tests/MatchResultsStoreProviderTest.server.lua"
+        },
+        "ReturnFailurePolicyTest": {
+          "$path": "tests/ReturnFailurePolicyTest.server.lua"
+        },
+        "RetrySchedulersTest": {
+          "$path": "tests/RetrySchedulersTest.server.lua"
+        },
+        "RewardPolicyTest": {
+          "$path": "tests/RewardPolicyTest.server.lua"
         }
       }
     }
