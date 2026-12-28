@@ -23,6 +23,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
 - `src/server/Services/ObjectiveInteractionAdapter.lua` — server-observed ProximityPrompt adapter with anchored marker, phase, distance, line-of-sight, cooldown, and rate-limit validation; requires authored marker attributes and MatchPlace composition.
+- `src/server/Services/InventoryService.lua` — match-local inventory authority with atomic multi-item transactions, revision conflicts, canonical operation fingerprints, idempotent results, and atomic two-player transfers; requires owner-approved item definitions and capacity rules.
 - `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers; all economy mutations require the current server-owned profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
@@ -313,3 +314,8 @@ Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototype
 ## First gameplay implementation slice — 2026-12-27
 
 `src/server/Services/ObjectiveInteractionAdapter.lua` adds the first server-side world-interaction boundary. It accepts only server-observed ProximityPrompt activations on authored anchored map markers, derives progress from server-authored marker attributes, and checks active match phase, roster/role via ObjectiveService, player health, distance, line of sight, per-marker cooldown and a per-player token bucket. It rejects required-item markers until the inventory transaction service is integrated. The adapter is source code only: it is not yet constructed by MatchPlaceBootstrap, no map marker assets exist, and no Studio/runtime execution or verification has occurred. The next integration gate remains the approved reward/disconnect policy plus full MatchPlace service composition.
+
+
+## Atomic inventory implementation slice — 2026-12-27
+
+`src/server/Services/InventoryService.lua` adds match-local inventory snapshots, item checks, atomic input/output transactions, revision preconditions, deterministic payload fingerprints, per-player operation ledgers, and an atomic two-player transfer path. Item definitions and capacity/ledger rules are dependency-injected; the module does not invent weights, stack limits, slot capacity, starting loadouts or item grants. It is not yet constructed by MatchPlaceBootstrap and no ResourceService, CraftingService or ShelterService exists in runtime source. No Luau typecheck or Studio execution occurred. The API follows Research/69 and Research/89; DataStore persistence is intentionally outside match-local inventory ownership.
