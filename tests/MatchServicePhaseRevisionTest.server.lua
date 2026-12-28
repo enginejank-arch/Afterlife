@@ -56,6 +56,14 @@ local objectiveService = {
 	end,
 }
 
+local participantService = {
+	StateChanged = { Event = newSignal() },
+	ApplyMatchPhase = function() return "Succeeded", nil, nil end,
+	GetOutcomeSnapshot = function()
+		return "Found", { Participants = {} }, nil
+	end,
+}
+local phaseDomain = { ApplyMatchPhase = function() return "Succeeded", nil, nil end }
 local service = MatchService.new({
 	Players = {},
 	Config = config,
@@ -66,6 +74,19 @@ local service = MatchService.new({
 	DisasterEffectCatalog = {},
 	MonsterEffectCatalog = {},
 	ObjectiveService = objectiveService,
+	SurvivorStateService = participantService,
+	CombatService = phaseDomain,
+	ThreatService = {
+		ApplyMatchPhase = function() return "Succeeded", nil, nil end,
+		GetThreatSnapshot = function() return nil end,
+	},
+	MatchOutcomeCoordinator = {},
+	SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	ResultSnapshotBuilder = { Build = function() error("NotUsed") end },
+	OperationIdFactory = function() return "phase-revision-test-operation" end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleCleanupRetry = function() return true end,
 	RewardService = {},
 	MatchResultsService = {},
 	ReturnToHubCoordinator = { ReturnReady = returnReady, ReturnCompleted = returnCompleted },
@@ -73,6 +94,9 @@ local service = MatchService.new({
 	DisconnectPolicy = function() return "Draw" end,
 	Clock = function() return 100 end,
 	CreateSignal = newSignal,
+	ScheduleCleanupRetry = function() return true end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleResultRetry = function() return true end,
 })
 
 service._match = {
