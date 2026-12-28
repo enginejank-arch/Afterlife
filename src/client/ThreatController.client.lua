@@ -268,6 +268,38 @@ local survivorHud: ScreenGui? = nil
 local survivorHudPreviousEnabled = true
 local survivorHudSuppressed = false
 
+local linkedSettingsButton: GuiButton? = nil
+local originalSettingsNextDown: GuiObject? = nil
+
+local function updateSettingsFocusLink(shouldLink: boolean)
+	if shouldLink then
+		if linkedSettingsButton ~= nil then return end
+		local matchHud = playerGui:FindFirstChild("RuinSeasonMatchHUD")
+		local candidate = matchHud and matchHud:FindFirstChild("SettingsButton", true)
+		if candidate ~= nil and candidate:IsA("GuiButton") then
+			linkedSettingsButton = candidate
+			originalSettingsNextDown = candidate.NextSelectionDown
+			candidate.NextSelectionDown = selectTargetButton
+			selectTargetButton.NextSelectionUp = candidate
+			cancelTargetButton.NextSelectionUp = candidate
+		end
+	else
+		if linkedSettingsButton ~= nil then
+			if linkedSettingsButton.NextSelectionDown == selectTargetButton then
+				linkedSettingsButton.NextSelectionDown = originalSettingsNextDown
+			end
+			if selectTargetButton.NextSelectionUp == linkedSettingsButton then
+				selectTargetButton.NextSelectionUp = nil
+			end
+			if cancelTargetButton.NextSelectionUp == linkedSettingsButton then
+				cancelTargetButton.NextSelectionUp = nil
+			end
+		end
+		linkedSettingsButton = nil
+		originalSettingsNextDown = nil
+	end
+end
+
 local function setSurvivorHudSuppressed(suppressed: boolean)
 	if suppressed then
 		if survivorHudSuppressed then return end
@@ -429,16 +461,15 @@ end
 
 local function focusThreatHud()
 	if not screenGui.Enabled or not isGamepadPreferred() then return end
-	if showingUnavailable then
-		GuiService.SelectedObject = nil
-		return
-	end
-	if currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase) then
-		GuiService.SelectedObject = nil
+	if showingUnavailable or (currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase)) then
+		GuiService.SelectedObject = if linkedSettingsButton ~= nil then linkedSettingsButton else nil
 		return
 	end
 	if selectingTarget then
-		GuiService.SelectedObject = nil
+		local selected = GuiService.SelectedObject
+		if selected == nil or not selected:IsDescendantOf(screenGui) then
+			GuiService.SelectedObject = cancelTargetButton
+		end
 		return
 	end
 	local selected = GuiService.SelectedObject
@@ -772,6 +803,7 @@ end
 local function refresh()
 	local matchHud = playerGui:FindFirstChild("RuinSeasonMatchHUD")
 	if matchHud == nil or matchHud:GetAttribute("OwnRole") ~= "Threat" then
+		updateSettingsFocusLink(false)
 		activeRemote = nil
 		currentSnapshot = nil
 		showingUnavailable = false
@@ -785,6 +817,7 @@ local function refresh()
 		clearAbilities()
 		return
 	end
+	updateSettingsFocusLink(true)
 	local monster, monsterStatus = invokeSnapshot(MONSTER)
 	local disaster, disasterStatus = nil, nil
 	if monster == nil then disaster, disasterStatus = invokeSnapshot(DISASTER) end
