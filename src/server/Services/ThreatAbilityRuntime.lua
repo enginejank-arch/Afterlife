@@ -245,6 +245,49 @@ function Runtime:_finalizeCommit(match: any, reservation: any)
 	return true, nil
 end
 
+function Runtime:ValidateMapReadiness(context: any, definitions: {any})
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(context) ~= "table" or typeof(definitions) ~= "table" or #definitions == 0 then
+		return false, "InvalidThreatMapReadinessContext"
+	end
+	local match, matchReason = self:_getMatch(context, context.ThreatUserId)
+	if match == nil then return false, matchReason or "ThreatResourcePolicyUnavailable" end
+	local profiles = {}
+	local seen = {}
+	local sharedCooldownStartPolicy = nil
+	for _, definition in ipairs(definitions) do
+		if typeof(definition) ~= "table" or not nonEmpty(definition.AbilityId) or seen[definition.AbilityId] then
+			return false, "InvalidThreatAbilityReadinessDefinition"
+		end
+		seen[definition.AbilityId] = true
+		local profile, profileReason = self:_loadProfile(context, definition)
+		if profile == nil then return false, profileReason or "ThreatAbilityProfileUnavailable" end
+		if sharedCooldownStartPolicy == nil then
+			sharedCooldownStartPolicy = profile.CooldownStartPolicy
+		elseif sharedCooldownStartPolicy ~= profile.CooldownStartPolicy then
+			return false, "ThreatCooldownChargePointMustBeSharedAcrossArchetypes"
+		end
+		table.insert(profiles, profile)
+	end
+	if typeof(self._targets.ValidateMapContext) ~= "function" then
+		return false, "ThreatTargetResolverMapValidationMissing"
+	end
+	local targetReady, targetReason = self._targets:ValidateMapContext(context, profiles)
+	if targetReady ~= true then return false, targetReason or "ThreatTargetMapNotReady" end
+	local hazardReady, hazardReason = self._hazards:GetReadiness(context.MatchId)
+	if hazardReady ~= true then return false, hazardReason or "MapHazardServiceNotReady" end
+	local combatReady, combatReason = self._combat:GetReadiness(context.MatchId)
+	if combatReady ~= true then return false, combatReason or "CombatServiceNotReady" end
+	return true, {
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		AbilityProfileCount = #profiles,
+		CooldownStartPolicy = sharedCooldownStartPolicy,
+		ResourcePolicyVersion = match.ResourcePolicy.PolicyVersion,
+	}
+end
+
 function Runtime:ValidateAndReserve(context: any, player: any, definition: any, aimHint: any,
 	clientRequestId: string, abilityRequestId: string, effectId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
