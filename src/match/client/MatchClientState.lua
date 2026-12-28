@@ -106,17 +106,11 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.ProtocolVersion)
 		or not isNonEmptyString(envelope.EventId)
 		or not isNonEmptyString(envelope.MatchId)
-		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
-		or not isNonEmptyString(envelope.MatchConfigVersion)
-		or not isNonEmptyString(envelope.Phase)
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
 		or not isRevision(envelope.DomainRevision)
-		or typeof(envelope.ServerTimestamp) ~= "number"
-		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
-		or envelope.ServerTimestamp == math.huge
-		or envelope.ServerTimestamp == -math.huge then
+		or not isNonEmptyString(envelope.EventType) then
 		return false, "InvalidNotificationEnvelope"
 	end
 	if self._matchId == nil then return false, "MatchSnapshotRequired" end
@@ -133,15 +127,14 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
 
 	self._seenEvents[envelope.EventId] = true
-	if envelope.PhaseRevision > self._phaseRevision then
-		self._phaseRevision = envelope.PhaseRevision
-		self._phase = envelope.Phase
-	end
 	self._domainRevisions[envelope.DomainType] = envelope.DomainRevision
 	self._lastNotification = {
 		DomainType = envelope.DomainType,
 		DomainRevision = envelope.DomainRevision,
 		EventId = envelope.EventId,
+		EventType = envelope.EventType,
+		Payload = envelope.Payload,
+		OperationId = envelope.OperationId,
 	}
 	return true, nil
 end
@@ -167,6 +160,17 @@ function MatchClientState:ApplyResponse(envelope: any): (boolean, string?)
 		RetryHint = envelope.RetryHint,
 	}
 	return true, nil
+end
+
+function MatchClientState:GetDomainSnapshot(domainType: string)
+	local snapshot = self._domainSnapshots[domainType]
+	if snapshot == nil then return nil end
+	return table.freeze({
+		SnapshotType = snapshot.SnapshotType,
+		DomainRevision = snapshot.DomainRevision,
+		ServerTimestamp = snapshot.ServerTimestamp,
+		Payload = snapshot.Payload,
+	})
 end
 
 function MatchClientState:GetView()
