@@ -13,6 +13,8 @@ local Config = {
 	MaximumPlayers = 12,
 	ThreatCount = 1,
 	MatchmakingFillSeconds = 30,
+	MatchConfigVersion = "RS_MATCH_CONFIG_V1",
+	DisconnectGraceSeconds = 45,
 
 	-- PROVISIONAL: selected to make the initial lobby flow explicit.
 	-- Replace only through an approved design decision.
