@@ -172,4 +172,43 @@ do
 	runtime:Destroy()
 end
 
+
+-- A terminal gameplay-runtime failure must unwind both the per-match runtime and MatchService.
+do
+	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
+	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
+	local player = { UserId = 4301, Parent = players, Kicked = false }
+	function player:Kick() self.Kicked = true end
+	players.ByUserId[player.UserId] = player
+	local arrival = { RosterCompleted = newSignal() }
+	local profiles = { ProfileLoaded = newSignal() }
+	function profiles:IsLoaded(candidate) return candidate == player end
+	local matchDestroyCalls, gameplayDestroyCalls, startCalls = 0, 0, 0
+	local matchService = {}
+	function matchService:InitializeMatch() return true end
+	function matchService:GetPhase() return "Lobby" end
+	function matchService:StartMatch() startCalls += 1 return true end
+	function matchService:Destroy() matchDestroyCalls += 1 return true end
+	local gameplayRuntime = {
+		InitializeMatch = function() return false, nil, "InvalidDurableGameplayContext" end,
+		DestroyMatch = function() gameplayDestroyCalls += 1 return true end,
+	}
+	local runtime = MatchRuntimeService.new({
+		Players = players,
+		MatchArrivalService = arrival,
+		ProfileSessionService = profiles,
+		MatchService = matchService,
+		GameplayRuntimeService = gameplayRuntime,
+		StartRetryScheduler = newRetryScheduler(),
+	})
+	assert(runtime:Start() == true, "Runtime failed to start")
+	arrival.RosterCompleted:Fire({ MatchId = "terminal-gameplay-failure", RosterUserIds = { player.UserId } })
+	waitUntil(function() return matchDestroyCalls == 1 and gameplayDestroyCalls == 1 end,
+		"Terminal gameplay failure did not unwind both service layers")
+	assert(player.Kicked == true, "Roster must be rejected after terminal startup failure")
+	assert(startCalls == 0, "Match must not start after gameplay runtime failure")
+	runtime:Destroy()
+	assert(matchDestroyCalls == 1 and gameplayDestroyCalls == 1, "Unwind must be idempotent")
+end
+
 print("[MatchRuntimeServiceTest] PASS")
