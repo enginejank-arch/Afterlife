@@ -176,6 +176,11 @@ function MatchRuntimeService:_tryStart()
 					self._matchService,
 					self._gameplayRuntime
 				)
+				-- A failed partial publication setup may still return a cleanup
+				-- callback. Retain it before scheduling retry or terminal unwind.
+				if typeof(cleanup) == "function" then
+					self._publicationCleanup = cleanup
+				end
 				if not prepareOk then
 					reason = "GameplayPublicationPreparationFailed"
 				elseif prepared ~= true then
@@ -183,7 +188,6 @@ function MatchRuntimeService:_tryStart()
 				elseif typeof(cleanup) ~= "function" then
 					reason = "GameplayPublicationCleanupRequired"
 				else
-					self._publicationCleanup = cleanup
 					self._publicationPrepared = true
 				end
 			end
