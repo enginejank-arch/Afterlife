@@ -14,7 +14,7 @@ The generator replaces only `Workspace.AfterlifeGreyboxMaps`. It does not edit S
 
 ## Output status
 
-Every generated model is marked:
+Every generated model carries the complete provisional map version bundle (MapVersion, ContentRevision, ObjectiveGraphVersion, ItemCatalogVersion, ResourceNodeSetVersion, RecipeCatalogVersion, ShelterRegionSetVersion, ThreatAbilityCatalogVersion and AccessibilityProfileVersion); every version remains `TBD`. It also records the survival pillar and threat archetype identity. Every generated model is marked:
 - `PrototypeOnly=true`
 - `RuntimeReady=false`
 - `ManifestStatus=DesignOnly`
