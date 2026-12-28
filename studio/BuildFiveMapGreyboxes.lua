@@ -696,7 +696,10 @@ local function buildMap(root: Folder, map)
 		end
 		table.insert(occupied, {position = position, label = label})
 	end
-	local function allocateRegionMarkerPosition(regionId: string, label: string): Vector3
+	local candidatePositionsByRegion: {[string]: {Vector3}} = {}
+	local function getBoundsClearCandidates(regionId: string): {Vector3}
+		local cached = candidatePositionsByRegion[regionId]
+		if cached ~= nil then return cached end
 		local center = centers[regionId]
 		if center == nil then error("SemanticMarkerRegionMissing:" .. tostring(regionId)) end
 		local floorTile = geometry:FindFirstChild(regionId .. "_GreyboxFloor")
@@ -706,20 +709,29 @@ local function buildMap(root: Folder, map)
 		overlapParams.IncludeInstances = {model}
 		overlapParams.ExcludeInstances = {floorTile, ground}
 		overlapParams.RespectCanCollide = true
-		local bestPosition: Vector3? = nil
-		local bestClearance = -1
+		local candidates = {}
 		local candidateCount = 72
 		for candidateIndex = 0, candidateCount - 1 do
 			local angle = math.rad(-90 + candidateIndex * (360 / candidateCount))
 			local candidate = center + Vector3.new(math.cos(angle) * 32, 2, math.sin(angle) * 28)
-			local overlaps = workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams)
-			if #overlaps == 0 then
-				local nearest = math.huge
-				for _, entry in ipairs(markerPositionsByRegion[regionId] or {}) do
-					nearest = math.min(nearest, (entry.position - candidate).Magnitude)
-				end
-				if nearest >= 10 and nearest > bestClearance then bestClearance, bestPosition = nearest, candidate end
+			if #workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams) == 0 then
+				table.insert(candidates, candidate)
 			end
+		end
+		candidatePositionsByRegion[regionId] = candidates
+		return candidates
+	end
+	local function allocateRegionMarkerPosition(regionId: string, label: string): Vector3
+		local candidates = getBoundsClearCandidates(regionId)
+		local occupied = markerPositionsByRegion[regionId] or {}
+		local bestPosition: Vector3? = nil
+		local bestClearance = -1
+		for _, candidate in ipairs(candidates) do
+			local nearest = math.huge
+			for _, entry in ipairs(occupied) do
+				nearest = math.min(nearest, (entry.position - candidate).Magnitude)
+			end
+			if nearest >= 10 and nearest > bestClearance then bestClearance, bestPosition = nearest, candidate end
 		end
 		if bestPosition == nil then error(("NoBoundsClearSemanticMarkerSlot:%s:%s"):format(map.id, regionId .. "/" .. label)) end
 		registerRegionMarker(regionId, bestPosition, label)
