@@ -110,6 +110,9 @@
         },
         "RewardPolicyTest": {
           "$path": "tests/RewardPolicyTest.server.lua"
+        },
+        "RewardServiceTest": {
+          "$path": "tests/RewardServiceTest.server.lua"
         }
       }
     }
