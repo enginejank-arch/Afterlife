@@ -769,6 +769,18 @@ local function invokeSnapshot(remoteSet: any)
 end
 
 local function refresh()
+	local matchHud = playerGui:FindFirstChild("RuinSeasonMatchHUD")
+	if matchHud == nil or matchHud:GetAttribute("OwnRole") ~= "Threat" then
+		activeRemote = nil
+		currentSnapshot = nil
+		showingUnavailable = false
+		selectingTarget = false
+		setSurvivorHudSuppressed(false)
+		restorePlayerCamera()
+		screenGui.Enabled = false
+		clearAbilities()
+		return
+	end
 	local monster, monsterStatus = invokeSnapshot(MONSTER)
 	local disaster, disasterStatus = nil, nil
 	if monster == nil then disaster, disasterStatus = invokeSnapshot(DISASTER) end
