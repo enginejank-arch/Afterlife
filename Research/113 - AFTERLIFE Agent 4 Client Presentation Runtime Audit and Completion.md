@@ -213,4 +213,4 @@ MatchClientState now mirrors the current MatchService ALLOWED_TRANSITIONS graph.
 
 Threat HUD now switches to a compact MATCH STATUS panel during Results, Returning and Closed, hiding in-play objective/hazard/resource/target/ability controls and cancelling target selection. Survivor Results separately shows summary pending and reward status unavailable; Returning remains pending until hub handoff. No result, reward grant or teleport completion is inferred.
 
-GitHub Actions run [#284](https://github.com/enginejank-arch/Afterlife/actions/runs/52274589676) passed three Rojo builds, compiled 109 Luau files and validated 36 unique registered test paths. This remains static validation only.
+GitHub Actions run [#292](https://github.com/enginejank-arch/Afterlife/actions/runs/52274669249) passed three Rojo builds, compiled 109 Luau files and validated 36 unique registered test paths. This remains static validation only.
