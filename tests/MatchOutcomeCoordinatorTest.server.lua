@@ -79,6 +79,24 @@ expect(initialized, "Succeeded", "outcome initialization")
 expect(initializeReason, nil, "outcome initialization reason")
 expect(coordinator:GetReadiness(context), true, "candidate algorithm test readiness")
 
+local storedCandidate = {
+	MatchId = context.MatchId,
+	MapId = context.MapId,
+	MapVersion = context.MapVersion,
+	RosterRevision = context.RosterRevision,
+	Outcome = "SurvivorVictory",
+	PolicyRevision = "OWNER-APPROVED-TEST-1",
+	SurvivorVictoryPolicyVersion = SurvivorVictoryPolicy.Version,
+	DisconnectPolicyVersion = DisconnectPolicy.Version,
+	ResultDefinitionVersion = "OWNER-APPROVED-RESULT-TEST-1",
+}
+expect(coordinator:ValidateStoredCandidate(context, storedCandidate), true, "stored candidate current approved policy")
+local stalePolicyCandidate = table.clone(storedCandidate)
+stalePolicyCandidate.PolicyRevision = "STALE_POLICY_REVISION"
+local stalePolicyValid, stalePolicyReason = coordinator:ValidateStoredCandidate(context, stalePolicyCandidate)
+expect(stalePolicyValid, false, "stale stored policy rejected")
+expect(stalePolicyReason, "StoredFinalizationPolicyVersionMismatch", "stale stored policy reason")
+
 local originalMapVersion = participantSnapshot.MapVersion
 participantSnapshot.MapVersion = "HF_STALE_VERSION"
 local staleIdentityStatus, _, staleIdentityReason = coordinator:GetCanonicalSnapshot(context, {})
