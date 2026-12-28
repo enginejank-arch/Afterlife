@@ -20,6 +20,11 @@ for _, mapId in ipairs(ids) do
 	assert(compiled ~= nil and reason == nil, "Authoring compile failed for " .. mapId .. ": " .. tostring(reason))
 	assert(compiled.PrototypeOnly == true and compiled.RuntimeReady == false, "Authoring compile must remain prototype-only")
 	assert(#compiled.Regions > 0 and #compiled.Objectives > 0, "Compiled map graph is empty")
+	assert(#compiled.ResourceNodeIds == #MapManifestCatalog.Get(mapId).ResourceNodeIds,
+		"Compiled resource node identity set must match the canonical map register")
+	for index, nodeId in ipairs(compiled.ResourceNodeIds) do
+		assert(nodeId == MapManifestCatalog.Get(mapId).ResourceNodeIds[index], "Resource node identity order mismatch")
+	end
 	assert(compiled.InteractionCount == 6, "Every map must compile six authored objective interactions")
 	local interactionCount = 0
 	for interactionId, interaction in pairs(compiled.Interactions) do
