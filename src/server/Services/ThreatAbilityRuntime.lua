@@ -257,6 +257,8 @@ function Runtime:SetMatchPaused(matchId: string, paused: boolean)
 	if paused then
 		local refreshed, refreshReason = self:_refreshResource(match)
 		if not refreshed then return false, refreshReason end
+		now = self._now()
+		if not finite(now) or now < match.LastRegeneratedAt then return false, "ThreatPauseClockInvalid" end
 		if match.ControllerMode == "EmbodiedHunter" then
 			local movementPaused, movementReason = self._movement:SetMatchPaused(matchId, true)
 			if movementPaused ~= true then return false, movementReason or "ThreatMovementPausePending" end
@@ -274,8 +276,10 @@ function Runtime:SetMatchPaused(matchId: string, paused: boolean)
 	end
 	local pausedDuration = now - pausedAt
 	for cooldownKey, untilAt in pairs(match.Cooldowns) do
-		if not finite(untilAt) or untilAt < pausedAt then return false, "ThreatCooldownClockInvalid" end
-		match.Cooldowns[cooldownKey] = untilAt + pausedDuration
+		if not finite(untilAt) then return false, "ThreatCooldownClockInvalid" end
+		if untilAt > pausedAt then
+			match.Cooldowns[cooldownKey] = untilAt + pausedDuration
+		end
 	end
 	match.LastRegeneratedAt = now
 	match.PausedAt = nil
