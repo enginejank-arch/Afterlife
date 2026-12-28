@@ -165,4 +165,40 @@ run("pending grant schedules retry through injected policy", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchResultsRewardIntegration self-test: %d/9 passed", passed))
+run("pending reward-policy facts defer result commitment without writing an aggregate", function()
+	local attemptedWrite = false
+	local repository = {
+		FinalizeResult = function()
+			attemptedWrite = true
+			return "Finalized", {}, nil
+		end,
+		GetResult = function()
+			return "NotFound", nil, nil
+		end,
+	}
+	local service = MatchResultsService.new({
+		Repository = repository,
+		BuildCandidate = function(record)
+			return { MatchId = record.MatchId, ResultId = "R_PENDING",
+				ResultFingerprint = "FP_PENDING", ResultRevision = 1,
+				RosterRevision = 1, Participants = {} }
+		end,
+		ValidateCandidate = function() return true, nil end,
+		RewardPolicy = {
+			BuildRewardPlan = function()
+				return nil, "RewardEligibilityNotFinalized", "Pending"
+			end,
+		},
+		OperationIdFactory = function() return "OP_PENDING" end,
+	})
+	local status, aggregate, reason = service:FinalizeMatch(
+		{ MatchId = "M_PENDING" }, "SurvivorVictory", { Marker = "pending" }
+	)
+	expect(status, "Pending", "status")
+	expect(aggregate, nil, "aggregate")
+	expect(reason, "RewardEligibilityNotFinalized", "reason")
+	expect(attemptedWrite, false, "repository must not be written")
+	service:Destroy()
+end)
+
+print(string.format("MatchResultsRewardIntegration self-test: %d/10 passed", passed))
