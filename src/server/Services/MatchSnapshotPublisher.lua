@@ -60,6 +60,9 @@ function Publisher.new(dependencies: any)
 
 	return setmetatable({
 		_players = dependencies.Players,
+		_isPlayer = dependencies.IsPlayer or function(player)
+			return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == dependencies.Players
+		end,
 		_replicatedStorage = dependencies.ReplicatedStorage,
 		_http = dependencies.HttpService,
 		_matchService = dependencies.MatchService,
@@ -108,9 +111,8 @@ end
 -- Only admitted participants may learn this match's identity or state.
 -- Missing/malformed roster data fails closed.
 function Publisher:_isRecipientAdmitted(snapshot: any, player: any): boolean
-	if typeof(player) ~= "Instance" or not player:IsA("Player")
-		or not isPositiveInteger(player.UserId) or typeof(snapshot) ~= "table"
-		or typeof(snapshot.RosterUserIds) ~= "table" then
+	if not self._isPlayer(player) or not isPositiveInteger(player.UserId)
+		or typeof(snapshot) ~= "table" or typeof(snapshot.RosterUserIds) ~= "table" then
 		return false
 	end
 	for _, userId in ipairs(snapshot.RosterUserIds) do
