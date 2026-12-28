@@ -276,11 +276,21 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 	end
 	if typeof(matchRecord.PartyGroups) ~= "table" then error("AuthoritativePartyGroupSnapshotRequired") end
 	local threatSnapshot = cloneSerializable(matchSnapshot.ThreatSnapshot or {})
+	local threatUserId = matchSnapshot.ThreatUserId
+	if not finite(threatUserId) or threatUserId <= 0 then
+		for _, participant in ipairs(participantSnapshot.Participants or {}) do
+			if participant.Role == "Threat" then
+				if threatUserId ~= nil then error("DuplicateThreatParticipantInResultSnapshot") end
+				threatUserId = participant.UserId
+			end
+		end
+	end
+	if not finite(threatUserId) or threatUserId <= 0 then error("ThreatParticipantMissingFromResultSnapshot") end
 	local participants = buildResultParticipants(
 		participantSnapshot,
 		matchRecord.RosterUserIds,
 		outcome,
-		matchSnapshot.ThreatUserId,
+		threatUserId,
 		threatSnapshot,
 		objectiveSnapshot
 	)
