@@ -25,7 +25,8 @@ escape.EscapeChanged = { Event = eventSignal() }
 local combat = fakeDomain("CombatService")
 local hazards = fakeDomain("MapHazardService")
 local wildfire = fakeDomain("WildfireSpreadService")
-local participants = { StateChanged = { Event = eventSignal() } }
+local participants = fakeDomain("SurvivorStateService")
+participants.StateChanged = { Event = eventSignal() }
 local returns = { ReturnReady = { Event = eventSignal() }, ReturnCompleted = { Event = eventSignal() } }
 local service = MatchService.new({
 	Players = {},
@@ -58,7 +59,7 @@ service._match = { MatchId = "match-pause-propagation-test" }
 
 local paused, pauseReason = service:_setGameplayPaused(true)
 assert(paused == true, "All domains should accept pause: " .. tostring(pauseReason))
-for _, domain in ipairs({ threat, objectives, escape, combat, hazards, wildfire }) do
+for _, domain in ipairs({ threat, objectives, escape, combat, participants, hazards, wildfire }) do
 	assert(domain.IsPaused == true, domain.Name .. " did not enter paused state")
 end
 
