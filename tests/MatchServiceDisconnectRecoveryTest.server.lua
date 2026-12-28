@@ -261,4 +261,44 @@ do
 	service:Destroy()
 end
 
+-- Timer delivery can be early. A stale/early rejection must re-arm the
+-- original grace deadline instead of marking the participant's expiry complete.
+do
+	local expiryAttempts = 0
+	local service, expiryCalls = makeService(function(_context, _player, request)
+		return "MarkDisconnectedPending", {
+			UserId = request.UserId,
+			DisconnectId = request.DisconnectId,
+			OccurredAt = request.OccurredAt,
+			GraceDeadline = 150,
+		}, nil
+	end, function() return true, nil end)
+	service._outcomes.HandleGraceExpired = function()
+		expiryAttempts += 1
+		if expiryAttempts == 1 then return "Rejected", nil, "StaleOrEarlyGraceExpiry" end
+		return "MarkDisconnectedTerminal", nil, nil
+	end
+	service._outcomes.Evaluate = function() return "Continue", nil, nil end
+
+	local accepted = service:_startDisconnectRecovery(7001, { UserId = 7001 })
+	expect(accepted, true, "initial participant disconnect accepted")
+	local event = service._match.DisconnectEvents[7001]
+	expect(#expiryCalls, 1, "initial expiry scheduled")
+	local firstId, firstDeadline = expiryCalls[1].DisconnectId, expiryCalls[1].GraceDeadline
+	local firstResult = service:HandleDisconnectGraceExpired(7001, firstId, firstDeadline)
+	expect(firstResult, false, "early expiry rejected without completion")
+	expect(event.ExpiryCompleted, nil, "early timer is not terminal completion")
+	expect(event.ExpiryScheduled, true, "early timer is re-armed")
+	expect(#expiryCalls, 2, "same expiry obligation rescheduled")
+	expect(expiryCalls[2].DisconnectId, firstId, "re-arm retains disconnect identity")
+	expect(expiryCalls[2].GraceDeadline, firstDeadline, "re-arm retains grace deadline")
+
+	local finalResult = service:HandleDisconnectGraceExpired(7001, firstId, firstDeadline)
+	expect(finalResult, true, "subsequent due expiry completes")
+	expect(expiryAttempts, 2, "canonical expiry policy retried")
+	expect(event.ExpiryCompleted, true, "due expiry marked complete")
+	service._match = nil
+	service:Destroy()
+end
+
 print("MatchServiceDisconnectRecoveryTest: stable disconnect, grace-expiry retries and manual recovery passed")
