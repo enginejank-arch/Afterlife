@@ -138,16 +138,16 @@ end
 
 function ThreatService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._startFailed then return false, "StartupCleanupRequired" end
 	if self._started then return false, "AlreadyStarted" end
 	local monsterOk, monsterReason = self._monster:Start()
 	if monsterOk ~= true then return false, monsterReason or "MonsterControllerStartFailed" end
 	local disasterOk, disasterReason = self._disaster:Start()
 	if disasterOk ~= true then
 		-- A partially started facade must not remain advertised as healthy.
-		pcall(function() self._monster:Destroy() end)
-		pcall(function() self._disaster:Destroy() end)
-		self._destroyed = true
-		return false, disasterReason or "DisasterControllerStartFailed"
+		self._startFailed = true
+		local cleanupOk = self:Destroy()
+		return false, disasterReason or (if cleanupOk then "DisasterControllerStartFailed" else "StartupCleanupPending")
 	end
 	self._started = true
 	return true, nil
@@ -357,18 +357,16 @@ end
 function ThreatService:DestroyMatch(matchId: string)
 	local context = self._contexts[matchId]
 	if context == nil then return true, nil end
-	self._contexts[matchId] = nil
 	local ok, result, reason = pcall(function()
 		return context.Controller:DestroyMatch(matchId)
 	end)
 	if not ok or result == false then return false, reason or "ThreatControllerCleanupPending" end
+	self._contexts[matchId] = nil
 	return true, nil
 end
 
 function ThreatService:Destroy()
 	if self._destroyed then return true, nil end
-	self._destroyed = true
-	table.clear(self._contexts)
 	local failures = {}
 	for name, controller in pairs({
 		MonsterControllerService = self._monster,
@@ -382,6 +380,9 @@ function ThreatService:Destroy()
 		end
 	end
 	if #failures > 0 then return false, table.concat(failures, ";") end
+	self._destroyed = true
+	self._started = false
+	table.clear(self._contexts)
 	return true, nil
 end
 
