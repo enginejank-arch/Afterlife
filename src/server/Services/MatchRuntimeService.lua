@@ -191,6 +191,7 @@ function MatchRuntimeService:_tryStart()
 					pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRetryExhausted") end)
 					self._gameplayInitialized = false
 				end
+				pcall(function() self._matchService:Destroy() end)
 				self:_log("MatchStartRetryExhausted", scheduleReason or "RetrySchedulerUnavailable")
 				self:_rejectRoster("The match could not be initialized. Please return to the lobby.")
 			end
@@ -200,6 +201,7 @@ function MatchRuntimeService:_tryStart()
 				pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRejected") end)
 				self._gameplayInitialized = false
 			end
+			pcall(function() self._matchService:Destroy() end)
 			self:_log("MatchStartRejected", reason)
 			self:_rejectRoster("The match could not be initialized.")
 		end
