@@ -168,6 +168,10 @@ function Service:FinalizeMatch(matchRecord: any, outcome: string, terminalSnapsh
 			end
 			return "Conflict", nil, "ImmutableResultConflict"
 		end
+		if readStatus == "RecoveryRequired" or readStatus == "UnsupportedSchema"
+			or readStatus == "Conflict" or readStatus == "Invalid" then
+			return readStatus, nil, readReason or "StoredResultAggregateInvalid"
+		end
 		return "Pending", nil, reason or readReason or "ResultPersistencePending"
 	end
 	return status, aggregate, reason
