@@ -52,6 +52,13 @@ frozenPayloadState:ApplySnapshot(snapshot({ DomainType = "Frozen", Payload = nes
 local frozenSnapshot = frozenPayloadState:GetDomainSnapshot("Frozen")
 expect(table.isfrozen(frozenSnapshot.Payload) and table.isfrozen(frozenSnapshot.Payload.Nested),
 	"freeze nested client snapshot payloads")
+local preFrozenPayload = { Nested = { Value = 9 } }
+table.freeze(preFrozenPayload)
+local preFrozenState = MatchClientState.new()
+preFrozenState:ApplySnapshot(snapshot({ DomainType = "PreFrozen", Payload = preFrozenPayload }))
+local preFrozenSnapshot = preFrozenState:GetDomainSnapshot("PreFrozen")
+expect(table.isfrozen(preFrozenSnapshot.Payload.Nested),
+	"deep-freeze nested tables even when the root payload is already frozen")
 
 local phaseRefreshState = MatchClientState.new()
 phaseRefreshState:ApplySnapshot(snapshot())
