@@ -1151,9 +1151,9 @@ function MatchService:_attemptDisconnectRequest(userId: number, request: any)
 	match.PendingDisconnectRequests[userId] = nil
 	match.DisconnectedUserIds[userId] = true
 	request.Player = nil
-	self:_refreshDisconnectRecoveryFlags()
 
 	if action == "AbortPreStart" then
+		self:_refreshDisconnectRecoveryFlags()
 		match.PreStartAborted = true
 		match.EndedAt = self:_now()
 		return self:ResolveMatch("AbortedNoContest", reason, detail)
@@ -1169,7 +1169,9 @@ function MatchService:_attemptDisconnectRequest(userId: number, request: any)
 		if action == "PauseMatch" then
 			local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
 			if not paused then
+				match.DisconnectRecoveryPending = true
 				match.InfrastructureRecoveryPending = true
+				self:_scheduleDisconnectRecoveryRetry()
 				self.PhaseChanged:Fire("ThreatDisconnectPausePending", self:_snapshot())
 				return false, pauseReason or "ThreatDisconnectPausePending"
 			end
@@ -1262,6 +1264,12 @@ function MatchService:RetryPendingDisconnects()
 		end
 	end
 	for userId, event in pairs(match.DisconnectEvents or {}) do
+		if event.Role == "Threat" and match.PausePropagationPending == true then
+			local paused, pauseReason = self:_setGameplayPaused(true)
+			if not paused then
+				table.insert(failures, tostring(pauseReason or "ThreatDisconnectPauseRecoveryPending"))
+			end
+		end
 		if event.GraceExpiryPending == true then
 			local ok, reason = self:HandleDisconnectGraceExpired(userId, event.DisconnectId, event.GraceDeadline)
 			if not ok then table.insert(failures, tostring(reason or "DisconnectGraceExpiryPending")) end
