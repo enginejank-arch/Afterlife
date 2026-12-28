@@ -177,13 +177,13 @@ function MatchClientState:ApplyResponse(envelope: any): (boolean, string?)
 	end
 	-- Record the validated envelope for client diagnostics. Mutation requests remain
 	-- disabled until domain schemas and limits are approved by their owning services.
-	self._lastResponse = {
+	self._lastResponse = table.freeze({
 		RequestId = envelope.RequestId,
 		OperationId = envelope.OperationId,
 		Status = envelope.Status,
 		ReasonCode = envelope.ReasonCode,
 		RetryHint = envelope.RetryHint,
-	}
+	})
 	return true, nil
 end
 
