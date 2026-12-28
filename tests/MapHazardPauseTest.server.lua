@@ -2,6 +2,15 @@
 -- Physical hazard pause hooks must stop and resume world effects with the same remaining lifetime.
 local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local MapHazardService = require(Services:WaitForChild("MapHazardService"))
+local DisasterEffectCatalog = require(Services:WaitForChild("DisasterEffectCatalog"))
+local forgottenValleyEffects = DisasterEffectCatalog.GetForMap("ForgottenValley")
+local cinderlineEffects = DisasterEffectCatalog.GetForMap("CinderlineRidge")
+assert(typeof(forgottenValleyEffects.TEMPEST_FLASH_FLOOD.Pause) == "function"
+	and typeof(forgottenValleyEffects.TEMPEST_FLASH_FLOOD.Resume) == "function",
+	"Flash Flood must expose physical tween pause hooks")
+assert(typeof(cinderlineEffects.WILDFIRE_FALLING_TIMBER.Pause) == "function"
+	and typeof(cinderlineEffects.WILDFIRE_FALLING_TIMBER.Resume) == "function",
+	"Falling Timber must expose physical tween pause hooks")
 
 local now = 10
 local calls = { Pause = 0, Resume = 0, FailResumeOnce = false }
