@@ -39,7 +39,7 @@ This tranche implements a new runtime foundation without promoting old prototype
 - `src/match/client/AudioClient.client.lua`
   - Client-side caption and optional playback presentation.
   - Captions remain visible even when audio volume is zero or recordings are missing.
-  - Sound playback is skipped unless a valid approved SoundId is present.
+  - AudioPlayer playback is skipped unless a valid approved asset ID is present.
   - Does not infer threat distance or target position from client state.
   - Applies the bounded voice budget when a valid approved recording is available.
 
