@@ -266,3 +266,12 @@ The marker allocator failure message now includes the number of geometry-bounds-
 The validator also checks that each map opening objective ID equals the first entry in the expected objective graph and that its opening target region is one of the map canonical regions. This protects the spawn-facing rule from drift between the builder per-map manifest mapping and the validator expected map contract.
 
 No candidate-count result is asserted for actual map geometry until the generator is run inside Roblox Studio.
+
+
+## 20. MapLoader spawn-orientation integration seam
+
+The runtime placement path was traced in `MapLoader:SpawnPlayers`: it sorts the canonical Survivor spawn parts and pivots each character using the selected spawn part's `CFrame` plus a local vertical offset. That preserves the builder-authored objective-facing yaw.
+
+The placement transform is now factored into `MapLoader.ComputeCharacterSpawnPivot(spawnPart)`, which is used by the actual `SpawnPlayers` path. The existing deterministic MapLoader readiness self-test now includes a third test using a rotated Roblox Part to verify the resulting character pivot retains the spawn marker's forward and up axes while applying the local three-stud offset.
+
+This is a transform-level regression test. It does not exercise a live Player, character lifecycle, loaded production map, Threat arrival, solo round or multiplayer match. It has not been executed in Studio in this session.

@@ -41,6 +41,12 @@ local function safeMatchSuffix(matchId: string): string?
 	return matchId
 end
 
+-- Keep the spawn marker's authored rotation while applying the character's local vertical offset.
+-- Exposed as a small deterministic seam so the placement transform can be tested without a live Player.
+function MapLoader.ComputeCharacterSpawnPivot(spawnPart: BasePart): CFrame
+	return spawnPart.CFrame * CFrame.new(0, 3, 0)
+end
+
 function MapLoader.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.ServerStorage ~= nil, "ServerStorageRequired")
@@ -220,7 +226,7 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
 			return false, "CharacterNotReady"
 		end
-		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
+		character:PivotTo(MapLoader.ComputeCharacterSpawnPivot(spawnPart))
 		return true, nil
 	end
 
