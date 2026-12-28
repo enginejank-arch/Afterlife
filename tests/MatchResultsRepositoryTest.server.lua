@@ -233,6 +233,16 @@ run("reconciliation validates grant and return ledgers", function()
 	repository:Destroy()
 end)
 
+run("reconciliation rejects unknown ledger states", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].GrantDeliveryLedger.GRANT_101.State = "UnknownState"
+	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
+	expect(status, "RecoveryRequired", "reconcile")
+	expect(reason, "GrantLedgerMismatch", "reason")
+	repository:Destroy()
+end)
+
 run("reconciliation detects a missing per-player return obligation", function()
 	local repository, _, data, candidate, plan = fixture()
 	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
@@ -287,4 +297,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/20 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/21 passed", passed))
