@@ -30,6 +30,7 @@ local createCalls = 0
 local startCalls = 0
 local destroyCalls = 0
 local readiness = { Status = "Ready", DomainCount = 4 }
+local inventoryService = { ServiceName = "InventoryService" }
 local service = GameplayRuntimeService.new({
 	CreateRuntime = function(record, owner, snapshot)
 		createCalls += 1
@@ -39,6 +40,10 @@ local service = GameplayRuntimeService.new({
 			Start = function()
 				startCalls += 1
 				return true, readiness, nil
+			end,
+			GetService = function(_, name)
+				if name == "InventoryService" then return inventoryService, nil end
+				return nil, "RuntimeServiceUnavailable:" .. tostring(name)
 			end,
 			Destroy = function()
 				destroyCalls += 1
@@ -51,6 +56,10 @@ local service = GameplayRuntimeService.new({
 local initialized, actualReadiness = service:InitializeMatch(matchRecord, matchService)
 expect(initialized and actualReadiness == readiness, "gameplay graph starts")
 expect(createCalls == 1 and startCalls == 1, "factory and start each execute once")
+local ownedInventory, inventoryReason = service:GetService(matchRecord.MatchId, "InventoryService")
+expect(ownedInventory == inventoryService and inventoryReason == nil, "active per-match service is exposed by exact match identity")
+local wrongMatchService = service:GetService("wrong-match", "InventoryService")
+expect(wrongMatchService == nil, "service lookup rejects another match identity")
 
 local duplicate = service:InitializeMatch(matchRecord, matchService)
 expect(duplicate == true and createCalls == 1, "same match initialization is idempotent")
@@ -62,6 +71,8 @@ expect(not otherStarted and otherReason == "ReservedServerGameplayRuntimeAlready
 
 local destroyed, destroyReason = service:DestroyMatch(matchRecord.MatchId)
 expect(destroyed and destroyReason == nil and destroyCalls == 1, "match graph destroys once")
+local serviceAfterDestroy = service:GetService(matchRecord.MatchId, "InventoryService")
+expect(serviceAfterDestroy == nil, "per-match service lookup closes after cleanup")
 expect(service:GetReadiness(matchRecord.MatchId) == nil, "readiness clears after destroy")
 local reused, reuseReason = service:InitializeMatch(otherRecord, matchService)
 expect(not reused and reuseReason == "ReservedServerGameplayRuntimeAlreadyOwned", "reserved server cannot be reused for another match")
