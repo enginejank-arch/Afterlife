@@ -46,7 +46,7 @@ The current structural gate lists 40 required modules. 27 are present on this br
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `ReturnDestinationPolicy`, `ReturnContinuityPolicy`, `ReturnFailurePolicy`
+- `ReturnDestinationPolicy`, `PartyContinuityPolicy`, `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
 - `MatchResultsStoreProvider`
 
@@ -89,3 +89,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - `ResultValidator.ValidateCandidate` validates required immutable identity/version/revision fields, exact match/outcome/map/Threat identity, unique participant IDs, a contiguous participant array, exactly one Threat Controller and 1–11 Survivors.
 - Winner semantics remain the responsibility of the separately approved SurvivorVictoryPolicy; the builder/validator do not infer an outcome.
 - Adds ResultBuilderValidatorTest for immutability, cycle rejection, identity mismatches, duplicate/sparse rosters and the approved 1v1-to-1v11 roster envelope.
+
+
+### Readiness-gate naming correction
+The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoordinator` constructor dependency. The previous `ReturnContinuityPolicy` name was not consumed by the implementation and would have allowed the real party-continuity dependency to remain untracked.
