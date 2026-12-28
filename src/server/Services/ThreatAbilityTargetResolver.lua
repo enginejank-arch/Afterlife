@@ -199,6 +199,33 @@ function Resolver:_lineOfSight(origin: Vector3, destination: Vector3, exclude: I
 	return result == nil or result.Instance:IsDescendantOf(region)
 end
 
+function Resolver:ValidateMapContext(context: any, profiles: {any})
+	if typeof(context) ~= "table" or typeof(context.MapContext) ~= "table"
+		or typeof(profiles) ~= "table" or #profiles == 0 then
+		return false, "InvalidThreatMapValidationContext"
+	end
+	local mapContext = context.MapContext
+	if mapContext.MapId ~= context.MapId or mapContext.MapVersion ~= context.MapVersion then
+		return false, "ThreatMapVersionMismatch"
+	end
+	if context.ControllerMode == "EnvironmentController" then
+		if typeof(mapContext.ControllerAnchor) ~= "Instance" or not mapContext.ControllerAnchor:IsA("BasePart") then
+			return false, "DisasterControllerAnchorMissing"
+		end
+	elseif context.ControllerMode == "EmbodiedHunter" then
+		if typeof(mapContext.ThreatSpawn) ~= "Instance" or not mapContext.ThreatSpawn:IsA("BasePart") then
+			return false, "EmbodiedThreatSpawnMissing"
+		end
+	else
+		return false, "InvalidThreatControllerMode"
+	end
+	for _, profile in ipairs(profiles) do
+		local regions, reason = self:_regions(context, profile)
+		if regions == nil then return false, reason or "ThreatAbilityMapRegionsUnavailable" end
+	end
+	return true, nil
+end
+
 function Resolver:ResolveTarget(context: any, player: any, definition: any, aimHint: any, profile: any)
 	if typeof(context) ~= "table" or typeof(player) ~= "Instance" or not player:IsA("Player")
 		or typeof(definition) ~= "table" or typeof(profile) ~= "table" then
