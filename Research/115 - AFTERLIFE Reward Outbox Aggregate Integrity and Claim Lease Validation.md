@@ -56,4 +56,8 @@ No Roblox Studio, multiplayer, live DataStore/ProfileSession, TeleportService, p
 
 ## Verification checkpoint — 28 December 2026
 
-This reward outbox hardening is present on Agent 2 source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`. GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds for all three projects, and registration/path validation for 52 unique server test suites. The workflow is static compilation/build validation; it does not execute TestEZ or Roblox Studio, and it is not production DataStore verification.
+This reward outbox hardening is present on Agent 2 source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`. GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds for all three projects, and registration/path validation for 53 unique server test suites. The workflow is static compilation/build validation; it does not execute TestEZ or Roblox Studio, and it is not production DataStore verification.
+
+## Latest source and validation checkpoint
+
+Agent 2 PR #66 head `c08fd08cb76e2e7d30c71a225172d0866be030db` includes 53 registered server suites. GitHub Actions [run #52271605496](https://github.com/enginejank-arch/Afterlife/actions/runs/52271605496) passed Luau CLI 0.751 compilation, Rojo 7.8.1 builds for default/match/test projects, and unique registration/path validation. The workflow does not execute TestEZ, Studio, or live DataStore operations.
