@@ -84,7 +84,7 @@ for _, mapId in ipairs(mapIds) do
 	local combatEffects = {}
 	local combat = {
 		GetReadiness = function() return true, nil end,
-		ApplyEffect = function(_, matchId, envelope)
+		ApplyEffect = function(_, matchId, _targetPlayer, envelope)
 			combatEffects[envelope.EffectId] = {
 				Status = "Succeeded",
 				Snapshot = { EffectId = envelope.EffectId, TargetUserId = envelope.TargetUserId },
