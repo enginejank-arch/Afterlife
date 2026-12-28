@@ -185,4 +185,4 @@ run("manifest map version must match the admitted match", function()
 	expect(reason, "ManifestIdentityMismatch", "reason")
 end)
 
-print(string.format("ResourceService schema self-test: %d/14 passed", passed))
+print(string.format("ResourceService schema self-test: %d/15 passed", passed))
