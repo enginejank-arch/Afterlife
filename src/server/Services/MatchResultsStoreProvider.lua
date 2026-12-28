@@ -22,6 +22,8 @@ local function validateConfig(config: any)
 	if not nonEmpty(config.KeyPrefix) then return false, "MatchResultsKeyPrefixRequired" end
 	if not nonEmpty(config.SchemaVersion) then return false, "MatchResultsSchemaVersionRequired" end
 	if not isFinitePositive(config.ClaimLeaseSeconds) then return false, "MatchResultsClaimLeaseSecondsRequired" end
+	if typeof(config.MatchIdFromKey) ~= "function" then return false, "MatchResultsKeyParserRequired" end
+	if typeof(config.ReturnFailurePolicy) ~= "function" then return false, "ReturnFailurePolicyRequired" end
 	return true, nil
 end
 
@@ -32,6 +34,8 @@ function Provider.new(dependencies: any)
 	local self = setmetatable({}, Provider)
 	self._dataStoreService = dependencies.DataStoreService
 	self._config = dependencies.Config
+	self._requestTypes = dependencies.RequestTypes
+	self._clock = dependencies.Clock or os.time
 	self._store = nil
 	self._opened = false
 	self._destroyed = false
@@ -58,6 +62,7 @@ function Provider:Open()
 		return typeof(store) ~= "nil"
 			and typeof(store.GetAsync) == "function"
 			and typeof(store.UpdateAsync) == "function"
+			and typeof(store.ListKeysAsync) == "function"
 	end)
 	if not ok or not contractOk or hasRequiredMethods ~= true then
 		self._lastFailure = "MatchResultsDataStoreUnavailable"
@@ -77,6 +82,7 @@ function Provider:GetReadiness()
 	local ok, valid = pcall(function()
 		return typeof(self._store.GetAsync) == "function"
 			and typeof(self._store.UpdateAsync) == "function"
+			and typeof(self._store.ListKeysAsync) == "function"
 	end)
 	if not ok or not valid then return false, "MatchResultsStoreContractInvalid" end
 	return true, nil
@@ -98,6 +104,24 @@ function Provider:GetRepositoryDependencies()
 		KeyBuilder = keyBuilder,
 		SchemaVersion = schemaVersion,
 		ClaimLeaseSeconds = claimLeaseSeconds,
+		ReturnFailurePolicy = self._config.ReturnFailurePolicy,
+		Clock = self._clock,
+		ListKeyPrefix = keyPrefix,
+		MatchIdFromKey = function(keyName: string)
+			return self._config.MatchIdFromKey(keyName)
+		end,
+		GetReadRequestBudget = function()
+			local requestTypes = self._requestTypes or Enum.DataStoreRequestType
+			return self._dataStoreService:GetRequestBudgetForRequestType(requestTypes.StandardRead)
+		end,
+		GetWriteRequestBudget = function()
+			local requestTypes = self._requestTypes or Enum.DataStoreRequestType
+			return self._dataStoreService:GetRequestBudgetForRequestType(requestTypes.StandardWrite)
+		end,
+		GetListRequestBudget = function()
+			local requestTypes = self._requestTypes or Enum.DataStoreRequestType
+			return self._dataStoreService:GetRequestBudgetForRequestType(requestTypes.StandardList)
+		end,
 	}, nil
 end
 

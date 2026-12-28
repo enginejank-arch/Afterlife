@@ -434,3 +434,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 
 ## AFTERLIFE implementation/security research updates (2026-12-28)
 - [[117 - AFTERLIFE Roblox Movement Trust, Network Ownership and OD-070 Party Role Reconciliation]] — current Creator Hub security/network-ownership evidence cross-referenced against the MovementValidator owner implementation and the approved OD-070 party-role decision.
+
+
+## AFTERLIFE persistence implementation updates (2026-12-28)
+
+119. [[119 - AFTERLIFE Durable Result-Key Discovery and DataStore Request Budget Gates]] — same-store ListKeysAsync result discovery, canonical key round-trip, deleted-key exclusion, empty-page continuation and StandardRead/StandardWrite/StandardList preflight gates; preserves FinalizationIntent.
