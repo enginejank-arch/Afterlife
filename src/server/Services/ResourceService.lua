@@ -15,6 +15,13 @@ local function isPositiveInteger(value: any): boolean
 		and value > 0 and value % 1 == 0
 end
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function copy(value: any): any
 	if typeof(value) ~= "table" then return value end
 	local result = {}
@@ -57,8 +64,11 @@ function ResourceService:Initialize(matchContext: any, mapContext: any, definiti
 	if self._initialized then return false, nil, "AlreadyInitialized" end
 	if typeof(matchContext) ~= "table" or matchContext.MatchId ~= self._matchId
 		or typeof(matchContext.MapId) ~= "string" or typeof(matchContext.MapVersion) ~= "string"
+		or typeof(matchContext.MapVersionBundle) ~= "table"
 		or typeof(mapContext) ~= "table" or typeof(mapContext.Model) ~= "Instance"
-		or typeof(mapContext.ResourceSpawns) ~= "Instance" or not mapContext.ResourceSpawns:IsA("Folder") or typeof(definitions) ~= "table" then
+		or typeof(mapContext.ResourceSpawns) ~= "Instance" or not mapContext.ResourceSpawns:IsA("Folder") or typeof(definitions) ~= "table"
+		or not mapsEqual(matchContext.MapVersionBundle, mapContext.VersionBundle)
+		or mapContext.VersionBundle.MapVersion ~= matchContext.MapVersion then
 		return false, nil, "InvalidResourceContext"
 	end
 	local nodes = {}
@@ -97,7 +107,7 @@ function ResourceService:Initialize(matchContext: any, mapContext: any, definiti
 	end
 	self._context = {
 		MatchId = self._matchId, MapId = matchContext.MapId, MapVersion = matchContext.MapVersion,
-		Model = mapContext.Model,
+		MapVersionBundle = copy(matchContext.MapVersionBundle), Model = mapContext.Model,
 	}
 	self._nodes = nodes
 	self._initialized = true
