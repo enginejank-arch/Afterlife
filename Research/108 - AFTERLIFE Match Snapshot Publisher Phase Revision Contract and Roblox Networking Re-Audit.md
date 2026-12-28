@@ -54,7 +54,13 @@ Public fields are limited to match/map identity, phase/revision, timing, outcome
 
 This follows the client protocol's privacy constraints in Research/92 and Roblox's server-authority/client-server security guidance.
 
-### 2.5 Regression source
+### 2.5 Client snapshot consumption
+
+- Added `MatchClientState:GetDomainSnapshot(domainType)` to expose a defensive copy of one accepted domain payload without exposing the mutable internal state table.
+- Updated the MatchPlace HUD to display only the recipient's own role from the Match domain payload. If no role projection has arrived, it displays a pending state rather than inferring one.
+- Extended MatchClientState contract tests to verify domain access, missing-domain behavior and defensive-copy isolation.
+
+### 2.6 Regression source
 
 Added and registered `MatchServicePhaseRevisionTest.server.lua`, covering:
 - initial positive phase revision;
@@ -128,6 +134,9 @@ Each completed slice must trigger another source/contract audit. Do not mark a g
 ## 7. Source files changed in this slice
 
 - `src/server/Services/MatchSnapshotPublisher.lua` — new.
+- `src/match/client/MatchClientState.lua` — defensive domain snapshot read API.
+- `src/match/client/MatchClientController.client.lua` — recipient-only role presentation.
+- `tests/MatchClientStateTest.server.lua` — defensive domain payload coverage.
 - `src/server/Services/MatchService.lua` — PhaseRevision initialized, incremented and included in snapshots.
 - `src/server/Services/MultiplayerConfig.lua` — explicit MatchConfigVersion and validation.
 - `tests/MatchServicePhaseRevisionTest.server.lua` — new regression source.
