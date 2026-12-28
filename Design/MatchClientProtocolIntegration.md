@@ -60,6 +60,8 @@ Agent 4's service stack now exposes `SurvivorStateService:ApplyMatchPhase(matchI
 
 After MatchService commits a phase transition, the composition root must forward that exact phase and revision to SurvivorStateService, CombatService and ThreatService. Do not advance one service before the authoritative MatchService transition commits. The initial authoritative Phase and PhaseRevision should also be passed into service initialization.
 
+**Current integration blocker:** the inspected MatchService on the #37 base changes Phase and fires PhaseChanged but does not yet increment/include PhaseRevision. Agent 1 has been notified. The canonical MatchService must initialize PhaseRevision, increment it once per successful transition, include it in its safe snapshot, then fan out the same committed phase/revision to all three services.
+
 CombatService now exposes `GetParticipantCombatSnapshot(matchId, player)`. It validates the invoking player and returns only that player's Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, participant revision, CombatRevision and PhaseRevision. It omits UserId, PolicyVersion and internal SourceEffectId. The service owner must still approve the client display mapping for StatusId values.
 
 Combat effects and revives are accepted only in Active, Escalation or FinalObjective phases. A committed transition to a non-combat phase cancels in-progress revives; stale-phase effect envelopes are rejected. MatchService must call the phase API after its own transition commits.
