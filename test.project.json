@@ -59,6 +59,12 @@
         },
         "MatchBackendFailurePersistenceTest": {
           "$path": "tests/MatchBackendFailurePersistenceTest.server.lua"
+        },
+        "MatchResultsKeyDiscoveryTest": {
+          "$path": "tests/MatchResultsKeyDiscoveryTest.server.lua"
+        },
+        "MatchResultsRecoveryWorkerTest": {
+          "$path": "tests/MatchResultsRecoveryWorkerTest.server.lua"
         }
       }
     }
