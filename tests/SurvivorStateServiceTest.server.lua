@@ -15,6 +15,7 @@ local context = {
 	MatchId = "match-state-01",
 	RosterRevision = 8,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 2,
 }
 local roster = { 1001, 2001, 2002 }
@@ -94,6 +95,7 @@ local disconnectInit = disconnectService:Initialize({
 	MatchId = "match-disconnect-state",
 	RosterRevision = 1,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 1,
 }, { 1001, 2001 }, {
 	[1001] = { UserId = 1001, Role = "Threat" },
@@ -148,6 +150,7 @@ local badRosterStatus = service:Initialize({
 	MatchId = "bad-match",
 	RosterRevision = 1,
 	MapVersion = "V1",
+	Phase = "Lobby",
 	PhaseRevision = 1,
 }, { 1, 2, 3 }, {
 	[1] = { Role = "Threat" },
