@@ -42,8 +42,11 @@ player.Parent = players
 function players:GetPlayerByUserId(userId) return self.byId[userId] end
 function players:GetPlayers() return self.current end
 
-local profileLoaded = newSignal()
-local phaseChanged = newSignal()
+local profileLoadedSignal = newSignal()
+local phaseChangedSignal = newSignal()
+-- Mirrors native BindableEvent: composition must subscribe to its .Event signal.
+local profileLoaded = { Event = profileLoadedSignal }
+local phaseChanged = { Event = phaseChangedSignal }
 local snapshot = {
 	MatchId = "publication-coordinator-match",
 	MapId = "HollowForest",
@@ -168,10 +171,10 @@ assert(bridgeCreateCalls == 1 and publisher.publishCalls == 2,
 
 snapshot.Phase = "Preparation"
 snapshot.PhaseRevision = 2
-phaseChanged:Fire("Preparation", table.clone(snapshot))
+phaseChangedSignal:Fire("Preparation", table.clone(snapshot))
 waitFor(function() return publisher.publishCalls == 3 end,
 	"committed phase transition should publish all domains after phase fan-out")
-profileLoaded:Fire(player)
+profileLoadedSignal:Fire(player)
 assert(publisher.publishCalls == 4, "profile reconnect should trigger an authoritative full snapshot")
 
 assert(cleanup() == true, "publication transaction should clean up")
@@ -181,7 +184,7 @@ assert(next(publisher.providers) == nil and publisher.unregisterCalls == 5,
 assert(bridgeDestroyCalls == 1 and objectiveProviderDestroyCalls == 1 and matchProviderDestroyCalls == 1,
 	"bridge and owned provider event subscriptions should be destroyed exactly once")
 local callsAfterCleanup = publisher.publishCalls
-phaseChanged:Fire("Active", table.clone(snapshot))
+phaseChangedSignal:Fire("Active", table.clone(snapshot))
 profileLoaded:Fire(player)
 task.wait()
 assert(publisher.publishCalls == callsAfterCleanup, "no publication should occur after cleanup")
@@ -191,6 +194,6 @@ inventoryService.InventoryChanged.Event:Destroy()
 objectiveService.ObjectiveChanged.Event:Destroy()
 survivorStateService.StateChanged.Event:Destroy()
 combatService.ParticipantChanged.Event:Destroy()
-profileLoaded:Destroy()
-phaseChanged:Destroy()
+profileLoadedSignal:Destroy()
+phaseChangedSignal:Destroy()
 print("MatchClientPublicationCoordinatorTest: passed")
