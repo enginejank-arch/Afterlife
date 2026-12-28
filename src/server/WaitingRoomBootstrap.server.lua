@@ -30,6 +30,7 @@ local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionSho
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
+local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
 
 local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_RUNTIME_LOCK")
 if runtimeLock ~= nil then
@@ -41,22 +42,30 @@ runtimeLock.Parent = ServerScriptService
 
 local owned = {}
 local lobbyService = nil
+local shutdownCoordinator = nil
 
-local function cleanup()
+local function cleanup(): (boolean, string?)
+	local failures = {}
 	for index = #owned, 1, -1 do
 		local item = owned[index]
-		pcall(function()
+		local ok, result = pcall(function()
 			if item == lobbyService then
-				item:Destroy(true)
-			else
-				item:Destroy()
+				return item:Destroy(true)
 			end
+			return item:Destroy()
 		end)
+		if not ok then
+			table.insert(failures, tostring(result))
+		elseif result == false then
+			table.insert(failures, "ServiceDestroyUnconfirmed:" .. tostring(index))
+		end
 	end
 	table.clear(owned)
 	if runtimeLock.Parent ~= nil then
-		runtimeLock:Destroy()
+		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
+		if not lockOk then table.insert(failures, tostring(lockResult)) end
 	end
+	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
 end
 
 local ok, startupError = pcall(function()
@@ -64,6 +73,15 @@ local ok, startupError = pcall(function()
 	if not validConfig then
 		error("AFTERLIFE configuration blocks startup: " .. tostring(configReason))
 	end
+	shutdownCoordinator = ShutdownCoordinatorModule.new({
+		BindToClose = function(callback) game:BindToClose(callback) end,
+		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
+		Clock = os.clock,
+	})
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(_remainingSeconds)
+		return cleanup()
+	end)
+	if not drainRegistered then error("Shutdown drain registration failed: " .. tostring(drainReason)) end
 	if game.PlaceId ~= Config.LobbyPlaceId then
 		error("WaitingRoomBootstrap is running in the wrong PlaceId")
 	end
@@ -213,13 +231,12 @@ local ok, startupError = pcall(function()
 	if not started then
 		error("WaitingRoomServer failed to start: " .. tostring(startReason))
 	end
+	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
+	if not shutdownStarted then error("Shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 end)
 
 if not ok then
-	cleanup()
+	local cleanupOk, cleanupReason = cleanup()
+	if not cleanupOk then warn("WaitingRoomBootstrap startup cleanup incomplete: " .. tostring(cleanupReason)) end
 	error(startupError)
 end
-
-game:BindToClose(function()
-	cleanup()
-end)
