@@ -19,6 +19,7 @@ It then started MatchArrivalService without constructing MatchService, MatchRunt
 
 Added `MatchPlaceStartupCoordinator.lua`:
 - validates the complete required service set before starting any service;
+- enforces that the configured admission producer (MatchArrivalService) is the final startup step;
 - starts consumers before the producer that can emit final roster admission;
 - records successful starts;
 - stops at the first failed service and returns a named failure reason;
@@ -51,7 +52,7 @@ Added `MatchPlaceStartupCoordinatorTest.server.lua` and registered it in `test.p
 - Destroy reverses the successful start order;
 - a failed consumer prevents MatchArrivalService from starting.
 
-The readiness gate now requires MatchPlaceStartupCoordinator, and its structural test asserts that requirement.
+The readiness gate now requires MatchPlaceStartupCoordinator, and its structural test asserts that requirement. The coordinator contract suite also verifies that the admission producer cannot be configured anywhere except the final startup position.
 
 ## 5. Remaining implementation work
 
