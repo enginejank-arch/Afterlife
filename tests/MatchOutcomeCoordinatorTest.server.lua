@@ -36,7 +36,7 @@ local policyProvider = {
 		return "Found", {
 			PolicyRevision = "OWNER-APPROVED-TEST-1",
 			SurvivorVictoryPolicyVersion = SurvivorVictoryPolicy.Version,
-			DisconnectPolicyVersion = "OWNER-APPROVED-DISCONNECT-TEST-1",
+			DisconnectPolicyVersion = DisconnectPolicy.Version,
 			DisconnectGraceSeconds = 15,
 			ResultDefinitionVersion = "OWNER-APPROVED-RESULT-TEST-1",
 		}, nil
