@@ -40,7 +40,7 @@ local function safeCopy(value: any, ancestors: {[table]: boolean}?): any
 		result[key] = safeCopy(child, seen)
 	end
 	seen[value] = nil
-	return result
+	return table.freeze(result)
 end
 
 local function validateCurrencyPair(value: any, label: string): boolean
