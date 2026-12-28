@@ -275,7 +275,7 @@ local function updateSettingsFocusLink(shouldLink: boolean)
 	if shouldLink then
 		if linkedSettingsButton ~= nil then return end
 		local matchHud = playerGui:FindFirstChild("RuinSeasonMatchHUD")
-		local candidate = matchHud and matchHud:FindFirstChild("SettingsButton", true)
+		local candidate = matchHud and matchHud:FindFirstChild("AccessibilitySettingsButton", true)
 		if candidate ~= nil and candidate:IsA("GuiButton") then
 			linkedSettingsButton = candidate
 			originalSettingsNextDown = candidate.NextSelectionDown
