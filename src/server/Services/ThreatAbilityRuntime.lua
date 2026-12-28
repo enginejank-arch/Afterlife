@@ -850,6 +850,7 @@ function Runtime:GetResourceSnapshot(matchId: string, userId: number)
 		Balance = match.Balance,
 		MaximumBalance = match.ResourcePolicy.MaximumBalance,
 		PolicyVersion = match.ResourcePolicy.PolicyVersion,
+		IsPaused = match.IsPaused == true,
 	}, nil
 end
 
@@ -860,7 +861,8 @@ function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
 	local ok = true
 	if match.IsPaused ~= true then ok = self:_refreshResource(match) end
 	if not ok then return nil end
-	local now = self._now()
+	local now = if match.IsPaused == true then match.PausedAt else self._now()
+	if not finite(now) then return nil end
 	local cooldowns = {}
 	local prefix = tostring(userId) .. ":"
 	for cooldownKey, untilAt in pairs(match.Cooldowns) do
@@ -891,6 +893,7 @@ function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
 		},
 		Cooldowns = cooldowns,
 		PendingOperations = pending,
+		IsPaused = match.IsPaused == true,
 	}
 end
 
