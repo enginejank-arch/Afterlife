@@ -1050,7 +1050,7 @@ function MatchService:_refreshDisconnectRecoveryFlags()
 	if match == nil then return end
 	local hasPending = next(match.PendingDisconnectRequests or {}) ~= nil
 	for _, event in pairs(match.DisconnectEvents or {}) do
-		if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+		if event.ExpiryCompleted ~= true and event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
 			hasPending = true
 			break
 		end
@@ -1074,7 +1074,7 @@ function MatchService:_scheduleDisconnectRecoveryRetry()
 	local hasOutstanding = next(match.PendingDisconnectRequests or {}) ~= nil
 	if not hasOutstanding then
 		for _, event in pairs(match.DisconnectEvents or {}) do
-			if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+			if event.ExpiryCompleted ~= true and event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
 				hasOutstanding = true
 				break
 			end
@@ -1379,6 +1379,8 @@ function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
 	if action ~= "RejoinAccepted" then return false, reason or "ReconnectRejected" end
 	match.DisconnectedUserIds[player.UserId] = nil
 	match.DisconnectEvents[player.UserId] = nil
+	match.PendingDisconnectRequests[player.UserId] = nil
+	self:_refreshDisconnectRecoveryFlags()
 	if detail ~= nil and detail.MatchState == "Resume" and player.UserId == match.ThreatUserId then
 		return self:_resumeAfterThreatRejoin()
 	end
