@@ -95,6 +95,12 @@ function MonsterControllerService.new(dependencies: any)
 		self._requestEvent.Parent = self._replicatedStorage
 	end
 	self._resultEvent = self._replicatedStorage:FindFirstChild("RuinedSeasonMonsterAbilityResult")
+	self._snapshotFunction = self._replicatedStorage:FindFirstChild("RuinedSeasonMonsterAbilitySnapshot")
+	if self._snapshotFunction == nil then
+		self._snapshotFunction = Instance.new("RemoteFunction")
+		self._snapshotFunction.Name = "RuinedSeasonMonsterAbilitySnapshot"
+		self._snapshotFunction.Parent = self._replicatedStorage
+	end
 	if self._resultEvent == nil then
 		self._resultEvent = Instance.new("RemoteEvent")
 		self._resultEvent.Name = "RuinedSeasonMonsterAbilityResult"
@@ -177,9 +183,25 @@ function MonsterControllerService:RequestAbility(player: Player, abilityId: stri
 	return status, snapshot, reason
 end
 
+function MonsterControllerService:GetAbilitySnapshot(player: Player)
+	if self._destroyed or self._threatService == nil then return "Unavailable", nil, "ThreatRuntimeUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	local matchId = self._roles:GetPlayerMatchId(player)
+	local context = matchId and self._contexts[matchId]
+	if context == nil or context.ThreatUserId ~= player.UserId or not self._roles:IsThreat(player) then
+		return "Rejected", nil, "ThreatControllerRequired"
+	end
+	return self._threatService:GetAbilitySnapshot(player)
+end
+
 function MonsterControllerService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if #self._connections > 0 then return false, "AlreadyStarted" end
+	self._snapshotFunction.OnServerInvoke = function(player)
+		return self:GetAbilitySnapshot(player)
+	end
 	table.insert(self._connections, self._requestEvent.OnServerEvent:Connect(function(player, abilityId, aimHint, requestId)
 		self:RequestAbility(player, abilityId, aimHint, requestId)
 	end))
@@ -203,6 +225,7 @@ function MonsterControllerService:Destroy()
 	self._destroyed = true
 	for _, connection in ipairs(self._connections) do connection:Disconnect() end
 	table.clear(self._connections)
+	self._snapshotFunction.OnServerInvoke = nil
 	table.clear(self._contexts)
 	table.clear(self._ledger)
 	table.clear(self._cooldowns)
