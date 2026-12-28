@@ -64,3 +64,13 @@
 - [ ] Smoke preserves essential navigation information.
 - [ ] Controller anchor is command-only.
 - [ ] First spot fire cannot pre-ignite the only water source or first interaction corridor.
+
+
+## Resource and shelter identity checks
+
+- [ ] Every YAML resource node ID has one matching prototype marker in `ResourceSpawns`.
+- [ ] Every YAML shelter zone ID has one matching prototype marker in `ShelterZones`.
+- [ ] Marker region bindings refer to real map regions.
+- [ ] Prototype resource markers do not claim approved ResourceId, NodeInstanceId, Quantity or respawn behavior.
+- [ ] Prototype shelter markers do not claim approved footprint bounds, structure limits or placement validation.
+- [ ] Runtime service-owner crosswalk approvals are recorded before production promotion.
