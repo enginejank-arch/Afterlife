@@ -194,8 +194,10 @@ function Repository:ClaimGrant(matchId: string, grantId: string, claimIdentity: 
 		if entry.State == "Applied" then disposition = "Applied"; return previous end
 		if entry.State == "Conflict" or entry.State == "RecoveryRequired" then disposition = "Conflict"; return previous end
 		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
-		if entry.State == "Claimed" and entry.ClaimIdentity ~= claimIdentity
-			and (entry.ClaimUntil or math.huge) > self:_now() then disposition = "AlreadyClaimed"; return previous end
+		if entry.State == "Claimed" and (entry.ClaimUntil or math.huge) > self:_now() then
+			disposition = "AlreadyClaimed"
+			return previous
+		end
 		local nextRecord = cloneAggregate(previous)
 		local nextEntry = table.clone(entry)
 		nextEntry.State = "Claimed"
@@ -302,10 +304,11 @@ function Repository:CreateReturnObligations(matchId: string, returnPolicyVersion
 	if saved == nil then return "Pending", nil, reason end
 	if disposition == "Created" or disposition == "AlreadyCreated" then
 		for userId in pairs(saved.ReturnLedger or {}) do
-			self:_updateUserIndex(tonumber(userId), "Returns", matchId, true)
+			local indexed, indexReason = self:_updateUserIndex(tonumber(userId), "Returns", matchId, true)
+			if not indexed then return "Pending", saved, indexReason or "ReturnIndexPending" end
 		end
 	end
-	return disposition, saved.ReturnLedger, if disposition == "Conflict" then "ReturnPolicyConflict" else nil
+	return disposition, saved, if disposition == "Conflict" then "ReturnPolicyConflict" else nil
 end
 
 function Repository:ClaimReturn(matchId: string, userId: number, returnAttemptId: string, claimIdentity: string, expectedRevision: number)
@@ -378,7 +381,11 @@ function Repository:RecordReturnArrival(matchId: string, userId: number, returnA
 		local entry = previous.ReturnLedger and previous.ReturnLedger[tostring(userId)]
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "Completed" and entry.ReturnAttemptId == returnAttemptId then disposition = "AlreadyCompleted"; return previous end
-		if previous.RecordRevision ~= expectedRevision or entry.ReturnAttemptId ~= returnAttemptId
+		if previous.RecordRevision ~= expectedRevision then
+			disposition = "Pending"
+			return previous
+		end
+		if entry.ReturnAttemptId ~= returnAttemptId
 			or (entry.State ~= "Claimed" and entry.State ~= "TeleportRequested")
 			or typeof(arrivalContext) ~= "table"
 			or arrivalContext.MatchId ~= matchId or arrivalContext.UserId ~= userId
