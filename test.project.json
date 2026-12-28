@@ -86,6 +86,12 @@
         },
         "CombatServiceTest": {
           "$path": "tests/CombatServiceTest.server.lua"
+        },
+        "ThreatAbilityCatalogTest": {
+          "$path": "tests/ThreatAbilityCatalogTest.server.lua"
+        },
+        "ThreatServiceTest": {
+          "$path": "tests/ThreatServiceTest.server.lua"
         }
       }
     }
