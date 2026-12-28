@@ -34,6 +34,23 @@ function RewardService:DeliverPending(matchId: string)
 	if typeof(matchId) ~= "string" or matchId == "" then return "Invalid", nil, "InvalidMatchId" end
 	local readStatus, aggregate, readReason = self._repository:GetResult(matchId)
 	if readStatus ~= "Found" or aggregate == nil then return readStatus, nil, readReason end
+
+	-- Validate the immutable plan against every durable delivery/return ledger
+	-- before dispatch. Never deliver from a malformed or partially mismatched
+	-- aggregate merely because the individual grant entry happens to exist.
+	if typeof(self._repository.ReconcileAggregate) == "function" then
+		local reconcileOk, reconcileStatus, _, reconcileReason = pcall(function()
+			return self._repository:ReconcileAggregate(matchId)
+		end)
+		if not reconcileOk then return "Pending", nil, "AggregateReconciliationUnavailable" end
+		if reconcileStatus == "Pending" or reconcileStatus == "Unavailable" then
+			return "Pending", nil, reconcileReason or reconcileStatus
+		end
+		if reconcileStatus ~= "Reconciled" then
+			return "RecoveryRequired", nil, reconcileReason or reconcileStatus
+		end
+	end
+
 	local summary = { MatchId = matchId, Applied = 0, Pending = 0, Conflict = 0, SkippedOffline = 0 }
 	for _, grant in ipairs(aggregate.RewardPlan.Grants or {}) do
 		local latestStatus, latest = self._repository:GetResult(matchId)
