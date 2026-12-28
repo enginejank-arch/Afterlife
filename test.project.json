@@ -20,6 +20,9 @@
         },
         "MapCatalogRuntimeReadinessTest": {
           "$path": "tests/MapCatalogRuntimeReadinessTest.server.lua"
+        },
+        "JunctionShopAreaServiceTest": {
+          "$path": "tests/JunctionShopAreaServiceTest.server.lua"
         }
       }
     },
