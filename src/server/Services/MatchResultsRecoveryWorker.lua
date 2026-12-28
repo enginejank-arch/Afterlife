@@ -102,7 +102,9 @@ function Worker:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._started then return false, "AlreadyStarted" end
 	self._started = true
-	return self:_schedule(nil, "InitialDiscovery")
+	local scheduled, reason = self:_schedule(nil, "InitialDiscovery")
+	if not scheduled then self._started = false end
+	return scheduled, reason
 end
 
 function Worker:RunPass(cursor: string?)
@@ -306,8 +308,15 @@ function Worker:RunPass(cursor: string?)
 	end
 	self._cursor = if isFinished then nil else nextCursor
 
-	local scheduled, scheduleReason = self:_schedule(self._cursor,
-		if isFinished then "NextFullReconciliationSweep" else "ContinueResultKeyScan")
+	local scheduleReasonCode
+	if passStatus == "Pending" then
+		scheduleReasonCode = "RetryPendingResultRecovery"
+	elseif isFinished then
+		scheduleReasonCode = "NextFullReconciliationSweep"
+	else
+		scheduleReasonCode = "ContinueResultKeyScan"
+	end
+	local scheduled, scheduleReason = self:_schedule(self._cursor, scheduleReasonCode)
 	if not scheduled and passStatus ~= "RecoveryRequired" then
 		passStatus = "Pending"
 		passReason = scheduleReason
