@@ -102,6 +102,17 @@ expect(ok, "register bad provider for payload validation")
 ok, reason = publisher:PublishDomain(player, "BadDomain")
 expect(not ok and reason == "UnsafeSnapshotPayload", "reject Instances in snapshot payload")
 
+local cyclic = {}
+cyclic.Self = cyclic
+local cyclicProvider = {
+	GetSafeSnapshot = function()
+		return { SnapshotType = "Cyclic", DomainRevision = 1, Payload = cyclic }
+	end,
+}
+publisher:RegisterDomain("CyclicDomain", cyclicProvider)
+ok, reason = publisher:PublishDomain(player, "CyclicDomain")
+expect(not ok and reason == "UnsafeSnapshotPayload", "reject cyclic snapshot payloads")
+
 local clockPublisher = MatchSnapshotPublisher.new({
 	ProtocolVersion = "1",
 	MatchSnapshotRemote = snapshotRemote,
