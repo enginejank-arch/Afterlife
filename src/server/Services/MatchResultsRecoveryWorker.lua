@@ -63,6 +63,9 @@ end
 
 function Worker:_schedule(cursor: string?, reasonCode: string?)
 	if self._destroyed or self._scheduled then return false, "AlreadyScheduled" end
+	-- Set before calling the injected scheduler so even a synchronous test
+	-- scheduler cannot re-enter and then be overwritten by this frame.
+	self._scheduled = true
 	local ok, scheduled = pcall(self._scheduleNextPass, cursor, reasonCode, function()
 		self._scheduled = false
 		if not self._destroyed then
@@ -77,7 +80,6 @@ function Worker:_schedule(cursor: string?, reasonCode: string?)
 		})
 		return false, "RecoveryScheduleUnavailable"
 	end
-	self._scheduled = true
 	return true, nil
 end
 
