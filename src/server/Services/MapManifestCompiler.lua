@@ -56,7 +56,7 @@ local function freezeDeep(value: any): any
 	return table.freeze(value)
 end
 
-local function compileObjectives(manifest: any)
+local function compileObjectives(manifest: any, purpose: string)
 	local requiredCount = denseArrayLength(manifest.RequiredObjectives)
 	local optionalCount = denseArrayLength(manifest.OptionalObjectives, true)
 	if requiredCount == nil or optionalCount == nil then return nil, "ObjectiveCollectionsMissing" end
@@ -70,7 +70,9 @@ local function compileObjectives(manifest: any)
 			end
 			local dependencies = copyStringArray(node.Dependencies, true)
 			if dependencies == nil then return false, "InvalidObjectiveDependencies:" .. node.ObjectiveId end
-			if node.RequiredPlayers ~= 1 or not isPositiveInteger(node.RequiredProgress) then
+			if node.RequiredPlayers ~= 1
+				or (node.RequiredProgress ~= nil and not isPositiveInteger(node.RequiredProgress))
+				or (purpose == "Production" and not isPositiveInteger(node.RequiredProgress)) then
 				return false, "InvalidObjectiveTuning:" .. node.ObjectiveId
 			end
 			local objectiveType = node.ObjectiveType
@@ -189,7 +191,7 @@ local function compileInteractions(manifest: any, objectives: any, regionSet: {[
 		local record = manifest.Interactions[index]
 		local interactionId = if typeof(record) == "table" then record.InteractionId else nil
 		if typeof(record) ~= "table" or typeof(interactionId) ~= "string" or interactionId == ""
-			or seenIds[interactionId] or record.TargetStableId ~= interactionId
+			or seenIds[interactionId] or typeof(record.TargetStableId) ~= "string" or record.TargetStableId == ""
 			or record.IntentType ~= "Objective" or not regionSet[record.RegionId]
 			or not allowedActions[record.ActionType] then
 			return nil, nil, "InvalidOrDuplicateInteractionDefinition"
@@ -280,7 +282,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 
 	local regions, regionSet, regionReason = compileRegions(manifest)
 	if regions == nil then return nil, regionReason end
-	local objectives, objectiveReason = compileObjectives(manifest)
+	local objectives, objectiveReason = compileObjectives(manifest, purpose)
 	if objectives == nil then return nil, objectiveReason end
 	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false)
 	if hazardZones == nil then return nil, hazardReason end
