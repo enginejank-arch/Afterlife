@@ -87,6 +87,10 @@ local runtime = {
 		end
 		return true
 	end,
+	SetMatchPaused = function(self, _matchId, paused)
+		self.RuntimePaused = paused
+		return true, nil
+	end,
 }
 local roleService = { IsThreat = function(_self, player) return player.UserId == 1001 end }
 local now = 100
