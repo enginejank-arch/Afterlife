@@ -121,6 +121,15 @@ objectives:
       requiredProgress: TBD_POSITIVE_INTEGER
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_CR_LOOKOUT_BEACON]
+resourceNodeIds:
+  - CR_NODE_WOOD_01
+  - CR_NODE_SCRAP_01
+  - CR_NODE_METAL_01
+  - CR_NODE_CLOTH_01
+  - CR_NODE_FOOD_01
+  - CR_NODE_MEDICAL_01
+  - CR_NODE_FUEL_01
+  - CR_NODE_ELECTRICAL_01
 resources:
   nodes:
     - nodeId: CR_NODE_WOOD_01
