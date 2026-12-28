@@ -31,6 +31,14 @@ function RewardRetryScheduler:GetCallback()
 	end
 end
 
+function RewardRetryScheduler:GetIntervalSeconds(): number
+	return self._core:GetIntervalSeconds()
+end
+
+function RewardRetryScheduler:GetMaximumAttempts(): number
+	return self._core:GetMaximumAttempts()
+end
+
 function RewardRetryScheduler:GetStatus(matchId: string, grantId: string)
 	if not nonEmpty(matchId) or not nonEmpty(grantId) then return nil end
 	return self._core:GetStatus("reward:" .. matchId .. ":" .. grantId)
