@@ -410,7 +410,15 @@ local function render()
 
 	local combatSnapshot = state:GetDomainSnapshot("Combat")
 	local combatPayload = combatSnapshot and combatSnapshot.Payload
-	if typeof(combatPayload) == "table"
+	local participantStateRevision = if typeof(survivorPayload) == "table"
+		then survivorPayload.StateRevision else nil
+	local participantPhaseRevision = if typeof(survivorPayload) == "table"
+		then survivorPayload.PhaseRevision else nil
+	local combatStateInSync = typeof(combatPayload) == "table"
+		and combatPayload.ParticipantStateRevision == participantStateRevision
+		and combatPayload.ParticipantPhaseRevision == participantPhaseRevision
+		and combatPayload.PhaseRevision == view.PhaseRevision
+	if combatStateInSync
 		and isFiniteNumber(combatPayload.Health)
 		and isFiniteNumber(combatPayload.MaxHealth)
 		and combatPayload.MaxHealth > 0 then
@@ -440,8 +448,9 @@ local function render()
 		end
 		statusLabel.Text = if #statusParts > 0 then "STATUS · " .. table.concat(statusParts, ", ") else "STATUS · CLEAR"
 	else
-		healthLabel.Text = "CONDITION · WAITING FOR SERVER STATE"
-		statusLabel.Text = "STATUS · WAITING"
+		local hasCombatSnapshot = typeof(combatPayload) == "table"
+		healthLabel.Text = if hasCombatSnapshot then "CONDITION · SYNCING" else "CONDITION · WAITING FOR SERVER STATE"
+		statusLabel.Text = if hasCombatSnapshot then "STATUS · SYNCING" else "STATUS · WAITING"
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
 	end
 
