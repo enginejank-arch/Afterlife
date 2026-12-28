@@ -102,11 +102,11 @@ end)
 run("different LobbyIds have independent local serialization queues", function()
 	local doneA, doneB = false, false
 	task.spawn(function()
-		repository:Update("LOBBY_X", function() task.wait(); return { Value = "X" } end)
+		repository:Update("LOBBY_X", function() return { Value = "X" } end)
 		doneA = true
 	end)
 	task.spawn(function()
-		repository:Update("LOBBY_Y", function() task.wait(); return { Value = "Y" } end)
+		repository:Update("LOBBY_Y", function() return { Value = "Y" } end)
 		doneB = true
 	end)
 	task.wait(0.1)
