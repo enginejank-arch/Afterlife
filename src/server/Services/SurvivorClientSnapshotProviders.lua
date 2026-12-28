@@ -9,6 +9,11 @@ local function validRevision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local function validDomainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value and value >= 0
+		and value % 1 == 0 and value < math.huge
+end
+
 local VALID_ROLES = table.freeze({ Threat = true, Survivor = true })
 local VALID_PARTICIPATION_STATES = table.freeze({
 	Active = true,
@@ -124,7 +129,7 @@ function Providers.new(dependencies: any)
 				or typeof(matchContext) ~= "table" then return nil end
 			local inventory = dependencies.InventoryService:GetInventorySnapshot(player)
 			if typeof(inventory) ~= "table" or inventory.MatchId ~= matchContext.MatchId
-				or inventory.UserId ~= player.UserId or not validRevision(inventory.Revision)
+				or inventory.UserId ~= player.UserId or not validDomainRevision(inventory.Revision)
 				or typeof(inventory.Items) ~= "table"
 				or not finiteNumber(inventory.CurrentWeight) or inventory.CurrentWeight < 0
 				or not finiteNumber(inventory.MaxWeight) or inventory.MaxWeight <= 0
