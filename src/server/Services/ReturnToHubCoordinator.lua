@@ -48,7 +48,12 @@ function Coordinator.new(dependencies: any)
 end
 
 function Coordinator:_read(matchId: string)
-	local status, aggregate, reason = self._repository:GetResult(matchId)
+	local status, aggregate, reason
+	if typeof(self._repository.GetResultFresh) == "function" then
+		status, aggregate, reason = self._repository:GetResultFresh(matchId)
+	else
+		status, aggregate, reason = self._repository:GetResult(matchId)
+	end
 	if status ~= "Found" or aggregate == nil then return nil, status, reason end
 	if aggregate.Result == nil or aggregate.Result.MatchId ~= matchId
 		or typeof(aggregate.Result.Participants) ~= "table" then
