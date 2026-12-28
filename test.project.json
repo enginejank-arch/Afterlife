@@ -239,6 +239,9 @@
         },
         "OwnedServiceCleanupTest": {
           "$path": "tests/OwnedServiceCleanupTest.server.lua"
+        },
+        "MatchClientPublicationFactoryTest": {
+          "$path": "tests/MatchClientPublicationFactoryTest.server.lua"
         }
       }
     },
