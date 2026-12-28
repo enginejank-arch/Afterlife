@@ -9,6 +9,11 @@ local function validRevision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local function finiteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
 function Providers.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.SurvivorStateService) == "table", "SurvivorStateServiceRequired")
@@ -74,10 +79,48 @@ function Providers.new(dependencies: any)
 		}
 	end
 
-	return table.freeze({
+	local providers = {
 		SurvivorState = survivorProvider,
 		Combat = combatProvider,
-	})
+	}
+	if dependencies.InventoryService ~= nil then
+		assert(typeof(dependencies.InventoryService) == "table", "InventoryServiceInvalid")
+		assert(typeof(dependencies.InventoryService.GetInventorySnapshot) == "function",
+			"GetInventorySnapshotRequired")
+		local inventoryProvider = {}
+		function inventoryProvider:GetSafeSnapshot(player: Player, matchContext: any)
+			if not isPlayer(player) or not validRevision(player.UserId)
+				or typeof(matchContext) ~= "table" then return nil end
+			local inventory = dependencies.InventoryService:GetInventorySnapshot(player)
+			if typeof(inventory) ~= "table" or inventory.MatchId ~= matchContext.MatchId
+				or inventory.UserId ~= player.UserId or not validRevision(inventory.Revision)
+				or typeof(inventory.Items) ~= "table"
+				or not finiteNumber(inventory.CurrentWeight) or inventory.CurrentWeight < 0
+				or not finiteNumber(inventory.MaxWeight) or inventory.MaxWeight <= 0 then
+				return nil
+			end
+			local items = {}
+			for _, stack in ipairs(inventory.Items) do
+				if typeof(stack) ~= "table" or typeof(stack.ItemId) ~= "string"
+					or stack.ItemId == "" or not validRevision(stack.Quantity) then
+					return nil
+				end
+				table.insert(items, { ItemId = stack.ItemId, Quantity = stack.Quantity })
+			end
+			return {
+				SnapshotType = "SelfInventory",
+				DomainRevision = inventory.Revision,
+				Payload = {
+					Items = items,
+					CurrentWeight = inventory.CurrentWeight,
+					MaxWeight = inventory.MaxWeight,
+					Revision = inventory.Revision,
+				},
+			}
+		end
+		providers.Inventory = inventoryProvider
+	end
+	return table.freeze(providers)
 end
 
 return Providers
