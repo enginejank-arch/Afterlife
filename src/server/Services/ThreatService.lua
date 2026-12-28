@@ -52,6 +52,9 @@ end
 local function freezeDeep(value: any): any
 	if typeof(value) ~= "table" then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
+	-- Deep snapshots can share already-frozen catalog/policy leaves. Roblox and
+	-- Luau reject a second table.freeze call, so make this helper idempotent.
+	if table.isfrozen(value) then return value end
 	return table.freeze(value)
 end
 
