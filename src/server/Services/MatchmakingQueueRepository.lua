@@ -160,8 +160,8 @@ end
 local function compactTerminalRecords(state: any, now: number)
 	local removable = {}
 	for reservationId, reservation in pairs(state.Reservations) do
-		local terminalAt = reservation.DispatchedAt or reservation.AbortedAt
-		local terminal = reservation.State == "Dispatched" or reservation.State == "Aborted"
+		local terminalAt = reservation.CompletedAt or reservation.DispatchedAt or reservation.AbortedAt
+		local terminal = reservation.State == "Completed" or reservation.State == "Dispatched" or reservation.State == "Aborted"
 		if terminal and isInteger(terminalAt) and terminalAt <= now - TERMINAL_RETENTION_SECONDS then
 			local safe = true
 			for _, item in ipairs(state.DispatchOutbox) do
@@ -520,6 +520,7 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 		for _, group in ipairs(reservation.SelectedGroups) do if group.GroupId == groupId then expected = group break end end
 		if expected == nil or expected.SourceJobId ~= lock.SourceJobId
 			or lock.SourceJobId ~= expected.SourceJobId
+			or lock.SourcePlaceId ~= expected.SourcePlaceId
 			or not isInteger(lock.ExpectedLobbyRevision)
 			or lock.ExpectedLobbyRevision ~= expected.LobbyRevision
 			or lock.LockedLobbyRevision < expected.LobbyRevision
@@ -688,6 +689,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 				GroupId = group.GroupId,
 				LobbyId = group.LobbyId,
 				SourceJobId = group.SourceJobId,
+				SourcePlaceId = group.SourcePlaceId,
 				ExpectedLobbyRevision = group.LobbyRevision,
 				ExpectedGroupRevision = group.GroupRevision,
 				GroupGeneration = group.GroupGeneration,
@@ -892,6 +894,40 @@ function Repository:AcknowledgeUnlock(sourceJobId: string, unlockId: string, sta
 	end)
 	if result == nil then return false, reason end
 	return acked, if acked then nil else "UnlockMismatch"
+end
+
+function Repository:CompleteReservation(workerId: string, fence: number, reservationId: string, compositeRecordRevision: number)
+	if not validId(workerId) or not validId(reservationId)
+		or not isInteger(compositeRecordRevision) or compositeRecordRevision < 1 then
+		return false, "InvalidReservationCompletion"
+	end
+	local completed = false
+	local result, reason = self:_update(function(previous, now)
+		completed = false
+		local state = cloneState(previous)
+		local lease = state.WorkerLease
+		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
+		local reservation = state.Reservations[reservationId]
+		if reservation == nil then return state end
+		if reservation.State == "Completed" then
+			completed = reservation.CompositeRecordRevision == compositeRecordRevision
+			return state
+		end
+		if reservation.State ~= "Dispatched" and reservation.State ~= "Committed" then return state end
+		for _, item in ipairs(state.DispatchOutbox) do
+			if item.ReservationId == reservationId and item.State ~= "Completed" then return state end
+		end
+		reservation.State = "Completed"
+		reservation.CompletedAt = now
+		reservation.CompositeRecordRevision = compositeRecordRevision
+		reservation.Revision += 1
+		state.Revision += 1
+		state.UpdatedAt = now
+		completed = true
+		return state
+	end)
+	if result == nil then return false, reason end
+	return completed, if completed then nil else "ReservationNotCompletable"
 end
 
 function Repository:Destroy()
