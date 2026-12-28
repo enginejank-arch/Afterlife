@@ -1063,6 +1063,7 @@ function MatchService:_refreshDisconnectRecoveryFlags()
 		match.InfrastructureRecoveryPending = match.DisconnectRecoveryPreviousInfrastructurePending == true
 			or match.PausePropagationPending == true
 			or match.InfrastructureTerminalFailure == true
+		match.DisconnectRecoveryRetryExhausted = false
 		match.DisconnectRecoveryPreviousInfrastructurePending = nil
 	end
 end
@@ -1261,10 +1262,16 @@ function MatchService:RetryPendingDisconnects()
 		end
 	end
 	for userId, event in pairs(match.DisconnectEvents or {}) do
-		if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+		if event.GraceExpiryPending == true then
+			local ok, reason = self:HandleDisconnectGraceExpired(userId, event.DisconnectId, event.GraceDeadline)
+			if not ok then table.insert(failures, tostring(reason or "DisconnectGraceExpiryPending")) end
+		elseif event.ExpiryScheduled ~= true and event.ExpiryCompleted ~= true and finite(event.GraceDeadline) then
 			local ok, reason = self:_scheduleDisconnectExpiry(userId, event.DisconnectId, event.GraceDeadline)
 			event.ExpiryScheduled = ok == true
-			if not ok then table.insert(failures, tostring(reason or "DisconnectExpirySchedulingPending")) end
+			if not ok then
+				event.GraceExpiryPending = false
+				table.insert(failures, tostring(reason or "DisconnectExpirySchedulingPending"))
+			end
 		end
 	end
 	self._disconnectRecoveryProcessing = false
@@ -1301,14 +1308,24 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	if event == nil or event.DisconnectId ~= disconnectId or event.GraceDeadline ~= graceDeadline then
 		return false, "StaleDisconnectExpiry"
 	end
+	-- The timer is consumed before canonical policy/state work begins. Any
+	-- pending infrastructure response re-enters the same bounded recovery loop.
+	event.ExpiryScheduled = false
+	event.GraceExpiryPending = false
+	local function keepPending(reasonCode: string)
+		event.GraceExpiryPending = true
+		match.DisconnectRecoveryPending = true
+		match.InfrastructureRecoveryPending = true
+		self:_scheduleDisconnectRecoveryRetry()
+		self.PhaseChanged:Fire("DisconnectGraceExpiryPending", self:_snapshot())
+		return false, reasonCode
+	end
 	if match.PausePropagationPending then
 		local propagated, propagationReason = self:_setGameplayPaused(true)
 		if not propagated then
-			match.InfrastructureRecoveryPending = true
-			return false, "ThreatDisconnectPauseReconciliationPending:" .. tostring(propagationReason)
+			return keepPending("ThreatDisconnectPauseReconciliationPending:" .. tostring(propagationReason))
 		end
 	end
-	if not match.PausePropagationPending then match.InfrastructureRecoveryPending = false end
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
@@ -1324,19 +1341,26 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 		self._outcomes.HandleGraceExpired, self._outcomes,
 		context, userId, disconnectId, graceDeadline, flags
 	)
-	if not ok then
-		match.InfrastructureRecoveryPending = true
-		return false, "DisconnectPolicyRecoveryPending"
+	if not ok then return keepPending("DisconnectPolicyRecoveryPending") end
+	if action == "Pending" or action == "RecoveryPending" or action == "Unavailable" then
+		return keepPending(reason or action)
 	end
 	if action == "ThreatForfeit" then
+		event.ExpiryCompleted = true
 		match.ThreatForfeit = true
+		self:_refreshDisconnectRecoveryFlags()
 		-- Keep every gameplay domain paused while the durable result is finalized.
 		return self:ResolveMatch("SurvivorVictory", reason, detail)
 	elseif action == "MarkDisconnectedTerminal" then
+		event.ExpiryCompleted = true
+		self:_refreshDisconnectRecoveryFlags()
 		return self:EvaluateMatchOutcome()
+	elseif action == "Rejected" then
+		event.ExpiryCompleted = true
+		self:_refreshDisconnectRecoveryFlags()
+		return false, reason or "DisconnectExpiryRejected"
 	end
-	if action == "Rejected" then return false, reason or "DisconnectExpiryRejected" end
-	return false, reason or "DisconnectExpiryPending"
+	return keepPending(reason or "DisconnectExpiryPending")
 end
 
 function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
