@@ -193,3 +193,8 @@ Remaining PR #69 blockers confirmed against source:
 - PR #69 match.project.json still lacks the explicit ThreatController mapping now present in PR #71.
 
 Agent 1 was notified on PR #69. These are composition/provider blockers, not permission for Agent 4 to invent another server protocol.
+
+
+## Client phase-transition graph enforcement — 2026-12-28
+
+MatchClientState now mirrors the current MatchService ALLOWED_TRANSITIONS graph. Snapshots and notifications reject backward/unreachable phase changes and phase-revision conflicts; forward jumps are accepted only when a legal path exists and the PhaseRevision delta is at least the minimum number of transitions on that path. This permits recovery from skipped intermediate notifications without accepting impossible transitions. MatchClientStateTest now covers a legal Active→FinalObjective forward skip, invalid Active→Preparation rollback, terminal Results notification, unknown phases and revision fencing. Keep this graph synchronized with MatchService when server transitions change.
