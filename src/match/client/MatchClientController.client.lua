@@ -840,8 +840,11 @@ local function addObjectiveRow(objective: any, order: number)
 	progressLabel.TextSize = math.floor(9 * scale)
 	progressLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
-	progressLabel.Text = string.format("%.0f / %.0f · %d SURVIVORS REQUIRED",
-		objective.CurrentProgress, objective.RequiredProgress, objective.RequiredPlayers)
+	local requirementText = if objective.RequiredPlayers == 1
+		then "1 SURVIVOR REQUIRED"
+		else string.format("%d SURVIVORS REQUIRED", objective.RequiredPlayers)
+	progressLabel.Text = string.format("%.0f / %.0f · %s",
+		objective.CurrentProgress, objective.RequiredProgress, requirementText)
 	progressLabel.Parent = frame
 
 	local progressBar = Instance.new("Frame")
