@@ -14,6 +14,7 @@ local settings = MatchClientSettings.new()
 local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
 local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
 
 local REMOTE_NAMES = table.freeze({
 	MatchSnapshot = "MatchSnapshot",
@@ -303,6 +304,108 @@ inventoryScrollPadding.Parent = inventoryScroll
 local inventoryRows = {}
 local lastInventoryRevision = nil
 
+local roleReveal = Instance.new("Frame")
+roleReveal.Name = "RoleReveal"
+roleReveal.Size = UDim2.fromScale(1, 1)
+roleReveal.BackgroundColor3 = Color3.fromRGB(5, 9, 15)
+roleReveal.BackgroundTransparency = 0.2
+roleReveal.BorderSizePixel = 0
+roleReveal.Visible = false
+roleReveal.Active = true
+roleReveal.ZIndex = 50
+roleReveal.Parent = gui
+
+local roleRevealCard = Instance.new("Frame")
+roleRevealCard.Name = "RoleCard"
+roleRevealCard.AnchorPoint = Vector2.new(0.5, 0.5)
+roleRevealCard.Position = UDim2.fromScale(0.5, 0.5)
+roleRevealCard.Size = UDim2.new(1, -48, 0, 230)
+local roleRevealConstraint = Instance.new("UISizeConstraint")
+roleRevealConstraint.MinSize = Vector2.new(220, 230)
+roleRevealConstraint.MaxSize = Vector2.new(360, 230)
+roleRevealConstraint.Parent = roleRevealCard
+roleRevealCard.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
+roleRevealCard.BackgroundTransparency = 0.02
+roleRevealCard.BorderSizePixel = 0
+roleRevealCard.ZIndex = 51
+roleRevealCard.Parent = roleReveal
+local roleRevealCorner = Instance.new("UICorner")
+roleRevealCorner.CornerRadius = UDim.new(0, 10)
+roleRevealCorner.Parent = roleRevealCard
+local roleRevealStroke = Instance.new("UIStroke")
+roleRevealStroke.Color = Color3.fromRGB(83, 101, 119)
+roleRevealStroke.Parent = roleRevealCard
+
+local roleRevealTitle = Instance.new("TextLabel")
+roleRevealTitle.BackgroundTransparency = 1
+roleRevealTitle.Position = UDim2.fromOffset(12, 20)
+roleRevealTitle.Size = UDim2.new(1, -24, 0, 20)
+roleRevealTitle.Font = Enum.Font.GothamSemibold
+roleRevealTitle.TextSize = 12
+roleRevealTitle.TextColor3 = Color3.fromRGB(191, 204, 216)
+roleRevealTitle.TextXAlignment = Enum.TextXAlignment.Center
+roleRevealTitle.Text = "ROLE ASSIGNED"
+roleRevealTitle.ZIndex = 52
+roleRevealTitle.Parent = roleRevealCard
+
+local roleRevealRole = Instance.new("TextLabel")
+roleRevealRole.BackgroundTransparency = 1
+roleRevealRole.Position = UDim2.fromOffset(12, 52)
+roleRevealRole.Size = UDim2.new(1, -24, 0, 58)
+roleRevealRole.Font = Enum.Font.GothamBlack
+roleRevealRole.TextSize = 32
+roleRevealRole.TextColor3 = Color3.fromRGB(245, 248, 250)
+roleRevealRole.TextXAlignment = Enum.TextXAlignment.Center
+roleRevealRole.TextYAlignment = Enum.TextYAlignment.Center
+roleRevealRole.Text = "SURVIVOR"
+roleRevealRole.ZIndex = 52
+roleRevealRole.Parent = roleRevealCard
+
+local roleRevealMap = Instance.new("TextLabel")
+roleRevealMap.BackgroundTransparency = 1
+roleRevealMap.Position = UDim2.fromOffset(12, 112)
+roleRevealMap.Size = UDim2.new(1, -24, 0, 20)
+roleRevealMap.Font = Enum.Font.Gotham
+roleRevealMap.TextSize = 11
+roleRevealMap.TextColor3 = Color3.fromRGB(166, 181, 195)
+roleRevealMap.TextXAlignment = Enum.TextXAlignment.Center
+roleRevealMap.Text = "MAP · WAITING"
+roleRevealMap.ZIndex = 52
+roleRevealMap.Parent = roleRevealCard
+
+local roleRevealContinue = Instance.new("TextButton")
+roleRevealContinue.Name = "Continue"
+roleRevealContinue.AnchorPoint = Vector2.new(0.5, 0)
+roleRevealContinue.Position = UDim2.new(0.5, 0, 0, 150)
+roleRevealContinue.Size = UDim2.fromOffset(160, 44)
+roleRevealContinue.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+roleRevealContinue.BorderSizePixel = 0
+roleRevealContinue.Font = Enum.Font.GothamSemibold
+roleRevealContinue.TextSize = 11
+roleRevealContinue.TextColor3 = Color3.fromRGB(245, 248, 250)
+roleRevealContinue.Text = "CONTINUE"
+roleRevealContinue.Selectable = true
+roleRevealContinue.ZIndex = 52
+roleRevealContinue.Parent = roleRevealCard
+local roleRevealContinueCorner = Instance.new("UICorner")
+roleRevealContinueCorner.CornerRadius = UDim.new(0, 6)
+roleRevealContinueCorner.Parent = roleRevealContinue
+
+local roleRevealHint = Instance.new("TextLabel")
+roleRevealHint.BackgroundTransparency = 1
+roleRevealHint.Position = UDim2.fromOffset(12, 202)
+roleRevealHint.Size = UDim2.new(1, -24, 0, 14)
+roleRevealHint.Font = Enum.Font.Gotham
+roleRevealHint.TextSize = 8
+roleRevealHint.TextColor3 = Color3.fromRGB(166, 181, 195)
+roleRevealHint.TextXAlignment = Enum.TextXAlignment.Center
+roleRevealHint.Text = "SERVER ASSIGNED · NO ROLE SELECTION"
+roleRevealHint.ZIndex = 52
+roleRevealHint.Parent = roleRevealCard
+
+local roleRevealShown = false
+local roleRevealGeneration = 0
+
 local settingsCorner = Instance.new("UICorner")
 settingsCorner.CornerRadius = UDim.new(0, 8)
 settingsCorner.Parent = settingsPanel
@@ -434,6 +537,49 @@ settingsButton.Activated:Connect(function()
 	end
 end)
 
+local function hideRoleReveal()
+	roleRevealGeneration += 1
+	roleReveal.Visible = false
+	if GuiService.SelectedObject == roleRevealContinue then
+		GuiService.SelectedObject = nil
+	end
+end
+
+local function showRoleReveal(role: string, mapId: string?)
+	if roleRevealShown then return end
+	roleRevealShown = true
+	roleRevealRole.Text = string.upper(role)
+	local mapName = if typeof(mapId) == "string"
+		then string.gsub(mapId, "([%l])([%u])", "%1 %2") else "MATCH"
+	roleRevealMap.Text = "MAP · " .. string.upper(mapName)
+	local reducedMotion = settings:Get("ReducedMotion")
+	roleReveal.BackgroundTransparency = if reducedMotion then 0.2 else 1
+	roleRevealCard.BackgroundTransparency = if reducedMotion then 0.02 else 1
+	roleRevealTitle.TextTransparency = if reducedMotion then 0 else 1
+	roleRevealRole.TextTransparency = if reducedMotion then 0 else 1
+	roleRevealMap.TextTransparency = if reducedMotion then 0 else 1
+	roleRevealHint.TextTransparency = if reducedMotion then 0 else 1
+	roleRevealContinue.TextTransparency = if reducedMotion then 0 else 1
+	roleReveal.Visible = true
+	if not reducedMotion then
+		TweenService:Create(roleReveal, TweenInfo.new(0.2), { BackgroundTransparency = 0.2 }):Play()
+		TweenService:Create(roleRevealCard, TweenInfo.new(0.2), { BackgroundTransparency = 0.02 }):Play()
+		for _, label in ipairs({ roleRevealTitle, roleRevealRole, roleRevealMap, roleRevealHint, roleRevealContinue }) do
+			TweenService:Create(label, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+		end
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = roleRevealContinue
+	end
+	roleRevealGeneration += 1
+	local generation = roleRevealGeneration
+	task.delay(3.5, function()
+		if roleRevealGeneration == generation then hideRoleReveal() end
+	end)
+end
+
+roleRevealContinue.Activated:Connect(hideRoleReveal)
+
 local function closeSettings()
 	settingsPanel.Visible = false
 	panel.Visible = true
@@ -465,6 +611,14 @@ end)
 inventoryCloseButton.Activated:Connect(closeInventory)
 
 UserInputService.InputBegan:Connect(function(input)
+	if roleReveal.Visible and (
+		input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space
+		or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Escape
+		or input.KeyCode == Enum.KeyCode.ButtonB
+	) then
+		hideRoleReveal()
+		return
+	end
 	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
 	if inventoryPanel.Visible then
 		closeInventory()
@@ -518,6 +672,12 @@ local function refreshSettings()
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	inventoryPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	inventoryPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	roleRevealCard.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	roleRevealStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	roleRevealTitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	roleRevealRole.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(245, 248, 250)
+	roleRevealMap.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	roleRevealHint.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	inventoryCarryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
 	inventoryWeightFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
 	for _, row in ipairs(inventoryRows) do
@@ -532,6 +692,11 @@ local function refreshSettings()
 	settingsTitle.TextSize = math.floor(14 * scale)
 	settingsSubtitle.TextSize = math.floor(8 * scale)
 	settingsSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	roleRevealTitle.TextSize = math.floor(12 * scale)
+	roleRevealRole.TextSize = math.floor(32 * scale)
+	roleRevealMap.TextSize = math.floor(11 * scale)
+	roleRevealHint.TextSize = math.floor(8 * scale)
+	roleRevealContinue.TextSize = math.floor(11 * scale)
 	settingsCloseButton.TextSize = math.floor(10 * scale)
 	inventoryTitle.TextSize = math.floor(14 * scale)
 	inventoryCloseButton.TextSize = math.floor(10 * scale)
@@ -592,6 +757,7 @@ local function render()
 	local participantRole = if typeof(survivorPayload) == "table"
 		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
 	local isSurvivor = participantRole == "Survivor"
+	if participantRole ~= nil then showRoleReveal(participantRole, view.MapId) end
 	if not isSurvivor and inventoryPanel.Visible then
 		inventoryPanel.Visible = false
 		panel.Visible = true
@@ -700,6 +866,10 @@ local function render()
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	if roleReveal.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		and GuiService.SelectedObject == nil then
+		GuiService.SelectedObject = roleRevealContinue
+	end
 	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = settingButtons.TextScale.Button
