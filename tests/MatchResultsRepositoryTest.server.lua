@@ -256,6 +256,27 @@ run("reconciliation detects an unexpected grant ledger entry", function()
 	repository:Destroy()
 end)
 
+run("repository requires explicit store key and retry policy dependencies", function()
+	local ok = pcall(function()
+		Repository.new({
+			Store = { GetAsync = function() end, UpdateAsync = function() end },
+			KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
+			SchemaVersion = "schema-v1",
+			ClaimLeaseSeconds = 30,
+		})
+	end)
+	expect(ok, false, "missing return failure policy")
+end)
+
+run("invalid key builder output is rejected without storage access", function()
+	local repository, _, _, candidate, plan = fixture()
+	repository._keyBuilder = function(_) return "" end
+	local status, _, reason = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	expect(status, "Invalid", "status")
+	expect(reason, "InvalidAggregateKey", "reason")
+	repository:Destroy()
+end)
+
 run("invalid result and reward plan are rejected before storage", function()
 	local repository, _, data, candidate, plan = fixture()
 	local changed = clone(candidate)
@@ -266,4 +287,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/17 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/19 passed", passed))
