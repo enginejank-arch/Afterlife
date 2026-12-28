@@ -515,6 +515,55 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 	end)
 end
 
+-- Converts an expired claim with no verifiable process-local transport receipt
+-- into a durable manual-recovery state. It deliberately does not authorize relaunch.
+function Repository:MarkReturnRecoveryRequired(
+	matchId: string,
+	userId: number,
+	returnAttemptId: string,
+	reasonCode: string,
+	expectedRevision: number
+)
+	if not self:_validMatchId(matchId) or not isInteger(userId) or userId <= 0
+		or not nonEmpty(returnAttemptId) or not nonEmpty(reasonCode) or #reasonCode > 96
+		or not isInteger(expectedRevision) or expectedRevision < 1 then
+		return "Invalid", nil, "InvalidReturnRecoveryRequest"
+	end
+	return self:_serialize(matchId, function()
+		local now = self._clock()
+		return self:_update(matchId, function(current)
+			if current == nil then return nil, "NotFound", nil end
+			local entry = current.ReturnLedger and current.ReturnLedger[tostring(userId)]
+			if entry == nil then return current, "NotFound", "ReturnNotFound" end
+			if entry.State == "Completed" then return current, "Completed", nil end
+			if entry.State == "RecoveryRequired"
+				and entry.RecoveryAttemptId == returnAttemptId then
+				return current, "AlreadyRecoveryRequired", nil
+			end
+			if entry.State ~= "Claimed" or entry.ReturnAttemptId ~= returnAttemptId then
+				return current, "Conflict", "ReturnAttemptMismatch"
+			end
+			if current.RecordRevision ~= expectedRevision then
+				return current, "Conflict", "RevisionMismatch"
+			end
+			if isFinite(entry.ClaimUntil) and entry.ClaimUntil > now then
+				return current, "Pending", "ReturnClaimStillLive"
+			end
+
+			local nextRecord = copy(current)
+			local nextEntry = nextRecord.ReturnLedger[tostring(userId)]
+			nextEntry.State = "RecoveryRequired"
+			nextEntry.RecoveryAttemptId = returnAttemptId
+			nextEntry.RecoveryReasonCode = reasonCode
+			nextEntry.RecoveryRequiredAt = now
+			nextEntry.ClaimUntil = nil
+			nextRecord.RecordRevision += 1
+			nextRecord.UpdatedAt = now
+			return nextRecord, "RecoveryRequired", reasonCode
+		end)
+	end)
+end
+
 function Repository:ReconcileAggregate(matchId: string)
 	local status, aggregate, reason = self:GetResult(matchId)
 	if status == "Pending" or status == "Unavailable" then return "Pending", nil, reason end
