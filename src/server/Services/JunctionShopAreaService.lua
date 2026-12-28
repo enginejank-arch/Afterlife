@@ -56,9 +56,11 @@ local function addSign(signPart: BasePart)
 	label.Parent = surface
 end
 
-local function resolveAnchor(workspaceService: Workspace, collectionService: any): (CFrame, boolean)
+local function resolveAnchor(workspaceService: Workspace, collectionService: any): (CFrame?, boolean)
 	for _, anchor in ipairs(collectionService:GetTagged(ANCHOR_TAG)) do
-		if anchor:IsA("BasePart") then return anchor.CFrame, true end
+		if anchor:IsA("BasePart") and anchor:IsDescendantOf(workspaceService) then
+			return anchor.CFrame, true
+		end
 	end
 
 	local namedSpawn = workspaceService:FindFirstChild("JunctionLobbySpawn", true)
@@ -70,8 +72,8 @@ local function resolveAnchor(workspaceService: Workspace, collectionService: any
 	local lobbyRoot = workspaceService:FindFirstChild("Junction")
 	if lobbyRoot ~= nil and lobbyRoot:IsA("Model") then return lobbyRoot:GetPivot(), false end
 
-	warn("JunctionShopArea: no lobby spawn/anchor found; using origin as a temporary greybox placement")
-	return CFrame.new(0, 0, 0), false
+	warn("JunctionShopArea: placement deferred; add a JunctionShopAreaAnchor or a named lobby spawn")
+	return nil, false
 end
 
 function JunctionShopAreaService.new(dependencies: any)
@@ -106,11 +108,12 @@ function JunctionShopAreaService:_buildGreybox()
 	end
 
 	local anchor, isExplicitAnchor = resolveAnchor(self._workspace, self._collectionService)
+	if anchor == nil then return false, "PlacementAnchorRequired" end
 	local origin = if isExplicitAnchor then anchor else anchor * CFrame.new(30, 0, -22)
 	local model = Instance.new("Model")
 	model.Name = AREA_NAME
 	model:SetAttribute("GeneratedGreybox", true)
-	model:SetAttribute("PlacementContract", "JunctionShopAreaAnchor-or-LobbySpawn")
+	model:SetAttribute("PlacementContract", if isExplicitAnchor then "JunctionShopAreaAnchor" else "LobbySpawnFallbackReviewRequired")
 	model.Parent = self._workspace
 
 	local function cf(x: number, y: number, z: number): CFrame
