@@ -109,8 +109,8 @@ mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
 local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
 assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
 
--- OD-067: a 2-3 person premade party remains a Survivor-only group. A solo
--- player may independently be the Threat Controller.
+-- OD-070: party membership does not exclude a member from selection as the
+-- match's single Threat Controller.
 local partyValidResult = makeResult(makeParticipants(2))
 local partySnapshot = {
 	{
@@ -163,9 +163,32 @@ threatInPartyResult.PartyGroups = table.clone(threatPartySnapshot)
 threatInPartyResult.PartyGroups[1] = table.clone(threatPartySnapshot[1])
 threatInPartyResult.PartyGroups[2] = table.clone(threatPartySnapshot[2])
 local threatPartyStatus, threatPartyReason = Validator.ValidateCandidate(threatInPartyResult, record, "SurvivorVictory")
-assert(threatPartyStatus == false and threatPartyReason == "ThreatRoleCannotJoinPremadeSurvivorParty",
-	"OD-067 must reject a Threat Controller inside a premade Survivor party")
+assert(threatPartyStatus == true and threatPartyReason == nil,
+	"OD-070 allows one party member to be Threat while the other party member remains a Survivor")
 
+local twoPlayerThreatPartyResult = makeResult({
+	{ UserId = 1001, Role = "Threat" },
+	{ UserId = 2001, Role = "Survivor" },
+})
+local twoPlayerThreatPartyGroups = {
+	{
+		GroupId = "PARTY_1001",
+		GroupKind = "Party",
+		PartyId = "PARTY_1001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		PartyGeneration = 3,
+		PartyRevision = 2,
+		MemberUserIds = { 1001, 2001 },
+	},
+}
+record.PartyGroups = twoPlayerThreatPartyGroups
+twoPlayerThreatPartyResult.PartyGroups = table.clone(twoPlayerThreatPartyGroups)
+twoPlayerThreatPartyResult.PartyGroups[1] = table.clone(twoPlayerThreatPartyGroups[1])
+local twoPlayerThreatPartyValid, twoPlayerThreatPartyReason =
+	Validator.ValidateCandidate(twoPlayerThreatPartyResult, record, "SurvivorVictory")
+assert(twoPlayerThreatPartyValid == true and twoPlayerThreatPartyReason == nil,
+	"OD-070 permits a two-member premade party to form the minimum 1v1 roster with one Threat and one Survivor")
 
 local cycle = {}
 cycle.Self = cycle
