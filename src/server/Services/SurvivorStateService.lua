@@ -279,6 +279,7 @@ function Service:_outcomeSnapshot(match: any): any
 		MatchId = match.MatchId,
 		RosterRevision = match.RosterRevision,
 		MapVersion = match.MapVersion,
+		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		PolicyVersion = match.PolicyVersion,
 		SnapshotRevision = maxRevision,
