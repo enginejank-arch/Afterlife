@@ -10,6 +10,11 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local function finiteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
 local function versionValue(value: any): boolean
 	if typeof(value) == "string" then return value ~= "" end
 	return typeof(value) == "number" and value == value and value > 0
@@ -122,6 +127,8 @@ function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string
 
 	local safePayload = safeCopy(projection.Payload)
 	if safePayload == nil then return false, "UnsafeSnapshotPayload" end
+	local serverTimestamp = self._clock()
+	if not finiteNumber(serverTimestamp) then return false, "ClockUnavailable" end
 	local envelope = {
 		ProtocolVersion = self._protocolVersion,
 		SnapshotType = projection.SnapshotType,
@@ -133,7 +140,7 @@ function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string
 		PhaseRevision = context.PhaseRevision,
 		DomainType = domainType,
 		DomainRevision = projection.DomainRevision,
-		ServerTimestamp = self._clock(),
+		ServerTimestamp = serverTimestamp,
 		Payload = freezeDeep(safePayload),
 	}
 	local sent, sendReason = pcall(function()
@@ -147,6 +154,7 @@ function MatchSnapshotPublisher:PublishAll(player: Player): (boolean, string?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	local domains = {}
 	for domainType in pairs(self._providers) do table.insert(domains, domainType) end
+	if #domains == 0 then return false, "NoDomainsRegistered" end
 	table.sort(domains)
 	for _, domainType in ipairs(domains) do
 		local published, reason = self:PublishDomain(player, domainType)
