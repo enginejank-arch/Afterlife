@@ -176,6 +176,8 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		Destroyed = false,
 	}
 	for _, userId in ipairs(rosterIds) do
+		local createdAt = self._now()
+		if not isFinite(createdAt) then return "Unavailable", nil, "ClockUnavailable" end
 		match.Participants[userId] = {
 			UserId = userId,
 			Role = normalizedRoles[userId],
@@ -184,7 +186,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 			RosterRevision = matchContext.RosterRevision,
 			MapVersion = matchContext.MapVersion,
 			PhaseRevision = matchContext.PhaseRevision,
-			CreatedAt = self._now(),
+			CreatedAt = createdAt,
 			LastTransition = nil,
 			EscapedAt = nil,
 			EliminatedAt = nil,
@@ -375,7 +377,7 @@ function Service:MarkDisconnected(matchId: string, userId: number, disconnectId:
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
 	return self:_applyTransition(matchId, userId, disconnectId, "MarkDisconnected", {},
-		{ Active = true, Revived = true, Downed = true }, "Disconnected")
+		{ Active = true, Revived = true, Downed = true, ReconnectPending = true }, "Disconnected")
 end
 
 function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity: any)
@@ -388,6 +390,9 @@ function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity:
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
 	if not match.ReconnectEnabled then return "Rejected", nil, "ReconnectDisabled" end
+	if transferIdentity.RosterRevision ~= match.RosterRevision or transferIdentity.MapVersion ~= match.MapVersion then
+		return "Rejected", nil, "ReconnectRosterOrMapMismatch"
+	end
 	if typeof(self._rejoinValidator) ~= "function" then return "Unavailable", nil, "ReconnectValidatorUnavailable" end
 	local participant = match.Participants[player.UserId]
 	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorReconnectRequired" end
