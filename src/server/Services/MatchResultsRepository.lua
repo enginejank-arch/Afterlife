@@ -27,16 +27,21 @@ local function copy(value: any): any
 end
 
 local function participantSet(participants: any)
-	if typeof(participants) ~= "table" or #participants == 0 then return nil end
+	if typeof(participants) ~= "table" or #participants < 2 or #participants > 12 then return nil end
 	local seen = {}
-	for _, participant in ipairs(participants) do
+	local threatCount, survivorCount = 0, 0
+	for index = 1, #participants do
+		local participant = participants[index]
 		if typeof(participant) ~= "table" or not isInteger(participant.UserId)
-			or participant.UserId <= 0 or not nonEmpty(participant.Role) then
+			or participant.UserId <= 0
+			or (participant.Role ~= "Threat" and participant.Role ~= "Survivor") then
 			return nil
 		end
 		if seen[participant.UserId] then return nil end
-		seen[participant.UserId] = true
+		seen[participant.UserId] = participant.Role
+		if participant.Role == "Threat" then threatCount += 1 else survivorCount += 1 end
 	end
+	if threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then return nil end
 	return seen
 end
 
@@ -56,14 +61,34 @@ local function validateFinalization(candidate: any, rewardPlan: any): (boolean, 
 		or typeof(rewardPlan.Grants) ~= "table" then
 		return false, "InvalidRewardPlan"
 	end
+	if rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
+		or rewardPlan.ResultRevision ~= candidate.ResultRevision
+		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint then
+		return false, "RewardPlanResultIdentityMismatch"
+	end
 	local grantIds = {}
-	for _, grant in ipairs(rewardPlan.Grants) do
+	local grantUsers = {}
+	for index = 1, #rewardPlan.Grants do
+		local grant = rewardPlan.Grants[index]
 		if typeof(grant) ~= "table" or not nonEmpty(grant.GrantId)
 			or not isInteger(grant.UserId) or grant.UserId <= 0
 			or not nonEmpty(grant.PayloadFingerprint) or typeof(grant.Payload) ~= "table"
-			or not participants[grant.UserId] then
+			or participants[grant.UserId] == nil
+			or grantUsers[grant.UserId] == true
+			or grant.RewardDefinitionVersion ~= rewardPlan.RewardDefinitionVersion
+			or grant.ResultId ~= candidate.ResultId
+			or grant.ResultRevision ~= candidate.ResultRevision then
 			return false, "InvalidRewardGrant"
 		end
+		local payload = grant.Payload
+		if payload.MatchId ~= candidate.MatchId or payload.ResultId ~= candidate.ResultId
+			or payload.ResultRevision ~= candidate.ResultRevision
+			or payload.ResultFingerprint ~= candidate.ResultFingerprint
+			or payload.UserId ~= grant.UserId
+			or payload.Role ~= participants[grant.UserId] then
+			return false, "RewardGrantResultIdentityMismatch"
+		end
+		grantUsers[grant.UserId] = true
 		if grantIds[grant.GrantId] then return false, "DuplicateGrantId" end
 		grantIds[grant.GrantId] = true
 	end
