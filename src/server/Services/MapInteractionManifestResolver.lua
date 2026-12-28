@@ -206,7 +206,7 @@ function Resolver.Resolve(mapData: any, manifest: any)
 		else
 			local instance = markerIndex[targetId]
 			if instance == nil then return nil, "InteractionMarkerMissing:" .. targetId end
-			if not instance:IsA("BasePart") or not instance:IsDescendantOf(mapData.Model) then
+			if not isInstanceOf(instance, "BasePart") or not isDescendantOf(instance, mapData.Model) then
 				return nil, "InvalidInteractionMarkerInstance:" .. targetId
 			end
 			if compiled.IntentType == "Objective" then
