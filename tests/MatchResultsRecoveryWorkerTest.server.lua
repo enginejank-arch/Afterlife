@@ -138,6 +138,83 @@ assert(budgetReasons[2] == "RetryPendingResultRecovery",
 assert(budgetWorker:GetStatus().Cursor == nil, "worker cursor must not advance past unprocessed results")
 budgetWorker:Destroy()
 
+local adapterFailureCallbacks = {}
+local adapterFailureReasons = {}
+local throwingListRepository = {}
+function throwingListRepository:ListMatchIds()
+	error("InjectedListKeysAsyncFailure")
+end
+function throwingListRepository:GetResultFresh()
+	error("must not read after list failure")
+end
+function throwingListRepository:ReconcileAggregate()
+	error("must not reconcile after list failure")
+end
+local throwingListRewards = { _repository = throwingListRepository }
+function throwingListRewards:DeliverPending()
+	error("must not dispatch after list failure")
+end
+local throwingListReturns = { _repository = throwingListRepository }
+function throwingListReturns:RecoverClaimedAttempts()
+	return "Reconciled", {}, nil
+end
+local throwingListWorker = Worker.new({
+	Repository = throwingListRepository,
+	RewardService = throwingListRewards,
+	ReturnCoordinator = throwingListReturns,
+	ScheduleNextPass = function(cursor, reason, callback)
+		table.insert(adapterFailureReasons, reason)
+		table.insert(adapterFailureCallbacks, callback)
+		return true
+	end,
+	PageSize = 1,
+	MaxPagesPerPass = 1,
+})
+assert(throwingListWorker:Start() == true, "throwing list worker starts")
+adapterFailureCallbacks[1]()
+assert(throwingListWorker:GetStatus().Running == false,
+	"list adapter exception must not leave recovery worker stuck")
+assert(#adapterFailureCallbacks == 2 and adapterFailureReasons[2] == "RetryPendingResultRecovery",
+	"list adapter exception must schedule pending recovery")
+throwingListWorker:Destroy()
+
+local throwingReadCallbacks = {}
+local throwingReadRepository = {}
+function throwingReadRepository:ListMatchIds()
+	return "Found", { "MATCH_READ_THROW" }, nil, true, nil
+end
+function throwingReadRepository:GetResultFresh()
+	error("InjectedFreshReadFailure")
+end
+function throwingReadRepository:ReconcileAggregate()
+	error("must not reconcile after read failure")
+end
+local throwingReadRewards = { _repository = throwingReadRepository }
+function throwingReadRewards:DeliverPending()
+	error("must not dispatch after read failure")
+end
+local throwingReadReturns = { _repository = throwingReadRepository }
+function throwingReadReturns:RecoverClaimedAttempts()
+	return "Reconciled", {}, nil
+end
+local throwingReadWorker = Worker.new({
+	Repository = throwingReadRepository,
+	RewardService = throwingReadRewards,
+	ReturnCoordinator = throwingReadReturns,
+	ScheduleNextPass = function(cursor, reason, callback)
+		table.insert(throwingReadCallbacks, callback)
+		return true
+	end,
+	PageSize = 1,
+	MaxPagesPerPass = 1,
+})
+assert(throwingReadWorker:Start() == true, "throwing read worker starts")
+throwingReadCallbacks[1]()
+assert(throwingReadWorker:GetStatus().Running == false,
+	"fresh read exception must not leave recovery worker stuck")
+assert(#throwingReadCallbacks == 2, "fresh read exception must schedule a retry")
+throwingReadWorker:Destroy()
+
 local mismatchedRepository = {}
 function mismatchedRepository:ListMatchIds() return "Found", {}, nil, true, nil end
 function mismatchedRepository:GetResultFresh() return "NotFound", nil, nil end
