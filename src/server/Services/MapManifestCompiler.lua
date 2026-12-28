@@ -163,11 +163,23 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 		if idKey == "HazardId" and (typeof(record.HazardType) ~= "string" or record.HazardType == "") then
 			return nil, "HazardTypeMissing:" .. record[idKey]
 		end
-		local compiled = table.clone(record)
+		local compiled = {
+			[idKey] = record[idKey],
+			RegionId = record.RegionId,
+		}
+		if idKey == "HazardId" then
+			compiled.HazardType = record.HazardType
+			compiled.PrototypeOnly = true
+			compiled.RuntimeEffectImplemented = false
+		elseif idKey == "ZoneId" then
+			compiled.PrototypeOnly = true
+			compiled.PlacementValidationImplemented = false
+		end
 		if itemIdsRequired then
 			local itemIds = copyStringArray(record.ItemIds)
 			if itemIds == nil then return nil, "InvalidResourceItemIds:" .. record[idKey] end
 			compiled.ItemIds = itemIds
+			compiled.PrototypeOnly = true
 		end
 		table.insert(output, compiled)
 	end
