@@ -24,26 +24,50 @@ local function restoreParts(snapshot: any)
 	end
 end
 
+local function applyParts(snapshot: any)
+	for _, entry in ipairs(snapshot or {}) do
+		local part = entry.Instance
+		if part ~= nil and part.Parent ~= nil then
+			part.Transparency = entry.ActiveTransparency
+			part.CanCollide = entry.ActiveCanCollide
+			part.CanTouch = entry.ActiveCanTouch
+			part.CanQuery = entry.ActiveCanQuery
+		end
+	end
+end
+
 local function captureParts(region: Instance, folderName: string, change: (BasePart) -> ())
 	local folder = findRequired(region, folderName)
 	local snapshot = {}
 	for _, instance in ipairs(folder:GetDescendants()) do
 		if instance:IsA("BasePart") then
-			table.insert(snapshot, {
+			local entry = {
 				Instance = instance,
 				Transparency = instance.Transparency,
 				CanCollide = instance.CanCollide,
 				CanTouch = instance.CanTouch,
 				CanQuery = instance.CanQuery,
-			})
+			}
+			table.insert(snapshot, entry)
 			change(instance)
+			entry.ActiveTransparency = instance.Transparency
+			entry.ActiveCanCollide = instance.CanCollide
+			entry.ActiveCanTouch = instance.CanTouch
+			entry.ActiveCanQuery = instance.CanQuery
 		end
 	end
 	if #snapshot == 0 then error("MonsterEffectHasNoTargets:" .. folderName) end
 	return snapshot
 end
 
-local function staged(hazardType: string, applyActive: (Instance, any) -> any, clearActive: (Instance, any) -> (), supportsActive: boolean?)
+local function staged(
+	hazardType: string,
+	applyActive: (Instance, any) -> any,
+	clearActive: (Instance, any) -> (),
+	supportsActive: boolean?,
+	pauseActive: ((Instance, any) -> ())?,
+	resumeActive: ((Instance, any) -> ())?
+)
 	return table.freeze({
 		HazardType = hazardType,
 		SupportsActive = supportsActive ~= false,
@@ -59,6 +83,16 @@ local function staged(hazardType: string, applyActive: (Instance, any) -> any, c
 			end
 			return { Stage = "Active", Snapshot = applyActive(region, envelope) }
 		end,
+		Pause = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
+			pauseActive(region, undoState.Snapshot)
+			return true
+		end,
+		Resume = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or resumeActive == nil then return true end
+			resumeActive(region, undoState.Snapshot)
+			return true
+		end,
 		Clear = function(region: Instance, snapshot: any, reasonCode: string?)
 			if snapshot == nil then return end
 			if snapshot.Stage == "Warning" then
@@ -71,12 +105,73 @@ local function staged(hazardType: string, applyActive: (Instance, any) -> any, c
 end
 
 local function rootSnare()
+	local function applyToCharacter(snapshot: any, character: Model)
+		local player = Players:GetPlayerFromCharacter(character)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if player == nil or player:GetAttribute("RuinedSeasonRole") ~= "Survivor"
+			or humanoid == nil or humanoid.Health <= 0 or snapshot.Slowed[humanoid] ~= nil then
+			return
+		end
+		snapshot.Slowed[humanoid] = humanoid.WalkSpeed
+		humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, snapshot.TargetWalkSpeed)
+	end
+
+	local function disconnectTraps(snapshot: any)
+		for _, connection in ipairs(snapshot.Connections) do
+			connection:Disconnect()
+		end
+		table.clear(snapshot.Connections)
+	end
+
+	local function restoreSlowed(snapshot: any)
+		for humanoid, walkSpeed in pairs(snapshot.Slowed) do
+			if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = walkSpeed end
+		end
+		table.clear(snapshot.Slowed)
+	end
+
+	local function connectTraps(snapshot: any)
+		for _, entry in ipairs(snapshot.Parts) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then
+				local connection = part.Touched:Connect(function(hit)
+					if snapshot.Paused then return end
+					local character = hit:FindFirstAncestorOfClass("Model")
+					if character ~= nil then applyToCharacter(snapshot, character) end
+				end)
+				table.insert(snapshot.Connections, connection)
+			end
+		end
+	end
+
+	local function pointInsidePart(position: Vector3, part: BasePart): boolean
+		local localPosition = part.CFrame:PointToObjectSpace(position)
+		local half = part.Size * 0.5
+		return math.abs(localPosition.X) <= half.X
+			and math.abs(localPosition.Y) <= half.Y
+			and math.abs(localPosition.Z) <= half.Z
+	end
+
+	local function clearActive(_region: Instance, snapshot: any)
+		snapshot.Paused = true
+		disconnectTraps(snapshot)
+		restoreParts(snapshot.Parts)
+		restoreSlowed(snapshot)
+	end
+
 	return staged("RootSnare",
 		function(region, envelope)
 			local targetSpeed = envelope.TargetWalkSpeed
 			if typeof(targetSpeed) ~= "number" or targetSpeed <= 0 then error("RootSnareTuningMissing") end
 			local folder = findRequired(region, "RootSnareTraps")
-			local snapshot = { Parts = {}, Connections = {}, Slowed = {} }
+			local snapshot = {
+				Region = region,
+				TargetWalkSpeed = targetSpeed,
+				Parts = {},
+				Connections = {},
+				Slowed = {},
+				Paused = false,
+			}
 			for _, instance in ipairs(folder:GetDescendants()) do
 				if instance:IsA("BasePart") then
 					table.insert(snapshot.Parts, {
@@ -88,34 +183,56 @@ local function rootSnare()
 					})
 					instance.Transparency = 0.15
 					instance.CanTouch = true
-					local connection = instance.Touched:Connect(function(hit)
-						local character = hit:FindFirstAncestorOfClass("Model")
-						local player = character and Players:GetPlayerFromCharacter(character)
-						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-						if player == nil or player:GetAttribute("RuinedSeasonRole") ~= "Survivor"
-							or humanoid == nil or humanoid.Health <= 0 or snapshot.Slowed[humanoid] ~= nil then
-							return
-						end
-						snapshot.Slowed[humanoid] = humanoid.WalkSpeed
-						humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
-					end)
-					table.insert(snapshot.Connections, connection)
 				end
 			end
 			if #snapshot.Parts == 0 then error("RootSnareTrapsEmpty") end
+			connectTraps(snapshot)
 			return snapshot
 		end,
+		clearActive,
+		nil,
 		function(_region, snapshot)
-			for _, connection in ipairs(snapshot.Connections or {}) do connection:Disconnect() end
-			restoreParts(snapshot.Parts)
-			for humanoid, walkSpeed in pairs(snapshot.Slowed or {}) do
-				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = walkSpeed end
+			snapshot.Paused = true
+			disconnectTraps(snapshot)
+			restoreSlowed(snapshot)
+		end,
+		function(_region, snapshot)
+			snapshot.Paused = false
+			connectTraps(snapshot)
+			-- Reapply only to survivors still standing inside a trap; someone who
+			-- left during the paused interval must not inherit a stale snare.
+			for _, entry in ipairs(snapshot.Parts) do
+				local part = entry.Instance
+				if part ~= nil and part.Parent ~= nil then
+					for _, player in ipairs(Players:GetPlayers()) do
+						local character = player.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if player:GetAttribute("RuinedSeasonRole") == "Survivor"
+							and character ~= nil and root ~= nil and root:IsA("BasePart") and pointInsidePart(root.Position, part) then
+							applyToCharacter(snapshot, character)
+						end
+					end
+				end
 			end
 		end
 	)
 end
 
 local function pounce()
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local humanoid = entry.Humanoid
+			if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = entry.WalkSpeed end
+		end
+	end
+	local function reapply(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local humanoid = entry.Humanoid
+			if humanoid ~= nil and humanoid.Parent ~= nil then
+				humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, entry.ActiveWalkSpeed)
+			end
+		end
+	end
 	return staged("Pounce",
 		function(_region, envelope)
 			local targetSpeed = envelope.TargetWalkSpeed
@@ -126,23 +243,35 @@ local function pounce()
 				local character = player and player.Character
 				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 				if humanoid ~= nil and humanoid.Health > 0 then
-					table.insert(snapshot, { Humanoid = humanoid, WalkSpeed = humanoid.WalkSpeed })
-					humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
+					local entry = { Humanoid = humanoid, WalkSpeed = humanoid.WalkSpeed }
+					entry.ActiveWalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
+					table.insert(snapshot, entry)
+					humanoid.WalkSpeed = entry.ActiveWalkSpeed
 				end
 			end
 			if #snapshot == 0 then error("PounceNoValidTargets") end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local humanoid = entry.Humanoid
-				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = entry.WalkSpeed end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) reapply(snapshot) end
 	)
 end
 
 local function shadowStep()
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then part.Transparency = entry.Transparency end
+		end
+	end
+	local function reapply(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then part.Transparency = entry.ActiveTransparency end
+		end
+	end
 	return staged("ShadowStep",
 		function(_region, envelope)
 			local player = Players:GetPlayerByUserId(envelope.SourceUserId)
@@ -151,22 +280,33 @@ local function shadowStep()
 			local snapshot = {}
 			for _, instance in ipairs(character:GetDescendants()) do
 				if instance:IsA("BasePart") and instance.Name ~= "HumanoidRootPart" then
-					table.insert(snapshot, { Instance = instance, Transparency = instance.Transparency })
-					instance.Transparency = math.max(instance.Transparency, 0.7)
+					local entry = {
+						Instance = instance,
+						Transparency = instance.Transparency,
+						ActiveTransparency = math.max(instance.Transparency, 0.7),
+					}
+					table.insert(snapshot, entry)
+					instance.Transparency = entry.ActiveTransparency
 				end
 			end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local part = entry.Instance
-				if part ~= nil and part.Parent ~= nil then part.Transparency = entry.Transparency end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) reapply(snapshot) end
 	)
 end
 
 local function falseCall()
+	local function stop(snapshot)
+		local sound = snapshot and snapshot.Sound
+		if sound ~= nil and sound.Parent ~= nil then sound:Stop() end
+	end
+	local function play(snapshot)
+		local sound = snapshot and snapshot.Sound
+		if sound ~= nil and sound.Parent ~= nil then sound:Play() end
+	end
 	return staged("FalseCall",
 		function(region)
 			local sound = findRequired(region, "FalseCallSound")
@@ -174,14 +314,30 @@ local function falseCall()
 			sound:Play()
 			return { Sound = sound }
 		end,
-		function(_region, snapshot)
-			local sound = snapshot and snapshot.Sound
-			if sound ~= nil and sound.Parent ~= nil then sound:Stop() end
-		end
+		function(_region, snapshot) stop(snapshot) end,
+		nil,
+		function(_region, snapshot) stop(snapshot) end,
+		function(_region, snapshot) play(snapshot) end
 	)
 end
 
 local function resonancePulse()
+	local function pause(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				if entry.Kind == "Sound" then instance:Stop() else instance.Enabled = false end
+			end
+		end
+	end
+	local function resume(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				if entry.Kind == "Sound" then instance:Play() else instance.Enabled = true end
+			end
+		end
+	end
 	return staged("ResonancePulse",
 		function(region)
 			local folder = findRequired(region, "ResonanceNodes")
@@ -202,14 +358,13 @@ local function resonancePulse()
 			for _, entry in ipairs(snapshot or {}) do
 				local instance = entry.Instance
 				if instance ~= nil and instance.Parent ~= nil then
-					if entry.Kind == "Sound" then
-						instance:Stop()
-					else
-						instance.Enabled = entry.Enabled
-					end
+					if entry.Kind == "Sound" then instance:Stop() else instance.Enabled = entry.Enabled end
 				end
 			end
-		end
+		end,
+		nil,
+		function(_region, snapshot) pause(snapshot) end,
+		function(_region, snapshot) resume(snapshot) end
 	)
 end
 
@@ -222,7 +377,10 @@ local function breachCharge()
 				part.Transparency = math.max(part.Transparency, 0.65)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -235,7 +393,10 @@ local function shatterGrip()
 				part.Transparency = math.max(part.Transparency, 0.65)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -250,6 +411,20 @@ local function telegraphOnly(hazardType: string)
 end
 
 local function reversibleMechanic(hazardType: string, folderName: string, eligibilityAttribute: string, stateAttribute: string)
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				instance:SetAttribute(stateAttribute, entry.Previous)
+			end
+		end
+	end
+	local function activate(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then instance:SetAttribute(stateAttribute, true) end
+		end
+	end
 	return staged(hazardType,
 		function(region)
 			local folder = findRequired(region, folderName)
@@ -266,14 +441,10 @@ local function reversibleMechanic(hazardType: string, folderName: string, eligib
 			if #snapshot == 0 then error("ThreatMechanicHasNoEligibleTargets:" .. folderName) end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local instance = entry.Instance
-				if instance ~= nil and instance.Parent ~= nil then
-					instance:SetAttribute(stateAttribute, entry.Previous)
-				end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) activate(snapshot) end
 	)
 end
 
@@ -285,7 +456,10 @@ local function mirrorLure()
 				part.CanCollide = false
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -296,7 +470,10 @@ local function showtime()
 				part.Transparency = math.min(part.Transparency, 0.15)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -334,6 +511,8 @@ function MonsterEffectCatalog.GetForMap(mapId: string)
 			HazardType = definition.HazardType,
 			SupportsActive = definition.SupportsActive == true,
 			Apply = definition.Apply,
+			Pause = definition.Pause,
+			Resume = definition.Resume,
 			Clear = definition.Clear,
 		})
 	end
