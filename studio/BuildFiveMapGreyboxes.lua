@@ -264,6 +264,7 @@ local maps = {
 			{"HF_SHELTER_CLEARINGS","HF_FACILITY_EXTERIOR"},{"HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY"},
 		},
 		spawns = { "HF_SURVIVOR_SPAWN_01", "HF_SURVIVOR_SPAWN_02", "HF_SURVIVOR_SPAWN_03", "HF_SURVIVOR_SPAWN_04", "HF_SURVIVOR_SPAWN_05", "HF_SURVIVOR_SPAWN_06", "HF_SURVIVOR_SPAWN_07", "HF_SURVIVOR_SPAWN_08", "HF_SURVIVOR_SPAWN_09", "HF_SURVIVOR_SPAWN_10", "HF_SURVIVOR_SPAWN_11" },
+		protectedVolumes = { "HF_SPAWN_PROTECTION_VOLUME", "HF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
 		threatSpawn = "HF_WARDEN_START_DEN", extraction = "HF_EXTRACTION_MARKER_01", extractionRegion = "HF_EXTRACTION_CORRIDOR",
 		objectives = {
 			{"HF_DISCOVER_ACCESS","Discover facility access","Primary",""},
@@ -324,6 +325,7 @@ local maps = {
 			{"FV_RESIDENTIAL_DISTRICT","FV_UNDERGROUND_SHELTER"},{"FV_UNDERGROUND_SHELTER","FV_FLOOD_CORRIDOR"},
 		},
 		spawns = { "FV_SURVIVOR_SPAWN_01", "FV_SURVIVOR_SPAWN_02", "FV_SURVIVOR_SPAWN_03", "FV_SURVIVOR_SPAWN_04", "FV_SURVIVOR_SPAWN_05", "FV_SURVIVOR_SPAWN_06", "FV_SURVIVOR_SPAWN_07", "FV_SURVIVOR_SPAWN_08", "FV_SURVIVOR_SPAWN_09", "FV_SURVIVOR_SPAWN_10", "FV_SURVIVOR_SPAWN_11" },
+		protectedVolumes = { "FV_SPAWN_PROTECTION_VOLUME", "FV_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
 		controllerAnchor = "FV_CONTROLLER_ANCHOR", extraction = "FV_EXTRACTION_MARKER_01", extractionRegion = "FV_MOUNTAIN_EVAC_ROUTE",
 		objectives = {
 			{"FV_RESTORE_POWER","Restore emergency power","Primary",""},
@@ -387,6 +389,7 @@ local maps = {
 			{"RF_MIDWAY","RF_MAINTENANCE_TUNNEL"},{"RF_MAINTENANCE_TUNNEL","RF_SERVICE_YARD"},
 		},
 		spawns = { "RF_SURVIVOR_SPAWN_01", "RF_SURVIVOR_SPAWN_02", "RF_SURVIVOR_SPAWN_03", "RF_SURVIVOR_SPAWN_04", "RF_SURVIVOR_SPAWN_05", "RF_SURVIVOR_SPAWN_06", "RF_SURVIVOR_SPAWN_07", "RF_SURVIVOR_SPAWN_08", "RF_SURVIVOR_SPAWN_09", "RF_SURVIVOR_SPAWN_10", "RF_SURVIVOR_SPAWN_11" },
+		protectedVolumes = { "RF_SPAWN_PROTECTION_VOLUME", "RF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
 		threatSpawn = "RF_BELLMAN_START_SERVICE", extraction = "RF_EXTRACTION_MARKER_01", extractionRegion = "RF_MIDWAY",
 		objectives = {
 			{"RF_FIND_MAINTENANCE_ACCESS","Find maintenance access","Primary",""},
@@ -449,6 +452,7 @@ local maps = {
 			{"AF_RECEIVING_YARD","AF_BREAK_ROOM_SHELTER"},{"AF_BREAK_ROOM_SHELTER","AF_SHIPPING_BAY"},
 		},
 		spawns = { "AF_SURVIVOR_SPAWN_01", "AF_SURVIVOR_SPAWN_02", "AF_SURVIVOR_SPAWN_03", "AF_SURVIVOR_SPAWN_04", "AF_SURVIVOR_SPAWN_05", "AF_SURVIVOR_SPAWN_06", "AF_SURVIVOR_SPAWN_07", "AF_SURVIVOR_SPAWN_08", "AF_SURVIVOR_SPAWN_09", "AF_SURVIVOR_SPAWN_10", "AF_SURVIVOR_SPAWN_11" },
+		protectedVolumes = { "AF_SPAWN_PROTECTION_VOLUME", "AF_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
 		threatSpawn = "AF_BREAKER_START_FURNACE", extraction = "AF_EXTRACTION_MARKER_01", extractionRegion = "AF_BREAK_ROOM_SHELTER",
 		objectives = {
 			{"AF_LOCATE_CONTROL_STATION","Locate the control station","Primary",""},
@@ -511,6 +515,7 @@ local maps = {
 			{"CR_RANGER_STATION","CR_CAMPGROUND_SHELTER"},{"CR_CAMPGROUND_SHELTER","CR_QUARRY"},
 		},
 		spawns = { "CR_SURVIVOR_SPAWN_01", "CR_SURVIVOR_SPAWN_02", "CR_SURVIVOR_SPAWN_03", "CR_SURVIVOR_SPAWN_04", "CR_SURVIVOR_SPAWN_05", "CR_SURVIVOR_SPAWN_06", "CR_SURVIVOR_SPAWN_07", "CR_SURVIVOR_SPAWN_08", "CR_SURVIVOR_SPAWN_09", "CR_SURVIVOR_SPAWN_10", "CR_SURVIVOR_SPAWN_11" },
+		protectedVolumes = { "CR_SPAWN_PROTECTION_VOLUME", "CR_FIRST_OBJECTIVE_PROTECTION_VOLUME" },
 		controllerAnchor = "CR_CONTROLLER_ANCHOR", extraction = "CR_EXTRACTION_MARKER_01", extractionRegion = "CR_LOOKOUT",
 		objectives = {
 			{"CR_RESTORE_WATER_PUMP","Restore the water suppression system","Primary",""},
@@ -639,7 +644,7 @@ local function buildMap(root: Folder, map)
 	model.Parent = root
 	local geometry = makeFolder(model, "GreyboxGeometry")
 	local boundaries = makeFolder(model, "GreyboxBoundaries")
-	local openingProtection = makeFolder(model, "OpeningProtectionZones")
+	local protectedVolumes = makeFolder(model, "ProtectedVolumes")
 	local regions = makeFolder(model, "GreyboxRegions")
 	local hazardZones = makeFolder(model, "HazardZones")
 	local survivorSpawns = makeFolder(model, "SurvivorSpawns")
@@ -786,16 +791,24 @@ local function buildMap(root: Folder, map)
 
 	local definitions, objectivePoints, extractionPoints = addObjectiveDefinitions(model, map)
 	local openingCenter = centers[map.regions[1][1]]
-	for _, protection in ipairs({
+	if typeof(map.protectedVolumes) ~= "table" or #map.protectedVolumes ~= 2 then
+		error("CanonicalProtectedVolumeIdsMissing:" .. map.id)
+	end
+	for index, protection in ipairs({
 		{"SurvivorOpeningPocket", openingCenter, map.regions[1][1]},
 		{"FirstObjectiveInteraction", firstObjectiveCenter, firstObjectiveRegionId},
 	}) do
-		local volume = makePart(openingProtection, protection[1], Vector3.new(72, 44, 62), CFrame.new(protection[2] + Vector3.new(0, 22, 0)), Enum.Material.ForceField, LIGHT_COLOR)
+		local volumeId = map.protectedVolumes[index]
+		if typeof(volumeId) ~= "string" or volumeId == "" then error("InvalidProtectedVolumeId:" .. map.id) end
+		local volume = makePart(protectedVolumes, volumeId, Vector3.new(72, 44, 62), CFrame.new(protection[2] + Vector3.new(0, 22, 0)), Enum.Material.ForceField, LIGHT_COLOR)
 		volume.Transparency = 0.96
 		volume.CanCollide = false
 		volume.CanTouch = false
 		volume.CanQuery = false
-		setAttributes(volume, {ProtectionKind = protection[1], RegionId = protection[3], PrototypeOnly = true, GameplayProtectionImplemented = false})
+		setAttributes(volume, {
+			VolumeId = volumeId, ProtectionKind = protection[1], RegionId = protection[3],
+			PrototypeOnly = true, GameplayProtectionImplemented = false,
+		})
 	end
 	local objectivePointChildren = objectivePoints:GetChildren()
 	table.sort(objectivePointChildren, function(a, b) return a.Name < b.Name end)
