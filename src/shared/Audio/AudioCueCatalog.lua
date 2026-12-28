@@ -74,6 +74,7 @@ local CUES = {
 	["Disaster.Wildfire.WindShift.Forecast"] = cue("Critical", "Wind is forecast to shift across the active fireline.", 5),
 	["Disaster.Wildfire.SpotFire.Warning"] = cue("Critical", "A spot ignition is forecast in the marked fuel zone.", 5),
 	["Disaster.Wildfire.SmokeSurge.Warning"] = cue("Critical", "A smoke surge is forecast across the marked route.", 5),
+	["Disaster.Wildfire.FallingTimber.Warning"] = cue("Critical", "A tree or limb is falling in the marked zone. Leave the fall area.", 5),
 	["Disaster.Wildfire.Firebreak.Contained"] = cue("UI", "The firebreak has contained the marked fire spread.", 3),
 
 	["Map.HollowForest.Ambience.BranchDisturbance"] = cue("Ambience", "A branch moves somewhere in the woodland.", 1),
