@@ -503,7 +503,8 @@ function Service:MarkDisconnectedTerminal(matchId: string, userId: number, disco
 	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
 	if participant.ParticipationState ~= "DisconnectedPending"
 		and participant.ParticipationState ~= "Disconnected"
-		and participant.ParticipationState ~= "ReconnectPending" then
+		and participant.ParticipationState ~= "ReconnectPending"
+		and participant.ParticipationState ~= "DisconnectedTerminal" then
 		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantNotDisconnectedPending"
 	end
 	if participant.DisconnectId ~= disconnectId
