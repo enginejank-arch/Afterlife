@@ -6,6 +6,8 @@ Roblox asymmetric multiplayer survival horror.
 
 This repository contains an expanded server-side multiplayer foundation, including the first composed MatchPlace runtime, composite queue dispatch, immutable results, durable reward delivery and per-player return recovery. It is not a complete or production-ready V1.
 
+**Documentation chronology:** dated Research entries below are historical snapshots of the source state at their publication date. The latest implementation status is recorded in the final dated implementation sections and this repository-status block.
+
 ## Source layout
 
 - `src/server/Services/MultiplayerConfig.lua` — centralized multiplayer limits, provisional readiness/rate-limit values, and startup validation gates.
