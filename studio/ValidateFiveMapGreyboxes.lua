@@ -10,30 +10,62 @@ local expected = {
 	HollowForest = {
 		regions = {"HF_FOREST_EDGE","HF_DEEP_WOODLAND","HF_FACILITY_EXTERIOR","HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY","HF_SHELTER_CLEARINGS","HF_EXTRACTION_CORRIDOR"},
 		objectives = {"HF_DISCOVER_ACCESS","HF_RESTORE_FACILITY","HF_PREPARE_EXTRACTION","HF_ACTIVATE_EXTRACTION","HF_FINAL_ESCAPE","HF_RECOVER_RESEARCH","HF_ESTABLISH_SAFE_ROUTE"},
+		dependencies = {
+			HF_DISCOVER_ACCESS = "", HF_RESTORE_FACILITY = "HF_DISCOVER_ACCESS",
+			HF_PREPARE_EXTRACTION = "HF_RESTORE_FACILITY", HF_ACTIVATE_EXTRACTION = "HF_PREPARE_EXTRACTION",
+			HF_FINAL_ESCAPE = "HF_ACTIVATE_EXTRACTION", HF_RECOVER_RESEARCH = "",
+			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
+		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
 		objectives = {"FV_RESTORE_POWER","FV_RESTORE_COMMS","FV_CLEAR_EVAC_ROUTE","FV_STAGE_EVACUATION","FV_FINAL_EVAC","FV_RESCUE_SURVIVORS","FV_RESTORE_BEACONS"},
+		dependencies = {
+			FV_RESTORE_POWER = "", FV_RESTORE_COMMS = "FV_RESTORE_POWER",
+			FV_CLEAR_EVAC_ROUTE = "", FV_STAGE_EVACUATION = "FV_RESTORE_COMMS,FV_CLEAR_EVAC_ROUTE",
+			FV_FINAL_EVAC = "FV_STAGE_EVACUATION", FV_RESCUE_SURVIVORS = "",
+			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
+		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
 		objectives = {"RF_FIND_MAINTENANCE_ACCESS","RF_RESTORE_FAIR_POWER","RF_RELEASE_PERIMETER_GATE","RF_ACTIVATE_RESCUE_SIGNAL","RF_EXTRACTION_READY","RF_RECOVER_INCIDENT_LEDGER","RF_RESTORE_PUBLIC_LIGHTS"},
+		dependencies = {
+			RF_FIND_MAINTENANCE_ACCESS = "", RF_RESTORE_FAIR_POWER = "RF_FIND_MAINTENANCE_ACCESS",
+			RF_RELEASE_PERIMETER_GATE = "RF_RESTORE_FAIR_POWER", RF_ACTIVATE_RESCUE_SIGNAL = "RF_RELEASE_PERIMETER_GATE",
+			RF_EXTRACTION_READY = "RF_ACTIVATE_RESCUE_SIGNAL", RF_RECOVER_INCIDENT_LEDGER = "",
+			RF_RESTORE_PUBLIC_LIGHTS = "",
+		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
 	},
 	AshglassFoundry = {
 		regions = {"AF_RECEIVING_YARD","AF_FURNACE_HALL","AF_CASTING_FLOOR","AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT","AF_SHIPPING_BAY","AF_BREAK_ROOM_SHELTER"},
 		objectives = {"AF_LOCATE_CONTROL_STATION","AF_STABILIZE_FURNACE","AF_CLEAR_SHIPPING_ROUTE","AF_RELEASE_SHIPPING_GATE","AF_EXTRACTION_READY","AF_RESTORE_SAFETY_LIGHTS","AF_RECOVER_SHIFT_RECORDS"},
+		dependencies = {
+			AF_LOCATE_CONTROL_STATION = "", AF_STABILIZE_FURNACE = "AF_LOCATE_CONTROL_STATION",
+			AF_CLEAR_SHIPPING_ROUTE = "AF_LOCATE_CONTROL_STATION",
+			AF_RELEASE_SHIPPING_GATE = "AF_STABILIZE_FURNACE,AF_CLEAR_SHIPPING_ROUTE",
+			AF_EXTRACTION_READY = "AF_RELEASE_SHIPPING_GATE", AF_RESTORE_SAFETY_LIGHTS = "",
+			AF_RECOVER_SHIFT_RECORDS = "",
+		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
 	},
 	CinderlineRidge = {
 		regions = {"CR_RANGER_STATION","CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK","CR_QUARRY","CR_RIDGE_ROAD","CR_LOOKOUT","CR_CAMPGROUND_SHELTER","CR_EVAC_STAGING"},
 		objectives = {"CR_RESTORE_WATER_PUMP","CR_ESTABLISH_FIREBREAK","CR_CLEAR_RIDGE_ROUTE","CR_SIGNAL_EVACUATION","CR_EXTRACTION_READY","CR_RESCUE_CAMPERS","CR_ACTIVATE_LOOKOUT_BEACON"},
+		dependencies = {
+			CR_RESTORE_WATER_PUMP = "", CR_ESTABLISH_FIREBREAK = "CR_RESTORE_WATER_PUMP",
+			CR_CLEAR_RIDGE_ROUTE = "CR_RESTORE_WATER_PUMP",
+			CR_SIGNAL_EVACUATION = "CR_ESTABLISH_FIREBREAK,CR_CLEAR_RIDGE_ROUTE",
+			CR_EXTRACTION_READY = "CR_SIGNAL_EVACUATION", CR_RESCUE_CAMPERS = "",
+			CR_ACTIVATE_LOOKOUT_BEACON = "",
+		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
 		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
 	},
@@ -93,6 +125,39 @@ for mapId, spec in pairs(expected) do
 			fail(mapId, "RegionOrHazardVolumeMissing:" .. regionId)
 		end
 	end
+	local adjacency = {}
+	for _, regionId in ipairs(spec.regions) do adjacency[regionId] = {} end
+	local geometry = childFolder(model, "GreyboxGeometry")
+	if geometry then
+		for _, route in ipairs(geometry:GetChildren()) do
+			local fromId = route:GetAttribute("FromRegionId")
+			local toId = route:GetAttribute("ToRegionId")
+			if typeof(fromId) == "string" and typeof(toId) == "string" then
+				if adjacency[fromId] == nil or adjacency[toId] == nil then
+					fail(mapId, "RouteReferencesUnknownRegion")
+				else
+					adjacency[fromId][toId] = true
+					adjacency[toId][fromId] = true
+				end
+			end
+		end
+	end
+	local reached = {}
+	local queue = {spec.regions[1]}
+	local cursor = 1
+	while cursor <= #queue do
+		local current = queue[cursor]
+		cursor += 1
+		if not reached[current] then
+			reached[current] = true
+			for neighbor in pairs(adjacency[current] or {}) do
+				if not reached[neighbor] then table.insert(queue, neighbor) end
+			end
+		end
+	end
+	for _, regionId in ipairs(spec.regions) do
+		if not reached[regionId] then fail(mapId, "DisconnectedPrototypeRouteGraph:" .. regionId) end
+	end
 	if #survivorSpawns:GetChildren() < 2 then fail(mapId, "SurvivorSpawnCandidatesMissing") end
 
 	local definitionsById = {}
@@ -109,7 +174,15 @@ for mapId, spec in pairs(expected) do
 		if definition:GetAttribute("RequiredProgress") == nil then block(mapId, "UnapprovedRequiredProgress:" .. tostring(id)) end
 	end
 	for _, objectiveId in ipairs(spec.objectives) do
-		if definitionsById[objectiveId] == nil then fail(mapId, "ObjectiveDefinitionMissing:" .. objectiveId) end
+		local definition = definitionsById[objectiveId]
+		if definition == nil then
+			fail(mapId, "ObjectiveDefinitionMissing:" .. objectiveId)
+		else
+			local actualDependencies = definition:GetAttribute("Dependencies") or ""
+			if actualDependencies ~= spec.dependencies[objectiveId] then
+				fail(mapId, "ObjectiveDependencyMismatch:" .. objectiveId)
+			end
+		end
 	end
 	if finalCount ~= 1 then fail(mapId, "ExpectedExactlyOneFinalEscapeDefinition") end
 
@@ -121,7 +194,9 @@ for mapId, spec in pairs(expected) do
 		else
 			markerByObjective[id] = point
 		end
-		if point:GetAttribute("ObjectiveRegionId") == nil then fail(mapId, "ObjectiveRegionUnassigned:" .. tostring(id)) end
+		local regionId = point:GetAttribute("ObjectiveRegionId")
+		if typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then fail(mapId, "ObjectiveRegionUnassigned:" .. tostring(id)) end
+		if typeof(id) == "string" and definitionsById[id] == nil then fail(mapId, "MarkerReferencesUnknownObjective:" .. id) end
 		if point:FindFirstChildOfClass("ProximityPrompt") == nil then fail(mapId, "ObjectivePromptMissing:" .. tostring(id)) end
 	end
 	for objectiveId, definition in pairs(definitionsById) do
