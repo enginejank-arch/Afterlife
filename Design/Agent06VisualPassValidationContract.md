@@ -12,14 +12,14 @@ Protect the boundary between decorative visual greybox dressing and gameplay-aut
 ## Enforced invariants
 
 - Exactly the five V1 MapIds are present, each once.
-- Every map has VisualPass_PrototypeOnly and LandmarkPass_PrototypeOnly folders.
-- Both folders carry PrototypeOnly=true and RuntimeReady=false.
+- Every map has VisualPass_PrototypeOnly, LandmarkPass_PrototypeOnly and ThreatPresentation_PrototypeOnly folders.
+- All three folders carry PrototypeOnly=true and RuntimeReady=false.
 - Every decorative BasePart carries PrototypeOnly=true.
 - Decorative BaseParts have CanCollide=false, CanTouch=false and CanQuery=false.
 - No executable scripts, prompts, click detectors or Sound instances exist in either prototype folder.
 - No BasePart name resembles a gameplay-critical spawn, objective, extraction, resource, shelter, hazard, threat, controller or interaction marker.
 - Prototype lights have shadows disabled.
-- The map model itself remains RuntimeReady=false and has both prototype status attributes.
+- The map model itself remains RuntimeReady=false and has all three prototype status attributes.
 - Reports part, light, GUI and transparent-part counts for later review.
 
 ## Explicit non-claims
