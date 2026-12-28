@@ -52,6 +52,7 @@ end
 function Gate.Validate(serviceFolder: any, mapCatalog: any)
 	local missingModules = {}
 	local readyMapIds = {}
+	local notReadyMapIds = {}
 	local blockers = {}
 
 	if serviceFolder == nil or typeof(serviceFolder.FindFirstChild) ~= "function" then
@@ -79,7 +80,11 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 		else
 			for _, mapId in ipairs(mapIds) do
 				local readyOk, ready = pcall(function() return mapCatalog.IsRuntimeReady(mapId) end)
-				if readyOk and ready == true then table.insert(readyMapIds, mapId) end
+				if readyOk and ready == true then
+					table.insert(readyMapIds, mapId)
+				else
+					table.insert(notReadyMapIds, mapId)
+				end
 			end
 			if #readyMapIds == 0 then table.insert(blockers, "NoRuntimeReadyMaps") end
 		end
@@ -88,6 +93,7 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 	return #blockers == 0, {
 		MissingModules = missingModules,
 		RuntimeReadyMapIds = readyMapIds,
+		NotRuntimeReadyMapIds = notReadyMapIds,
 		Blockers = blockers,
 	}, if #blockers == 0 then nil else "MatchPlaceReadinessBlocked"
 end
