@@ -83,6 +83,9 @@
         },
         "RoleServiceAssignmentCoverageTest": {
           "$path": "tests/RoleServiceAssignmentCoverageTest.server.lua"
+        },
+        "CombatServiceTest": {
+          "$path": "tests/CombatServiceTest.server.lua"
         }
       }
     }
