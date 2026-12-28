@@ -209,9 +209,15 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			end
 			compiled.PlacementValidationImplemented = record.PlacementValidationImplemented == true
 			local bounds = record.PlacementBounds
-			local validBounds = typeof(bounds) == "table" and typeof(bounds.CFrame) == "CFrame"
-				and typeof(bounds.Size) == "Vector3" and isFinite(bounds.Size.X) and isFinite(bounds.Size.Y)
-				and isFinite(bounds.Size.Z) and bounds.Size.X > 0 and bounds.Size.Y > 0 and bounds.Size.Z > 0
+			local validBoundsCFrame = typeof(bounds) == "table" and typeof(bounds.CFrame) == "CFrame"
+			if validBoundsCFrame then
+				for _, component in ipairs({ bounds.CFrame:GetComponents() }) do
+					if not isFinite(component) then validBoundsCFrame = false break end
+				end
+			end
+			local validBounds = validBoundsCFrame and typeof(bounds.Size) == "Vector3"
+				and isFinite(bounds.Size.X) and isFinite(bounds.Size.Y) and isFinite(bounds.Size.Z)
+				and bounds.Size.X > 0 and bounds.Size.Y > 0 and bounds.Size.Z > 0
 			if record.PlacementBounds ~= nil and not validBounds then
 				return nil, "InvalidShelterPlacementBounds:" .. record[idKey]
 			end
