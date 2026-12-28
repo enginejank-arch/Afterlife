@@ -101,7 +101,7 @@ local DEFINITIONS = {
 	ability("RookeryFairgrounds", "BELLMAN", "EmbodiedHunter", "RF_TOLLING_BELL",
 		"Tolling Bell", "Send a directional bell cue that pressures and misdirects without exact tracking.",
 		"Create a bounded audio lure in an eligible fairground sector.", "Bell wind-up and clear directional sound cue.",
-		"Verify the cue against objective signals, use cover or take another route.", "ThreatIntel", "Sector"),
+		"Verify the cue against objective signals, use cover or take another route.", "MapHazard", "Sector"),
 	ability("RookeryFairgrounds", "BELLMAN", "EmbodiedHunter", "RF_MIRROR_LURE",
 		"Mirror Lure", "Create a temporary decoy sound and visual in a bounded region.",
 		"Spawn a non-damaging decoy presentation with a server-owned lifetime.", "Mirror shimmer and a distinct decoy audio signature.",
@@ -151,6 +151,37 @@ local DEFINITIONS = {
 		"Activate a reversible falling-timber hazard in an eligible zone.", "Audible creak, falling-leaf cue and marked danger footprint.",
 		"Evacuate the footprint or use a protected alternate route.", "Shelter", "GroundZone"),
 }
+
+local EFFECT_DEFINITION_IDS = {
+	HF_SCENT_TRACE = "WARDEN_SCENT_TRACE",
+	HF_POUNCE = "WARDEN_POUNCE",
+	HF_ROOT_SNARE = "WARDEN_ROOT_SNARE",
+	HF_ECHO_HOWL = "WARDEN_ECHO_HOWL",
+	HF_SHADOW_STEP = "WARDEN_SHADOW_STEP",
+	FV_PRESSURE_FRONT = "TEMPEST_PRESSURE_FRONT",
+	FV_FLASH_FLOOD = "TEMPEST_FLASH_FLOOD",
+	FV_GRID_BLACKOUT = "TEMPEST_GRID_BLACKOUT",
+	FV_STRUCTURAL_SHOCK = "TEMPEST_STRUCTURAL_SHOCK",
+	RF_TOLLING_BELL = "BELLMAN_RESONANCE_PULSE",
+	RF_MIRROR_LURE = "BELLMAN_MIRROR_LURE",
+	RF_RIDE_REVERSAL = "BELLMAN_RIDE_REVERSAL",
+	RF_SHOWTIME = "BELLMAN_SHOWTIME",
+	AF_GROUNDING_BLOW = "BREAKER_GROUNDING_BLOW",
+	AF_RIPPER_CHARGE = "BREAKER_BREACH_CHARGE",
+	AF_FORGE_LOCK = "BREAKER_FORGE_LOCK",
+	AF_TEMPERED_HIDE = "BREAKER_TEMPERED_HIDE",
+	CR_WIND_SHIFT = "WILDFIRE_WIND_SHIFT",
+	CR_SPOT_FIRE = "WILDFIRE_SPOT_IGNITION",
+	CR_SMOKE_SURGE = "WILDFIRE_SMOKE_WALL",
+	CR_FALLING_TIMBER = "WILDFIRE_FALLING_TIMBER",
+}
+
+for _, definition in ipairs(DEFINITIONS) do
+	definition.EffectDefinitionId = EFFECT_DEFINITION_IDS[definition.AbilityId]
+	if definition.EffectDefinitionId == nil then
+		error("ThreatEffectDefinitionMappingMissing:" .. definition.AbilityId)
+	end
+end
 
 local BY_MAP = {}
 local BY_ID = {}
