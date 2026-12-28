@@ -30,6 +30,9 @@ local function resultFixture()
 		if aggregate then return "Found", aggregate, nil end
 		return "NotFound", nil, nil
 	end
+	function repository:ReconcileAggregate(_)
+		return "Reconciled", { GrantCount = 1 }, nil
+	end
 	local builderCalls, planCalls = 0, 0
 	local service = MatchResultsService.new({
 		Repository = repository,
@@ -113,13 +116,18 @@ local function rewardFixture()
 	function repository:MarkGrantConflict() return "Conflict", aggregate, nil end
 	local player = { UserId = 10 }
 	local players = {}; function players:GetPlayerByUserId(userId) return if userId == 10 then player else nil end
-	local playerData = {}; function playerData:ApplyDurableRewardGrant(_, envelope) return envelope.PayloadFingerprint == "FP1", 9, nil end
+	local applyCalls = 0
+	local playerData = {}
+	function playerData:ApplyDurableRewardGrant(_, envelope)
+		applyCalls += 1
+		return envelope.PayloadFingerprint == "FP1", 9, nil
+	end
 	local profiles = { ProfileLoaded = { Event = { Connect = function() return { Disconnect = function() end } end } } }
 	function profiles:IsLoaded(_) return true end
 	local http = { GenerateGUID = function() return "CLAIM1" end }
 	local service = RewardService.new({ Repository = repository, PlayerDataService = playerData, Players = players,
 		ProfileSessionService = profiles, HttpService = http, ScheduleRetry = function() return true end })
-	return service, aggregate, players, profiles, playerData
+	return service, aggregate, players, profiles, playerData, function() return applyCalls end
 end
 run("reward delivery claims then applies durable profile grant", function()
 	local service, aggregate = rewardFixture()
@@ -154,6 +162,18 @@ run("profile fingerprint conflict is surfaced for recovery", function()
 	expect(status, "RecoveryRequired", "status"); expect(summary.Conflict, 1, "conflict count"); service:Destroy()
 end)
 
+run("invalid aggregate blocks reward dispatch before profile mutation", function()
+	local service, _, _, _, _, getApplyCalls = rewardFixture()
+	function service._repository:ReconcileAggregate(_)
+		return "RecoveryRequired", nil, "GrantLedgerMismatch"
+	end
+	local status, _, reason = service:DeliverPending("M1")
+	expect(status, "RecoveryRequired", "status")
+	expect(reason, "GrantLedgerMismatch", "reason")
+	expect(getApplyCalls(), 0, "profile grant calls")
+	service:Destroy()
+end)
+
 run("pending grant schedules retry through injected policy", function()
 	local service, _, _, _, playerData = rewardFixture()
 	local scheduled = false
@@ -165,4 +185,4 @@ run("pending grant schedules retry through injected policy", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchResultsRewardIntegration self-test: %d/9 passed", passed))
+print(string.format("MatchResultsRewardIntegration self-test: %d/10 passed", passed))
