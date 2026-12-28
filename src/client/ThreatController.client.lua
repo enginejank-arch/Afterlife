@@ -420,9 +420,19 @@ local function refresh()
 			local requestSnapshot = result.Snapshot
 			local detail = if typeof(requestSnapshot) == "table"
 				then tostring(requestSnapshot.State or requestSnapshot.Stage or requestSnapshot.Status or "") else ""
-			statusLabel.Text = tostring(result.Status or "UNKNOWN")
-				.. (detail ~= "" and (" / " .. detail) or "")
-				.. ": " .. tostring(result.Reason or "No additional detail")
+			local intelSnapshot = typeof(requestSnapshot) == "table" and requestSnapshot.EffectSnapshot or nil
+			local intelHints = typeof(intelSnapshot) == "table" and intelSnapshot.Hints or nil
+			if typeof(intelHints) == "table" and #intelHints > 0 then
+				local labels = {}
+				for _, hint in ipairs(intelHints) do
+					table.insert(labels, tostring(hint.RegionId) .. ": " .. tostring(hint.ActivityLevel))
+				end
+				statusLabel.Text = "COARSE INTEL — " .. table.concat(labels, "; ")
+			else
+				statusLabel.Text = tostring(result.Status or "UNKNOWN")
+					.. (detail ~= "" and (" / " .. detail) or "")
+					.. ": " .. tostring(result.Reason or "No additional detail")
+			end
 			task.defer(refresh)
 		end)
 	end
