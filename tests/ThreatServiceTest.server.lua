@@ -184,11 +184,11 @@ assert(recoveredRejectedStatus == "Rejected" and recoveredRejectedSnapshot.State
 assert(recoveredRejectedSnapshot.Stage == "Completed", "Rejected reservation cleanup must complete")
 assert(runtime.ReleaseCalls == releasesBeforeRejectedRecovery + 1,
 	"Recovered deterministic rejection must release reservation exactly once")
-assert(runtime.CommitCalls == commitsBeforeRejectedRecovery + 1,
+assert(runtime.CommitCalls == commitsBeforeRejectedRecovery,
 	"Terminal rejection reconciliation must not replay CommitEffect")
 local replayRejected = service:GetAbilityRequestStatus(context.MatchId, rejectedSnapshot.AbilityRequestId)
 assert(replayRejected == "Rejected", "Repeated rejected status must remain idempotent")
-assert(runtime.CommitCalls == commitsBeforeRejectedRecovery + 1,
+assert(runtime.CommitCalls == commitsBeforeRejectedRecovery,
 	"Repeated rejected status must not replay CommitEffect")
 
 runtime.TelegraphDuration = 20
