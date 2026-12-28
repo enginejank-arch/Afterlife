@@ -902,7 +902,7 @@ function ShelterService:_completeStructure(reservation: any, structureModel: any
 			State = record.State,
 		}
 	)
-	if not applyOk or applied ~= true then
+	if not applyOk or (applied ~= true and applied ~= "AlreadyApplied") then
 		reservation.Status = "Pending"
 		reservation.StructureStatus = "Pending"
 		reservation.Reason = if applyOk then tostring(applyReason or "StructureStateApplyPending")
@@ -1430,7 +1430,7 @@ function ShelterService:_applyRepairState(operation: any): (string, any?, string
 		operation.Reason = tostring(applyReason or "StructureRepairDefinitivelyRejected")
 		return self:_applyRepairCompensation(operation)
 	end
-	if applied ~= true then
+	if applied ~= true and applied ~= "AlreadyApplied" then
 		operation.Status = "Pending"
 		operation.StructureStatus = "Pending"
 		operation.Reason = tostring(applyReason or "RepairStructureApplyPending")
@@ -1673,6 +1673,33 @@ function ShelterService:RepairStructure(player: any, structureId: string, reques
 			if latestMovementOk then tostring(latestMovementReason or "MovementUntrusted")
 				else "MovementValidatorError"
 	end
+	local latestCharacter, latestRoot, latestHumanoid = getCharacterParts(player)
+	local latestModel = structure.Model
+	local latestTarget = if latestModel ~= nil then latestModel.PrimaryPart else nil
+	local latestRadius = if latestModel ~= nil
+		then latestModel:GetAttribute("AfterlifeRepairInteractionRadius") else nil
+	if latestCharacter == nil or latestRoot == nil or latestHumanoid == nil or latestHumanoid.Health <= 0
+		or latestModel == nil or latestModel.Parent == nil or latestTarget == nil
+		or not latestTarget:IsA("BasePart") or not isFinite(latestRadius) or latestRadius <= 0 then
+		return "Rejected", self:_structureSnapshot(structureId), "RepairTargetChangedDuringAuthorization"
+	end
+	if latestModel ~= structure.Model or not latestModel:IsDescendantOf(self._active.MapModel) then
+		return "Rejected", self:_structureSnapshot(structureId), "RepairStructureOutsideActiveMap"
+	end
+	if (latestRoot.Position - latestTarget.Position).Magnitude > latestRadius then
+		return "Rejected", self:_structureSnapshot(structureId), "RepairOutOfRange"
+	end
+	local latestDirection = latestTarget.Position - latestRoot.Position
+	if latestDirection.Magnitude > 0 then
+		local latestParams = RaycastParams.new()
+		latestParams.FilterType = Enum.RaycastFilterType.Exclude
+		latestParams.FilterDescendantsInstances = { latestCharacter }
+		latestParams.IgnoreWater = true
+		local latestRaycast = self._workspace:Raycast(latestRoot.Position, latestDirection, latestParams)
+		if latestRaycast == nil or not latestRaycast.Instance:IsDescendantOf(latestModel) then
+			return "Rejected", self:_structureSnapshot(structureId), "RepairLineOfSightBlocked"
+		end
+	end
 	local count = self._repairCounts[player.UserId] or 0
 	if count >= self._policy.MaxRepairOperationsPerPlayer then
 		return "Unavailable", nil, "RepairOperationLedgerFull"
@@ -1847,7 +1874,13 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 		}
 	)
 	record.MutationInProgress = nil
-	if not applyOk or applied ~= true then
+	if not applyOk or (applied ~= true and applied ~= "AlreadyApplied") then
+		if applyOk and applied == "Rejected" then
+			previous.Status = "Rejected"
+			previous.Reason = tostring(applyReason or "StructureDamageRejected")
+			record.PendingDamageEffectId = nil
+			return "Rejected", self:_structureSnapshot(structureId), previous.Reason
+		end
 		previous.Status = "Pending"
 		previous.Reason = if applyOk then tostring(applyReason or "StructureDamageApplyPending")
 			else "StructureDamageApplyError"
