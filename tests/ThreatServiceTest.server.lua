@@ -49,6 +49,8 @@ local runtime = {
 	TelegraphDuration = 0,
 	PendingValidationOnce = false,
 	PendingCommitOnce = false,
+	CancelFailOnce = false,
+	StuckEffect = false,
 	ValidateAndReserve = function(self, _context, _player, _definition, _aim, _clientId, _requestId, _effectId)
 		self.ValidateCalls += 1
 		if self.PendingValidationOnce then
@@ -66,17 +68,25 @@ local runtime = {
 			self.PendingCommitOnce = false
 			return "Pending", nil, "EffectCommitPending"
 		end
+		if self.StuckEffect then return "Pending", nil, "EffectStillPending" end
 		local result = { Status = "Succeeded", Snapshot = { EffectId = effectId } }
 		self.Effects[effectId] = result
 		return "Succeeded", result, nil
 	end,
 	GetEffectStatus = function(self, _matchId, effectId)
+		if self.StuckEffect then return "Found", { Status = "Pending" }, nil end
 		local result = self.Effects[effectId]
 		if result then return "Found", result, nil end
 		return "NotFound", nil, "EffectNotFound"
 	end,
 	ReleaseReservation = function(_self, _context, _reservation, _reason) return true end,
-	CancelTelegraph = function(_self, _context, _requestId, _reason) return true end,
+	CancelTelegraph = function(self, _context, _requestId, _reason)
+		if self.CancelFailOnce then
+			self.CancelFailOnce = false
+			return false, "CancelTelegraphPending"
+		end
+		return true
+	end,
 }
 local roleService = { IsThreat = function(_self, player) return player.UserId == 1001 end }
 local now = 100
@@ -122,16 +132,29 @@ local recoveredCommit = service:GetAbilityRequestStatus(context.MatchId, pending
 assert(recoveredCommit == "Succeeded", "Effect commit recovery failed")
 
 runtime.TelegraphDuration = 20
+runtime.CancelFailOnce = true
 local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilityId, "client-telegraph")
 assert(telegraphStatus == "Pending" and telegraphSnapshot.State == "Telegraphing", "Telegraph should remain pending")
 local phaseStatus = service:ApplyMatchPhase(context.MatchId, "Results", 2)
 assert(phaseStatus == "Succeeded", "Phase transition failed")
+local pendingCleanupStatus, pendingCleanupSnapshot = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
+assert(pendingCleanupStatus == "Pending" and pendingCleanupSnapshot.Stage == "Cleanup", "Failed telegraph cleanup must remain pending")
 local cancelledStatus = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
-assert(cancelledStatus == "Rejected", "Stale telegraph must be cancelled on phase change")
+assert(cancelledStatus == "Rejected", "Stale telegraph cleanup must reconcile before terminal cancellation")
 
 local archetypeStatus, archetype = service:GetArchetype(context.MatchId)
 assert(archetypeStatus == "Found" and archetype.ThreatArchetypeId == profile.ThreatArchetypeId, "Archetype snapshot mismatch")
 assert(service:GetReadiness(context.MatchId) == true, "Approved test catalog should report ready")
+
+assert(service:ApplyMatchPhase(context.MatchId, "Active", 3) == "Succeeded", "Active phase restart for shutdown test failed")
+runtime.StuckEffect = true
+local stuckStatus, stuckSnapshot = service:RequestAbility(player, abilityId, "client-stuck-effect")
+assert(stuckStatus == "Pending" and stuckSnapshot.State == "RecoveryPending", "Stuck effect must remain recoverable")
+local destroyPending, destroyReason = service:DestroyMatch(context.MatchId, "TestShutdown")
+assert(destroyPending == false and destroyReason ~= nil, "Shutdown must not report success with unresolved effect commit")
+runtime.StuckEffect = false
+local recoveredBeforeDestroy = service:GetAbilityRequestStatus(context.MatchId, stuckSnapshot.AbilityRequestId)
+assert(recoveredBeforeDestroy == "Succeeded", "Effect outcome must reconcile before shutdown")
 assert(service:DestroyMatch(context.MatchId, "TestComplete") == true, "Threat match cleanup failed")
 service:Destroy()
 print("ThreatService self-test: passed")
