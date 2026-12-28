@@ -251,9 +251,9 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	if typeof(context) ~= "table" or not nonEmpty(context.MatchId)
 		or not nonEmpty(context.MapId) or not nonEmpty(context.MapVersion)
 		or not positive(context.PhaseRevision) or not positive(context.RosterRevision)
-		or not positive(context.ThreatUserId) or player.UserId ~= context.ThreatUserId
+		or not self._isPlayer(player) or not positive(context.ThreatUserId) or player.UserId ~= context.ThreatUserId
 		or typeof(definition) ~= "table" or not nonEmpty(definition.AbilityId)
-		or not self._isPlayer(player) or not nonEmpty(clientRequestId)
+		or not nonEmpty(clientRequestId)
 		or not nonEmpty(abilityRequestId) or not nonEmpty(effectId) then
 		return "Rejected", nil, "InvalidThreatReservationContext"
 	end
