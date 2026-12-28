@@ -69,6 +69,7 @@ local context = {
 }
 
 local objectiveChanged = Instance.new("BindableEvent")
+local shelterChanged = Instance.new("BindableEvent")
 local combinedProviders = Providers.new({
 	SurvivorStateService = dependencies.SurvivorStateService,
 	CombatService = dependencies.CombatService,
@@ -80,6 +81,11 @@ local combinedProviders = Providers.new({
 	RoleService = {
 		IsSurvivor = function(_, targetPlayer) return targetPlayer == player end,
 	},
+	ShelterService = {
+		StructureChanged = shelterChanged,
+		GetStructuresInRegion = function() return {} end,
+	},
+	GetShelterRegionIds = function() return {} end,
 	IsPlayer = function(targetPlayer) return targetPlayer == player end,
 	MatchId = context.MatchId,
 })
@@ -89,8 +95,17 @@ local initialObjectiveBoard = combinedProviders.Objectives:GetSafeSnapshot(playe
 expect(initialObjectiveBoard ~= nil and initialObjectiveBoard.DomainRevision == 0
 	and initialObjectiveBoard.Payload.Eligible == true,
 	"compose an empty initial Survivor objective board")
+expect(combinedProviders.Shelters ~= nil,
+	"optionally register the self-owned shelter board provider")
+local initialShelterBoard = combinedProviders.Shelters:GetSafeSnapshot(player, context)
+expect(initialShelterBoard ~= nil and initialShelterBoard.DomainRevision == 0
+	and initialShelterBoard.Payload.Eligible == true
+	and #initialShelterBoard.Payload.Structures == 0,
+	"compose an empty initial self-owned shelter board")
 combinedProviders.Objectives:Destroy()
+combinedProviders.Shelters:Destroy()
 objectiveChanged:Destroy()
+shelterChanged:Destroy()
 
 local survivor = providers.SurvivorState:GetSafeSnapshot(player, context)
 expect(survivor ~= nil and survivor.SnapshotType == "SelfParticipantState", "build self participant snapshot")
