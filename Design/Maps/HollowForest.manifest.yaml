@@ -5,16 +5,29 @@ manifestStatus: design-only
 runtimeReady: false
 map:
   mapId: HollowForest
-  mapVersion: 1
-  contentRevision: 1
+  mapVersion: TBD
+  contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
   displayName: "The Hollow Forest"
   theme: "Dense forest surrounding an abandoned research facility"
-  threatArchetypeId: Warden
+  threatArchetypeId: WARDEN
+  controllerMode: EmbodiedHunter
+  survivalPillar: MonsterSurvival
   mapModelName: "HollowForest"
   requiredRuntimeFolders:
     SurvivorSpawns: Folder
     ThreatSpawn: BasePart
     ObjectiveDefinitions: Folder
+    ObjectivePoints: Folder
+    ExtractionPoints: Folder
+    HazardZones: Folder
+    ThreatAbilityDefinitions: Folder
     ResourceSpawns: Folder
     ShelterZones: Folder
   additionalDesignFolders:
@@ -28,13 +41,13 @@ map:
       - HF_SURVIVOR_SPAWN_04
     threat: HF_THREAT_SPAWN_01
   regions:
-    - ForestEdge
-    - DeepWoodland
-    - FacilityExterior
-    - FacilityInterior
-    - UndergroundFacility
-    - ShelterClearings
-    - ExtractionCorridor
+    - HF_FOREST_EDGE
+    - HF_DEEP_WOODLAND
+    - HF_FACILITY_EXTERIOR
+    - HF_FACILITY_INTERIOR
+    - HF_UNDERGROUND_FACILITY
+    - HF_SHELTER_CLEARINGS
+    - HF_EXTRACTION_CORRIDOR
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -95,48 +108,48 @@ resources:
   nodes:
     - nodeId: HF_NODE_WOOD_01
       itemId: MAT_WOOD
-      regionId: ForestEdge
+      regionId: HF_FOREST_EDGE
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_SCRAP_01
       itemId: MAT_SCRAP
-      regionId: FacilityExterior
+      regionId: HF_FACILITY_EXTERIOR
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_METAL_01
       itemId: MAT_METAL
-      regionId: UndergroundFacility
+      regionId: HF_UNDERGROUND_FACILITY
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_CLOTH_01
       itemId: MAT_CLOTH
-      regionId: FacilityInterior
+      regionId: HF_FACILITY_INTERIOR
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_MEDICAL_01
       itemId: SUPPLY_MEDICAL
-      regionId: FacilityInterior
+      regionId: HF_FACILITY_INTERIOR
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_ELECTRICAL_01
       itemId: MAT_ELECTRICAL
-      regionId: UndergroundFacility
+      regionId: HF_UNDERGROUND_FACILITY
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: HF_NODE_RESEARCH_01
       itemId: ITEM_RESEARCH_SAMPLE
-      regionId: FacilityInterior
+      regionId: HF_FACILITY_INTERIOR
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
 shelters:
   zones:
     - zoneId: HF_SHELTER_FOREST_EDGE
-      regionId: ForestEdge
+      regionId: HF_FOREST_EDGE
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: HF_SHELTER_CLEARING
-      regionId: ShelterClearings
+      regionId: HF_SHELTER_CLEARINGS
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
@@ -181,21 +194,32 @@ interactions:
     range: TBD_SERVER_RANGE
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
-  - interactionId: INT_HF_FINAL_ESCAPE
-    actionType: IndividualEscape
-    objectiveId: HF_FINAL_ESCAPE
-    handledBy: EscapeCoordinator
-    progressDelta: FORBIDDEN
-    allowedRoles: [Survivor]
-    allowedPhases: [FinalObjective]
-    requiredItems: TBD_ITEM_RULE
-    range: TBD_SERVER_RANGE
-    lineOfSight: REQUIRED
-    cooldown: TBD_SERVER_COOLDOWN
+
+objectivePoints:
+  - pointId: INT_HF_FACILITY_ACCESS
+    objectiveId: HF_DISCOVER_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_HF_FACILITY_SYSTEM
+    objectiveId: HF_RESTORE_FACILITY
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_HF_EXTRACTION_PREP
+    objectiveId: HF_PREPARE_EXTRACTION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_HF_EXTRACTION_ACTIVATE
+    objectiveId: HF_ACTIVATE_EXTRACTION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: HF_EXTRACTION_MARKER_01
-      regionId: ExtractionCorridor
+      regionId: HF_EXTRACTION_CORRIDOR
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: HF_FINAL_ESCAPE
       handledBy: EscapeCoordinator
