@@ -32,4 +32,7 @@ local incomplete = table.clone(hollow.ThreatAbilities)
 table.remove(incomplete, 1)
 local invalid, invalidReason = ThreatAbilityCatalog.ValidateManifest("HollowForest", incomplete)
 assert(invalid == false and invalidReason == "ManifestAbilitySetIncomplete", "Missing map ability must fail validation")
+local sparse = { [1] = hollow.ThreatAbilities[1], [3] = hollow.ThreatAbilities[3] }
+local sparseValid = ThreatAbilityCatalog.ValidateManifest("HollowForest", sparse)
+assert(sparseValid == false, "Sparse manifest ability arrays must fail validation")
 print("ThreatAbilityCatalog self-test: passed")
