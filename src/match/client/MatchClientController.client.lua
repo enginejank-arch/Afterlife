@@ -738,7 +738,7 @@ local settingRows = {
 	{ Key = "TextScale", Label = "Text size" },
 	{ Key = "HighContrast", Label = "High contrast" },
 	{ Key = "ReducedMotion", Label = "Reduced motion" },
-	{ Key = "LowEffects", Label = "Low effects" },
+	{ Key = "LowEffects", Label = "Low UI effects" },
 	{ Key = "MusicVolume", Label = "Music volume" },
 	{ Key = "SFXVolume", Label = "Effects volume" },
 }
@@ -755,8 +755,18 @@ captionAvailability.TextWrapped = true
 captionAvailability.Text = "CAPTIONS · UNAVAILABLE UNTIL AN APPROVED CUE PROVIDER IS CONNECTED"
 captionAvailability.Parent = settingsPanel
 
+local function audioGroupAvailable(key: string): boolean
+	local groupName = if key == "MusicVolume" then "Music" elseif key == "SFXVolume" then "SFX" else nil
+	if groupName == nil then return true end
+	local group = SoundService:FindFirstChild(groupName)
+	return group ~= nil and group:IsA("SoundGroup")
+end
+
 local function settingLabel(key: string, label: string): string
 	local value = settings:Get(key)
+	if (key == "MusicVolume" or key == "SFXVolume") and not audioGroupAvailable(key) then
+		return label .. "  ·  UNAVAILABLE"
+	end
 	if key == "TextScale" or key == "MusicVolume" or key == "SFXVolume" then
 		return string.format("%s  ·  %d%%", label, math.floor(value * 100 + 0.5))
 	end
@@ -780,6 +790,7 @@ for index, row in ipairs(settingRows) do
 	rowCorner.CornerRadius = UDim.new(0, 5)
 	rowCorner.Parent = button
 	button.Activated:Connect(function()
+		if (row.Key == "MusicVolume" or row.Key == "SFXVolume") and not audioGroupAvailable(row.Key) then return end
 		if row.Key == "TextScale" then
 			settings:CycleTextScale()
 		elseif row.Key == "MusicVolume" or row.Key == "SFXVolume" then
@@ -1340,6 +1351,9 @@ local function refreshSettings()
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
+		local available = audioGroupAvailable(key)
+		item.Button.Active = available
+		item.Button.AutoButtonColor = available
 	end
 	applyAudioSettings()
 end
@@ -1353,7 +1367,13 @@ GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(function()
 	end
 end)
 SoundService.ChildAdded:Connect(function(child)
-	if child.Name == "Music" or child.Name == "SFX" then applyAudioSettings() end
+	if child.Name == "Music" or child.Name == "SFX" then
+		applyAudioSettings()
+		refreshSettings()
+	end
+end)
+SoundService.ChildRemoved:Connect(function(child)
+	if child.Name == "Music" or child.Name == "SFX" then refreshSettings() end
 end)
 refreshSettings()
 
