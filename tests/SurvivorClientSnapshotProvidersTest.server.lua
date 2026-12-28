@@ -161,8 +161,10 @@ dependencies.InventoryService.GetInventorySnapshot = function()
 		CurrentWeight = 0, MaxWeight = 10, Items = {},
 	}
 end
-expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
-	"reject zero inventory revision until DomainRevision policy is reconciled")
+local initialInventory = providers.Inventory:GetSafeSnapshot(player, context)
+expect(initialInventory ~= nil and initialInventory.DomainRevision == 0
+	and #initialInventory.Payload.Items == 0,
+	"publish the empty inventory at its canonical zero initial revision")
 expect(providers.SurvivorState:GetSafeSnapshot({ UserId = 999 }, context) == nil,
 	"reject a caller that is not the invoking player")
 
