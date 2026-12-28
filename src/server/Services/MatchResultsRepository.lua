@@ -85,11 +85,13 @@ local function validateFinalization(candidate: any, rewardPlan: any): (boolean, 
 	if typeof(rewardPlan) ~= "table" or not nonEmpty(rewardPlan.RewardPlanId)
 		or not nonEmpty(rewardPlan.RewardDefinitionVersion)
 		or not nonEmpty(rewardPlan.Fingerprint)
-		or rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
-		or rewardPlan.ResultRevision ~= candidate.ResultRevision
-		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint
 		or grantCount == nil or grantCount > 12 then
 		return false, "InvalidRewardPlan"
+	end
+	if rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
+		or rewardPlan.ResultRevision ~= candidate.ResultRevision
+		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint then
+		return false, "RewardPlanResultIdentityMismatch"
 	end
 	local grantIds = {}
 	local grantUsers = {}
