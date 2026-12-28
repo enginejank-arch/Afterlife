@@ -60,7 +60,7 @@ end
 
 local function stagedEffect(
 	hazardType: string,
-	applyActive: (Instance) -> any,
+	applyActive: (Instance, ((any) -> ())?) -> any,
 	clearActive: (Instance, any) -> (),
 	pauseActive: ((Instance, any) -> ())?,
 	resumeActive: ((Instance, any) -> ())?
