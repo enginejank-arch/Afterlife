@@ -360,7 +360,7 @@ run("profile fingerprint conflict is surfaced for recovery", function()
 	function playerData:ApplyDurableRewardGrant(_, _) return false, nil, "DurableGrantFingerprintConflict" end
 	service:SetActiveMatch("M1")
 	local status, summary = service:DeliverPending("M1")
-	expect(status, "RecoveryRequired", "status"); expect(summary.Conflict, 1, "conflict count"); service:Destroy()
+	expect(status, "RecoveryRequired", "status"); expect(summary.Conflicts, 1, "conflict count"); service:Destroy()
 end)
 
 run("pending grant schedules retry through the bounded retry adapter", function()
