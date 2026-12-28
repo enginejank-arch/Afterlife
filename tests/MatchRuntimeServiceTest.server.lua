@@ -110,6 +110,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		StartRetryScheduler = newRetryScheduler(),
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
 	arrival.RosterCompleted:Fire({ MatchId = "race-match-02", RosterUserIds = { player.UserId } })
