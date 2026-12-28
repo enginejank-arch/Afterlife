@@ -167,7 +167,7 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if purpose == "Production" and productionReady ~= true then
 		return "Unavailable", nil, productionReason or "ThreatAbilityCatalogNotProductionReady"
 	end
-	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph" }) do
+	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph", "SetMatchPaused" }) do
 		if typeof(self._runtime[methodName]) ~= "function" then return "Unavailable", nil, "ThreatRuntimeMissing:" .. methodName end
 	end
 	local existing = self._matches[matchContext.MatchId]
