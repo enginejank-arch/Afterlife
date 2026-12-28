@@ -286,9 +286,6 @@ function Service:GetParticipantSnapshot(matchId: string, userId: number)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
-	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
-		return "Rejected", nil, "ParticipantStateMutationClosedForPhase"
-	end
 	local participant = match.Participants[userId]
 	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
 	return "Found", self:_participantSnapshot(match, participant), nil
@@ -321,6 +318,9 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	if previous then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationPayloadConflict" end
 		return "AlreadyApplied", previous.Snapshot, previous.Reason
+	end
+	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
+		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantStateMutationClosedForPhase"
 	end
 	if participant.ParticipationState == nextState then
 		local snapshot = self:_participantSnapshot(match, participant)
