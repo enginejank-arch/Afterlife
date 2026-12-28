@@ -77,7 +77,7 @@ end
 
 -- V2 composite API. One M_<MatchId> aggregate owns all source groups and players.
 function Repository:ReadComposite(matchId: string)
-	if not validId(matchId, 96) then return nil, "InvalidMatchId" end
+	if not validId(matchId, 48) then return nil, "InvalidMatchId" end
 	return self:_withKeyQueue(compositeKey(matchId), function(key)
 		local ok, result = pcall(function() return self._store:GetAsync(key) end)
 		if not ok then return nil, "Pending" end
