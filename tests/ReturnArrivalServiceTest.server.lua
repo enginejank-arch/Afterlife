@@ -40,12 +40,12 @@ local function fixture()
 		return policy.Approved and context.DestinationPlaceId == 2000, if policy.Approved then nil else "DestinationNotApproved"
 	end
 	local continuity = { Status = "Restored", Calls = 0, Idempotent = true }
-	local calls = { Scheduled = 0 }
+	local calls = { Scheduled = 0, MatchId = nil, Attempt = nil }
 	function continuity.Restore(_, context) continuity.Calls += 1; return continuity.Status, nil end
 	local service = ReturnArrivalService.new({
 		Players = players, Repository = repository, PlaceId = 2000, ExpectedMatchPlaceId = 1000,
 		GameId = 77, JobId = "LOBBY_JOB", DestinationPolicy = policy, ContinuityPolicy = continuity,
-		ScheduleRetry = function() calls.Scheduled += 1; return true end,
+		ScheduleRetry = function(matchId, attempt) calls.Scheduled += 1; calls.MatchId = matchId; calls.Attempt = attempt; return true end,
 	})
 	local joinData = { SourcePlaceId = 1000, SourceGameId = 77, TeleportData = {
 		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:10", UserId = 10, ReturnAttemptId = "ATTEMPT_1",
@@ -99,6 +99,8 @@ run("pending continuity does not mark destination arrival complete", function()
 	expect(reason, "Pending", "reason")
 	expect(aggregate.ReturnLedger["10"].State, "Claimed", "ledger unchanged")
 	expect(calls.Scheduled, 1, "continuity retry scheduled")
+	expect(calls.MatchId, "M1", "retry uses durable match identity")
+	expect(calls.Attempt, 1, "retry uses bounded numeric attempt")
 	service:Destroy()
 end)
 run("completed return is idempotently acknowledged", function()
