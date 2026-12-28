@@ -129,6 +129,7 @@ function MatchService.new(dependencies: any)
 	self._disconnectRecoveryScheduler = dependencies.ScheduleDisconnectRecoveryRetry or dependencies.ScheduleCleanupRetry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
 	self._clock = dependencies.Clock or os.time
+	self._spawn = dependencies.Spawn or task.spawn
 	self._match = nil
 	self._timerGeneration = 0
 	self._destroyed = false
@@ -1012,7 +1013,7 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 				return false, activationReason or "RewardHandoffPending"
 			end
 			match.RewardHandoffPending = false
-			task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+			self._spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
 		end
 		if match.Phase ~= "Results" then
 			match.ResultTransitionPending = true
@@ -1151,7 +1152,7 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 		return false, activationReason or "RewardHandoffPending"
 	end
 	match.RewardHandoffPending = false
-	task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+	self._spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
 	match.ResultTransitionPending = true
 	local transitioned, phaseReason = self:_setPhase("Results")
 	if not transitioned then
