@@ -12,7 +12,9 @@ This directory contains a Roblox Studio Command Bar generator for the five owner
 6. Run `studio/ValidateFiveMapTraversalPaths.lua` to probe spawn-to-objective and spawn-to-extraction navigation connectivity.
 7. Run `studio/InstallFiveMapGreyboxesAsTemplates.lua` to clone the five prototype models into `ServerStorage/RuinedSeasonMaps`.
 8. Run `studio/ValidateFiveMapTemplateRegistration.lua` to verify the installed five-map template set.
-10. Review each map using `Design/GreyboxReviewChecklist.md`.
+9. Run `studio/ValidateMapStreamingConfiguration.lua` in the actual MatchPlace to inspect Workspace streaming settings and Persistent model usage.
+10. Run `studio/ValidateMapCollisionAndQueryFlags.lua` to audit CanCollide, CanTouch, CanQuery, anchoring and collision groups.
+11. Review each map using `Design/GreyboxReviewChecklist.md`.
 
 The generator replaces only `Workspace.AfterlifeGreyboxMaps`. The separate installer clones only validated design-only prototypes into `ServerStorage.RuinedSeasonMaps`; it refuses to replace any existing map template not explicitly marked as an Afterlife greybox prototype. Neither script publishes, uploads assets, approves tuning, changes MapCatalog readiness, or enables runtime admission.
 
