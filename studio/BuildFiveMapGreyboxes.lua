@@ -755,8 +755,21 @@ local function buildMap(root: Folder, map)
 		child.CFrame = CFrame.new(targetCenter + Vector3.new(0, 2, 0))
 		child:SetAttribute("ObjectiveRegionId", targetRegionId)
 	end
+	local finalObjectiveId
+	for _, objective in ipairs(map.objectives) do
+		if objective[3] == "FinalEscape" then
+			if finalObjectiveId ~= nil then error("MultipleFinalEscapeObjectives:" .. map.id) end
+			finalObjectiveId = objective[1]
+		end
+	end
+	if finalObjectiveId == nil then error("FinalEscapeObjectiveMissing:" .. map.id) end
+	local extractionRegionId = map.objectiveRegions[finalObjectiveId]
+	local extractionCenter = extractionRegionId and centers[extractionRegionId]
+	if extractionCenter == nil then error("FinalEscapeRegionMissing:" .. map.id .. ":" .. tostring(finalObjectiveId)) end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
-		child.CFrame = CFrame.new(centers[map.regions[#map.regions][1]] + Vector3.new(0, 2, 0))
+		child.CFrame = CFrame.new(extractionCenter + Vector3.new(0, 2, 0))
+		child:SetAttribute("ObjectiveId", finalObjectiveId)
+		child:SetAttribute("RegionId", extractionRegionId)
 	end
 
 	-- Canonical design-manifest resource nodes are represented as prototype-only markers.
