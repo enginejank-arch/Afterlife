@@ -1,0 +1,142 @@
+name: AFTERLIFE QA
+
+on:
+  push:
+    branches:
+      - main
+      - "codex/**"
+      - "agent*/**"
+      - "implementation/**"
+      - "qa/**"
+      - "integration/**"
+  pull_request:
+    branches:
+      - main
+      - "codex/**"
+      - "agent*/**"
+      - "implementation/**"
+      - "qa/**"
+      - "integration/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afterlife-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  project-audit:
+    name: Rojo mapping and registered-test inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify every Rojo mapping and test registration
+        run: npm run qa:verify
+      - name: Upload inventory evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afterlife-qa-project-audit
+          path: .artifacts/qa/
+          if-no-files-found: warn
+          retention-days: 30
+
+  luau-syntax:
+    name: Luau parser and bytecode compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install checksum-pinned Luau toolchain
+        run: npm run qa:setup
+      - name: Compile every Luau source and test file
+        run: npm run qa:syntax
+      - name: Upload syntax evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afterlife-qa-luau-syntax
+          path: .artifacts/qa/
+          if-no-files-found: warn
+          retention-days: 30
+
+  rojo-builds:
+    name: Rojo builds for all three projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install checksum-pinned Rojo toolchain
+        run: npm run qa:setup
+      - name: Build Junction, MatchPlace and test projects
+        run: npm run qa:build
+      - name: Upload Rojo build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afterlife-qa-rojo-builds
+          path: .artifacts/rojo/
+          if-no-files-found: warn
+          retention-days: 30
+
+  lune-script-tests:
+    name: Execute registered server scripts in Lune sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install checksum-pinned Lune toolchain
+        run: npm run qa:setup
+      - name: Execute every registered server script (four isolated workers)
+        run: npm run qa:tests
+        env:
+          QA_TEST_CONCURRENCY: "4"
+      - name: Upload per-script logs and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afterlife-qa-lune-tests
+          path: .artifacts/qa/
+          if-no-files-found: warn
+          retention-days: 30
+
+  static-diagnostics:
+    name: Advisory lint, format and type diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install checksum-pinned diagnostics
+        run: npm run qa:setup
+      - name: Selene lint diagnostics (advisory baseline)
+        run: selene src tests
+        continue-on-error: true
+      - name: StyLua formatting diagnostics (advisory baseline)
+        run: stylua --check src tests
+        continue-on-error: true
+      - name: Luau type diagnostics (advisory until Roblox API definitions are pinned)
+        run: |
+          if command -v luau-analyze >/dev/null 2>&1; then
+            luau-analyze src tests
+          else
+            echo "::warning::luau-analyze binary is not included in the pinned tool archive; type analysis remains unverified."
+          fi
+        continue-on-error: true

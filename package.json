@@ -1,0 +1,14 @@
+{
+  "name": "afterlife-qa",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "qa:setup": "bash .github/scripts/install-qa-tools.sh",
+    "qa:verify": "node scripts/verify-projects.mjs",
+    "qa:syntax": "node scripts/check-luau-syntax.mjs",
+    "qa:build": "node scripts/build-rojo.mjs",
+    "qa:tests": "node scripts/run-lune-tests.mjs",
+    "qa": "npm run qa:verify && npm run qa:syntax && npm run qa:build && npm run qa:tests"
+  }
+}
