@@ -206,7 +206,7 @@ No production-ready map or complete runtime is claimed.
 
 **Blocker:** MatchmakingQueueWorker writes durable dispatch-outbox entries but does not consume them or invoke MatchCoordinator/MatchBackend. The current MatchCoordinator is lobby-scoped and the Phase B composite MatchId/transfer schema is not approved. Starting the worker would commit reservations and lock groups without a production dispatch path.
 
-**Safest treatment:** Keep the worker and its deterministic tests registered, but do not start it from WaitingRoomBootstrap until a single approved dispatch consumer and transfer schema exist. Do not improvise a composite MatchId, second transfer record or cross-lobby teleport contract.
+**Safest treatment:** Keep the worker and its deterministic tests registered, but do not start it from WaitingRoomBootstrap until a single approved dispatch consumer and transfer schema exist. MatchmakingQueueAdmissionService now requires DispatchConsumerReady; WaitingRoomBootstrap explicitly passes false, so Enqueue fails closed with MatchmakingDispatchConsumerUnavailable and does not create source or durable tickets. Cancel remains available for existing tickets. Do not improvise a composite MatchId, second transfer record or cross-lobby teleport contract.
 
 ### C11 — ResultValidator still encodes the unsupported OD-070 party-role rule
 
