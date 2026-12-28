@@ -12,6 +12,7 @@ local VALID_OUTCOMES = table.freeze({
 	ThreatVictory = true,
 	Draw = true,
 	InvalidMatch = true,
+	AbortedNoContest = true,
 })
 
 local ALLOWED_TRANSITIONS = table.freeze({
@@ -59,8 +60,20 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
 	assert(dependencies.MatchResultsService ~= nil, "MatchResultsServiceRequired")
 	assert(dependencies.ReturnToHubCoordinator ~= nil, "ReturnToHubCoordinatorRequired")
+	assert(dependencies.SurvivorStateService ~= nil, "SurvivorStateServiceRequired")
+	assert(dependencies.CombatService ~= nil, "CombatServiceRequired")
+	assert(dependencies.ThreatService ~= nil, "ThreatServiceRequired")
+	assert(dependencies.MatchOutcomeCoordinator ~= nil, "MatchOutcomeCoordinatorRequired")
+	assert(typeof(dependencies.SurvivorStateConfigProvider) == "table"
+		and typeof(dependencies.SurvivorStateConfigProvider.GetConfig) == "function", "SurvivorStateConfigProviderRequired")
+	assert(typeof(dependencies.CombatConfigProvider) == "table"
+		and typeof(dependencies.CombatConfigProvider.GetConfig) == "function", "CombatConfigProviderRequired")
+	assert(typeof(dependencies.ResultSnapshotBuilder) == "table"
+		and typeof(dependencies.ResultSnapshotBuilder.Build) == "function", "ResultSnapshotBuilderRequired")
+	assert(typeof(dependencies.OperationIdFactory) == "function", "OperationIdFactoryRequired")
+	assert(typeof(dependencies.ScheduleDisconnectExpiry) == "function", "DisconnectExpirySchedulerRequired")
+	assert(typeof(dependencies.ScheduleCleanupRetry) == "function", "CleanupRetrySchedulerRequired")
 	assert(typeof(dependencies.ScheduleResultRetry) == "function", "ResultRetrySchedulerRequired")
-	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
 
 	local self = setmetatable({}, MatchService)
 	self._players = dependencies.Players
@@ -79,8 +92,17 @@ function MatchService.new(dependencies: any)
 	self._rewards = dependencies.RewardService
 	self._results = dependencies.MatchResultsService
 	self._returns = dependencies.ReturnToHubCoordinator
+	self._participants = dependencies.SurvivorStateService
+	self._combat = dependencies.CombatService
+	self._threats = dependencies.ThreatService
+	self._outcomes = dependencies.MatchOutcomeCoordinator
+	self._survivorStateConfigProvider = dependencies.SurvivorStateConfigProvider
+	self._combatConfigProvider = dependencies.CombatConfigProvider
+	self._resultSnapshotBuilder = dependencies.ResultSnapshotBuilder
+	self._operationIdFactory = dependencies.OperationIdFactory
+	self._disconnectExpiryScheduler = dependencies.ScheduleDisconnectExpiry
+	self._cleanupRetryScheduler = dependencies.ScheduleCleanupRetry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
-	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
 	self._timerGeneration = 0
@@ -105,10 +127,31 @@ function MatchService.new(dependencies: any)
 			self:EvaluateMatchOutcome()
 		end
 	end)
+	self._escapeConnection = nil
+	if self._escapeCoordinator ~= nil then self:_bindEscapeCoordinator(self._escapeCoordinator) end
+	self._participantConnection = self._participants.StateChanged.Event:Connect(function(matchId)
+		task.defer(function()
+			if self._match ~= nil and self._match.MatchId == matchId then self:EvaluateMatchOutcome() end
+		end)
+	end)
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	local validConfig, reason = self._config.Validate(self._config)
 	assert(validConfig, reason or "InvalidConfig")
 	return self
+end
+
+function MatchService:_bindEscapeCoordinator(coordinator: any)
+	if self._escapeConnection ~= nil then
+		self._escapeConnection:Disconnect()
+		self._escapeConnection = nil
+	end
+	if coordinator ~= nil and coordinator.EscapeChanged ~= nil then
+		self._escapeConnection = coordinator.EscapeChanged.Event:Connect(function(matchId, userId)
+			if self._match ~= nil and self._match.MatchId == matchId then
+				self:EvaluateMatchOutcome()
+			end
+		end)
+	end
 end
 
 function MatchService:SetDisasterControllerService(service: any)
@@ -136,6 +179,7 @@ function MatchService:SetEscapeCoordinator(coordinator: any)
 	if coordinator == nil then return false, "EscapeCoordinatorRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
 	self._escapeCoordinator = coordinator
+	self:_bindEscapeCoordinator(coordinator)
 	return true, nil
 end
 
@@ -150,23 +194,59 @@ end
 function MatchService:_snapshot()
 	local match = self._match
 	if match == nil then return nil end
-	local survivorOutcome = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
+	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local threatSnapshot = self._threats:GetThreatSnapshot(match.MatchId)
+	local escapedUserIds = {}
+	local activeSurvivorCount = 0
+	if participantStatus == "Found" and participantSnapshot ~= nil then
+		for _, participant in ipairs(participantSnapshot.Participants or {}) do
+			if participant.Role == "Survivor" then
+				if participant.ParticipationState == "Escaped" then
+					table.insert(escapedUserIds, participant.UserId)
+				elseif participant.ParticipationState == "Active" or participant.ParticipationState == "Revived"
+					or participant.ParticipationState == "Downed" or participant.ParticipationState == "DisconnectedPending" then
+					activeSurvivorCount += 1
+				end
+			end
+		end
+	end
+	table.sort(escapedUserIds)
+	local mapDefinition = MapCatalog.GetDefinition(match.MapId)
 	return {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		ThreatArchetypeId = MapCatalog.GetThreatRole(match.MapId),
+		ControllerMode = mapDefinition and mapDefinition.ControllerMode or nil,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		RosterRevision = match.RosterRevision,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
+		PhaseHistory = table.clone(match.PhaseHistory or {}),
 		Outcome = match.Outcome,
+		OutcomeReason = match.OutcomeReason,
+		StartedAt = match.StartedAt,
+		CreatedAt = match.CreatedAt,
+		EndedAt = match.EndedAt,
+		IsPaused = match.IsPaused == true,
+		PausePropagationPending = match.PausePropagationPending == true,
+		ReachedActive = match.ReachedActive == true,
+		PausedFromPhase = match.PausedFromPhase,
+		PausedRemainingSeconds = match.PausedRemainingSeconds,
 		RosterUserIds = table.clone(match.RosterUserIds),
 		ThreatUserId = match.ThreatUserId,
-		ActiveSurvivorCount = match.ActiveSurvivorCount,
-		ExtractionReady = survivorOutcome and survivorOutcome.ExtractionReady or false,
-		EscapedUserIds = survivorOutcome and survivorOutcome.EscapedUserIds or {},
-		EscapedCount = survivorOutcome and survivorOutcome.EscapedCount or 0,
+		ActiveSurvivorCount = activeSurvivorCount,
+		ExtractionReady = objectiveSnapshot and objectiveSnapshot.ExtractionReady == true or false,
+		EscapedUserIds = escapedUserIds,
+		EscapedCount = #escapedUserIds,
 		Assignments = safeAssignments(match.Assignments),
+		ParticipantSnapshot = participantSnapshot,
+		ParticipantSnapshotStatus = participantStatus,
+		ObjectiveSnapshot = objectiveSnapshot,
+		ThreatSnapshot = threatSnapshot,
+		ResultAggregate = match.ResultAggregate,
 	}
 end
 
@@ -180,7 +260,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		or not MapCatalog.IsRuntimeReady(matchRecord.MapId)
 		or matchRecord.State ~= "Completed"
 		or typeof(matchRecord.RosterUserIds) ~= "table"
-		or typeof(matchRecord.Roster) ~= "table" then
+		or typeof(matchRecord.Roster) ~= "table"
+		or not isInteger(matchRecord.RosterRevision) or matchRecord.RosterRevision < 1
+		or typeof(matchRecord.PartyGroups) ~= "table" then
 		return false, nil, "InvalidMatchRecord"
 	end
 	if #matchRecord.RosterUserIds < self._config.MinimumPlayers
@@ -254,6 +336,21 @@ function MatchService:InitializeMatch(matchRecord: any)
 
 	local mapLoaded, mapData, mapReason = self._mapLoader:LoadMap(matchRecord.MapId, matchRecord.MatchId)
 	if not mapLoaded then return false, nil, mapReason end
+	if typeof(mapData) ~= "table" or typeof(mapData.MapVersion) ~= "string" or mapData.MapVersion == "" then
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, "ProductionMapVersionMissing"
+	end
+	matchRecord = table.clone(matchRecord)
+	matchRecord.MapVersion = mapData.MapVersion
+	matchRecord.ThreatArchetypeId = MapCatalog.GetThreatRole(matchRecord.MapId)
+	local baseContext = {
+		MatchId = matchRecord.MatchId,
+		MapId = matchRecord.MapId,
+		MapVersion = mapData.MapVersion,
+		RosterRevision = matchRecord.RosterRevision,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	}
 
 	local mapDefinition = MapCatalog.GetDefinition(matchRecord.MapId)
 	local effectDefinitions = if mapDefinition.Pillar == "Disaster"
@@ -268,10 +365,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, "MapEffectDefinitionsMissing"
 	end
-	local hazardsReady, _, hazardReason = self._hazards:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData, effectDefinitions)
+	local hazardsReady, _, hazardReason = self._hazards:Initialize(baseContext, mapData, effectDefinitions)
 	if not hazardsReady then
 		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
@@ -283,10 +377,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, hazardReason or "MapEffectInitializationFailed"
 	end
 	if matchRecord.MapId == "CinderlineRidge" then
-		local wildfireReady, _, wildfireReason = self._wildfire:Initialize({
-			MatchId = matchRecord.MatchId,
-			MapId = matchRecord.MapId,
-		}, mapData)
+		local wildfireReady, _, wildfireReason = self._wildfire:Initialize(baseContext, mapData)
 		if not wildfireReady then
 			self._wildfire:DestroyMatch(matchRecord.MatchId)
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
@@ -332,41 +423,117 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
 
-	local controllerReady, _, controllerReason = if mapDefinition.Pillar == "Disaster"
-		then self._disasterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
-		else self._monsterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
-	if not controllerReady then
+	local threatUserId = nil
+	local activeSurvivorCount = 0
+	for userId, assignment in pairs(assignments) do
+		if assignment.Role == "Threat" then
+			if threatUserId ~= nil then
+				self._roles:ClearAssignments(matchRecord.MatchId)
+				self._objectives:ClearObjectives(matchRecord.MatchId)
+				self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+				self._wildfire:DestroyMatch(matchRecord.MatchId)
+				self._mapLoader:DestroyMap(matchRecord.MatchId)
+				return false, nil, "MultipleThreats"
+			end
+			threatUserId = userId
+		elseif assignment.Role == "Survivor" then
+			activeSurvivorCount += 1
+		end
+	end
+	if threatUserId == nil or activeSurvivorCount < 1 or activeSurvivorCount > 11
+		or activeSurvivorCount ~= #players - 1 then
 		self._roles:ClearAssignments(matchRecord.MatchId)
 		self._objectives:ClearObjectives(matchRecord.MatchId)
 		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, "InvalidRoleAssignments"
+	end
+
+	local function cleanupRuntime(reasonCode: string)
+		pcall(function() self._outcomes:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._threats:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._combat:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._participants:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._escapeCoordinator:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._objectiveInteractions:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._roles:ClearAssignments(matchRecord.MatchId) end)
+		pcall(function() self._objectives:ClearObjectives(matchRecord.MatchId) end)
+		pcall(function() self._disasterController:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._monsterController:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._wildfire:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._hazards:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._mapLoader:DestroyMap(matchRecord.MatchId) end)
+	end
+
+	local stateConfigStatus, stateConfig, stateConfigReason =
+		self._survivorStateConfigProvider:GetConfig(baseContext)
+	if stateConfigStatus ~= "Found" or typeof(stateConfig) ~= "table" then
+		cleanupRuntime("SurvivorStateConfigurationUnavailable")
+		return false, nil, stateConfigReason or "SurvivorStateConfigurationUnavailable"
+	end
+	local stateInitialized, _, stateReason = self._participants:Initialize(
+		baseContext, players, assignments, stateConfig
+	)
+	if not stateInitialized then
+		cleanupRuntime("SurvivorStateInitializationFailed")
+		return false, nil, stateReason or "SurvivorStateInitializationFailed"
+	end
+
+	local combatConfigStatus, combatConfig, combatConfigReason =
+		self._combatConfigProvider:GetConfig(baseContext, players, assignments, stateConfig)
+	if combatConfigStatus ~= "Found" or typeof(combatConfig) ~= "table" then
+		cleanupRuntime("CombatConfigurationUnavailable")
+		return false, nil, combatConfigReason or "CombatConfigurationUnavailable"
+	end
+	combatConfig = table.clone(combatConfig)
+	combatConfig.SurvivorStateService = self._participants
+	local combatInitialized, _, combatReason = self._combat:Initialize(
+		baseContext, players, assignments, combatConfig
+	)
+	if not combatInitialized then
+		cleanupRuntime("CombatInitializationFailed")
+		return false, nil, combatReason or "CombatInitializationFailed"
+	end
+
+	local threatStatus, _, threatReason = self._threats:Initialize(
+		baseContext, mapData, assignments, { Purpose = "Production" }
+	)
+	if threatStatus ~= "Succeeded" then
+		cleanupRuntime("ThreatInitializationFailed")
+		return false, nil, threatReason or "ThreatInitializationFailed"
+	end
+	local outcomeStatus, _, outcomeReason = self._outcomes:Initialize(baseContext)
+	if outcomeStatus ~= "Succeeded" and outcomeStatus ~= "AlreadyApplied" then
+		cleanupRuntime("OutcomeCoordinatorInitializationFailed")
+		return false, nil, outcomeReason or "OutcomeCoordinatorInitializationFailed"
+	end
+
+	local activeController = if mapDefinition.Pillar == "Disaster"
+		then self._disasterController else self._monsterController
+	local injected, injectReason = activeController:SetThreatService(self._threats)
+	if not injected then
+		cleanupRuntime("ThreatControllerInjectionFailed")
+		return false, nil, injectReason or "ThreatControllerInjectionFailed"
+	end
+	local controllerReady, _, controllerReason = activeController:Initialize(baseContext, mapData)
+	if not controllerReady then
+		cleanupRuntime("ThreatControllerInitializationFailed")
 		return false, nil, controllerReason or "ThreatControllerInitializationFailed"
+	end
+	local controllerStarted, controllerStartReason = activeController:Start()
+	if not controllerStarted then
+		cleanupRuntime("ThreatControllerStartupFailed")
+		return false, nil, controllerStartReason or "ThreatControllerStartupFailed"
 	end
 
 	local playersByUserId = {}
-	for _, player in ipairs(players) do
-		playersByUserId[player.UserId] = player
-	end
+	for _, player in ipairs(players) do playersByUserId[player.UserId] = player end
 	local spawned, spawnReason = self._mapLoader:SpawnPlayers(
-		matchRecord.MatchId,
-		assignments,
-		playersByUserId
+		matchRecord.MatchId, assignments, playersByUserId
 	)
 	if not spawned then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			self._objectives:ClearObjectives(matchRecord.MatchId)
-		end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("RosterSpawnFailed")
 		return false, nil, spawnReason or "RosterSpawnFailed"
 	end
 
@@ -376,106 +543,62 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 	table.sort(survivorUserIds)
 	local rosterSet, rosterReason = self._objectives:SetRoster(
-		matchRecord.MatchId,
-		matchRecord.RosterUserIds,
-		survivorUserIds
+		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds
 	)
 	if not rosterSet then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("ObjectiveRosterFailed")
 		return false, nil, rosterReason or "ObjectiveRosterFailed"
 	end
-	local interactionsReady, _, interactionReason = self._objectiveInteractions:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData)
+
+	local interactionsReady, _, interactionReason = self._objectiveInteractions:Initialize(baseContext, mapData)
 	if not interactionsReady then
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("ObjectiveInteractionsInitializationFailed")
 		return false, nil, interactionReason or "ObjectiveInteractionsInitializationFailed"
 	end
-	local escapeReady, _, escapeReason = self._escapeCoordinator:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData)
+	local escapeReady, _, escapeReason = self._escapeCoordinator:Initialize(baseContext, mapData)
 	if not escapeReady then
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("EscapeCoordinatorInitializationFailed")
 		return false, nil, escapeReason or "EscapeCoordinatorInitializationFailed"
 	end
 
-	local threatUserId = nil
-	local activeSurvivorCount = 0
-	for userId, assignment in pairs(assignments) do
-		if assignment.Role == "Threat" then
-			if threatUserId ~= nil then
-				self._roles:ClearAssignments(matchRecord.MatchId)
-				if typeof(self._objectives.ClearObjectives) == "function" then
-					self._objectives:ClearObjectives(matchRecord.MatchId)
-				end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
-				return false, nil, "MultipleThreats"
-			end
-			threatUserId = userId
-		elseif assignment.Role == "Survivor" then
-			activeSurvivorCount += 1
-		end
-	end
-	if threatUserId == nil or activeSurvivorCount ~= #players - 1 then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			self._objectives:ClearObjectives(matchRecord.MatchId)
-		end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
-		return false, nil, "InvalidRoleAssignments"
-	end
-
+	local initializedAt = self:_now()
 	self._match = {
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
+		MapVersion = mapData.MapVersion,
+		ThreatArchetypeId = MapCatalog.GetThreatRole(matchRecord.MapId),
+		ControllerMode = mapDefinition.ControllerMode,
+		RosterRevision = matchRecord.RosterRevision,
 		Phase = "Lobby",
 		PhaseRevision = 1,
-		PhaseStartedAt = self:_now(),
+		PhaseStartedAt = initializedAt,
 		PhaseDeadline = nil,
+		PhaseHistory = { { Phase = "Lobby", PhaseRevision = 1, At = initializedAt } },
 		Outcome = nil,
+		OutcomeReason = nil,
+		ThreatForfeit = false,
+		DeadlineReached = false,
+		InfrastructureRecoveryPending = false,
+		PausePropagationPending = false,
+		InfrastructureTerminalFailure = false,
+		IsPaused = false,
+		PausedFromPhase = nil,
+		PausedRemainingSeconds = nil,
 		RosterUserIds = table.clone(matchRecord.RosterUserIds),
 		Assignments = assignments,
 		ThreatUserId = threatUserId,
 		ActiveSurvivorCount = activeSurvivorCount,
 		DisconnectedUserIds = {},
+		DisconnectEvents = {},
 		MapData = mapData,
 		MatchRecord = matchRecord,
 		StartedAt = nil,
+		ReachedActive = false,
+		CreatedAt = initializedAt,
+		EndedAt = nil,
+		ResultAggregate = nil,
+		RuntimeContext = baseContext,
+		DownedEnabled = stateConfig.DownedEnabled == true,
 	}
 	return true, self:_snapshot(), nil
 end
@@ -502,10 +625,29 @@ function MatchService:_setPhase(nextPhase: string)
 	if not ALLOWED_TRANSITIONS[match.Phase] or ALLOWED_TRANSITIONS[match.Phase][nextPhase] ~= true then
 		return false, "InvalidPhaseTransition"
 	end
+	local nextRevision = match.PhaseRevision + 1
+	local phaseServices = {
+		{ Service = self._participants, Name = "SurvivorStateService" },
+		{ Service = self._combat, Name = "CombatService" },
+		{ Service = self._threats, Name = "ThreatService" },
+	}
+	for _, entry in ipairs(phaseServices) do
+		local ok, status, _, reason = pcall(
+			entry.Service.ApplyMatchPhase, entry.Service, match.MatchId, nextPhase, nextRevision
+		)
+		if not ok or (status ~= "Succeeded" and status ~= "AlreadyApplied") then
+			return false, reason or (entry.Name .. "PhaseSynchronizationPending")
+		end
+	end
+	local now = self:_now()
 	match.Phase = nextPhase
-	match.PhaseRevision += 1
-	match.PhaseStartedAt = self:_now()
+	match.PhaseRevision = nextRevision
+	if nextPhase == "Active" then match.ReachedActive = true end
+	match.RuntimeContext.Phase = nextPhase
+	match.RuntimeContext.PhaseRevision = nextRevision
+	match.PhaseStartedAt = now
 	match.PhaseDeadline = nil
+	table.insert(match.PhaseHistory, { Phase = nextPhase, PhaseRevision = nextRevision, At = now })
 	self:_stopTimer()
 	self.PhaseChanged:Fire(nextPhase, self:_snapshot())
 
@@ -523,7 +665,10 @@ function MatchService:_setPhase(nextPhase: string)
 	elseif nextPhase == "Returning" then
 		self:_schedulePhaseTimer(nextPhase, timings.ReturningSeconds)
 	end
-	if nextPhase == "Closed" then self:_cleanupMatch() end
+	if nextPhase == "Closed" then
+		local cleaned, cleanupReason = self:_cleanupMatch()
+		if not cleaned then return false, cleanupReason or "MatchCleanupPending" end
+	end
 	return true, nil
 end
 
@@ -536,6 +681,28 @@ function MatchService:StartMatch()
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if self._match == nil then return false, nil, "MatchNotInitialized" end
 	if self._match.Phase ~= "Lobby" then return false, nil, "MatchAlreadyStarted" end
+	local matchId = self._match.MatchId
+	local checks = {
+		{ Name = "SurvivorStateService", Call = function() return self._participants:GetReadiness(matchId) end },
+		{ Name = "CombatService", Call = function() return self._combat:GetReadiness(matchId) end },
+		{ Name = "ThreatService", Call = function() return self._threats:GetReadiness(matchId) end },
+		{ Name = "ThreatController", Call = function()
+			local controller = if self._match.ControllerMode == "EnvironmentController"
+				then self._disasterController else self._monsterController
+			return controller:GetReadiness(matchId)
+		end },
+		{ Name = "MapHazardService", Call = function()
+			local snapshot, reason = self._hazards:GetReadiness(matchId)
+			return typeof(snapshot) == "table" and snapshot.PendingEffectCount == 0, reason
+		end },
+		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
+	}
+	for _, check in ipairs(checks) do
+		local ok, ready, reason = pcall(check.Call)
+		if not ok or ready ~= true then
+			return false, nil, reason or (check.Name .. "NotReady")
+		end
+	end
 	self._match.StartedAt = self:_now()
 	local transitioned, reason = self:_setPhase("Preparation")
 	if not transitioned then return false, nil, reason end
@@ -551,9 +718,10 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 	elseif phase == "Escalation" then
 		self:_setPhase("FinalObjective")
 	elseif phase == "FinalObjective" then
-		self:ResolveMatch("ThreatVictory")
+		self._match.DeadlineReached = true
+		self:EvaluateMatchOutcome()
 	elseif phase == "Results" then
-		local began = self._returns:BeginReturn(self._match.MatchRecord)
+		local began = self._returns:BeginReturn(self._match.MatchRecord, self._match.ResultAggregate)
 		if began then self:_setPhase("Returning") end
 		-- When result/return persistence is uncertain, the coordinator's injected
 		-- retry policy fires ReturnReady only after obligations are durable.
@@ -567,28 +735,28 @@ function MatchService:EvaluateMatchOutcome()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
 	if self._match.Outcome ~= nil then return true, self._match.Outcome end
-	local ok, outcomeSnapshot = pcall(function()
-		return self._objectives:GetOutcomeSnapshot(self._match.MatchId)
-	end)
-	if not ok or typeof(outcomeSnapshot) ~= "table" then
-		return false, "OutcomeUnavailable"
+	if self._match.PendingOutcome ~= nil then return false, "ResolutionPending" end
+	local context = table.clone(self._match.RuntimeContext)
+	context.Phase = self._match.Phase
+	context.PhaseRevision = self._match.PhaseRevision
+	context.IsPaused = self._match.IsPaused == true
+	local flags = {
+		DeadlineReached = self._match.DeadlineReached == true,
+		ThreatForfeit = self._match.ThreatForfeit == true,
+		PreStartAborted = self._match.PreStartAborted == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true or self._match.PausePropagationPending == true,
+		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
+		DownedEnabled = self._match.DownedEnabled == true,
+	}
+	local ok, decision, snapshot, reason = pcall(
+		self._outcomes.Evaluate, self._outcomes, context, flags
+	)
+	if not ok then return false, "OutcomeEvaluationUnavailable" end
+	if decision == "Continue" then return true, nil end
+	if decision == "SurvivorVictory" or decision == "ThreatVictory" or decision == "AbortedNoContest" then
+		return self:ResolveMatch(decision, reason, snapshot)
 	end
-	if outcomeSnapshot.SurvivorEscapeComplete == true then
-		return self:ResolveMatch("SurvivorVictory")
-	end
-	if self._match.ActiveSurvivorCount <= 0 then
-		return self:ResolveMatch("ThreatVictory")
-	end
-	if typeof(outcomeSnapshot.ActiveSurvivorCount) == "number" then
-		self._match.ActiveSurvivorCount = math.min(
-			self._match.ActiveSurvivorCount,
-			math.max(0, outcomeSnapshot.ActiveSurvivorCount)
-		)
-		if self._match.ActiveSurvivorCount <= 0 then
-			return self:ResolveMatch("ThreatVictory")
-		end
-	end
-	return true, nil
+	return false, reason or "OutcomePending"
 end
 
 function MatchService:_scheduleResultRetry(outcome: string)
@@ -604,21 +772,124 @@ function MatchService:_scheduleResultRetry(outcome: string)
 	if not self._resultRetryScheduled then self.PhaseChanged:Fire("ResultFinalizationRetryUnavailable", self:_snapshot()) end
 end
 
-function MatchService:ResolveMatch(outcome: string)
+function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _evaluatedSnapshot: any?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
-	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then return false, "MatchAlreadyClosed" end
+	local match = self._match
+	if match.Phase == "Returning" or match.Phase == "Closed" then return false, "MatchAlreadyClosed" end
 	if not VALID_OUTCOMES[outcome] then return false, "InvalidOutcome" end
-	if self._match.Outcome ~= nil then
-		return self._match.Outcome == outcome, if self._match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
+	if self._resolving then return false, "ResolutionPending" end
+	if match.Outcome ~= nil then
+		if match.Outcome ~= outcome then return false, "OutcomeAlreadyCommitted" end
+		if self._resultRetryScheduled then return false, "ResolutionPending" end
+		if match.RewardHandoffPending == true then
+			local activationOk, activated, activationReason = pcall(
+				self._rewards.SetActiveMatch, self._rewards, match.MatchId
+			)
+			if not activationOk or activated ~= true then
+				self:_scheduleResultRetry(outcome)
+				return false, activationReason or "RewardHandoffPending"
+			end
+			match.RewardHandoffPending = false
+			task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+		end
+		if match.Phase ~= "Results" then
+			match.ResultTransitionPending = true
+			local transitioned, transitionReason = self:_setPhase("Results")
+			if not transitioned then
+				self:_scheduleResultRetry(outcome)
+				return false, transitionReason or "ResultsPhaseTransitionPending"
+			end
+			match.ResultTransitionPending = false
+		end
+		return true, nil
 	end
 	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
-	if self._resolving or self._resultRetryScheduled then return false, "ResolutionPending" end
-	self._pendingOutcome = outcome
+	if match.PendingOutcome ~= nil and match.PendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
+	if self._resultRetryScheduled then return false, "ResolutionPending" end
+
+	if match.PendingOutcome == nil then
+		local context = table.clone(match.RuntimeContext)
+		context.Phase = match.Phase
+		context.PhaseRevision = match.PhaseRevision
+		context.IsPaused = match.IsPaused == true
+		local flags = {
+			DeadlineReached = match.DeadlineReached == true,
+			ThreatForfeit = match.ThreatForfeit == true,
+			PreStartAborted = match.PreStartAborted == true,
+			InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true,
+			InfrastructureTerminalFailure = match.InfrastructureTerminalFailure == true,
+			DownedEnabled = match.DownedEnabled == true,
+		}
+		local decisionOk, authorizedOutcome, canonicalOutcomeSnapshot, policyReason = pcall(
+			self._outcomes.Evaluate, self._outcomes, context, flags
+		)
+		if not decisionOk or authorizedOutcome ~= outcome or typeof(canonicalOutcomeSnapshot) ~= "table" then
+			return false, policyReason or "OutcomeNotAuthorizedByCanonicalPolicy"
+		end
+		match.PendingOutcome = outcome
+		match.OutcomePolicySnapshot = canonicalOutcomeSnapshot
+		match.OutcomeReason = outcomeReason or policyReason
+		self._pendingOutcome = outcome
+	end
+
 	self._resolving = true
 	self:_stopTimer()
-	local ok, resultStatus, _, resultReason = pcall(function()
-		return self._results:FinalizeMatch(self._match.MatchRecord, outcome, self:_snapshot())
+	if match.TerminalSnapshot == nil then
+		local paused, pauseReason = self:_setGameplayPaused(true)
+		if not paused then
+			match.InfrastructureRecoveryPending = true
+			self._resolving = false
+			self:_scheduleResultRetry(outcome)
+			return false, pauseReason or "GameplayPauseBeforeResultPending"
+		end
+		match.IsPaused = true
+		match.InfrastructureRecoveryPending = false
+		if match.EndedAt == nil then match.EndedAt = self:_now() end
+		local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
+		local objectiveOutcomeSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+		local objectiveRows, objectiveRowsReason = self._objectives:GetAllObjectiveSnapshots(match.MatchId)
+		if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
+			or typeof(objectiveOutcomeSnapshot) ~= "table" or typeof(objectiveRows) ~= "table" then
+			self._resolving = false
+			self:_scheduleResultRetry(outcome)
+			return false, objectiveRowsReason or "TerminalFactsUnavailable"
+		end
+		local objectiveSnapshot = {
+			Outcome = objectiveOutcomeSnapshot,
+			Objectives = objectiveRows,
+		}
+		local matchSnapshot = self:_snapshot()
+		if typeof(matchSnapshot.ThreatSnapshot) ~= "table"
+			or typeof(matchSnapshot.ThreatSnapshot.Requests) ~= "table" then
+			self._resolving = false
+			self:_scheduleResultRetry(outcome)
+			return false, "ThreatOperationFactsUnavailable"
+		end
+		local policySnapshot = match.OutcomePolicySnapshot
+		matchSnapshot.ResultDefinitionVersion = policySnapshot.ResultDefinitionVersion
+		matchSnapshot.PolicyRevision = policySnapshot.PolicyRevision
+		matchSnapshot.SurvivorVictoryPolicyVersion = policySnapshot.SurvivorVictoryPolicyVersion
+		matchSnapshot.DisconnectPolicyVersion = policySnapshot.DisconnectPolicyVersion
+		local buildOk, terminalSnapshot = pcall(
+			self._resultSnapshotBuilder.Build,
+			match.MatchRecord,
+			outcome,
+			matchSnapshot,
+			participantSnapshot,
+			objectiveSnapshot,
+			match.OutcomeReason
+		)
+		if not buildOk or typeof(terminalSnapshot) ~= "table" or typeof(terminalSnapshot.Result) ~= "table" then
+			self._resolving = false
+			self.PhaseChanged:Fire("ResultFactsBlocked", self:_snapshot())
+			return false, "TerminalResultFactsInvalid"
+		end
+		match.TerminalSnapshot = terminalSnapshot
+	end
+
+	local ok, resultStatus, resultAggregate, resultReason = pcall(function()
+		return self._results:FinalizeMatch(match.MatchRecord, outcome, match.TerminalSnapshot)
 	end)
 	if not ok or resultStatus == "Pending" or resultStatus == "Unavailable" then
 		self._resolving = false
@@ -630,55 +901,363 @@ function MatchService:ResolveMatch(outcome: string)
 		self.PhaseChanged:Fire("ResultFinalizationBlocked", self:_snapshot())
 		return false, resultReason or resultStatus or "ResultFinalizationRejected"
 	end
-	-- Result and complete RewardPlan are durable before Results phase begins.
-	-- Profile application is independent and can be replayed under a later lease.
-	self._match.Outcome = outcome
+
+	-- The exact terminal candidate is reused on every persistence retry. Gameplay
+	-- remains paused until the result is durable and the Results phase is committed.
+	match.Outcome = outcome
+	match.ResultAggregate = resultAggregate
+	match.PendingOutcome = nil
 	self._pendingOutcome = nil
-	pcall(function() self._rewards:SetActiveMatch(self._match.MatchId) end)
-	task.spawn(function() pcall(function() self._rewards:DeliverPending(self._match.MatchId) end) end)
+	local activationOk, activated, activationReason = pcall(
+		self._rewards.SetActiveMatch, self._rewards, match.MatchId
+	)
+	if not activationOk or activated ~= true then
+		match.RewardHandoffPending = true
+		match.ResultTransitionPending = true
+		self._resolving = false
+		self:_scheduleResultRetry(outcome)
+		return false, activationReason or "RewardHandoffPending"
+	end
+	match.RewardHandoffPending = false
+	task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+	match.ResultTransitionPending = true
 	local transitioned, phaseReason = self:_setPhase("Results")
+	if not transitioned then
+		self._resolving = false
+		self:_scheduleResultRetry(outcome)
+		return false, phaseReason or "ResultsPhaseTransitionPending"
+	end
+	match.ResultTransitionPending = false
 	self._resolving = false
-	if not transitioned then return false, phaseReason end
 	return true, nil
 end
 
-function MatchService:_handlePlayerRemovingUserId(userId: number)
-	if self._match == nil or self._match.Assignments[userId] == nil then return true, nil end
-	local outcomeSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
-	for _, escapedUserId in ipairs(outcomeSnapshot and outcomeSnapshot.EscapedUserIds or {}) do
-		if escapedUserId == userId then return true, nil end
-	end
-	if self._match.DisconnectedUserIds[userId] then return true, nil end
-
-	local assignment = self._match.Assignments[userId]
-	if assignment.Role == "Threat" then
-		local ok, policyOutcome = pcall(
-			self._disconnectPolicy,
-			self._match.MatchId,
-			userId,
-			self._match.Phase
-		)
-		if not ok or not VALID_OUTCOMES[policyOutcome] then
-			return false, "ThreatDisconnectPolicyFailed"
+function MatchService:_setGameplayPaused(paused: boolean)
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	local pauseOrder = {
+		{ "ThreatService", self._threats },
+		{ "ObjectiveService", self._objectives },
+		{ "EscapeCoordinator", self._escapeCoordinator },
+		{ "CombatService", self._combat },
+		{ "SurvivorStateService", self._participants },
+		{ "MapHazardService", self._hazards },
+		{ "WildfireSpreadService", self._wildfire },
+	}
+	local resumeOrder = {
+		{ "MapHazardService", self._hazards },
+		{ "WildfireSpreadService", self._wildfire },
+		{ "CombatService", self._combat },
+		{ "SurvivorStateService", self._participants },
+		{ "ObjectiveService", self._objectives },
+		{ "EscapeCoordinator", self._escapeCoordinator },
+		{ "ThreatService", self._threats },
+	}
+	local ordered = if paused then pauseOrder else resumeOrder
+	local failures = {}
+	for _, entry in ipairs(ordered) do
+		local serviceName, service = entry[1], entry[2]
+		if typeof(service) ~= "table" or typeof(service.SetMatchPaused) ~= "function" then
+			table.insert(failures, serviceName .. ":PauseApiMissing")
+		else
+			local ok, status, reason = pcall(service.SetMatchPaused, service, match.MatchId, paused)
+			if not ok or status ~= true then
+				table.insert(failures, serviceName .. ":" .. tostring(reason or status or "PauseRejected"))
+			end
 		end
-		-- Commit the disconnect only after policy evaluation succeeds. A transient
-		-- policy failure must remain retryable rather than permanently suppressing it.
-		self._match.DisconnectedUserIds[userId] = true
-		return self:ResolveMatch(policyOutcome)
 	end
+	if #failures > 0 then
+		-- A partial resume is never allowed: reassert pause across every domain.
+		if not paused then
+			for _, entry in ipairs(pauseOrder) do
+				local service = entry[2]
+				if typeof(service) == "table" and typeof(service.SetMatchPaused) == "function" then
+					pcall(service.SetMatchPaused, service, match.MatchId, true)
+				end
+			end
+		end
+		match.PausePropagationPending = true
+		return false, table.concat(failures, "|")
+	end
+	match.PausePropagationPending = false
+	return true, nil
+end
 
-	self._match.DisconnectedUserIds[userId] = true
-	self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
-	return self:EvaluateMatchOutcome()
+function MatchService:_pauseForThreatDisconnect(disconnectId: string, graceDeadline: number)
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused then
+		if match.ThreatDisconnectId == disconnectId then return self:_setGameplayPaused(true) end
+		return false, "ConflictingThreatDisconnect"
+	end
+	local now = self:_now()
+	match.IsPaused = true
+	match.PausedFromPhase = match.Phase
+	match.PausedRemainingSeconds = if finite(match.PhaseDeadline)
+		then math.max(0, match.PhaseDeadline - now) else nil
+	match.ThreatDisconnectId = disconnectId
+	match.ThreatDisconnectGraceDeadline = graceDeadline
+	match.PhaseDeadline = nil
+	self:_stopTimer()
+	local propagated, propagationReason = self:_setGameplayPaused(true)
+	self.PhaseChanged:Fire("Paused", self:_snapshot())
+	if not propagated then return false, "PausePropagationPending:" .. tostring(propagationReason) end
+	return true, nil
+end
+
+function MatchService:_resumeAfterThreatRejoin()
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	if not match.IsPaused and not match.PausePropagationPending then return true, nil end
+	local remaining = match.PausedRemainingSeconds
+	local resumed, resumeReason = self:_setGameplayPaused(false)
+	if not resumed then
+		self.PhaseChanged:Fire("ResumePropagationPending", self:_snapshot())
+		return false, "ResumePropagationPending:" .. tostring(resumeReason)
+	end
+	match.IsPaused = false
+	match.PausedFromPhase = nil
+	match.PausedRemainingSeconds = nil
+	match.ThreatDisconnectId = nil
+	match.ThreatDisconnectGraceDeadline = nil
+	if finite(remaining) then self:_schedulePhaseTimer(match.Phase, remaining) end
+	self.PhaseChanged:Fire("Resumed", self:_snapshot())
+	return true, nil
+end
+
+function MatchService:_scheduleDisconnectExpiry(userId: number, disconnectId: string, graceDeadline: number)
+	local matchId = self._match.MatchId
+	local ok, scheduled = pcall(
+		self._disconnectExpiryScheduler,
+		matchId,
+		userId,
+		disconnectId,
+		graceDeadline,
+		function()
+			self:HandleDisconnectGraceExpired(userId, disconnectId, graceDeadline)
+		end
+	)
+	if not ok or scheduled ~= true then
+		self._match.InfrastructureRecoveryPending = true
+		self.PhaseChanged:Fire("DisconnectExpirySchedulingPending", self:_snapshot())
+		return false, "DisconnectExpirySchedulingPending"
+	end
+	return true, nil
+end
+
+function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId: string, graceDeadline: number)
+	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
+	local match = self._match
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return true, "ResolutionPending" end
+	local event = match.DisconnectEvents[userId]
+	if event == nil or event.DisconnectId ~= disconnectId or event.GraceDeadline ~= graceDeadline then
+		return false, "StaleDisconnectExpiry"
+	end
+	if match.PausePropagationPending then
+		local propagated, propagationReason = self:_setGameplayPaused(true)
+		if not propagated then
+			match.InfrastructureRecoveryPending = true
+			return false, "ThreatDisconnectPauseReconciliationPending:" .. tostring(propagationReason)
+		end
+	end
+	if not match.PausePropagationPending then match.InfrastructureRecoveryPending = false end
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
+	local flags = {
+		DeadlineReached = match.DeadlineReached == true,
+		ThreatForfeit = match.ThreatForfeit == true,
+		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true or match.PausePropagationPending == true,
+		DownedEnabled = match.DownedEnabled == true,
+	}
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleGraceExpired, self._outcomes,
+		context, userId, disconnectId, graceDeadline, flags
+	)
+	if not ok then
+		match.InfrastructureRecoveryPending = true
+		return false, "DisconnectPolicyRecoveryPending"
+	end
+	if action == "ThreatForfeit" then
+		match.ThreatForfeit = true
+		-- Keep every gameplay domain paused while the durable result is finalized.
+		return self:ResolveMatch("SurvivorVictory", reason, detail)
+	elseif action == "MarkDisconnectedTerminal" then
+		return self:EvaluateMatchOutcome()
+	end
+	if action == "Rejected" then return false, reason or "DisconnectExpiryRejected" end
+	return false, reason or "DisconnectExpiryPending"
+end
+
+function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
+	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
+	local match = self._match
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return false, "MatchResolutionPending" end
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleVerifiedRejoin, self._outcomes, context, player, transferIdentity
+	)
+	if not ok then return false, "ReconnectPolicyUnavailable" end
+	if action ~= "RejoinAccepted" then return false, reason or "ReconnectRejected" end
+	match.DisconnectedUserIds[player.UserId] = nil
+	match.DisconnectEvents[player.UserId] = nil
+	if detail ~= nil and detail.MatchState == "Resume" and player.UserId == match.ThreatUserId then
+		return self:_resumeAfterThreatRejoin()
+	end
+	return true, nil
 end
 
 function MatchService:HandlePlayerRemoving(player: any)
-	if typeof(player) ~= "Instance" or not player:IsA("Player") then return true, nil end
-	return self:_handlePlayerRemovingUserId(player.UserId)
+	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
+		return true, nil
+	end
+	local match = self._match
+	local userId = player.UserId
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return true, nil end
+	if match.Assignments[userId] == nil then return true, nil end
+	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
+		return true, nil
+	end
+	local participantStatus, participant = self._participants:GetParticipantSnapshot(match.MatchId, userId)
+	if participantStatus == "Found" and participant ~= nil then
+		if participant.ParticipationState == "Escaped" or participant.ParticipationState == "Eliminated"
+			or participant.ParticipationState == "DisconnectedTerminal" then
+			return true, nil
+		end
+	end
+	if match.DisconnectedUserIds[userId] then return true, nil end
+	match.DisconnectedUserIds[userId] = true
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	local ok, action, detail, reason = pcall(
+		self._outcomes.HandleDisconnect, self._outcomes, context, player
+	)
+	if not ok then
+		match.InfrastructureRecoveryPending = true
+		return false, "DisconnectPolicyUnavailable"
+	end
+	if action == "AbortPreStart" then
+		match.PreStartAborted = true
+		match.EndedAt = self:_now()
+		return self:ResolveMatch("AbortedNoContest", reason, detail)
+	elseif action == "PauseMatch" then
+		match.DisconnectEvents[userId] = {
+			DisconnectId = detail.DisconnectId,
+			GraceDeadline = detail.GraceDeadline,
+			Role = "Threat",
+		}
+		local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
+		local scheduled, scheduleReason = self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+		if not paused then
+			match.InfrastructureRecoveryPending = true
+			return false, pauseReason or "ThreatDisconnectPausePending"
+		end
+		return scheduled, scheduleReason
+	elseif action == "MarkDisconnectedPending" then
+		match.DisconnectEvents[userId] = {
+			DisconnectId = detail.DisconnectId,
+			GraceDeadline = detail.GraceDeadline,
+			Role = match.Assignments[userId].Role,
+		}
+		return self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+	elseif action == "RecoveryPending" or action == "Pending" then
+		match.InfrastructureRecoveryPending = true
+		return false, reason or "DisconnectRecoveryPending"
+	end
+	return false, reason or "DisconnectPolicyRejected"
 end
 
 function MatchService:GetPhase()
 	return self._match and self._match.Phase or nil
+end
+
+function MatchService:GetThreatControllerSnapshot(player: Player)
+	if self._destroyed or self._match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	local match = self._match
+	if typeof(player) ~= "Instance" or not player:IsA("Player")
+		or match.ThreatUserId ~= player.UserId or not self._roles:IsThreat(player) then
+		return "Rejected", nil, "ThreatControllerUnauthorized"
+	end
+	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
+	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local objectiveProgress = self._objectives:GetAllObjectiveSnapshots(match.MatchId)
+	if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
+		or typeof(objectiveSnapshot) ~= "table" or typeof(objectiveProgress) ~= "table" then
+		return "Unavailable", nil, "ThreatControllerSnapshotUnavailable"
+	end
+	local activeSurvivorCount, escapedCount = 0, 0
+	for _, participant in ipairs(participantSnapshot.Participants or {}) do
+		if participant.Role == "Survivor" then
+			if participant.ParticipationState == "Escaped" then
+				escapedCount += 1
+			elseif participant.ParticipationState == "Active" or participant.ParticipationState == "Downed"
+				or participant.ParticipationState == "DisconnectedPending" then
+				activeSurvivorCount += 1
+			end
+		end
+	end
+	local objectives = {}
+	for _, objective in ipairs(objectiveProgress) do
+		table.insert(objectives, {
+			ObjectiveId = objective.ObjectiveId,
+			ObjectiveType = objective.ObjectiveType,
+			State = objective.State,
+			Progress = objective.Progress,
+			RequiredProgress = objective.RequiredProgress,
+		})
+	end
+	local now = self:_now()
+	local hazards = {}
+	local manifest = match.MapData and match.MapData.Manifest
+	for _, regionId in ipairs(manifest and manifest.Regions or {}) do
+		local hazardStatus, regionSnapshot = self._hazards:GetRegionHazardSnapshot(
+			match.MatchId, match.MapVersion, regionId
+		)
+		if hazardStatus == "Succeeded" and typeof(regionSnapshot) == "table" then
+			for _, effect in ipairs(regionSnapshot.Effects or {}) do
+				table.insert(hazards, {
+					RegionId = regionId,
+					EffectDefinitionId = effect.EffectDefinitionId,
+					HazardType = effect.HazardType,
+					State = effect.State,
+					RemainingSeconds = finite(effect.ExpiresAt) and math.max(0, effect.ExpiresAt - now) or nil,
+				})
+			end
+		end
+	end
+	table.sort(hazards, function(a, b)
+		if a.RegionId ~= b.RegionId then return a.RegionId < b.RegionId end
+		return tostring(a.EffectDefinitionId) < tostring(b.EffectDefinitionId)
+	end)
+	return "Found", {
+		MatchId = match.MatchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		ThreatArchetypeId = match.MatchRecord.ThreatArchetypeId,
+		ControllerMode = match.ControllerMode,
+		ControllerAnchorCFrame = if match.ControllerMode == "EnvironmentController"
+			and match.MapData ~= nil and match.MapData.ControllerAnchor ~= nil
+			then match.MapData.ControllerAnchor.CFrame else nil,
+		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
+		PhaseDeadline = match.PhaseDeadline,
+		RemainingSeconds = finite(match.PhaseDeadline) and math.max(0, match.PhaseDeadline - now) or nil,
+		ActiveSurvivorCount = objectiveSnapshot.ActiveSurvivorCount or activeSurvivorCount,
+		EscapedCount = objectiveSnapshot.EscapedCount or escapedCount,
+		ExtractionReady = objectiveSnapshot.ExtractionReady == true,
+		SurvivorEscapeComplete = objectiveSnapshot.SurvivorEscapeComplete == true,
+		Objectives = objectives,
+		Hazards = hazards,
+		Outcome = match.Outcome,
+		OutcomeReason = match.OutcomeReason,
+	}, nil
 end
 
 function MatchService:GetMatchSnapshot()
@@ -686,44 +1265,116 @@ function MatchService:GetMatchSnapshot()
 	return self:_snapshot(), nil
 end
 
-function MatchService:_cleanupMatch()
-	if self._cleaned or self._match == nil then return true end
-	self._cleaned = true
-	if typeof(self._objectives.ClearObjectives) == "function" then
-		pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
+function MatchService:_scheduleCleanupRetry(reasonCode: string)
+	if self._cleanupRetryScheduled or self._match == nil then return false end
+	self._cleanupAttempts = (self._cleanupAttempts or 0) + 1
+	local ok, scheduled = pcall(
+		self._cleanupRetryScheduler,
+		self._match.MatchId,
+		self._cleanupAttempts,
+		function() self:RetryCleanup() end
+	)
+	if ok and scheduled == true then
+		self._cleanupRetryScheduled = true
+		self.PhaseChanged:Fire("CleanupRetryScheduled", self:_snapshot())
+		return true
 	end
-	pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
-	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
-	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchCleanup") end)
-	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
-	pcall(function() self._returns:DestroyMatch(self._match.MatchId, "ReturnComplete") end)
-	return true
+	self.PhaseChanged:Fire("CleanupRetryUnavailable:" .. reasonCode, self:_snapshot())
+	return false
+end
+
+function MatchService:_scheduleShutdownRetry(reasonCode: string)
+	if self._shutdownRetryScheduled or self._match == nil then return false end
+	self._shutdownCleanupAttempts = (self._shutdownCleanupAttempts or 0) + 1
+	local ok, scheduled = pcall(
+		self._cleanupRetryScheduler,
+		self._match.MatchId,
+		self._shutdownCleanupAttempts,
+		function() self:Destroy() end
+	)
+	if ok and scheduled == true then
+		self._shutdownRetryScheduled = true
+		self.PhaseChanged:Fire("ShutdownCleanupRetryScheduled:" .. reasonCode, self:_snapshot())
+		return true
+	end
+	return false
+end
+
+function MatchService:RetryCleanup()
+	self._cleanupRetryScheduled = false
+	return self:_cleanupMatch()
+end
+
+function MatchService:_cleanupMatch()
+	if self._cleaned or self._match == nil then return true, nil end
+	local matchId = self._match.MatchId
+	local coreSteps = {
+		{ Name = "ThreatService", Run = function() return self._threats:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "CombatService", Run = function() return self._combat:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "WildfireSpreadService", Run = function() return self._wildfire:DestroyMatch(matchId) end },
+		{ Name = "MapHazardService", Run = function() return self._hazards:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "SurvivorStateService", Run = function() return self._participants:DestroyMatch(matchId, "MatchCleanup") end },
+	}
+	for _, step in ipairs(coreSteps) do
+		local ok, result, reason = pcall(step.Run)
+		if not ok or result ~= true then
+			self._cleanupPending = true
+			self:_scheduleCleanupRetry(step.Name)
+			return false, reason or (step.Name .. "CleanupPending")
+		end
+	end
+	local bestEffortSteps = {
+		function() self._outcomes:DestroyMatch(matchId) end,
+		function() self._escapeCoordinator:DestroyMatch(matchId) end,
+		function() self._objectiveInteractions:DestroyMatch(matchId) end,
+		function() self._roles:ClearAssignments(matchId) end,
+		function() self._roles:FinalizeMatch(matchId) end,
+		function() self._disasterController:DestroyMatch(matchId) end,
+		function() self._monsterController:DestroyMatch(matchId) end,
+		function() self._objectives:ClearObjectives(matchId) end,
+		function() self._mapLoader:DestroyMap(matchId) end,
+		function() self._returns:DestroyMatch(matchId, "ReturnComplete") end,
+	}
+	for _, step in ipairs(bestEffortSteps) do pcall(step) end
+	self._cleanupPending = false
+	self._cleaned = true
+	return true, nil
 end
 
 function MatchService:Destroy()
 	if self._destroyed then return true end
-	self._destroyed = true
+	self._shutdownRetryScheduled = false
 	self:_stopTimer()
-	if self._match ~= nil and not self._cleaned then
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
-		end
-		pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
-		-- Preserve the durable match selection if shutdown interrupts an active
-		-- match. Only the Closed phase calls FinalizeMatch and removes it.
-		pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchDestroyed") end)
-		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
+	if self._match ~= nil and self._match.Phase == "Closed" and not self._cleaned then
+		local cleaned = self:_cleanupMatch()
+		if not cleaned then return false end
 	end
+	if self._match ~= nil and not self._cleaned then
+		local matchId = self._match.MatchId
+		local coreSteps = {
+			function() return self._threats:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._combat:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._wildfire:DestroyMatch(matchId) end,
+			function() return self._hazards:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._participants:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+		}
+		for _, step in ipairs(coreSteps) do
+			local ok, result = pcall(step)
+			if not ok or result ~= true then
+				self:_scheduleShutdownRetry("ServiceShutdown")
+				return false
+			end
+		end
+		pcall(function() self._outcomes:DestroyMatch(matchId) end)
+		pcall(function() self._escapeCoordinator:DestroyMatch(matchId) end)
+		pcall(function() self._objectiveInteractions:DestroyMatch(matchId) end)
+		pcall(function() self._roles:ClearAssignments(matchId) end)
+		pcall(function() self._disasterController:DestroyMatch(matchId) end)
+		pcall(function() self._monsterController:DestroyMatch(matchId) end)
+		pcall(function() self._objectives:ClearObjectives(matchId) end)
+		pcall(function() self._mapLoader:DestroyMap(matchId) end)
+	end
+	self._destroyed = true
 	self._match = nil
 	if self._returnReadyConnection then
 		self._returnReadyConnection:Disconnect()
@@ -736,6 +1387,14 @@ function MatchService:Destroy()
 	if self._objectiveConnection then
 		self._objectiveConnection:Disconnect()
 		self._objectiveConnection = nil
+	end
+	if self._escapeConnection then
+		self._escapeConnection:Disconnect()
+		self._escapeConnection = nil
+	end
+	if self._participantConnection then
+		self._participantConnection:Disconnect()
+		self._participantConnection = nil
 	end
 	self.PhaseChanged:Destroy()
 	return true
