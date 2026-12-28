@@ -89,6 +89,9 @@
         },
         "MatchClientStateTest": {
           "$path": "tests/MatchClientStateTest.server.lua"
+        },
+        "MatchServicePhaseRevisionTest": {
+          "$path": "tests/MatchServicePhaseRevisionTest.server.lua"
         }
       }
     },
