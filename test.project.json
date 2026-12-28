@@ -102,6 +102,9 @@
         "ThreatAbilityAllRoutesTest": {
           "$path": "tests/ThreatAbilityAllRoutesTest.server.lua"
         },
+        "ThreatEffectCatalogCoverageTest": {
+          "$path": "tests/ThreatEffectCatalogCoverageTest.server.lua"
+        },
         "ThreatMovementServiceTest": {
           "$path": "tests/ThreatMovementServiceTest.server.lua"
         },
