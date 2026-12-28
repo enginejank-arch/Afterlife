@@ -785,7 +785,7 @@ function MatchService:_scheduleResultRetry(outcome: string)
 	local ok, scheduled = pcall(self._scheduleResultRetryPolicy, matchId, outcome, function()
 		self._resultRetryScheduled = false
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
-			or self._pendingOutcome ~= outcome then return end
+			or (self._pendingOutcome ~= outcome and self._match.Outcome ~= outcome) then return end
 		if self._match.FinalizationIntentPending == true then
 			self:ResumePendingFinalization()
 		else
@@ -814,6 +814,9 @@ function MatchService:ResumePendingFinalization()
 	local intentStatus, intent, intentReason = self._results:GetFinalizationIntent(match.MatchId)
 	if intentStatus == "NotFound" then
 		match.FinalizationIntentPending = false
+		if match.TerminalSnapshot ~= nil and nonEmpty(match.PendingOutcome) then
+			return self:ResolveMatch(match.PendingOutcome)
+		end
 		return true, "NotFound"
 	end
 	local candidate = nil
