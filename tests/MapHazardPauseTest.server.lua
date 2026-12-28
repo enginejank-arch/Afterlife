@@ -75,6 +75,8 @@ assert(calls.Resume == 1, "Active physical adapters must receive Resume")
 local status, active = service:GetHazardStatus("hazard-pause-test", "effect-01")
 assert(status == "Succeeded" and active.ExpiresAt == 115, "Remaining hazard lifetime must exclude paused time")
 
+local clearedFirst = service:ClearHazard("hazard-pause-test", "effect-01", "PauseTestIsolated")
+assert(clearedFirst == "Succeeded", "First hazard cleanup failed")
 local appliedSecond = apply("effect-02", 130)
 assert(appliedSecond == "Succeeded", "Second hazard should commit")
 now = 105
