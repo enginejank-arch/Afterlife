@@ -177,3 +177,10 @@ Each greybox model carries the complete version-bundle attribute set from the sh
 The Studio greybox authoring pass now emits prototype-only markers matching every `resources.nodes[].nodeId` and `shelters.zones[].zoneId` in the five YAML manifests. The Studio validator checks the exact ID sets and verifies that each marker references a known map region.
 
 This does not resolve the runtime resource/shelter schema. The ResourceService owner must approve the mapping from YAML `nodeId` to physical `NodeInstanceId` and the manifest `ResourceId`; item quantity and respawn policy remain unapproved. The ShelterService/placement-adapter owner must approve canonical zone IDs, footprint bounds, allowed buildables and structure limits. Until then, prototype resource markers intentionally omit runtime `NodeInstanceId`, `ResourceId` and `Quantity` attributes, and shelter markers are locators only. All generated markers remain prototype-only and must not be copied into production templates.
+
+
+## Objective interaction marker contract (prototype-only)
+
+The Studio generator emits each manifest objective point as a BasePart named by its canonical pointId and carrying MarkerId, InteractionId, ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases. A ProximityPrompt is included but disabled. This maps the manifest's interactionId/pointId to the ObjectiveInteractionAdapter's MarkerId convention.
+
+The adapter's required numeric ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds are intentionally not set while their source values remain TBD. No prompt may be enabled until the ObjectiveInteractionAdapter owner approves the mapping and server-owned numeric catalog values. FinalEscape remains owned by EscapeCoordinator and is not a normal ObjectivePoints interaction marker.
