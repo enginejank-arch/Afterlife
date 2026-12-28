@@ -112,8 +112,16 @@ function PartyService:_partySnapshot(party: any)
 	}
 end
 
-function PartyService:_publish(changeType: string, lobbyId: string, party: any?)
-	self._partyChanged:Fire(changeType, lobbyId, self:GetLobbySnapshot(lobbyId), if party then self:_partySnapshot(party) else nil)
+function PartyService:_publish(changeType: string, lobbyId: string, party: any?, groupId: string?, queueStatus: string?)
+	local partySnapshot = if party then self:_partySnapshot(party) else nil
+	self._partyChanged:Fire(
+		changeType,
+		lobbyId,
+		self:GetLobbySnapshot(lobbyId),
+		partySnapshot,
+		groupId or (if party then party.PartyId else nil),
+		if queueStatus ~= nil then queueStatus else (if party then party.QueueStatus else nil)
+	)
 end
 
 function PartyService:GetPartySnapshot(player: any)
@@ -267,7 +275,7 @@ function PartyService:LeaveParty(player: any)
 		party.State = "Closed"
 		party.Members = {}
 		self._parties[partyId] = nil
-		self:_publish("PartyDisbanded", party.LobbyId, nil)
+		self:_publish("PartyDisbanded", party.LobbyId, nil, partyId, nil)
 		return true, { Disbanded = true, PartyId = partyId }, nil
 	end
 	party.Members = remaining
@@ -316,7 +324,9 @@ function PartyService:_groupSnapshot(groupKind: string, group: any, soloUserId: 
 		GroupRevision = groupRevision,
 		RoleEligibility = roleEligibility,
 		LobbyId = lobby.Id,
-		LobbyRevision = lobby.Revision,
+		-- Preserve the lobby revision captured at queue admission. Later social
+		-- lobby changes must not make durable cancellation address a different ticket.
+		LobbyRevision = group.QueueLobbyRevision or lobby.Revision,
 		MapId = lobby.MapId,
 		SourcePlaceId = self._sourcePlaceId,
 		SourceJobId = self._sourceJobId,
@@ -356,7 +366,8 @@ function PartyService:QueueGroup(player: any)
 	group.QueueMapId = lobby.MapId
 	group.Revision += 1
 	local ticket = self:_groupSnapshot(groupKind, group, if groupKind == "Solo" then player.UserId else nil, lobby)
-	self:_publish("PartyGroupQueued", lobbyId, if groupKind == "Party" then group else nil)
+	local groupId = if groupKind == "Party" then group.PartyId else "SOLO_" .. tostring(player.UserId)
+	self:_publish("PartyGroupQueued", lobbyId, if groupKind == "Party" then group else nil, groupId, group.QueueStatus)
 	return true, ticket, nil
 end
 
@@ -372,7 +383,8 @@ function PartyService:UnqueueGroup(player: any)
 	group.QueueMapId = nil
 	group.Revision += 1
 	local lobbyId = if groupKind == "Party" then group.LobbyId else self._lobbies:GetPlayerLobbyId(player)
-	self:_publish("PartyGroupUnqueued", lobbyId, if groupKind == "Party" then group else nil)
+	local groupId = if groupKind == "Party" then group.PartyId else "SOLO_" .. tostring(player.UserId)
+	self:_publish("PartyGroupUnqueued", lobbyId, if groupKind == "Party" then group else nil, groupId, nil)
 	return true, if groupKind == "Party" then self:_partySnapshot(group) else { UserId = player.UserId, Queued = false }, nil
 end
 
@@ -666,6 +678,7 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 			local mapChanged = state.QueueStatus ~= nil
 				and (lobbySnapshot == nil or state.QueueMapId ~= lobbySnapshot.MapId)
 			if member == nil or (member.Ready ~= true and state.QueueStatus ~= nil) or mapChanged then
+				local hadQueue = state.QueueStatus ~= nil
 				state.Generation += 1
 				state.Revision += 1
 				if state.QueueStatus == "Reserved" or state.QueueStatus == "Invalidated" then
@@ -676,6 +689,9 @@ function PartyService:_reconcileLobby(lobbyId: string, lobbySnapshot: any?)
 					state.QueueLobbyRevision = nil
 					state.QueueMapId = nil
 				end
+				if hadQueue then
+					self:_publish("SoloQueueInvalidated", lobbyId, nil, "SOLO_" .. tostring(userId), state.QueueStatus)
+				end
 			end
 		end
 	end
@@ -685,6 +701,7 @@ function PartyService:PlayerRemoving(player: any)
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false end
 	local state = self._soloStates[player.UserId]
 	if state == nil then return true end
+	local hadQueue = state.QueueStatus ~= nil
 	state.Generation += 1
 	state.Revision += 1
 	if state.QueueStatus == "Reserved" or state.QueueStatus == "Invalidated" then
@@ -694,6 +711,9 @@ function PartyService:PlayerRemoving(player: any)
 		state.QueuedAt = nil
 		state.QueueLobbyRevision = nil
 		state.QueueMapId = nil
+	end
+	if hadQueue then
+		self:_publish("SoloQueueInvalidated", state.LobbyId, nil, "SOLO_" .. tostring(player.UserId), state.QueueStatus)
 	end
 	return true
 end

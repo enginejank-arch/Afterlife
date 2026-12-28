@@ -74,6 +74,8 @@ local Config = {
 		LeaveParty = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 5 }),
 		GetPartySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
 		GetLobbyPartySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
+		QueueGroup = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 5 }),
+		UnqueueGroup = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 3 }),
 		JoinLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 5 }),
 		JoinPrivateLobby = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
 		LeaveLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 3 }),
