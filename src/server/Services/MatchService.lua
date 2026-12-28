@@ -476,7 +476,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 
 	local combatConfigStatus, combatConfig, combatConfigReason =
-		self._combatConfigProvider:GetConfig(baseContext, players, assignments)
+		self._combatConfigProvider:GetConfig(baseContext, players, assignments, stateConfig)
 	if combatConfigStatus ~= "Found" or typeof(combatConfig) ~= "table" then
 		cleanupRuntime("CombatConfigurationUnavailable")
 		return false, nil, combatConfigReason or "CombatConfigurationUnavailable"
