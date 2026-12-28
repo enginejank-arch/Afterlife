@@ -63,7 +63,9 @@ function TransferAttemptCorrelation.MatchesArrival(record: any, teleportData: an
 		or teleportData.StartToken ~= record.StartToken
 		or teleportData.PlaceId ~= record.PlaceId
 		or teleportData.LaunchAttemptNumber ~= record.LaunchAttempts
-		or typeof(teleportData.PlayerAttemptNumbers) ~= "table" then
+		or typeof(teleportData.PlayerAttemptNumbers) ~= "table"
+		or (record.State ~= "LaunchRequested" and record.State ~= "Launched"
+			and record.State ~= "Pending" and record.State ~= "NotLaunched" and record.State ~= "Completed") then
 		return false
 	end
 
