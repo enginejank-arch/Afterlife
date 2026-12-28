@@ -193,7 +193,6 @@ function MatchRuntimeService:_tryStart()
 			end
 
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
- Reconcile
 			-- those departures before StartMatch so no admitted participant is
 			-- silently omitted from the authoritative match lifecycle.
 			for userId, removedPlayer in pairs(self._pendingRemovals) do
