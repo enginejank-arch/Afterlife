@@ -38,7 +38,7 @@ Selene, StyLua, and luau-analyze are advisory diagnostics at this stage. The pro
 
 1. Build the isolated test place: rojo build test.project.json -o .artifacts/rojo/tests.rbxlx.
 2. Open tests.rbxlx in Roblox Studio using a dedicated unpublished test place in a separate test experience/universe.
-3. Run Play or Run and confirm all 78 server test Scripts appear under ServerScriptService.Tests and execute. Review server Output for each script's PASS/self-test summary and all Script errors. A missing output, disabled Script, timeout, or skipped suite is unverified.
+3. Confirm every server test Script registered by the current test.project.json is present under ServerScriptService.Tests and executes. Review server Output for each script's PASS/self-test summary and all Script errors. A missing output, disabled Script, timeout, or skipped suite is unverified.
 4. Run Team Test with multiple clients for lobby admission, party integrity, client snapshot ordering, disconnect/reconnect, grace expiry, match completion, and return-to-hub.
 5. Use StudioTestService from a Studio plugin for repeatable Play/Run or multiplayer sessions where automation is available; retain the run arguments, client count, returned result, and server/client logs.
 6. Record exact commit, place version, map/configuration revisions, client count, and test result. Do not test against production DataStores.
@@ -60,23 +60,29 @@ For persistent state, Roblox warns that Studio API access may touch the same Dat
 
 A missing artifact, disabled workflow, empty status, skipped job, unexecuted script, or emulator-only result is unverified, never a pass.
 
+## Historical independent-run evidence — 2026-12-28
 
-## First independent-run evidence
+The first full independent job on the earlier 76-suite checkpoint reported 30/76 Lune scripts passed and 46/76 non-passing. Per-script logs contained 17 unsupported fake Instance classes, 3 scheduler/yield limitations, 2 MatchBackend source parse errors, 3 freeze/readonly-table exceptions and 21 other assertion, contract or runtime failures. The runner now classifies known emulator limitations as blocked; any blocked or failed test continues to fail the overall gate. Assertions remain unchanged.
 
-The first full independent job on the earlier 76-suite checkpoint reported 30/76 Lune scripts passed and 46/76 non-passing. Per-script logs contained 17 unsupported fake Instance classes, 3 scheduler/yield limitations, 2 MatchBackend source parse errors, 3 freeze/readonly-table exceptions and 21 other assertion, contract or runtime failures. The runner now classifies known emulator limitations as blocked; any blocked or failed suite still fails the overall gate. Assertions remain unchanged.
+The independent PR #78 run [52275567925](https://github.com/enginejank-arch/Afterlife/actions/runs/52275567925) checked out merge commit `8f9f50e7a5e5417f6f45955e7e99404fe0178c20`, combining QA head `d12a889975602c9aaa1ae8dfa7e1a5bbe92c1cc2` with base `6d7d574b84f4e5498f3ebae63b2e6e4cdf818563`.
 
-
-## Latest independent PR #78 run — 2026-12-28
-
-The independent workflow run [52275567925](https://github.com/enginejank-arch/Afterlife/actions/runs/52275567925) checked out merge commit `8f9f50e7a5e5417f6f45955e7e99404fe0178c20`, combining QA head `d12a889975602c9aaa1ae8dfa7e1a5bbe92c1cc2` with base `6d7d574b84f4e5498f3ebae63b2e6e4cdf818563`.
-
-- Project inventory: **PASS** — 78 registered server scripts.
-- Official Luau syntax compilation: **PASS** — 223 files.
-- Rojo builds: **PASS** — Junction/default, MatchPlace, and test projects.
-- Lune: **FAIL** — 33 passed, 25 failed, 20 blocked (78 total).
+- Project inventory: PASS — 78 registered server scripts.
+- Official Luau syntax compilation: PASS — 223 files.
+- Rojo builds: PASS — Junction/default, MatchPlace, and test projects.
+- Lune: FAIL — 33 passed, 25 failed, 20 blocked (78 total).
 - Advisory diagnostics completed but do not count as release verification.
-- Roblox Studio, Team Test, isolated-universe service integration, physical map validation and device/accessibility verification remain external gates.
+- Roblox Studio, Team Test, isolated-universe service integration, physical map validation and device/accessibility verification were not run.
 
-The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
+The 25 failures comprised 16 assertion/contract failures, 6 runtime failures and 3 immutability failures. The 20 blocked suites comprised 17 unsupported fake Instance classes and 3 scheduler limitations. This result is historical evidence for that exact checkout, not the current source baseline.
 
-See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
+See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order.
+
+## Current-head audit — 2026-12-28
+
+See [Agent08_CurrentHeadAudit_20261228.md](Agent08_CurrentHeadAudit_20261228.md) for the fresh audit of Agent 1 source head `0e601e88c214f9ae856d8a317976f22c1573200c`.
+
+- Static workflow [52278964265](https://github.com/enginejank-arch/Afterlife/actions/runs/52278964265) passed three Rojo builds, compiled 192 Luau files and validated 82 unique registered test paths.
+- The AFTERLIFE QA workflow runs associated with this head were cancelled before a Lune result or artifacts were produced.
+- The current 82-script execution result is therefore unknown. The historical 78-script result must not be applied to the newer test corpus.
+- Studio, multiplayer, isolated service integration and production readiness remain unverified.
+- Overall QA/release status remains NO-GO.
