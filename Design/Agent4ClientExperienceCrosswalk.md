@@ -102,3 +102,10 @@ Source changes and tests are committed to this branch. Tests are authored/regist
 A full tree comparison between PR #62 head and PR #65 head found that PR #65 did not contain 14 PR #62 files despite using the PR #62 branch as its base label: the settings module, remote provisioner, Survivor publication bridge, Survivor snapshot/objective/shelter providers, two design contracts and six associated test files. These have now been restored on this Agent 4 continuation branch. `test.project.json` now registers 35 unique tests (the 29 retained by PR #65 plus the six omitted PR #62 tests) and maps MatchClientSettings into ReplicatedStorage.
 
 A further server interface mismatch remains open: `SurvivorClientPublicationBridge` requires `Publisher.PublishAll(player)` and `Publisher.PublishDomain(player, domainType)`, while the current MatchSnapshotPublisher exposes `PublishAll()` and `PublishPlayer(player)` and does not expose PublishDomain. Agent 1 has been notified on PR #69. No replacement publication protocol was invented in Agent 4.
+
+
+## MatchPlace composition blockers confirmed against PR #69 — 2026-12-28
+
+- PR #69's MatchPlaceBootstrap constructs MatchSnapshotPublisher but does not construct SurvivorClientSnapshotProviders or SurvivorClientPublicationBridge. The restored bridge cannot be composed until Agent 1 resolves the PublishAll(player)/PublishDomain(player, domainType) versus PublishAll()/PublishPlayer(player) interface mismatch.
+- PR #69's ThreatController source is `src/client/ThreatController.client.lua`, while `match.project.json` maps only `src/match/client` into MatchPlace StarterPlayerScripts. The Threat controller is therefore absent from the MatchPlace Rojo project unless Agent 1/2 adds an explicit mapping or relocates it into the mapped tree. Its top-level Monster/Disaster RemoteFunctions and RemoteEvents also require explicit MatchPlace provisioning.
+- These are integration blockers, not client-side permission to invent another publisher or remote protocol. Agent 1 has been notified on PR #69.
