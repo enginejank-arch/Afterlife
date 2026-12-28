@@ -228,32 +228,32 @@ objectivePoints:
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_FURNACE_STABILIZE
-    objectiveId: AF_LOCATE_CONTROL_STATION
-    regionId: AF_CONTROL_LOFT
+    objectiveId: AF_STABILIZE_FURNACE
+    regionId: AF_FURNACE_HALL
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_CLEAR_SHIPPING
-    objectiveId: AF_LOCATE_CONTROL_STATION
-    regionId: AF_CONTROL_LOFT
+    objectiveId: AF_CLEAR_SHIPPING_ROUTE
+    regionId: AF_SHIPPING_BAY
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SHIPPING_GATE
-    objectiveId: AF_LOCATE_CONTROL_STATION
-    regionId: AF_CONTROL_LOFT
+    objectiveId: AF_RELEASE_SHIPPING_GATE
+    regionId: AF_SHIPPING_BAY
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SAFETY_LIGHTS
-    objectiveId: AF_LOCATE_CONTROL_STATION
-    regionId: AF_CONTROL_LOFT
+    objectiveId: AF_RESTORE_SAFETY_LIGHTS
+    regionId: AF_CASTING_FLOOR
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SHIFT_RECORDS
-    objectiveId: AF_LOCATE_CONTROL_STATION
-    regionId: AF_CONTROL_LOFT
+    objectiveId: AF_RECOVER_SHIFT_RECORDS
+    regionId: AF_BREAK_ROOM_SHELTER
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
