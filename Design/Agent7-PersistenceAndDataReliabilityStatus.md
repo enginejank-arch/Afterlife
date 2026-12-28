@@ -65,6 +65,8 @@ The older `GrantRewardTransaction` API is also hardened. It stores the normalize
 
 `ReturnTransferBackend:OnTeleportInitFailed` now obtains `ReturnId`, `ReturnAttemptId`, `MatchId`, `ResultId`, and `UserId` from the exact event `TeleportOptions` payload, then checks the matching local attempt snapshot. It no longer chooses an attempt from a mutable current-attempt-by-UserId pointer. The durable `ReturnLedger` remains the authority for whether a particular return is claimed, failed, or completed.
 
+When the coordinator sees `NotFound` for a still-claimed attempt, it now asks the repository to mark that exact attempt `RecoveryRequired` only after the durable claim lease has expired. The state change is guarded by MatchId, UserId, ReturnAttemptId, and aggregate revision. It does not retry or relaunch. The recovery reason and attempt ID remain durable for an operator/owner-approved recovery procedure.
+
 ## 3. Persisted record contracts found in the port
 
 These describe code currently present in the stacked base/branch. They are not approval to migrate or deploy them to production.
@@ -141,7 +143,7 @@ The persistence layer must distinguish business rejection from an unknown or una
 - **Result finalization commits but the response is lost:** use `GetResultFresh` to verify the stored result and reward-plan fingerprints before reporting success.
 - **Match transfer request returns an uncertain result:** keep the launch claim in its pending state; use fresh record reads and attempt-scoped arrival/failure reconciliation. Do not infer that an entire match failed from a participant failure callback.
 - **Late transfer failure after arrival or a newer attempt:** reject it because arrival is monotonic or the attempt generation no longer matches.
-- **Return transfer launch is uncertain:** keep the durable return claim. Do not relaunch solely because the process-local attempt snapshot is missing.
+- **Return transfer launch is uncertain:** keep the durable return claim while its lease is live. If the transport snapshot is still `NotFound` after claim expiry, persist `RecoveryRequired` for that exact attempt. Do not relaunch solely because the process-local attempt snapshot is missing.
 
 ## 5. Failure-injection tests added or extended
 
@@ -161,7 +163,7 @@ Existing repository, return, queue, matchmaking, and readiness-gate suites are r
 The work order is not complete until these are resolved:
 
 1. **Durable discovery of outstanding results/rewards/returns.** The result aggregate is durable by MatchId, but the runtime does not yet have a durable global work index that can discover all unfinished MatchIds after the originating server has shut down. The current RewardService's active match and retry scheduling are process-local. A server restart therefore needs an owner-approved index/worker design before claiming automatic cross-server outbox replay is complete.
-2. **Return attempt recovery after process loss.** The ReturnLedger persists the return attempt and claim lease, while ReturnTransferBackend's detailed launch/failure snapshot is process-local. After a restart, `GetAttemptStatus` can return `NotFound`; the coordinator deliberately does not relaunch on this ambiguous state. An owner-approved policy is required to classify an expired ambiguous claim, decide when it is safe to issue another attempt, and persist recovery-required evidence. Do not change this into automatic relaunch without approval.
+2. **Return attempt recovery after process loss.** The ReturnLedger persists the return attempt and claim lease, while ReturnTransferBackend's detailed launch/failure snapshot is process-local. After a restart, `GetAttemptStatus` can return `NotFound`; this branch now persists `RecoveryRequired` once that exact attempt's claim lease expires. An owner-approved policy is still required to decide whether/when to issue another attempt and how to reconcile possible late arrival. Do not change this into automatic relaunch without approval.
 3. **Profile schema rollout.** Schema version 2 is present in the stacked port but not released on `main`. Approve the migration plan, mixed-version compatibility window, old-server drain, and rollback behavior before production rollout.
 4. **Match record history.** The transfer store remains one record per LobbyId. Approve a versioned MatchId-keyed history/index and retention policy before changing the existing key contract.
 5. **Legacy reward records.** Old `RewardTransactions` entries without payload evidence are now treated as ambiguous by the legacy grant API. Decide whether/how to reconcile known historical records; do not infer their original payloads.
