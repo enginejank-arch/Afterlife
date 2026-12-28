@@ -466,6 +466,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 		Profile = profile,
 		Target = copyTarget(target),
 		TargetPlayers = targetPlayers,
+		CombatOperations = {},
 		ResourceCost = profile.ResourceCost,
 		ResourceState = "Reserved",
 		CooldownKey = cooldownKey,
@@ -571,25 +572,22 @@ end
 function Runtime:_applyCombatEffect(context: any, player: any, definition: any, reservation: any)
 	local profile = reservation.Profile
 	local results, appliedCount, skippedCount = {}, 0, 0
+	reservation.CombatOperations = reservation.CombatOperations or {}
 	for _, userId in ipairs(reservation.Target.TargetUserIds) do
-		local effectId = reservation.EffectId .. ":" .. tostring(userId)
-		local existingStatus, existingRecord, existingReason = self._combat:GetEffectStatus(context.MatchId, effectId)
-		if existingStatus == "Found" and typeof(existingRecord) == "table" then
-			if existingRecord.Status ~= "Succeeded" and existingRecord.Status ~= "AlreadyApplied" then
-				return existingRecord.Status, { TargetResults = results }, existingRecord.Reason
-			end
+		local childEffectId = reservation.EffectId .. ":" .. tostring(userId)
+		local operation = reservation.CombatOperations[userId]
+		if operation ~= nil and operation.Status == "Succeeded" then
 			appliedCount += 1
-			table.insert(results, { UserId = userId, Snapshot = existingRecord.Snapshot })
-		elseif existingStatus == "Unavailable" then
-			return "Unavailable", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusUnavailable"
-		elseif existingStatus == "NotFound" then
+			table.insert(results, { UserId = userId, Snapshot = operation.Snapshot })
+		elseif operation ~= nil and operation.Status == "Rejected" then
+			skippedCount += 1
+			table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
+		else
 			local targetPlayer = findPlayer(self._players, userId)
-			if targetPlayer == nil then
-				-- A participant who has left before this child effect commits is skipped.
-				-- Existing child EffectIds are still reconciled above and never replayed.
+			if operation == nil and targetPlayer == nil then
 				skippedCount += 1
 				table.insert(results, { UserId = userId, Status = "SkippedDisconnected" })
-			else
+			elseif operation == nil then
 				local targetRoleOk, targetRoleMatches = pcall(function()
 					if profile.TargetRole == "Survivor" then return self._roles:IsSurvivor(targetPlayer) end
 					if profile.TargetRole == "Threat" then return self._roles:IsThreat(targetPlayer) end
@@ -600,38 +598,85 @@ function Runtime:_applyCombatEffect(context: any, player: any, definition: any, 
 					skippedCount += 1
 					table.insert(results, { UserId = userId, Status = "SkippedIneligible" })
 				else
-					local status, snapshot, reason = self._combat:ApplyEffect(context.MatchId, targetPlayer, {
-						EffectId = effectId,
-						EffectDefinitionId = profile.CombatEffectDefinitionId,
-						EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
-						SourceContext = {
-							SourceService = "ThreatService",
-							SourceUserId = player.UserId,
-							AbilityId = definition.AbilityId,
-							AbilityRequestId = reservation.AbilityRequestId,
-							ParentEffectId = reservation.EffectId,
-							TargetUserId = userId,
-						},
+					local fingerprint = stableEncode({
+						MatchId = context.MatchId,
 						MapVersion = context.MapVersion,
 						PhaseRevision = context.PhaseRevision,
+						RosterRevision = context.RosterRevision,
+						ParentEffectId = reservation.EffectId,
+						ChildEffectId = childEffectId,
+						TargetUserId = userId,
+						EffectDefinitionId = profile.CombatEffectDefinitionId,
+						EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
 					})
-					if status == "Succeeded" or status == "AlreadyApplied" then
+					operation = { Fingerprint = fingerprint, EffectId = childEffectId, Status = "Pending" }
+					reservation.CombatOperations[userId] = operation
+					local applyOk, status, snapshot, reason = pcall(
+						self._combat.ApplyEffect,
+						self._combat,
+						context.MatchId,
+						targetPlayer,
+						{
+							EffectId = childEffectId,
+							EffectDefinitionId = profile.CombatEffectDefinitionId,
+							EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
+							SourceContext = {
+								SourceService = "ThreatService",
+								SourceUserId = player.UserId,
+								AbilityId = definition.AbilityId,
+								AbilityRequestId = reservation.AbilityRequestId,
+								ParentEffectId = reservation.EffectId,
+								TargetUserId = userId,
+							},
+							MapVersion = context.MapVersion,
+							PhaseRevision = context.PhaseRevision,
+						}
+					)
+					if not applyOk then
+						return "Pending", { TargetResults = results }, "ThreatCombatEffectOutcomeUncertain"
+					elseif status == "Succeeded" or status == "AlreadyApplied" then
+						operation.Status = "Succeeded"
+						operation.Snapshot = snapshot
 						appliedCount += 1
 						table.insert(results, { UserId = userId, Snapshot = snapshot })
-					elseif status == "Pending" or status == "Unavailable" then
-						return status, { TargetResults = results }, reason or "ThreatCombatEffectPending"
+					elseif status == "Rejected" then
+						operation.Status = "Rejected"
+						operation.Reason = reason
+						skippedCount += 1
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
 					elseif status == "Conflict" then
 						return "Conflict", { TargetResults = results }, reason or "ThreatCombatEffectIdentityConflict"
 					else
-						-- One target may become ineligible while other child effects have
-						-- committed. Preserve the parent operation and reconcile all IDs.
-					skippedCount += 1
-					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
+						return "Pending", { TargetResults = results }, reason or "ThreatCombatEffectOutcomeUncertain"
 					end
 				end
+			else
+				-- A prior ApplyEffect call may have mutated health before failing to
+				-- record its ledger entry. Never replay it when status is NotFound.
+				local statusOk, status, recordSnapshot, reason = pcall(
+					self._combat.GetEffectStatus, self._combat, context.MatchId, childEffectId
+				)
+				if not statusOk then return "Pending", { TargetResults = results }, "ThreatCombatEffectReconciliationUnavailable" end
+				if status == "Found" and typeof(recordSnapshot) == "table" then
+					if recordSnapshot.Status == "Succeeded" or recordSnapshot.Status == "AlreadyApplied" then
+						operation.Status = "Succeeded"
+						operation.Snapshot = recordSnapshot.Snapshot
+						appliedCount += 1
+						table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+					elseif recordSnapshot.Status == "Rejected" then
+						operation.Status = "Rejected"
+						operation.Reason = recordSnapshot.Reason
+						skippedCount += 1
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = recordSnapshot.Reason })
+					else
+						return "Pending", { TargetResults = results }, "ThreatCombatEffectOutcomeUncertain"
+					end
+				elseif status == "Conflict" then
+					return "Conflict", { TargetResults = results }, reason or "ThreatCombatEffectIdentityConflict"
+				else
+					return "Pending", { TargetResults = results }, reason or "ThreatCombatEffectOutcomeUncertain"
+				end
 			end
-		else
-			return "Pending", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusPending"
 		end
 	end
 	if appliedCount == 0 and skippedCount > 0 then
