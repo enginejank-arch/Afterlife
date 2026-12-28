@@ -21,6 +21,47 @@ local function finite(value: any): boolean
 	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
+local MAP_PREFIXES = table.freeze({
+	HollowForest = { "Map.HollowForest.", "Threat.Warden." },
+	RookeryFairgrounds = { "Map.RookeryFairgrounds.", "Threat.Bellman." },
+	AshglassFoundry = { "Map.AshglassFoundry.", "Threat.Breaker." },
+	ForgottenValley = { "Map.ForgottenValley.", "Disaster.Tempest." },
+	CinderlineRidge = { "Map.CinderlineRidge.", "Disaster.Wildfire." },
+})
+
+function AudioCueService.ValidateCueRequest(mapId: any, cueId: any, options: any?): (boolean, string?, {[string]: any}?, string?, string?)
+	if MAP_PREFIXES[mapId] == nil then return false, "InvalidMapId", nil, nil, nil end
+	if not validString(cueId, 128) then return false, "InvalidCueId", nil, nil, nil end
+	local definition = AudioCueCatalog.Get(cueId)
+	if definition == nil then return false, "UnknownCue", nil, nil, nil end
+	local mapSpecific = string.sub(cueId, 1, 4) == "Map." or string.sub(cueId, 1, 7) == "Threat." or string.sub(cueId, 1, 9) == "Disaster."
+	if mapSpecific then
+		local allowed = false
+		for _, prefix in ipairs(MAP_PREFIXES[mapId]) do
+			if string.sub(cueId, 1, #prefix) == prefix then allowed = true; break end
+		end
+		if not allowed and cueId ~= "Disaster.Hazard.Expired" and cueId ~= "Disaster.Infrastructure.Restored" then
+			return false, "CueMapMismatch", nil, nil, nil
+		end
+	end
+	if typeof(options) ~= "table" and options ~= nil then return false, "InvalidOptions", nil, nil, nil end
+	local settings = options or {}
+	if settings.Position ~= nil or settings.Distance ~= nil or settings.TargetUserId ~= nil
+		or settings.SourceUserId ~= nil or settings.WorldPosition ~= nil or settings.Bearing ~= nil then
+		return false, "PrivateSpatialDataForbidden", nil, nil, nil
+	end
+	for key in pairs(settings) do
+		if key ~= "Intensity" and key ~= "ThreatBand" then return false, "UnsupportedOption", nil, nil, nil end
+	end
+	local intensity = settings.Intensity or "Calm"
+	if not VALID_INTENSITY[intensity] then return false, "InvalidIntensity", nil, nil, nil end
+	local threatBand = settings.ThreatBand
+	if threatBand ~= nil and (definition.AllowsThreatBand ~= true or not VALID_THREAT_BAND[threatBand]) then
+		return false, "InvalidThreatBand", nil, nil, nil
+	end
+	return true, nil, definition, intensity, threatBand
+end
+
 function AudioCueService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -85,37 +126,8 @@ end
 function AudioCueService:PublishToPlayer(player: Player, cueId: string, eventId: string, options: any?): (boolean, string?)
 	if self._destroyed or not self._started or self._remote == nil then return false, "ServiceUnavailable" end
 	if player == nil or player.Parent ~= self._players then return false, "InvalidRecipient" end
-	if not validString(cueId, 128) then return false, "InvalidCueId" end
-	if not validString(eventId, MAX_EVENT_ID_LENGTH) then return false, "InvalidEventId" end
-	local definition = AudioCueCatalog.Get(cueId)
-	if definition == nil then return false, "UnknownCue" end
-	if not ({ HollowForest = true, RookeryFairgrounds = true, AshglassFoundry = true, ForgottenValley = true, CinderlineRidge = true })[self._mapId] then return false, "InvalidMapId" end
-	local mapPrefixes = {
-		HollowForest = { "Map.HollowForest.", "Threat.Warden." },
-		RookeryFairgrounds = { "Map.RookeryFairgrounds.", "Threat.Bellman." },
-		AshglassFoundry = { "Map.AshglassFoundry.", "Threat.Breaker." },
-		ForgottenValley = { "Map.ForgottenValley.", "Disaster.Tempest." },
-		CinderlineRidge = { "Map.CinderlineRidge.", "Disaster.Wildfire." },
-	}
-	local mapSpecific = string.sub(cueId, 1, 4) == "Map." or string.sub(cueId, 1, 7) == "Threat." or string.sub(cueId, 1, 9) == "Disaster."
-	if mapSpecific then
-		local allowed = false
-		for _, prefix in ipairs(mapPrefixes[self._mapId]) do if string.sub(cueId, 1, #prefix) == prefix then allowed = true; break end end
-		if not allowed and cueId ~= "Disaster.Hazard.Expired" and cueId ~= "Disaster.Infrastructure.Restored" then return false, "CueMapMismatch" end
-	end
-	if typeof(options) ~= "table" and options ~= nil then return false, "InvalidOptions" end
-	local settings = options or {}
-	local intensity = settings.Intensity or "Calm"
-	if not VALID_INTENSITY[intensity] then return false, "InvalidIntensity" end
-	local threatBand = settings.ThreatBand
-	if threatBand ~= nil and (definition.AllowsThreatBand ~= true or not VALID_THREAT_BAND[threatBand]) then
-		return false, "InvalidThreatBand"
-	end
-	-- Reject fields that could disclose hidden positions or player identity.
-	if settings.Position ~= nil or settings.Distance ~= nil or settings.TargetUserId ~= nil
-		or settings.SourceUserId ~= nil or settings.WorldPosition ~= nil then
-		return false, "PrivateSpatialDataForbidden"
-	end
+	local valid, validationReason, definition, intensity, threatBand = AudioCueService.ValidateCueRequest(self._mapId, cueId, options)
+	if not valid or definition == nil or intensity == nil then return false, validationReason or "InvalidCueRequest" end
 
 	local now = self._clock()
 	if not finite(now) then return false, "InvalidClock" end
