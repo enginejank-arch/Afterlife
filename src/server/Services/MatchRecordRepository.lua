@@ -80,6 +80,20 @@ function MatchRecordRepository:Read(lobbyId: string)
 	end)
 end
 
+-- Bypasses Roblox's local GetAsync cache when reconciling an uncertain write.
+-- Call only on recovery paths because fresh reads consume the live request budget.
+function MatchRecordRepository:ReadFresh(lobbyId: string)
+	return self:_withLobbyQueue(lobbyId, function(key)
+		local ok, result = pcall(function()
+			local options = Instance.new("DataStoreGetOptions")
+			options.UseCache = false
+			return self._store:GetAsync(key, options)
+		end)
+		if not ok then return nil, "Pending" end
+		return result, nil
+	end)
+end
+
 function MatchRecordRepository:Update(lobbyId: string, transform: (any) -> any)
 	if typeof(transform) ~= "function" then return nil, "InvalidTransform" end
 	return self:_withLobbyQueue(lobbyId, function(key)
