@@ -96,6 +96,7 @@ The publisher validates the envelope shape and derives all match identity fields
 
 - `SurvivorState` / `SelfParticipantState`: calls `SurvivorStateService:GetParticipantSnapshot(matchId, player.UserId)` and projects only `ParticipationState`, `StateRevision` and `PhaseRevision`. DomainRevision is the participant StateRevision. It omits role, UserId, timestamps, reconnect eligibility and internal reason codes.
 - `Combat` / `SelfCombatStatus`: calls `CombatService:GetParticipantCombatSnapshot(matchId, player)` and projects only Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, ParticipantStateRevision, CombatRevision and PhaseRevision. DomainRevision is CombatRevision. It omits UserId, PolicyVersion and SourceEffectId.
+- Optional `Inventory` / `SelfInventory`: when InventoryService is supplied, calls `InventoryService:GetInventorySnapshot(player)` and projects only ItemId/Quantity per stack plus CurrentWeight, MaxWeight and Revision. DomainRevision is Inventory.Revision. It omits UserId, UniqueId and all Metadata.
 
 Composition registers them explicitly:
 
@@ -103,12 +104,16 @@ Composition registers them explicitly:
 local providers = SurvivorClientSnapshotProviders.new({
     SurvivorStateService = survivorStateService,
     CombatService = combatService,
+    InventoryService = inventoryService, -- optional until inventory service is composed
 })
 publisher:RegisterDomain("SurvivorState", providers.SurvivorState)
 publisher:RegisterDomain("Combat", providers.Combat)
+if providers.Inventory then
+    publisher:RegisterDomain("Inventory", providers.Inventory)
+end
 ```
 
-Both providers fail closed if their service phase revision does not match the server match context. The client displays only these self projections; it does not query roster-wide outcome snapshots. The status IDs remain stable identifiers; a final human-readable status catalog is a separate approved presentation dependency.
+Both providers fail closed if their service phase revision does not match the server match context. The client displays only these self projections; it does not query roster-wide outcome snapshots. The status IDs remain stable identifiers; a final human-readable status catalog is a separate approved presentation dependency. The current HUD renders a compact inventory summary from the self-only ItemId/Quantity/weight projection; it does not send equip, unequip, use or drop intents.
 
 ## Notification projection
 
