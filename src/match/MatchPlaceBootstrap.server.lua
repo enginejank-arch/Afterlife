@@ -22,6 +22,7 @@ local MonetizationServiceModule = require(Services:WaitForChild("MonetizationSer
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
 local MatchPlaceStartupCoordinatorModule = require(Services:WaitForChild("MatchPlaceStartupCoordinator"))
+local OwnedServiceCleanupModule = require(Services:WaitForChild("OwnedServiceCleanup"))
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
@@ -66,54 +67,42 @@ local returnCoordinator = nil
 local gameplayRuntimeService = nil
 local startupCoordinator = nil
 
-local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
-	local function destroyOwned(service: any, name: string, clearReference: (() -> ())?, destroy: ((any) -> (boolean, string?))?): (boolean, string?)
-		if service == nil then return true, nil end
-		local ok, result, reason = pcall(function()
-			if destroy ~= nil then return destroy(service) end
-			if service == playerDataService then
+local ownedCleanup = OwnedServiceCleanupModule.new({
+	Steps = {
+		{ Name = "MatchArrivalService", GetService = function() return arrivalService end, ClearService = function() arrivalService = nil end },
+		{ Name = "MonetizationService", GetService = function() return monetizationService end, ClearService = function() monetizationService = nil end },
+		{ Name = "MatchRuntimeService", GetService = function() return matchRuntimeService end, ClearService = function() matchRuntimeService = nil end },
+		{ Name = "MatchSnapshotPublisher", GetService = function() return matchSnapshotPublisher end, ClearService = function() matchSnapshotPublisher = nil end },
+		{ Name = "ProfileSessionService", GetService = function() return profileSessionService end, ClearService = function() profileSessionService = nil end },
+		{ Name = "GameplayRuntimeService", GetService = function() return gameplayRuntimeService end, ClearService = function() gameplayRuntimeService = nil end },
+		{ Name = "MatchService", GetService = function() return matchService end, ClearService = function() matchService = nil end },
+		{ Name = "RewardService", GetService = function() return rewardService end, ClearService = function() rewardService = nil end },
+		{ Name = "MatchResultsService", GetService = function() return matchResultsService end, ClearService = function() matchResultsService = nil end },
+		{ Name = "ReturnToHubCoordinator", GetService = function() return returnCoordinator end, ClearService = function() returnCoordinator = nil end },
+		{
+			Name = "PlayerDataService",
+			GetService = function() return playerDataService end,
+			ClearService = function() playerDataService = nil end,
+			Destroy = function(service, getRemainingSeconds)
 				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
 				return service:Destroy(remaining)
-			end
-			return service:Destroy()
-		end)
-		if not ok or result == false then
-			return false, name .. ":" .. tostring(if ok then reason or result else result or "DestroyFailed")
+			end,
+		},
+		{ Name = "MatchBackend", GetService = function() return backend end, ClearService = function() backend = nil end },
+		{ Name = "MatchRecordRepository", GetService = function() return matchRecordRepository end, ClearService = function() matchRecordRepository = nil end },
+	},
+	OnComplete = function()
+		if runtimeLock.Parent ~= nil then
+			local ok, reason = pcall(function() runtimeLock:Destroy() end)
+			if not ok then return false, tostring(reason) end
 		end
-		if clearReference ~= nil then clearReference() end
 		return true, nil
-	end
+	end,
+})
 
-	-- Teardown is dependency ordered and stops at the first unconfirmed owner.
-	-- The service reference and every dependency it may still need remain alive
-	-- for a subsequent cleanup retry.
-	local steps = {
-		{ "MatchArrivalService", function() return arrivalService end, function() arrivalService = nil end },
-		{ "MonetizationService", function() return monetizationService end, function() monetizationService = nil end },
-		{ "MatchRuntimeService", function() return matchRuntimeService end, function() matchRuntimeService = nil end },
-		{ "MatchSnapshotPublisher", function() return matchSnapshotPublisher end, function() matchSnapshotPublisher = nil end },
-		{ "ProfileSessionService", function() return profileSessionService end, function() profileSessionService = nil end },
-		{ "GameplayRuntimeService", function() return gameplayRuntimeService end, function() gameplayRuntimeService = nil end },
-		{ "MatchService", function() return matchService end, function() matchService = nil end },
-		{ "RewardService", function() return rewardService end, function() rewardService = nil end },
-		{ "MatchResultsService", function() return matchResultsService end, function() matchResultsService = nil end },
-		{ "ReturnToHubCoordinator", function() return returnCoordinator end, function() returnCoordinator = nil end },
-		{ "PlayerDataService", function() return playerDataService end, function() playerDataService = nil end,
-			function(service) local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil; return service:Destroy(remaining) end },
-		{ "MatchBackend", function() return backend end, function() backend = nil end },
-		{ "MatchRecordRepository", function() return matchRecordRepository end, function() matchRecordRepository = nil end },
-	}
-	for _, step in ipairs(steps) do
-		local service = step[2]()
-		local destroyed, reason = destroyOwned(service, step[1], step[3], step[4])
-		if not destroyed then return false, reason end
-	end
-
-	if runtimeLock.Parent ~= nil then
-		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
-		if not lockOk then return false, "RuntimeLock:" .. tostring(lockResult) end
-	end
-	return true, nil
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
+	return ownedCleanup:Destroy(getRemainingSeconds)
+end
 
 local shutdownCoordinator = nil
 local ok, startupError = pcall(function()
