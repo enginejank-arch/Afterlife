@@ -19,13 +19,19 @@ This tranche implements a new runtime foundation without promoting old prototype
   - Semantic cue registry for five map sound families, Warden/Bellman/Breaker, Tempest/Wildfire and common match/gameplay events.
   - All entries explicitly have `AssetId=nil`, `AssetStatus="Concept"`, and `PrototypeOnly=true`. Each cue records intent, bus, priority, cooldown, mix behavior, 2D spatial mode, recipient-scoped privacy and caption/visual-equivalent metadata.
   - Caption strings are available without sound playback.
+- `src/shared/Audio/AudioAbilityCueMap.lua`
+  - Proposed mapping for 21 Monster/Disaster abilities from the five map dossiers.
+  - Maps only named event phases; does not create events or define warning timing.
 - `src/shared/Audio/AudioMixPolicy.lua`
   - Pure adaptive mix resolver for Headphones, Speakers, Mobile and Mono profiles.
   - Separates Music, Ambience, WorldSFX, Character, Threat, Critical and UI buses.
-  - Critical/UI floors remain independent of ambience/music ducking.
+  - Critical/UI buses are not state-ducked; explicit user volume preferences still apply.
   - Finite/range checks and defensive fallbacks.
+- `src/shared/Audio/AudioVoiceBudget.lua`
+  - Priority-aware voice admission with bounded total/per-bus concurrency and lower-priority preemption.
 - `src/server/Services/AudioCueService.lua`
   - Server-owned RemoteEvent creation and per-player semantic cue delivery.
+  - Pure request validation for map/ability scope and privacy fields.
   - Requires explicit recipient selection by trusted server callers.
   - Rejects exact positions, distances and target/source user IDs.
   - Supports only coarse Distant/Nearby/Immediate bands for catalog-authorized threat presence cues.
@@ -35,6 +41,10 @@ This tranche implements a new runtime foundation without promoting old prototype
   - Captions remain visible even when audio volume is zero or recordings are missing.
   - Sound playback is skipped unless a valid approved SoundId is present.
   - Does not infer threat distance or target position from client state.
+  - Applies the bounded voice budget when a valid approved recording is available.
+
+- `Design/Agent07_AudioAssetRegister_2026-12-28.md` records all 81 semantic cue keys as Concept with no source recordings or Roblox IDs.
+- Two contract test suites are authored and registered in `test.project.json`; neither has been executed.
 
 ## Important integration boundary
 
@@ -44,7 +54,7 @@ Next integration requires:
 1. Agent 04/01 to confirm the final MatchPlace composition point and service lifetime.
 2. Agent 02/05 to publish approved server-owned cue triggers from match phase, threat telegraph, objective and hazard transitions.
 3. Agent 06 to align visual equivalents with caption semantics and HUD treatment.
-4. Agent 08 to register and execute server/client tests, including privacy and device profiles.
+4. Agent 08 to register and execute server/client tests, including privacy, voice-budget and device profiles.
 5. Audio assets to be original, commissioned or licensed, with provenance and approval recorded before SoundIds are populated.
 
 ## Verification truth
