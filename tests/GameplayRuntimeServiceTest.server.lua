@@ -97,4 +97,18 @@ local rejected = invalid:InitializeMatch(matchRecord, invalidMatchService)
 expect(not rejected and invalidFactoryCalls == 0, "mismatched authoritative context blocks factory")
 invalid:Destroy()
 
+
+local cleanupFailure = GameplayRuntimeService.new({
+	CreateRuntime = function()
+		return {
+			Start = function() return false, nil, "RuntimeInitializationFailed" end,
+			Destroy = function() return false, "DurableCleanupPending" end,
+		}
+	end,
+})
+local cleanupStarted, _, cleanupReason = cleanupFailure:InitializeMatch(matchRecord, matchService)
+expect(not cleanupStarted, "cleanup failure does not report runtime startup")
+expect(cleanupReason == "RuntimeInitializationFailed;Cleanup:DurableCleanupPending", "partial unwind failure is surfaced")
+cleanupFailure:Destroy()
+
 print("GameplayRuntimeServiceTest: passed")
