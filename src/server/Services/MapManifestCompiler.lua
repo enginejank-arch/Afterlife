@@ -186,6 +186,11 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			end
 			if compiled.RuntimeEffectImplemented ~= true then compiled.PrototypeOnly = true end
 		elseif idKey == "ZoneId" then
+			local candidateBuildables = copyStringArray(record.CandidateAllowedBuildables)
+			if candidateBuildables == nil or #candidateBuildables == 0 then
+				return nil, "InvalidCandidateAllowedBuildables:" .. record[idKey]
+			end
+			compiled.CandidateAllowedBuildables = candidateBuildables
 			local allowedBuildables = copyStringArray(record.AllowedBuildables)
 			if allowedBuildables ~= nil then compiled.AllowedBuildables = allowedBuildables end
 			compiled.PlacementValidationImplemented = record.PlacementValidationImplemented == true
@@ -208,12 +213,13 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 	return output, nil
 end
 
-local function compileInteractions(manifest: any, objectives: any, regionSet: {[string]: boolean}, purpose: string)
+local function compileInteractions(manifest: any, objectives: any, regionSet: {[string]: boolean}, purpose: string, shelterZones: any)
 	local count = denseArrayLength(manifest.Interactions)
 	if count == nil then return nil, nil, "InvalidCollection:InteractionId" end
 
-	local objectiveById, coveredObjectives = {}, {}
+	local objectiveById, coveredObjectives, shelterById = {}, {}, {}
 	for _, objective in ipairs(objectives) do objectiveById[objective.ObjectiveId] = objective end
+	for _, zone in ipairs(shelterZones) do shelterById[zone.ZoneId] = zone end
 	local output, seenIds, seenTargets = {}, {}, {}
 	local allowedRoles = { Survivor = true, Threat = true }
 	local allowedPhases = {
@@ -275,6 +281,14 @@ local function compileInteractions(manifest: any, objectives: any, regionSet: {[
 			if typeof(record.BuildableId) ~= "string" or record.BuildableId == "" then
 				return nil, nil, "InvalidShelterInteraction:" .. interactionId
 			end
+			local zone = shelterById[record.TargetStableId]
+			if zone == nil then return nil, nil, "ShelterZoneReferenceMissing:" .. interactionId end
+			local eligibleBuildables = if purpose == "Production" then zone.AllowedBuildables else zone.CandidateAllowedBuildables
+			local buildableEligible = false
+			for _, buildableId in ipairs(eligibleBuildables or {}) do
+				if buildableId == record.BuildableId then buildableEligible = true break end
+			end
+			if not buildableEligible then return nil, nil, "ShelterBuildableNotAllowed:" .. interactionId end
 		end
 
 		if record.MaxDistance ~= nil and not (isFinite(record.MaxDistance) and record.MaxDistance > 0) then
@@ -362,7 +376,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 	if resourceNodeIds == nil then return nil, resourceNodeReason end
 	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose)
 	if shelters == nil then return nil, shelterReason end
-	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose)
+	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose, shelters)
 	if interactions == nil then return nil, interactionReason end
 	local threatAbilities = copyStringArray(manifest.ThreatAbilities)
 	local protectedVolumes = copyStringArray(manifest.ProtectedVolumes)
