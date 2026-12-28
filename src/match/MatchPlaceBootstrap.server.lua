@@ -72,7 +72,7 @@ local function own(item: any)
 end
 
 local function scheduleRetry(_key: string, attempt: number, callback: () -> ())
-	local delaySeconds = math.min(30, 2 ^ math.min(attempt, 5))
+	local delaySeconds = math.min(30, 2 ^ math.min(attempt, 5)) * (0.8 + math.random() * 0.4)
 	task.delay(delaySeconds, callback)
 	return true
 end
