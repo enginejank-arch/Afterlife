@@ -99,3 +99,18 @@
 - [ ] Confirm the Studio log reports enough bounds-clear candidate cells for every required marker in each region.
 - [ ] Record ClearCandidates and Reserved values for any NoBoundsClearSemanticMarkerSlot failure; do not reduce the 10-stud separation to make generation pass.
 - [ ] Verify opening-objective identity/region errors are resolved against the canonical objective graph, not by changing the validator expectation.
+
+
+## Current canonical runtime identity checks — 2026-12-28
+
+- [ ] Confirm the YAML, MapManifestCatalog and generator are in exact parity for ResourceNodeIds, ShelterZones, CandidateAllowedBuildables, Regions, ProtectedVolumes, ThreatAbilities, Threat/controller anchors, extraction markers and all 30 objective interaction tuples.
+- [ ] Confirm each ShelterZones BasePart has Name=ZoneId, matching RegionId and exact CandidateAllowedBuildables; ensure AllowedBuildables is absent until approved.
+- [ ] Confirm each map has exactly 2/3/2/2/2 shelter zone markers by map order and each zone's RegionId exists in the canonical Regions set.
+- [ ] Confirm MapLoader rejects missing, duplicate, unexpected or mismatched shelter zones and candidate lists.
+- [ ] Confirm each ThreatAbilityDefinitions Configuration has Name=AbilityId and the exact compiled ThreatAbilities set.
+- [ ] Confirm each HazardZones child folder has matching RegionId and one anchored, positive-size RegionVolume; no missing/duplicate/unexpected region.
+- [ ] Confirm each ResourceSpawns BasePart has Name=ManifestNodeId=NodeInstanceId, exact ResourceNodeIds membership and NodeIdentityStatus=CanonicalDesignIdentityOnly until approval.
+- [ ] Confirm each ProtectedVolumes marker has the exact canonical VolumeId set and gameplay protection remains disabled until implemented.
+- [ ] Confirm each ObjectivePoints marker has MarkerId=TargetStableId and matching ObjectiveId/RegionId.
+- [ ] Treat CandidateAllowedBuildables, resource node IDs and Threat ability IDs as identity/candidate metadata only; none implies approved runtime gameplay behavior.
+- [ ] Do not mark RuntimeReady until the actual Studio-generated templates, streaming settings, collision, traversal, effect lifecycle, TestEZ and playtest evidence have been reviewed.
