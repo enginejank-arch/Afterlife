@@ -163,6 +163,7 @@ local runtime = ThreatAbilityRuntime.new({
 	TargetResolver = targetResolver,
 	Now = function() return now end,
 	Clock = function() return wallClock end,
+	IsInstance = function(value) return typeof(value) == "table" and value.ClassName ~= nil end,
 	IsPlayer = function(candidate) return typeof(candidate) == "table" and candidate.UserId ~= nil end,
 })
 local context = {
