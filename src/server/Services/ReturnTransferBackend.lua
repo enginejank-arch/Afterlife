@@ -13,6 +13,10 @@ local function positiveInteger(value: any): boolean
 	return typeof(value) == "number" and value == value and value > 0
 		and value ~= math.huge and value ~= -math.huge and value % 1 == 0
 end
+local function safeFailureClass(value: any): boolean
+	return typeof(value) == "string" and #value > 0 and #value <= 64
+		and string.match(value, "^[A-Z0-9_%-]+$") ~= nil
+end
 local function allowlisted(config: any, placeId: number): boolean
 	local list = config.ApprovedDestinationPlaceIds
 	if typeof(list) ~= "table" then return false end
@@ -137,7 +141,7 @@ function Backend:LaunchReturn(player: any, returnSnapshot: any, attemptIdentity:
 	end
 
 	local classifyOk, failureClass = pcall(self._config.ClassifyFailure, "ImmediateFailure", launchError, returnSnapshot, attemptIdentity)
-	if classifyOk and nonEmpty(failureClass) then
+	if classifyOk and safeFailureClass(failureClass) then
 		snapshot.State = "LaunchFailed"
 		snapshot.FailureClass = failureClass
 		snapshot.FailedAt = self._clock()
@@ -178,7 +182,7 @@ function Backend:OnTeleportInitFailed(player: any, teleportOptions: any, errorMe
 		self._config.ClassifyFailure, teleportResult, errorMessage, active.ReturnSnapshot,
 		{ ReturnAttemptId = active.Snapshot.ReturnAttemptId }
 	)
-	if not classifyOk or not nonEmpty(failureClass) then
+	if not classifyOk or not safeFailureClass(failureClass) then
 		active.Snapshot.State = "LaunchUnknown"
 		active.Snapshot.UpdatedAt = self._clock()
 		self:_logWarning("ReturnLaunchUnknown", active.Snapshot)
