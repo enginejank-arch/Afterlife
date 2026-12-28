@@ -868,6 +868,7 @@ function MatchService:_setGameplayPaused(paused: boolean)
 		{ "ObjectiveService", self._objectives },
 		{ "EscapeCoordinator", self._escapeCoordinator },
 		{ "CombatService", self._combat },
+		{ "SurvivorStateService", self._participants },
 		{ "MapHazardService", self._hazards },
 		{ "WildfireSpreadService", self._wildfire },
 	}
@@ -875,6 +876,7 @@ function MatchService:_setGameplayPaused(paused: boolean)
 		{ "MapHazardService", self._hazards },
 		{ "WildfireSpreadService", self._wildfire },
 		{ "CombatService", self._combat },
+		{ "SurvivorStateService", self._participants },
 		{ "ObjectiveService", self._objectives },
 		{ "EscapeCoordinator", self._escapeCoordinator },
 		{ "ThreatService", self._threats },
@@ -1014,6 +1016,7 @@ function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
 	local ok, action, detail, reason = pcall(
 		self._outcomes.HandleVerifiedRejoin, self._outcomes, context, player, transferIdentity
 	)
@@ -1067,8 +1070,12 @@ function MatchService:HandlePlayerRemoving(player: any)
 			Role = "Threat",
 		}
 		local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
-		if not paused then return false, pauseReason end
-		return self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+		local scheduled, scheduleReason = self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+		if not paused then
+			match.InfrastructureRecoveryPending = true
+			return false, pauseReason or "ThreatDisconnectPausePending"
+		end
+		return scheduled, scheduleReason
 	elseif action == "MarkDisconnectedPending" then
 		match.DisconnectEvents[userId] = {
 			DisconnectId = detail.DisconnectId,
