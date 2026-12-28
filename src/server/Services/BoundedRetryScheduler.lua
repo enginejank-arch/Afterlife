@@ -45,6 +45,10 @@ function Scheduler.new(dependencies: any)
 	return self
 end
 
+function Scheduler:GetIntervalSeconds(): number
+	return self._interval
+end
+
 function Scheduler:GetMaximumAttempts(): number
 	return self._maximumAttempts
 end
