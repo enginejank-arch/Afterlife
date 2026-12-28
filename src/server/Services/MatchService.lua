@@ -156,6 +156,7 @@ function MatchService:_snapshot()
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
 		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
 		Outcome = match.Outcome,
@@ -463,6 +464,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
 		Phase = "Lobby",
+		PhaseRevision = 1,
 		PhaseStartedAt = self:_now(),
 		PhaseDeadline = nil,
 		Outcome = nil,
@@ -501,6 +503,7 @@ function MatchService:_setPhase(nextPhase: string)
 		return false, "InvalidPhaseTransition"
 	end
 	match.Phase = nextPhase
+	match.PhaseRevision += 1
 	match.PhaseStartedAt = self:_now()
 	match.PhaseDeadline = nil
 	self:_stopTimer()
