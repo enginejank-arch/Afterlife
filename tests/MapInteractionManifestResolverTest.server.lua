@@ -140,6 +140,77 @@ run("resolves resource identity against server-only source node definitions", fu
 	resources:Destroy()
 end)
 
+run("resolves CraftBegin and ShelterPlace stable markers", function()
+	local mapData, manifest, model, resources = fixture()
+	local craftingStations = Instance.new("Folder")
+	craftingStations.Name = "CraftingStations"
+	craftingStations.Parent = model
+	local station = Instance.new("Part")
+	station.Name = "Station"
+	station:SetAttribute("MarkerId", "INT_HF_CRAFT_STATION")
+	station.Parent = craftingStations
+	local shelterPoints = Instance.new("Folder")
+	shelterPoints.Name = "ShelterInteractionPoints"
+	shelterPoints.Parent = model
+	local shelterMarker = Instance.new("Part")
+	shelterMarker.Name = "ShelterAnchor"
+	shelterMarker:SetAttribute("MarkerId", "INT_HF_SHELTER_PLACE")
+	shelterMarker.Parent = shelterPoints
+	manifest.Interactions = {
+		INT_HF_CRAFT_STATION = {
+			TargetStableId = "INT_HF_CRAFT_STATION", IntentType = "CraftBegin",
+			RecipeId = "RECIPE_TEST", StationContext = { StationTag = "TEST_STATION" },
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+		INT_HF_SHELTER_PLACE = {
+			TargetStableId = "INT_HF_SHELTER_PLACE", IntentType = "ShelterPlace",
+			BuildableId = "KIT_TEST", Placement = { ZoneId = "TEST_ZONE" },
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(reason, nil, "reason")
+	expect(result.Interactions.INT_HF_CRAFT_STATION.Instance, station, "craft station instance")
+	expect(result.Interactions.INT_HF_SHELTER_PLACE.Instance, shelterMarker, "shelter marker instance")
+	expect(result.Interactions.INT_HF_SHELTER_PLACE.BuildableId, "KIT_TEST", "buildable identity")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects CraftBegin without station context", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.Interactions = {
+		INT_HF_CRAFT_STATION = {
+			TargetStableId = "INT_HF_ACCESS", IntentType = "CraftBegin", RecipeId = "RECIPE_TEST",
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "InvalidCraftInteraction:INT_HF_CRAFT_STATION", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects ShelterPlace without BuildableId", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.Interactions = {
+		INT_HF_SHELTER_PLACE = {
+			TargetStableId = "INT_HF_ACCESS", IntentType = "ShelterPlace",
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "InvalidShelterInteraction:INT_HF_SHELTER_PLACE", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
 run("rejects missing server-only resource node identity", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.Interactions = {
@@ -157,4 +228,4 @@ run("rejects missing server-only resource node identity", function()
 	resources:Destroy()
 end)
 
-print(string.format("MapInteractionManifestResolver self-test: %d/9 passed", passed))
+print(string.format("MapInteractionManifestResolver self-test: %d/12 passed", passed))
