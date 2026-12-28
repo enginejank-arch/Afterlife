@@ -445,7 +445,7 @@ function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, op
 	end
 
 	local function recordTransferRejection(reason: string)
-		local result = { OperationId = operationId, Reason = reason }
+		local result = { OperationId = operationId, SourceUserId = sourceUserId, TargetUserId = targetUserId, Reason = reason }
 		self._transferLedger[operationId] = { Fingerprint = fingerprint, Status = "Rejected", Result = result }
 		self._transferLedgerCount += 1
 		return "Rejected", nil, safeCopyResult(result)
