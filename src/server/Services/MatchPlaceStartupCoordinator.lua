@@ -30,10 +30,16 @@ function Coordinator.new(dependencies: any)
 	assert(requiredOk, requiredReason)
 	local orderOk, orderReason = validateNameList(order, "StartOrder")
 	assert(orderOk, orderReason)
+	local admissionProducerName = dependencies.AdmissionProducerName
+	if admissionProducerName ~= nil then
+		assert(validName(admissionProducerName), "AdmissionProducerNameInvalid")
+		assert(order[#order] == admissionProducerName, "AdmissionProducerMustStartLast")
+	end
 	return setmetatable({
 		_services = dependencies.Services,
 		_required = table.clone(required),
 		_order = table.clone(order),
+		_admissionProducerName = admissionProducerName,
 		_startedNames = {},
 		_started = false,
 		_destroyed = false,
