@@ -71,3 +71,78 @@ A map remains not runtime-ready until:
 ## Known integration boundary
 
 The current MatchPlace branch can load only authored templates satisfying the existing structural checks. This contract documents the expected hierarchy and controller-mode split; it does not create map geometry, approved objective values, final art, client UI, CombatService, shelter damage, or Roblox runtime verification.
+
+
+## V1 map-specific authoring crosswalk
+
+The IDs below are transcribed from the current Obsidian map specifications. They are stable authoring candidates, not proof that corresponding geometry or gameplay assets exist. Preserve them unless a versioned design migration is approved.
+
+### HollowForest — Warden
+
+**Regions:** `HF_FOREST_EDGE`, `HF_DEEP_WOODLAND`, `HF_FACILITY_EXTERIOR`, `HF_FACILITY_INTERIOR`, `HF_UNDERGROUND_FACILITY`, `HF_SHELTER_CLEARINGS`, `HF_EXTRACTION_CORRIDOR`.
+
+**Required objective order:** `HF_DISCOVER_ACCESS` → `HF_RESTORE_FACILITY` → `HF_PREPARE_EXTRACTION` → `HF_ACTIVATE_EXTRACTION` → `HF_FINAL_ESCAPE`.
+
+**Optional objectives:** `HF_RECOVER_RESEARCH`, `HF_ESTABLISH_SAFE_ROUTE`.
+
+**Ability IDs:** `HF_SCENT_TRACE`, `HF_POUNCE`, `HF_ROOT_SNARE`, `HF_ECHO_HOWL`, `HF_SHADOW_STEP`.
+
+**Marker candidates:** `HF_SURVIVOR_SPAWN_EDGE_A`, `HF_SURVIVOR_SPAWN_EDGE_B`, `HF_WARDEN_START_DEN`, `HF_EXTRACTION_MARKER_01`.
+
+### ForgottenValley — Tempest
+
+**Regions:** `FV_RESIDENTIAL_DISTRICT`, `FV_CIVIC_EMERGENCY_DISTRICT`, `FV_UTILITY_DISTRICT`, `FV_FLOOD_CORRIDOR`, `FV_MOUNTAIN_EVAC_ROUTE`, `FV_HIGH_GROUND_SHELTER_ZONES`, `FV_UNDERGROUND_SHELTER`.
+
+**Required objective order/branches:** `FV_RESTORE_POWER` → `FV_RESTORE_COMMS`; independent branch `FV_CLEAR_EVAC_ROUTE`; both feed `FV_STAGE_EVACUATION` → `FV_FINAL_EVAC`.
+
+**Optional objectives:** `FV_RESCUE_SURVIVORS`, `FV_RESTORE_BEACONS`.
+
+**Ability IDs:** `FV_PRESSURE_FRONT`, `FV_FLASH_FLOOD`, `FV_GRID_BLACKOUT`, `FV_STRUCTURAL_SHOCK`.
+
+**Marker candidates:** `FV_SURVIVOR_SPAWN_TOWN_A`, `FV_SURVIVOR_SPAWN_TOWN_B`, `FV_CONTROLLER_ANCHOR`, `FV_EXTRACTION_MARKER_01`.
+
+### RookeryFairgrounds — Bellman
+
+**Regions:** `RF_MAIN_GATE`, `RF_MIDWAY`, `RF_MIRROR_PAVILION`, `RF_CAROUSEL_GRANDSTAND`, `RF_SERVICE_YARD`, `RF_MAINTENANCE_TUNNEL`, `RF_FIRST_AID_PAVILION`, `RF_PERIMETER_GATE`.
+
+**Required objective order:** `RF_FIND_MAINTENANCE_ACCESS` → `RF_RESTORE_FAIR_POWER` → `RF_RELEASE_PERIMETER_GATE` → `RF_ACTIVATE_RESCUE_SIGNAL` → `RF_EXTRACTION_READY`.
+
+**Optional objectives:** `RF_RECOVER_INCIDENT_LEDGER`, `RF_RESTORE_PUBLIC_LIGHTS`.
+
+**Ability IDs:** `RF_TOLLING_BELL`, `RF_MIRROR_LURE`, `RF_RIDE_REVERSAL`, `RF_SHOWTIME`.
+
+**Marker candidates:** `RF_SURVIVOR_SPAWN_GATE_A`, `RF_SURVIVOR_SPAWN_GATE_B`, `RF_BELLMAN_START_SERVICE`, `RF_EXTRACTION_MARKER_01`.
+
+### AshglassFoundry — Breaker
+
+**Regions:** `AF_RECEIVING_YARD`, `AF_FURNACE_HALL`, `AF_CASTING_FLOOR`, `AF_PUMP_COOLING_PLANT`, `AF_MAINTENANCE_TUNNEL`, `AF_CONTROL_LOFT`, `AF_SHIPPING_BAY`, `AF_BREAK_ROOM_SHELTER`.
+
+**Required objective order/branches:** `AF_LOCATE_CONTROL_STATION` feeds both `AF_STABILIZE_FURNACE` and `AF_CLEAR_SHIPPING_ROUTE`; both feed `AF_RELEASE_SHIPPING_GATE` → `AF_EXTRACTION_READY`.
+
+**Optional objectives:** `AF_RESTORE_SAFETY_LIGHTS`, `AF_RECOVER_SHIFT_RECORDS`.
+
+**Ability IDs:** `AF_GROUNDING_BLOW`, `AF_RIPPER_CHARGE`, `AF_FORGE_LOCK`, `AF_TEMPERED_HIDE`.
+
+**Marker candidates:** `AF_SURVIVOR_SPAWN_RECEIVING_A`, `AF_SURVIVOR_SPAWN_RECEIVING_B`, `AF_BREAKER_START_FURNACE`, `AF_EXTRACTION_MARKER_01`.
+
+### CinderlineRidge — Wildfire
+
+**Regions:** `CR_RANGER_STATION`, `CR_WATER_TANK_CREEK`, `CR_NORTH_FIREBREAK`, `CR_QUARRY`, `CR_RIDGE_ROAD`, `CR_LOOKOUT`, `CR_CAMPGROUND_SHELTER`, `CR_EVAC_STAGING`.
+
+**Required objective order/branches:** `CR_RESTORE_WATER_PUMP` feeds both `CR_ESTABLISH_FIREBREAK` and `CR_CLEAR_RIDGE_ROUTE`; both feed `CR_SIGNAL_EVACUATION` → `CR_EXTRACTION_READY`.
+
+**Optional objectives:** `CR_RESCUE_CAMPERS`, `CR_ACTIVATE_LOOKOUT_BEACON`.
+
+**Ability IDs:** `CR_WIND_SHIFT`, `CR_SPOT_FIRE`, `CR_SMOKE_SURGE`, `CR_FALLING_TIMBER`.
+
+**Marker candidates:** `CR_SURVIVOR_SPAWN_RANGER_A`, `CR_SURVIVOR_SPAWN_RANGER_B`, `CR_CONTROLLER_ANCHOR`, `CR_EXTRACTION_MARKER_01`.
+
+## Crosswalk validation requirements
+
+- Every listed region ID must resolve to exactly one server-owned HazardZone/region identity.
+- Every listed AbilityId must be defined once under that map's ThreatAbilityDefinitions and must resolve to an effect implementation.
+- Every required ObjectiveId must resolve to one ObjectiveDefinitions entry and one server interaction marker; optional IDs must never become extraction prerequisites.
+- Every marker candidate must be reviewed against the actual greybox. Do not silently create invisible or unreferenced markers just to satisfy the table.
+- Keep the exact objective branch dependencies above; all required work must be sequentially completable by one Survivor.
+- The final node in each graph represents extraction readiness only. Individual escape remains a separate per-player server transition.
+- Map dimensions, coordinates, progress thresholds, cooldowns, warning/active durations, resource yields, health, costs, and all other numeric tuning remain unapproved/TBD.
