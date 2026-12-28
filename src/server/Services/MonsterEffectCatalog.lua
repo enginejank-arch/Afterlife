@@ -80,6 +80,7 @@ local function staged(
 )
 	return table.freeze({
 		HazardType = hazardType,
+		UndoJournalVersion = 1,
 		SupportsActive = supportsActive ~= false,
 		Apply = function(region: Instance, envelope: any)
 			local function recordWarning(snapshot: any)
