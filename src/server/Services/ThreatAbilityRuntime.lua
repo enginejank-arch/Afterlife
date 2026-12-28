@@ -628,6 +628,7 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 				)
 			end
 			if movementStatus ~= "Succeeded" and movementStatus ~= "AlreadyApplied" and movementStatus ~= "Found" then
+				if movementStatus == "Pending" or movementStatus == "Conflict" then reservation.PartialCommit = true end
 				return movementStatus, movementRecord, movementReason or "ThreatMovementCommitPending"
 			end
 			reservation.PartialCommit = true
@@ -693,6 +694,24 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 		if status == "Rejected" then return "NotFound", nil, reason end
 		return status, nil, reason
 	elseif reservation.Profile.EffectRoute == "Combat" then
+		local movementSnapshot = nil
+		if reservation.Profile.MovementParameters ~= nil then
+			local movementStatus, movementRecord, movementReason = self._movement:GetMovementStatus(
+				matchId, effectId .. ":movement", reservation.Fingerprint .. ":movement"
+			)
+			if movementStatus == "NotFound" then
+				if reservation.PartialCommit == true then
+					return "Pending", nil, "ThreatMovementCommitUncertain"
+				end
+				return "NotFound", nil, movementReason
+			end
+			if movementStatus ~= "Found" then
+				if movementStatus == "Conflict" then reservation.PartialCommit = true end
+				return movementStatus, nil, movementReason or "ThreatMovementStatusPending"
+			end
+			reservation.PartialCommit = true
+			movementSnapshot = movementRecord.Snapshot
+		end
 		local results = {}
 		for _, userId in ipairs(reservation.Target.TargetUserIds) do
 			local childId = effectId .. ":" .. tostring(userId)
@@ -708,8 +727,9 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 		end
 		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
 		if not finalized then return "Unavailable", nil, finalizeReason end
-		match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = { TargetResults = results } }
-		return "Found", { Status = "Succeeded", Snapshot = { TargetResults = results } }, nil
+		local snapshot = { TargetResults = results, Movement = movementSnapshot }
+		match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
+		return "Found", { Status = "Succeeded", Snapshot = snapshot }, nil
 	end
 	if record ~= nil then return "Found", record, nil end
 	return "NotFound", nil, "ThreatEffectNotFound"
@@ -815,6 +835,8 @@ function Runtime:DestroyMatch(matchId: string)
 			if not released then return false, reason end
 		end
 	end
+	local movementDestroyed, movementReason = self._movement:DestroyMatch(matchId)
+	if movementDestroyed ~= true then return false, movementReason or "ThreatMovementCleanupPending" end
 	self._matches[matchId] = nil
 	return true, nil
 end
