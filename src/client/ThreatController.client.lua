@@ -263,6 +263,37 @@ local activeRemote: any = nil
 local currentSnapshot: any = nil
 local selectedAim: Vector3? = nil
 local selectingTarget = false
+local survivorHud: ScreenGui? = nil
+local survivorHudPreviousEnabled = true
+local survivorHudSuppressed = false
+
+local function setSurvivorHudSuppressed(suppressed: boolean)
+	if suppressed then
+		if survivorHudSuppressed then return end
+		local candidate = playerGui:FindFirstChild("RuinSeasonMatchHUD")
+		if candidate ~= nil and candidate:IsA("ScreenGui") then
+			survivorHud = candidate
+			survivorHudPreviousEnabled = candidate.Enabled
+			candidate.Enabled = false
+			survivorHudSuppressed = true
+		end
+	elseif survivorHudSuppressed then
+		if survivorHud ~= nil and survivorHud.Parent ~= nil then
+			survivorHud.Enabled = survivorHudPreviousEnabled
+		end
+		survivorHud = nil
+		survivorHudSuppressed = false
+	end
+end
+
+playerGui.ChildAdded:Connect(function(child)
+	if selectingTarget and child.Name == "RuinSeasonMatchHUD" and child:IsA("ScreenGui") then
+		survivorHud = child
+		survivorHudPreviousEnabled = child.Enabled
+		child.Enabled = false
+		survivorHudSuppressed = true
+	end
+end)
 local lastRequestId: string? = nil
 local resultConnection: RBXScriptConnection? = nil
 local cameraMode: string? = nil
@@ -619,6 +650,7 @@ local function refresh()
 		activeRemote = nil
 		currentSnapshot = nil
 		selectingTarget = false
+		setSurvivorHudSuppressed(false)
 		panel.Visible = true
 		targetPrompt.Visible = false
 		cancelTargetButton.Visible = false
@@ -668,6 +700,7 @@ end
 local function cancelTargetSelection()
 	if not selectingTarget then return end
 	selectingTarget = false
+	setSurvivorHudSuppressed(false)
 	panel.Visible = true
 	targetPrompt.Visible = false
 	cancelTargetButton.Visible = false
@@ -683,6 +716,7 @@ selectTargetButton.Activated:Connect(function()
 		return
 	end
 	selectingTarget = true
+	setSurvivorHudSuppressed(true)
 	panel.Visible = false
 	targetPrompt.Visible = true
 	cancelTargetButton.Visible = true
@@ -734,6 +768,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	selectedAim = result.Position
 	selectingTarget = false
+	setSurvivorHudSuppressed(false)
 	panel.Visible = true
 	targetPrompt.Visible = false
 	cancelTargetButton.Visible = false
