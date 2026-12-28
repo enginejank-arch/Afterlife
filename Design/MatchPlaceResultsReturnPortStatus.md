@@ -41,7 +41,7 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 29 are present on this branch; these 11 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 31 are present on this branch; these 11 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
@@ -111,3 +111,11 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - PartyContinuityPolicy requires the same PartyId, membership generation, leader and exact member set at requeue, and requires every member's return ledger entry to be Completed.
 - A party member may be the sole Threat Controller while the other party members are Survivors in the same match. The policy does not filter by Role.
 - Tests cover atomic group snapshots, changed membership/generation, complete return and Threat/Survivor mixed-role party continuity.
+
+
+## Active MapLoader manifest integration
+- MatchPlaceReadinessGate now requires MapManifestCatalog and MapManifestCompiler.
+- MapLoader performs the canonical MapCatalog RuntimeReady check, then requires a successful `Purpose="Production"` manifest compile before template cloning.
+- The compiled immutable manifest is attached to MapData for runtime consumers.
+- Test seams inject a compiler stub only in structural MapLoader tests; production uses the real compiler.
+- Current manifests remain DesignOnly/RuntimeReady=false, so no map can pass the production compile gate.
