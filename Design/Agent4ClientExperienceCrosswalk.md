@@ -211,3 +211,10 @@ GitHub Actions run [#372](https://github.com/enginejank-arch/Afterlife/actions/r
 ## Preferred text size and measured layout — 2026-12-28
 
 The Survivor HUD now measures wrapped summary labels with TextService:GetTextSize and relayouts their heights/positions when text or session accessibility scale changes. Threat and terminal Results/Returning states use compact role/phase surfaces. The text measurement follows Roblox's PreferredTextSize guidance instead of assuming a fixed one-line height. See [Research/114](../Research/114%20-%20Roblox%20Client%20UX,%20Accessibility,%20Input,%20Networking%20and%20Performance.md) for the official Creator Hub references.
+
+
+## Cross-agent map content and runtime integration gate — 2026-12-28
+
+Agent 3's current five-map YAML draft remains design-only (`runtimeReady=false`, version/bounds TBD) and is not consumed by MapLoader. The resource compiler expects authored ResourceSpawns BaseParts with NodeInstanceId/ResourceId/ItemId/Quantity, while the draft manifests use different physical node IDs and region/shelter identifiers. Agent 4 has requested a reconciled, version-pinned client-safe marker contract on PR #79. Until supplied, no resource/shelter map markers or placement previews are exposed.
+
+Agent 1's current PR #69 branch still lacks MatchPlaceBootstrap composition and the MatchStatusRequest handler. The client listens for MatchStatusResponse but deliberately sends no speculative request. No current snapshot provider implements ProjectSafeNotification, so server notification publication remains fail-closed. These are runtime integration dependencies, not client-side workarounds.
