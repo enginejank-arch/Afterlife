@@ -91,3 +91,13 @@ A second audit compared the five PR #21 YAML manifests with the active runtime c
 - The current GameplayCatalog candidate set covers some Hollow Forest and Forgotten Valley buildables but does not contain the map-specific buildable candidates proposed for Rookery Fairgrounds, Ashglass Foundry and Cinderline Ridge.
 
 A dedicated crosswalk is recorded in `Design/FiveMapRuntimeContentCrosswalk.md`. Findings were posted for owner review in PR #59 (comment 8143903209) and PR #60 (comment 8143904784). No ResourceService, ShelterService, GameplayCatalog, CraftingService or shared catalog implementation was changed by Agent 3.
+
+
+## 9. Runtime spawn identity enforcement
+
+The runtime loader previously enforced eleven distinct BaseParts but did not compare their names to the compiled manifest's canonical spawn candidates. That gap is now closed in Agent 3's draft:
+- `94c4461b1a30df8c9e7e6eb761f8eb2e7a03a079` — MapLoader rejects missing, extra, duplicate or noncanonical Survivor spawn names against `SurvivorSpawnCandidates`.
+- `89a7e3e729bd7771e9e9a93234af8d5fa4a46afe` — positive template tests now use the canonical spawn names and add rejection coverage for eleven unique but noncanonical names.
+- `625f739d20021abf199d8a0974843f75e901e34a` — test suite output count corrected to 10.
+
+The compiled manifest already exposes `SurvivorSpawnCandidates`; this change uses that existing contract and does not change the compiler. Tests remain authored, not executed. The #35 MapLoader owner was notified in PR #35 comment 8143930355 for review of the narrow validation extension.
