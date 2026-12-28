@@ -74,7 +74,17 @@ local function addCatalogVersion(definitions: any, catalogVersion: string): any
 	if typeof(definitions) ~= "table" or not nonEmpty(catalogVersion) then
 		error("InvalidCompiledInventoryCatalog")
 	end
-	local catalog = table.clone(definitions)
+	local catalog = {}
+	for itemId, definition in pairs(definitions) do
+		if typeof(itemId) ~= "string" or typeof(definition) ~= "table" then
+			error("InvalidCompiledInventoryDefinition")
+		end
+		catalog[itemId] = {
+			MaxStack = definition.StackLimit,
+			Weight = definition.Weight,
+			AllowedMaps = table.clone(definition.AllowedMaps),
+		}
+	end
 	-- CatalogVersion is metadata exposed through __index so pairs(catalog)
 	-- enumerates only item definitions in InventoryService.new().
 	setmetatable(catalog, { __index = { CatalogVersion = catalogVersion } })
@@ -98,6 +108,7 @@ function Factory.new(dependencies: any)
 		_modules = dependencies.Modules,
 		_bindingsProvider = dependencies.BindingsProvider,
 		_players = dependencies.Players,
+		_http = dependencies.HttpService,
 		_workspace = dependencies.Workspace,
 		_runService = dependencies.RunService,
 		_mapLoader = dependencies.MapLoader,
@@ -123,6 +134,7 @@ function Factory:_getBindings(matchRecord: any, snapshot: any, mapData: any)
 	if typeof(bindings.GameplayCatalogApproval) ~= "table"
 		or typeof(bindings.InventoryRules) ~= "table"
 		or typeof(bindings.InitialInventories) ~= "table"
+		or typeof(bindings.InventoryRules) ~= "table"
 		or typeof(bindings.ValidateResourceCollector) ~= "function"
 		or typeof(bindings.Crafting) ~= "table"
 		or typeof(bindings.Shelter) ~= "table"
@@ -174,6 +186,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		or matchRecord.MapVersionBundle.MapVersion ~= matchRecord.MapVersion
 		or snapshot.MatchId ~= matchRecord.MatchId or snapshot.MapId ~= matchRecord.MapId
 		or snapshot.MapVersion ~= matchRecord.MapVersion
+		or not sameMap(snapshot.MapVersionBundle, matchRecord.MapVersionBundle)
 		or snapshot.RosterRevision ~= matchRecord.RosterRevision
 		or snapshot.Phase ~= "Lobby" or not positiveInteger(snapshot.PhaseRevision)
 		or typeof(snapshot.RosterUserIds) ~= "table"
@@ -211,6 +224,14 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		or mapData.Manifest.MapId ~= mapData.MapId
 		or mapData.Manifest.MapVersion ~= mapData.MapVersion then
 		return nil, mapReason or "ExactCompiledMapVersionBundleUnavailable"
+	end
+	local roster = {}
+	for _, userId in ipairs(authoritative.RosterUserIds) do
+		local player = self._players:GetPlayerByUserId(userId)
+		if player == nil or player.Parent ~= self._players then
+			return nil, "MatchRosterPlayerUnavailable"
+		end
+		table.insert(roster, player)
 	end
 	local template, templateReason = self._mapLoader:GetTemplate(matchRecord.MapId)
 	if typeof(template) ~= "Instance" or not template:IsA("Model") then
@@ -278,6 +299,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		_context = context,
 		_matchRecord = matchRecord,
 		_matchService = matchService,
+		_roster = roster,
 		_mapData = mapData,
 		_itemCatalog = addCatalogVersion(itemDefinitions, context.MapVersionBundle.ItemCatalogVersion),
 		_recipeManifest = recipeManifest,
@@ -415,7 +437,7 @@ function Runtime:_startInternal(): (boolean, any?, string?)
 		Rules = b.InventoryRules,
 		InitialInventories = b.InitialInventories,
 	}))
-	for _, player in ipairs(self._factory._roster or {}) do
+	for _, player in ipairs(self._roster) do
 		-- The constructor provisions exactly one empty/profile-seeded ledger per
 		-- locked roster identity. No client or test inventory is synthesized here.
 		local status, snapshot, reason = inventory:GetInventorySnapshot(player)
@@ -438,7 +460,7 @@ function Runtime:_startInternal(): (boolean, any?, string?)
 	local crafting = self:_own("CraftingService", m.CraftingService.new({
 		Players = self._players,
 		Workspace = self._workspace,
-		HttpService = b.HttpService,
+		HttpService = self._factory._http,
 		MapLoader = self._factory._mapLoader,
 		InventoryService = inventory,
 		MovementValidator = movementValidator,
@@ -512,7 +534,7 @@ function Runtime:_startInternal(): (boolean, any?, string?)
 		local ready, reason = readiness(entry[2], c.MatchId, entry[1])
 		if not ready then return false, nil, reason end
 	end
-	for _, player in ipairs(self._factory._roster or {}) do
+	for _, player in ipairs(self._roster) do
 		local status = inventory:GetInventorySnapshot(player)
 		if status ~= "Succeeded" then return false, nil, "InventoryReadinessFailed" end
 	end
