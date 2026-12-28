@@ -133,6 +133,20 @@ function MatchService.new(dependencies: any)
 	return self
 end
 
+function MatchService:_bindEscapeCoordinator(coordinator: any)
+	if self._escapeConnection ~= nil then
+		self._escapeConnection:Disconnect()
+		self._escapeConnection = nil
+	end
+	if coordinator ~= nil and coordinator.EscapeChanged ~= nil then
+		self._escapeConnection = coordinator.EscapeChanged.Event:Connect(function(matchId, userId)
+			if self._match ~= nil and self._match.MatchId == matchId then
+				self:EvaluateMatchOutcome()
+			end
+		end)
+	end
+end
+
 function MatchService:SetDisasterControllerService(service: any)
 	if service == nil then return false, "DisasterControllerServiceRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
@@ -158,6 +172,7 @@ function MatchService:SetEscapeCoordinator(coordinator: any)
 	if coordinator == nil then return false, "EscapeCoordinatorRequired" end
 	if self._match ~= nil then return false, "MatchAlreadyInitialized" end
 	self._escapeCoordinator = coordinator
+	self:_bindEscapeCoordinator(coordinator)
 	return true, nil
 end
 
