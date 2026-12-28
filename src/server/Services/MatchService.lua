@@ -1127,6 +1127,63 @@ function MatchService:GetPhase()
 	return self._match and self._match.Phase or nil
 end
 
+function MatchService:GetThreatControllerSnapshot(player: Player)
+	if self._destroyed or self._match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	local match = self._match
+	if typeof(player) ~= "Instance" or not player:IsA("Player")
+		or match.ThreatUserId ~= player.UserId or not self._roles:IsThreat(player) then
+		return "Rejected", nil, "ThreatControllerUnauthorized"
+	end
+	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
+	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+	local objectiveProgress = self._objectives:GetAllObjectiveSnapshots(match.MatchId)
+	if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
+		or typeof(objectiveSnapshot) ~= "table" or typeof(objectiveProgress) ~= "table" then
+		return "Unavailable", nil, "ThreatControllerSnapshotUnavailable"
+	end
+	local activeSurvivorCount, escapedCount = 0, 0
+	for _, participant in ipairs(participantSnapshot.Participants or {}) do
+		if participant.Role == "Survivor" then
+			if participant.ParticipationState == "Escaped" then
+				escapedCount += 1
+			elseif participant.ParticipationState == "Active" or participant.ParticipationState == "Downed"
+				or participant.ParticipationState == "DisconnectedPending" then
+				activeSurvivorCount += 1
+			end
+		end
+	end
+	local objectives = {}
+	for _, objective in ipairs(objectiveProgress) do
+		table.insert(objectives, {
+			ObjectiveId = objective.ObjectiveId,
+			ObjectiveType = objective.ObjectiveType,
+			State = objective.State,
+			Progress = objective.Progress,
+			RequiredProgress = objective.RequiredProgress,
+		})
+	end
+	local now = self:_now()
+	return "Found", {
+		MatchId = match.MatchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		ThreatArchetypeId = match.MatchRecord.ThreatArchetypeId,
+		ControllerMode = match.ControllerMode,
+		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
+		PhaseDeadline = match.PhaseDeadline,
+		RemainingSeconds = finite(match.PhaseDeadline) and math.max(0, match.PhaseDeadline - now) or nil,
+		ActiveSurvivorCount = objectiveSnapshot.ActiveSurvivorCount or activeSurvivorCount,
+		EscapedCount = objectiveSnapshot.EscapedCount or escapedCount,
+		ExtractionReady = objectiveSnapshot.ExtractionReady == true,
+		SurvivorEscapeComplete = objectiveSnapshot.SurvivorEscapeComplete == true,
+		Objectives = objectives,
+		Outcome = match.Outcome,
+		OutcomeReason = match.OutcomeReason,
+	}, nil
+end
+
 function MatchService:GetMatchSnapshot()
 	if self._match == nil then return nil, "MatchNotInitialized" end
 	return self:_snapshot(), nil
