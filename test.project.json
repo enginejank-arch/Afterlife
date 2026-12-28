@@ -17,6 +17,9 @@
         },
         "MatchmakingQueueAdmissionServiceTest": {
           "$path": "tests/MatchmakingQueueAdmissionServiceTest.server.lua"
+        },
+        "MatchmakingQueueMessagingAdapterTest": {
+          "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
         }
       }
     }
