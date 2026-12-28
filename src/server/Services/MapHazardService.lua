@@ -111,6 +111,7 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 		Regions = regionInstances,
 		Effects = {},
 		PendingEffects = {},
+		ReconciledEffects = {},
 		EffectsByRegion = {},
 		IsPaused = false,
 		PausedAt = nil,
@@ -292,6 +293,15 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		return "Rejected", nil, "InvalidEffectEnvelope"
 	end
 
+	local reconciled = match.ReconciledEffects[effectId]
+	if reconciled ~= nil then
+		if reconciled.PayloadFingerprint ~= fingerprint then
+			return "Conflict", nil, "EffectIdPayloadConflict"
+		end
+		-- A reconciled-not-applied operation may be retried, but only with the
+		-- exact immutable payload that was previously journaled and rolled back.
+		match.ReconciledEffects[effectId] = nil
+	end
 	local existing = match.Effects[effectId]
 	if existing ~= nil then
 		if existing.PayloadFingerprint ~= fingerprint then return "Conflict", nil, "EffectIdPayloadConflict" end
@@ -334,12 +344,22 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		State = effectEnvelope.State,
 		PayloadFingerprint = fingerprint,
 		StartedAt = self._clock(),
+		UndoState = nil,
 	}
 	match.PendingEffects[effectId] = pendingRecord
-	local applyOk, undoState = pcall(definition.Apply, region, effectEnvelope)
-	if not applyOk or undoState == nil then
-		return "Pending", copyPendingSnapshot(pendingRecord), "HazardEffectOutcomeUncertain"
+	local adapterEnvelope = table.clone(effectEnvelope)
+	adapterEnvelope.RecordUndoState = function(undoStateSnapshot: any)
+		if match.PendingEffects[effectId] == pendingRecord and typeof(undoStateSnapshot) == "table" then
+			pendingRecord.UndoState = undoStateSnapshot
+		end
 	end
+	local applyOk, undoState = pcall(definition.Apply, region, adapterEnvelope)
+	if not applyOk or (undoState == nil and pendingRecord.UndoState == nil) then
+		return "Pending", copyPendingSnapshot(pendingRecord), if not applyOk
+			then "HazardEffectOutcomeUncertain"
+			else "HazardUndoJournalMissing"
+	end
+	undoState = undoState or pendingRecord.UndoState
 	local effect = {
 		EffectId = effectId,
 		MatchId = matchId,
@@ -364,6 +384,54 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	return "Succeeded", copySnapshot(effect), nil
 end
 
+function MapHazardService:ReconcilePendingHazard(matchId: string, effectId: string, reasonCode: string?)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local match = self._matches[matchId]
+	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
+	local active = match.Effects[effectId]
+	if active ~= nil then return "AlreadyApplied", copySnapshot(active), nil end
+	local pending = match.PendingEffects[effectId]
+	if pending == nil then
+		local reconciled = match.ReconciledEffects[effectId]
+		if reconciled ~= nil then return "AlreadyReconciled", table.clone(reconciled), nil end
+		return "NotFound", nil, nil
+	end
+	if typeof(pending.UndoState) ~= "table" then
+		return "Pending", copyPendingSnapshot(pending), "HazardUndoJournalMissing"
+	end
+	local definition = match.Definitions[pending.EffectDefinitionId]
+	local region = match.Regions[pending.RegionId]
+	if typeof(definition) ~= "table" or typeof(definition.Clear) ~= "function"
+		or region == nil or typeof(region) ~= "Instance" or region.Parent == nil then
+		return "Unavailable", nil, "HazardReconciliationAdapterOrRegionUnavailable"
+	end
+	local clearOk, clearResult, clearReason = pcall(
+		definition.Clear,
+		region,
+		pending.UndoState,
+		reasonCode or "ReconcileUncertainApply"
+	)
+	if not clearOk or clearResult == false then
+		return "Pending", copyPendingSnapshot(pending), clearReason or "HazardPendingEffectRollbackFailed"
+	end
+	match.PendingEffects[effectId] = nil
+	local reconciled = {
+		EffectId = effectId,
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		EffectDefinitionId = pending.EffectDefinitionId,
+		RegionId = pending.RegionId,
+		PayloadFingerprint = pending.PayloadFingerprint,
+		State = "ReconciledNotApplied",
+		ReconciledAt = self._clock(),
+	}
+	match.ReconciledEffects[effectId] = reconciled
+	self:_refreshRegion(match, pending.RegionId)
+	self.HazardChanged:Fire("ReconciledNotApplied", matchId, table.clone(reconciled))
+	return "Succeeded", table.clone(reconciled), nil
+end
+
 function MapHazardService:GetHazardStatus(matchId: string, effectId: string)
 	local match = self._matches[matchId]
 	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
@@ -371,6 +439,8 @@ function MapHazardService:GetHazardStatus(matchId: string, effectId: string)
 	if effect == nil then
 		local pending = match.PendingEffects[effectId]
 		if pending ~= nil then return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain" end
+		local reconciled = match.ReconciledEffects[effectId]
+		if reconciled ~= nil then return "Rejected", table.clone(reconciled), "PendingEffectSafelyReverted" end
 		return "Rejected", nil, "EffectNotFound"
 	end
 	return "Succeeded", copySnapshot(effect), nil
