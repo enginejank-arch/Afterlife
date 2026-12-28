@@ -381,12 +381,21 @@ local function render()
 
 	local survivorSnapshot = state:GetDomainSnapshot("SurvivorState")
 	local survivorPayload = survivorSnapshot and survivorSnapshot.Payload
-	if typeof(survivorPayload) == "table" and typeof(survivorPayload.ParticipationState) == "string" then
-		local roleLabel = if typeof(survivorPayload.Role) == "string"
-			then string.upper(survivorPayload.Role) else "WAITING"
-		conditionLabel.Text = "ROLE · " .. roleLabel .. "  |  " .. string.upper(survivorPayload.ParticipationState)
-	else
+	local participantRole = if typeof(survivorPayload) == "table"
+		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
+	local isSurvivor = participantRole == "Survivor"
+	conditionLabel.Visible = participantRole == nil
+		or (isSurvivor and typeof(survivorPayload.ParticipationState) == "string")
+	healthLabel.Visible = isSurvivor
+	healthBar.Visible = isSurvivor
+	statusLabel.Visible = isSurvivor
+	inventoryLabel.Visible = isSurvivor
+	if participantRole == nil then
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
+	elseif isSurvivor and typeof(survivorPayload.ParticipationState) == "string" then
+		conditionLabel.Text = "SURVIVOR · " .. string.upper(survivorPayload.ParticipationState)
+	else
+		conditionLabel.Visible = false
 	end
 
 	local combatSnapshot = state:GetDomainSnapshot("Combat")
