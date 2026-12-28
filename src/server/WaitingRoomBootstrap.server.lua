@@ -45,13 +45,16 @@ local lobbyService = nil
 local playerDataService = nil
 local shutdownCoordinator = nil
 
-local function cleanup(remainingSeconds: number?): (boolean, string?)
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 	local failures = {}
 	for index = #owned, 1, -1 do
 		local item = owned[index]
 		local ok, result, reason = pcall(function()
 			if item == lobbyService then return item:Destroy(true) end
-			if item == playerDataService then return item:Destroy(remainingSeconds) end
+			if item == playerDataService then
+				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
+				return item:Destroy(remaining)
+			end
 			return item:Destroy()
 		end)
 		if not ok then
@@ -78,8 +81,8 @@ local ok, startupError = pcall(function()
 		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 		Clock = os.clock,
 	})
-	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(remainingSeconds)
-		return cleanup(remainingSeconds)
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(getRemainingSeconds)
+		return cleanup(getRemainingSeconds)
 	end)
 	if not drainRegistered then error("Shutdown drain registration failed: " .. tostring(drainReason)) end
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
