@@ -4,6 +4,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local MapLoader = require(Services:WaitForChild("MapLoader"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
 
 local passed = 0
 local function expect(actual: any, expected: any, label: string)
@@ -70,6 +71,16 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	addFolder("ExtractionPoints")
 	addFolder("ResourceSpawns")
 	addFolder("ShelterZones")
+	local protectedVolumes = Instance.new("Folder")
+	protectedVolumes.Name = "ProtectedVolumes"
+	protectedVolumes.Parent = model
+	for _, volumeId in ipairs(MapManifestCatalog.Get(mapId).ProtectedVolumes) do
+		local volume = Instance.new("Part")
+		volume.Name = volumeId
+		volume:SetAttribute("VolumeId", volumeId)
+		volume.Anchored = true
+		volume.Parent = protectedVolumes
+	end
 	addFolder("HazardZones", true)
 	addFolder("ThreatAbilityDefinitions")
 	return storage, world
@@ -83,7 +94,10 @@ local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, d
 		TemplateFolderName = "RuinedSeasonMaps",
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
+			local manifest = table.clone(MapManifestCatalog.Get(mapId))
+			manifest.RuntimeReady = true
+			manifest.PrototypeOnly = false
+			return manifest, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
