@@ -167,6 +167,9 @@
         },
         "ShelterServiceTest": {
           "$path": "tests/ShelterServiceTest.server.lua"
+        },
+        "MatchPlaceRuntimeCompositionTest": {
+          "$path": "tests/MatchPlaceRuntimeCompositionTest.server.lua"
         }
       }
     }
