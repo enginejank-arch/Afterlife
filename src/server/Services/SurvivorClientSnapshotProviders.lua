@@ -139,6 +139,18 @@ function Providers.new(dependencies: any)
 		function inventoryProvider:GetSafeSnapshot(player: Player, matchContext: any)
 			if not isPlayer(player) or not validRevision(player.UserId)
 				or typeof(matchContext) ~= "table" then return nil end
+			-- Threat participants intentionally have no Survivor inventory. Return
+			-- an explicit empty/hidden projection so PublishAll remains complete
+			-- without querying or revealing another domain's inventory.
+			local roleOk, isSurvivor = pcall(dependencies.RoleService.IsSurvivor, dependencies.RoleService, player)
+			if not roleOk or typeof(isSurvivor) ~= "boolean" then return nil end
+			if not isSurvivor then
+				return {
+					SnapshotType = "SelfInventory",
+					DomainRevision = 0,
+					Payload = { Eligible = false, Items = {}, CurrentWeight = 0, MaxWeight = 1, Revision = 0 },
+				}
+			end
 			local inventory = dependencies.InventoryService:GetInventorySnapshot(player)
 			if typeof(inventory) ~= "table" or inventory.MatchId ~= matchContext.MatchId
 				or inventory.UserId ~= player.UserId or not validDomainRevision(inventory.Revision)
@@ -160,6 +172,7 @@ function Providers.new(dependencies: any)
 				SnapshotType = "SelfInventory",
 				DomainRevision = inventory.Revision,
 				Payload = {
+					Eligible = true,
 					Items = items,
 					CurrentWeight = inventory.CurrentWeight,
 					MaxWeight = inventory.MaxWeight,
