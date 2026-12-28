@@ -17,7 +17,7 @@ local expected = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "AF", spawnPrefix = "RF", spawnPrefix = "HF",
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
@@ -29,7 +29,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
-		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11,
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "CR", spawnPrefix = "FV",
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -192,6 +192,10 @@ for mapId, spec in pairs(expected) do
 	if #survivorSpawnChildren ~= spec.survivorSpawnCount then
 		fail(mapId, "SurvivorSpawnCountMismatch:" .. tostring(#survivorSpawnChildren))
 	end
+	local expectedSpawnNames = {}
+	for index = 1, spec.survivorSpawnCount do
+		expectedSpawnNames[string.format("%s_SURVIVOR_SPAWN_%02d", spec.spawnPrefix, index)] = true
+	end
 	local seenSpawnNames = {}
 	for _, spawn in ipairs(survivorSpawnChildren) do
 		if not spawn:IsA("BasePart") or spawn:GetAttribute("SpawnRole") ~= "Survivor"
@@ -199,7 +203,11 @@ for mapId, spec in pairs(expected) do
 			fail(mapId, "InvalidSurvivorSpawnMarker:" .. spawn.Name)
 		end
 		if seenSpawnNames[spawn.Name] then fail(mapId, "DuplicateSurvivorSpawnMarker:" .. spawn.Name) end
+		if not expectedSpawnNames[spawn.Name] then fail(mapId, "NonCanonicalSurvivorSpawnMarker:" .. spawn.Name) end
 		seenSpawnNames[spawn.Name] = true
+	end
+	for expectedName in pairs(expectedSpawnNames) do
+		if not seenSpawnNames[expectedName] then fail(mapId, "CanonicalSurvivorSpawnMarkerMissing:" .. expectedName) end
 	end
 
 	local definitionsById = {}
