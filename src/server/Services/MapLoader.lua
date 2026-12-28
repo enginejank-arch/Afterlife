@@ -165,7 +165,7 @@ function MapLoader.new(dependencies: any)
 	local self = setmetatable({}, MapLoader)
 	self._serverStorage = dependencies.ServerStorage
 	self._workspace = dependencies.Workspace
-	self._templateFolderName = dependencies.TemplateFolderName or "RuinedSeasonMaps"
+	self._templateFolderName = dependencies.TemplateFolderName or "AfterlifeMaps"
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
 	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._compileManifest = dependencies.CompileManifest or MapManifestCompiler.Compile
