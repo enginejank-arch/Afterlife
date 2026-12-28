@@ -193,6 +193,26 @@ function MatchService:SetEscapeCoordinator(coordinator: any)
 	return true, nil
 end
 
+function MatchService:BindMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._objectiveInteractions == nil
+		or typeof(self._objectiveInteractions.SetMovementValidator) ~= "function"
+		or self._escapeCoordinator == nil
+		or typeof(self._escapeCoordinator.SetMovementValidator) ~= "function" then
+		return false, "ProximityInteractionMovementBindingUnavailable"
+	end
+	local objectiveOk, objectiveReason = self._objectiveInteractions:SetMovementValidator(movementValidator)
+	if objectiveOk ~= true then
+		return false, objectiveReason or "ObjectiveInteractionMovementBindingFailed"
+	end
+	local escapeOk, escapeReason = self._escapeCoordinator:SetMovementValidator(movementValidator)
+	if escapeOk ~= true then
+		self._objectiveInteractions:SetMovementValidator(nil)
+		return false, escapeReason or "EscapeInteractionMovementBindingFailed"
+	end
+	return true, nil
+end
+
 function MatchService:_wildfireReadiness()
 	local match = self._match
 	if match == nil then return false, nil, "MatchNotInitialized" end
