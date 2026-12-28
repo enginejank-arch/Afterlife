@@ -17,6 +17,18 @@
         },
         "MatchmakingQueueAdmissionServiceTest": {
           "$path": "tests/MatchmakingQueueAdmissionServiceTest.server.lua"
+        },
+        "MatchmakingQueueMessagingAdapterTest": {
+          "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
+        },
+        "MatchmakingQueueWorkerTest": {
+          "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
+        },
+        "MatchRecordRepositoryTest": {
+          "$path": "tests/MatchRecordRepositoryTest.server.lua"
+        },
+        "MatchBackendTransferAttemptTest": {
+          "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
         }
       }
     }

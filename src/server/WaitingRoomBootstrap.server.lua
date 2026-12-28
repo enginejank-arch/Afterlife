@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
+local MessagingService = game:GetService("MessagingService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local CollectionService = game:GetService("CollectionService")
 
@@ -17,6 +18,9 @@ local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
 local PartyServiceModule = require(Services:WaitForChild("PartyService"))
 local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
 local MatchmakingQueueAdmissionServiceModule = require(Services:WaitForChild("MatchmakingQueueAdmissionService"))
+local MatchmakingQueueMessagingAdapterModule = require(Services:WaitForChild("MatchmakingQueueMessagingAdapter"))
+local MatchmakingQueueWorkerModule = require(Services:WaitForChild("MatchmakingQueueWorker"))
+local MatchmakingPolicy = require(Services:WaitForChild("MatchmakingPolicy"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -27,6 +31,7 @@ local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
 local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublicationValidator"))
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
@@ -41,6 +46,8 @@ runtimeLock.Parent = ServerScriptService
 
 local owned = {}
 local lobbyService = nil
+local queueWorker = nil
+local queueMessagingAdapter = nil
 
 local function cleanup()
 	for index = #owned, 1, -1 do
@@ -76,6 +83,7 @@ local ok, startupError = pcall(function()
 		error("Cosmetic catalog blocks startup: " .. tostring(catalogReason))
 	end
 
+	local sourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
 	lobbyService = LobbyServiceModule.new({
 		Players = Players,
 		HttpService = HttpService,
@@ -92,7 +100,7 @@ local ok, startupError = pcall(function()
 		HttpService = HttpService,
 		MapCatalog = MapCatalog,
 		SourcePlaceId = game.PlaceId,
-		SourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false),
+		SourceJobId = sourceJobId,
 		InviteTtlSeconds = Config.InviteTtlSeconds,
 		WallClock = os.time,
 	})
@@ -113,6 +121,30 @@ local ok, startupError = pcall(function()
 		Repository = queueRepository,
 	})
 	table.insert(owned, queueAdmissionService)
+
+	queueMessagingAdapter = MatchmakingQueueMessagingAdapterModule.new({
+		MessagingService = MessagingService,
+		Repository = queueRepository,
+		PartyService = partyService,
+		SourcePlaceId = game.PlaceId,
+		SourceJobId = sourceJobId,
+	})
+	table.insert(owned, queueMessagingAdapter)
+	local messagingStarted, messagingStartReason = queueMessagingAdapter:Start()
+	if not messagingStarted then error("Queue messaging adapter failed: " .. tostring(messagingStartReason)) end
+
+	queueWorker = MatchmakingQueueWorkerModule.new({
+		Repository = queueRepository,
+		Policy = MatchmakingPolicy,
+		MapCatalog = MapCatalog,
+		HttpService = HttpService,
+		MessagingAdapter = queueMessagingAdapter,
+		Config = Config,
+		Clock = os.time,
+	})
+	table.insert(owned, queueWorker)
+	local queueWorkerStarted, queueWorkerStartReason = queueWorker:Start()
+	if not queueWorkerStarted then error("Matchmaking queue worker failed: " .. tostring(queueWorkerStartReason)) end
 
 	local mapVoteService = MapVoteServiceModule.new({
 		Players = Players,
@@ -177,11 +209,16 @@ local ok, startupError = pcall(function()
 	local shopAreaStarted, shopAreaStartReason = shopAreaService:Start()
 	if not shopAreaStarted then error("Junction shop area failed: " .. tostring(shopAreaStartReason)) end
 
+	local matchRecordRepository = MatchRecordRepositoryModule.new({
+		DataStoreService = DataStoreService,
+	})
+	table.insert(owned, matchRecordRepository)
+
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})

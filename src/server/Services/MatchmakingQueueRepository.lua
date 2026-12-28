@@ -154,7 +154,7 @@ local function cloneState(source: any)
 end
 
 local function reservationActive(reservation: any): boolean
-	return reservation.State == "Reserving" or reservation.State == "Aborting" or reservation.State == "Committed" or reservation.State == "Dispatched"
+	return reservation.State == "Reserving" or reservation.State == "Forming" or reservation.State == "Aborting" or reservation.State == "Committed" or reservation.State == "Dispatched"
 end
 
 local function compactTerminalRecords(state: any, now: number)
@@ -360,7 +360,7 @@ function Repository:AcquireWorkerLease(workerId: string, leaseSeconds: number)
 		-- new fence. Existing source locks remain valid and can be acknowledged
 		-- idempotently when their lock requests are replayed.
 		for _, reservation in pairs(state.Reservations) do
-			if reservation.State == "Reserving" then
+			if reservation.State == "Reserving" or reservation.State == "Forming" then
 				reservation.QueueFence = fence
 				reservation.Revision += 1
 			end
@@ -437,7 +437,11 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 				total += 1
 			end
 		end
-		if total < self._config.MinimumPlayers or total > self._config.MaximumPlayers then return state end
+		if total < 1 or total > self._config.MaximumPlayers then return state end
+		local cohortStartedAt = now
+		for _, group in ipairs(selected) do
+			if group.QueuedAt <= now then cohortStartedAt = math.min(cohortStartedAt, group.QueuedAt) end
+		end
 		local reservation = {
 			SchemaVersion = 1,
 			ReservationId = reservationInput.ReservationId,
@@ -445,7 +449,8 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 			MapId = reservationInput.MapId,
 			QueueFence = fence,
 			State = "Reserving",
-			CreatedAt = now,
+			CreatedAt = cohortStartedAt,
+			QueueGeneration = 1,
 			Revision = 1,
 			SelectedGroups = selected,
 			LockAcks = {},
@@ -477,7 +482,7 @@ function Repository:GetPendingLockRequests(workerId: string, fence: number)
 	end
 	local requests = {}
 	for _, reservation in pairs(state.Reservations) do
-		if reservation.State == "Reserving" and reservation.QueueFence == fence then
+		if (reservation.State == "Reserving" or reservation.State == "Forming") and reservation.QueueFence == fence then
 			for _, group in ipairs(reservation.SelectedGroups) do
 				if reservation.LockAcks[group.GroupId] == nil then
 					table.insert(requests, {
@@ -487,6 +492,8 @@ function Repository:GetPendingLockRequests(workerId: string, fence: number)
 						GroupId = group.GroupId,
 						LobbyId = group.LobbyId,
 						LobbyRevision = group.LobbyRevision,
+						GroupRevision = group.GroupRevision,
+						GroupGeneration = group.GroupGeneration,
 						SourcePlaceId = group.SourcePlaceId,
 						SourceJobId = group.SourceJobId,
 						Members = cloneMembers(group.Members),
@@ -515,7 +522,7 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 		local lease = state.WorkerLease
 		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
 		local reservation = state.Reservations[reservationId]
-		if reservation == nil or reservation.State ~= "Reserving" or reservation.QueueFence ~= fence then return state end
+		if reservation == nil or (reservation.State ~= "Reserving" and reservation.State ~= "Forming") or reservation.QueueFence ~= fence then return state end
 		local expected = nil
 		for _, group in ipairs(reservation.SelectedGroups) do if group.GroupId == groupId then expected = group break end end
 		if expected == nil or expected.SourceJobId ~= lock.SourceJobId
@@ -558,6 +565,126 @@ function Repository:AcknowledgeGroupLock(workerId: string, fence: number, reserv
 	return acknowledged, if acknowledged then nil else "GroupLockConflict"
 end
 
+function Repository:OpenFormingReservation(workerId: string, fence: number, reservationId: string)
+	if not validId(workerId) or not validId(reservationId) then
+		return false, nil, "InvalidFormingReservation"
+	end
+	local opened, saved = false, nil
+	local result, reason = self:_update(function(previous, now)
+		opened, saved = false, nil
+		local state = cloneState(previous)
+		local lease = state.WorkerLease
+		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
+		local reservation = state.Reservations[reservationId]
+		if reservation == nil or reservation.QueueFence ~= fence then return state end
+		if reservation.State == "Forming" then
+			opened, saved = true, reservation
+			return state
+		end
+		if reservation.State ~= "Reserving" or #reservation.SelectedGroups == 0 then return state end
+		for _, group in ipairs(reservation.SelectedGroups) do
+			if reservation.LockAcks[group.GroupId] == nil then return state end
+		end
+		reservation.State = "Forming"
+		reservation.FormingAt = now
+		reservation.QueueGeneration = math.max(1, reservation.QueueGeneration or 1)
+		reservation.Revision += 1
+		state.Revision += 1
+		state.UpdatedAt = now
+		opened, saved = true, reservation
+		return state
+	end)
+	if result == nil then return false, nil, reason end
+	if not opened then return false, nil, "ReservationNotReadyForForming" end
+	return true, cloneReservation(saved), nil
+end
+
+function Repository:AppendReservationGroups(
+	workerId: string,
+	fence: number,
+	reservationId: string,
+	expectedQueueGeneration: number,
+	groupIds: {string}
+)
+	if not validId(workerId) or not validId(reservationId)
+		or not isInteger(expectedQueueGeneration) or typeof(groupIds) ~= "table"
+		or #groupIds == 0 then
+		return false, nil, "InvalidFormingAppend"
+	end
+	local appended, saved = false, nil
+	local result, reason = self:_update(function(previous, now)
+		appended, saved = false, nil
+		local state = cloneState(previous)
+		local lease = state.WorkerLease
+		if lease.OwnerId ~= workerId or lease.Fence ~= fence or lease.LeaseUntil <= now then return state end
+		local reservation = state.Reservations[reservationId]
+		if reservation == nil or reservation.State ~= "Forming" or reservation.QueueFence ~= fence
+			or reservation.QueueGeneration ~= expectedQueueGeneration then return state end
+		local fillSeconds = self._config.MatchmakingFillSeconds
+		if not isInteger(fillSeconds) or fillSeconds ~= 30
+			or now >= reservation.CreatedAt + fillSeconds then return state end
+
+		local requested, existingGroups, existingUsers = {}, {}, {}
+		local total = 0
+		local hasControllerCandidate = false
+		for _, group in ipairs(reservation.SelectedGroups) do
+			existingGroups[group.GroupId] = true
+			if group.RoleEligibility == "ControllerOrSurvivor" then hasControllerCandidate = true end
+			for _, member in ipairs(group.Members) do
+				if existingUsers[member.UserId] then return state end
+				existingUsers[member.UserId] = true
+				total += 1
+			end
+		end
+		local alreadyPresent = 0
+		for _, groupId in ipairs(groupIds) do
+			if not validId(groupId) or requested[groupId] then return state end
+			requested[groupId] = true
+			if existingGroups[groupId] then alreadyPresent += 1 end
+		end
+		if alreadyPresent == #groupIds then
+			appended, saved = true, reservation
+			return state
+		elseif alreadyPresent > 0 then
+			return state
+		end
+
+		local additions = {}
+		for _, group in ipairs(state.Groups) do
+			if requested[group.GroupId] then
+				if group.MapId ~= reservation.MapId then return state end
+				for _, member in ipairs(group.Members) do
+					if existingUsers[member.UserId] then return state end
+					existingUsers[member.UserId] = true
+					total += 1
+				end
+				if group.RoleEligibility == "ControllerOrSurvivor" then hasControllerCandidate = true end
+				table.insert(additions, cloneGroup(group))
+			end
+		end
+		if #additions ~= #groupIds or #reservation.SelectedGroups + #additions > MAX_GROUPS
+			or total > self._config.MaximumPlayers
+			or (not hasControllerCandidate and total >= self._config.MaximumPlayers) then
+			return state
+		end
+
+		for _, group in ipairs(additions) do table.insert(reservation.SelectedGroups, group) end
+		local remaining = {}
+		for _, group in ipairs(state.Groups) do
+			if not requested[group.GroupId] then table.insert(remaining, group) end
+		end
+		state.Groups = remaining
+		reservation.Revision += 1
+		state.Revision += 1
+		state.UpdatedAt = now
+		appended, saved = true, reservation
+		return state
+	end)
+	if result == nil then return false, nil, reason end
+	if not appended then return false, nil, "FormingAppendConflict" end
+	return true, cloneReservation(saved), nil
+end
+
 function Repository:CommitReservation(workerId: string, fence: number, reservationId: string, rosterInput: any)
 	if not validId(workerId) or not validId(reservationId) or typeof(rosterInput) ~= "table" then
 		return false, nil, "InvalidReservationCommit"
@@ -574,7 +701,11 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 			committed, saved = true, reservation
 			return state
 		end
-		if reservation.State ~= "Reserving" then return state end
+		if reservation.State ~= "Reserving" and reservation.State ~= "Forming" then return state end
+		local rosterCount = #rosterInput
+		local fillSeconds = self._config.MatchmakingFillSeconds
+		if not isInteger(fillSeconds) or fillSeconds ~= 30 then return state end
+		if rosterCount < self._config.MaximumPlayers and now < reservation.CreatedAt + fillSeconds then return state end
 		for _, group in ipairs(reservation.SelectedGroups) do
 			if reservation.LockAcks[group.GroupId] == nil then return state end
 		end
@@ -677,7 +808,7 @@ function Repository:AbortReservation(workerId: string, fence: number, reservatio
 		local reservation = state.Reservations[reservationId]
 		if reservation == nil then return state end
 		if reservation.State == "Aborting" or reservation.State == "Aborted" then aborted = true return state end
-		if reservation.State ~= "Reserving" then return state end
+		if reservation.State ~= "Reserving" and reservation.State ~= "Forming" then return state end
 		local requiredUnlocks = #reservation.SelectedGroups
 		if #state.UnlockOutbox + requiredUnlocks > MAX_UNLOCK_OUTBOX then return state end
 		for _, group in ipairs(reservation.SelectedGroups) do

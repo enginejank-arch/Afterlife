@@ -377,9 +377,9 @@ The lobby screen and ScreenRouter remain under `prototypes/` and are not include
 - Lobby composition can open the existing panel through `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()`. The prototype LobbyScreen can bind to this event, but remains outside the active Rojo runtime mapping.
 
 
-## OD-065/066 matchmaking implementation tranche
+## OD-065–OD-069 matchmaking and transfer implementation tranche
 
-Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Junction shop-area integration branch.
+Current implementation branch: `codex/rs-od069-existing-forming-fill` ([draft PR #56](https://github.com/enginejank-arch/Afterlife/pull/56)), stacked on the party-aware admission and durable queue foundations.
 
 - Five-map V1 MapCatalog and shared map identity validation.
 - 1–24 social Waiting Room and 2–12 match bounds; target 12, 30-second fill.
@@ -388,6 +388,9 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 - Durable Q_GLOBAL repository with worker fencing, two-phase lock acknowledgements, abort/unlock outbox and per-group dispatch outbox.
 - Studio contract test sources and `test.project.json`.
 
-**Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
+**Important boundary:** PartyService and MatchmakingQueueAdmissionService represent 2–3 member parties and solos as separate atomic queue units inside a shared 1–24 social lobby. OD-069 now has a composed queue worker that invokes the policy/repository Forming lifecycle and a source-JobId MessagingService adapter for lock/unlock replay. The worker still cannot dispatch committed matches because the composite MatchId transfer record and subset-roster MatchBackend facade are not approved/implemented. Public matchmaking remains unavailable.
 
-**Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
+**Still not operational end-to-end:** the durable worker and source JobId lock/unlock adapter are wired into WaitingRoomBootstrap, but published PlaceIds remain zero sentinels and all five maps remain `RuntimeReady=false`, so production queueing is disabled. The committed queue outbox is not yet consumed: composite MatchId record storage, MatchBackend V2 subset-roster transfer and source dispatch acknowledgements remain blocked by the deferred OD-003 Phase B migration decision. Production client queue status/recovery UI and full MatchPlace gameplay composition remain incomplete. Phase A MatchRecordRepository is extracted and injected into both LobbyPlace and MatchPlace bootstraps, preserving the existing legacy store/key/schema. MatchBackend delegates all durable transfer reads/writes to that repository. Its TeleportInitFailed handler uses the fifth TeleportOptions argument and GetTeleportData to correlate the per-player attempt; LaunchUnknown blocks automatic full-group relaunch, and only individually failed players may be retried one at a time to the same ReservedServerId. The branch has 58 authored/registered deterministic test cases across seven test scripts. Tests have not been executed; no Luau/Studio/multi-server runtime verification is claimed. Extra threat/map candidates remain post-V1 and excluded from active content.
+
+
+**Cross-branch authority warning:** open PR #32 claims OD-070 party-member Threat eligibility, which conflicts with canonical OD-067 (premade parties are Survivor-only). The canonical Obsidian register currently contains no OD-070. This queue branch follows canonical OD-067 and does not adopt the unregistered PR #32 role-eligibility change. OD-069's prohibition on player role choice applies regardless.
