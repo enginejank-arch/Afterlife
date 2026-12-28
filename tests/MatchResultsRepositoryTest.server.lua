@@ -233,6 +233,29 @@ run("reconciliation validates grant and return ledgers", function()
 	repository:Destroy()
 end)
 
+run("reconciliation detects a missing per-player return obligation", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	data["RESULT:MATCH_001"].ReturnLedger["202"] = nil
+	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
+	expect(status, "RecoveryRequired", "reconcile")
+	expect(reason, "ReturnObligationMissing", "reason")
+	repository:Destroy()
+end)
+
+run("reconciliation detects an unexpected grant ledger entry", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].GrantDeliveryLedger.EXTRA = {
+		GrantId = "EXTRA", PayloadFingerprint = "unexpected", State = "Pending",
+	}
+	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
+	expect(status, "RecoveryRequired", "reconcile")
+	expect(reason, "UnexpectedGrantLedgerEntry", "reason")
+	repository:Destroy()
+end)
+
 run("invalid result and reward plan are rejected before storage", function()
 	local repository, _, data, candidate, plan = fixture()
 	local changed = clone(candidate)
@@ -243,4 +266,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/15 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/17 passed", passed))
