@@ -65,6 +65,13 @@ local function requiredFunction(bindings: any, key: string): boolean
 	return typeof(bindings[key]) == "function"
 end
 
+local function isModelTemplate(value: any): boolean
+	if value == nil then return false end
+	-- MapLoader is server-owned; the required contract is its Model class, not the emulator representation.
+	local ok, isModel = pcall(function() return value:IsA("Model") end)
+	return ok and isModel == true
+end
+
 local function requireReadiness(service: any, matchId: string, label: string): (boolean, string?)
 	if typeof(service) ~= "table" or typeof(service.GetReadiness) ~= "function" then
 		return false, label .. "ReadinessMethodMissing"
@@ -184,7 +191,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local buildableDefinitions, buildableReason = modules.GameplayCatalog.CompileBuildableDefinitions(bindings.GameplayCatalogApproval, matchRecord.MapId)
 	if buildableDefinitions == nil then return nil, buildableReason or "ApprovedBuildableDefinitionsUnavailable" end
 	local template, templateReason = self._mapLoader:GetTemplate(matchRecord.MapId)
-	if typeof(template) ~= "Instance" or not template:IsA("Model") then
+	if not isModelTemplate(template) then
 		return nil, templateReason or "MapTemplateUnavailableForResourceCompilation"
 	end
 	-- ResourceSpawns and ProtectedVolumes are intentionally server-only folders
