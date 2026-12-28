@@ -250,7 +250,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		or not MapCatalog.IsRuntimeReady(matchRecord.MapId)
 		or matchRecord.State ~= "Completed"
 		or typeof(matchRecord.RosterUserIds) ~= "table"
-		or typeof(matchRecord.Roster) ~= "table" then
+		or typeof(matchRecord.Roster) ~= "table"
+		or not isInteger(matchRecord.RosterRevision) or matchRecord.RosterRevision < 1
+		or typeof(matchRecord.PartyGroups) ~= "table" then
 		return false, nil, "InvalidMatchRecord"
 	end
 	if #matchRecord.RosterUserIds < self._config.MinimumPlayers
@@ -324,6 +326,18 @@ function MatchService:InitializeMatch(matchRecord: any)
 
 	local mapLoaded, mapData, mapReason = self._mapLoader:LoadMap(matchRecord.MapId, matchRecord.MatchId)
 	if not mapLoaded then return false, nil, mapReason end
+	if typeof(mapData) ~= "table" or typeof(mapData.MapVersion) ~= "string" or mapData.MapVersion == "" then
+		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, "ProductionMapVersionMissing"
+	end
+	local baseContext = {
+		MatchId = matchRecord.MatchId,
+		MapId = matchRecord.MapId,
+		MapVersion = mapData.MapVersion,
+		RosterRevision = matchRecord.RosterRevision,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	}
 
 	local mapDefinition = MapCatalog.GetDefinition(matchRecord.MapId)
 	local effectDefinitions = if mapDefinition.Pillar == "Disaster"
@@ -338,10 +352,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, "MapEffectDefinitionsMissing"
 	end
-	local hazardsReady, _, hazardReason = self._hazards:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData, effectDefinitions)
+	local hazardsReady, _, hazardReason = self._hazards:Initialize(baseContext, mapData, effectDefinitions)
 	if not hazardsReady then
 		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
@@ -353,10 +364,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, hazardReason or "MapEffectInitializationFailed"
 	end
 	if matchRecord.MapId == "CinderlineRidge" then
-		local wildfireReady, _, wildfireReason = self._wildfire:Initialize({
-			MatchId = matchRecord.MatchId,
-			MapId = matchRecord.MapId,
-		}, mapData)
+		local wildfireReady, _, wildfireReason = self._wildfire:Initialize(baseContext, mapData)
 		if not wildfireReady then
 			self._wildfire:DestroyMatch(matchRecord.MatchId)
 			self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
@@ -402,41 +410,111 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, roleReason or "RoleAssignmentFailed"
 	end
 
-	local controllerReady, _, controllerReason = if mapDefinition.Pillar == "Disaster"
-		then self._disasterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
-		else self._monsterController:Initialize({ MatchId = matchRecord.MatchId, MapId = matchRecord.MapId }, mapData)
-	if not controllerReady then
+	local threatUserId = nil
+	local activeSurvivorCount = 0
+	for userId, assignment in pairs(assignments) do
+		if assignment.Role == "Threat" then
+			if threatUserId ~= nil then
+				self._roles:ClearAssignments(matchRecord.MatchId)
+				self._objectives:ClearObjectives(matchRecord.MatchId)
+				self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
+				self._wildfire:DestroyMatch(matchRecord.MatchId)
+				self._mapLoader:DestroyMap(matchRecord.MatchId)
+				return false, nil, "MultipleThreats"
+			end
+			threatUserId = userId
+		elseif assignment.Role == "Survivor" then
+			activeSurvivorCount += 1
+		end
+	end
+	if threatUserId == nil or activeSurvivorCount < 1 or activeSurvivorCount > 11
+		or activeSurvivorCount ~= #players - 1 then
 		self._roles:ClearAssignments(matchRecord.MatchId)
 		self._objectives:ClearObjectives(matchRecord.MatchId)
 		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		return false, nil, "InvalidRoleAssignments"
+	end
+
+	local function cleanupRuntime(reasonCode: string)
+		pcall(function() self._outcomes:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._threats:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._combat:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._participants:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._escapeCoordinator:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._objectiveInteractions:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._roles:ClearAssignments(matchRecord.MatchId) end)
+		pcall(function() self._objectives:ClearObjectives(matchRecord.MatchId) end)
+		pcall(function() self._disasterController:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._monsterController:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._wildfire:DestroyMatch(matchRecord.MatchId) end)
+		pcall(function() self._hazards:DestroyMatch(matchRecord.MatchId, reasonCode) end)
+		pcall(function() self._mapLoader:DestroyMap(matchRecord.MatchId) end)
+	end
+
+	local stateConfigStatus, stateConfig, stateConfigReason =
+		self._survivorStateConfigProvider:GetConfig(baseContext)
+	if stateConfigStatus ~= "Found" or typeof(stateConfig) ~= "table" then
+		cleanupRuntime("SurvivorStateConfigurationUnavailable")
+		return false, nil, stateConfigReason or "SurvivorStateConfigurationUnavailable"
+	end
+	local stateInitialized, _, stateReason = self._participants:Initialize(
+		baseContext, players, assignments, stateConfig
+	)
+	if not stateInitialized then
+		cleanupRuntime("SurvivorStateInitializationFailed")
+		return false, nil, stateReason or "SurvivorStateInitializationFailed"
+	end
+
+	local combatConfigStatus, combatConfig, combatConfigReason =
+		self._combatConfigProvider:GetConfig(baseContext, players, assignments)
+	if combatConfigStatus ~= "Found" or typeof(combatConfig) ~= "table" then
+		cleanupRuntime("CombatConfigurationUnavailable")
+		return false, nil, combatConfigReason or "CombatConfigurationUnavailable"
+	end
+	combatConfig.SurvivorStateService = self._participants
+	local combatInitialized, _, combatReason = self._combat:Initialize(
+		baseContext, players, assignments, combatConfig
+	)
+	if not combatInitialized then
+		cleanupRuntime("CombatInitializationFailed")
+		return false, nil, combatReason or "CombatInitializationFailed"
+	end
+
+	local threatStatus, _, threatReason = self._threats:Initialize(
+		baseContext, mapData, assignments, { Purpose = "Production" }
+	)
+	if threatStatus ~= "Succeeded" then
+		cleanupRuntime("ThreatInitializationFailed")
+		return false, nil, threatReason or "ThreatInitializationFailed"
+	end
+	local outcomeStatus, _, outcomeReason = self._outcomes:Initialize(baseContext)
+	if outcomeStatus ~= "Succeeded" and outcomeStatus ~= "AlreadyApplied" then
+		cleanupRuntime("OutcomeCoordinatorInitializationFailed")
+		return false, nil, outcomeReason or "OutcomeCoordinatorInitializationFailed"
+	end
+
+	local activeController = if mapDefinition.Pillar == "Disaster"
+		then self._disasterController else self._monsterController
+	local injected, injectReason = activeController:SetThreatService(self._threats)
+	if not injected then
+		cleanupRuntime("ThreatControllerInjectionFailed")
+		return false, nil, injectReason or "ThreatControllerInjectionFailed"
+	end
+	local controllerReady, _, controllerReason = activeController:Initialize(baseContext, mapData)
+	if not controllerReady then
+		cleanupRuntime("ThreatControllerInitializationFailed")
 		return false, nil, controllerReason or "ThreatControllerInitializationFailed"
 	end
 
 	local playersByUserId = {}
-	for _, player in ipairs(players) do
-		playersByUserId[player.UserId] = player
-	end
+	for _, player in ipairs(players) do playersByUserId[player.UserId] = player end
 	local spawned, spawnReason = self._mapLoader:SpawnPlayers(
-		matchRecord.MatchId,
-		assignments,
-		playersByUserId
+		matchRecord.MatchId, assignments, playersByUserId
 	)
 	if not spawned then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			self._objectives:ClearObjectives(matchRecord.MatchId)
-		end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("RosterSpawnFailed")
 		return false, nil, spawnReason or "RosterSpawnFailed"
 	end
 
@@ -446,88 +524,22 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 	table.sort(survivorUserIds)
 	local rosterSet, rosterReason = self._objectives:SetRoster(
-		matchRecord.MatchId,
-		matchRecord.RosterUserIds,
-		survivorUserIds
+		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds
 	)
 	if not rosterSet then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("ObjectiveRosterFailed")
 		return false, nil, rosterReason or "ObjectiveRosterFailed"
 	end
-	local interactionsReady, _, interactionReason = self._objectiveInteractions:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData)
+
+	local interactionsReady, _, interactionReason = self._objectiveInteractions:Initialize(baseContext, mapData)
 	if not interactionsReady then
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("ObjectiveInteractionsInitializationFailed")
 		return false, nil, interactionReason or "ObjectiveInteractionsInitializationFailed"
 	end
-	local escapeReady, _, escapeReason = self._escapeCoordinator:Initialize({
-		MatchId = matchRecord.MatchId,
-		MapId = matchRecord.MapId,
-	}, mapData)
+	local escapeReady, _, escapeReason = self._escapeCoordinator:Initialize(baseContext, mapData)
 	if not escapeReady then
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		self._objectives:ClearObjectives(matchRecord.MatchId)
-		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._monsterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
+		cleanupRuntime("EscapeCoordinatorInitializationFailed")
 		return false, nil, escapeReason or "EscapeCoordinatorInitializationFailed"
-	end
-
-	local threatUserId = nil
-	local activeSurvivorCount = 0
-	for userId, assignment in pairs(assignments) do
-		if assignment.Role == "Threat" then
-			if threatUserId ~= nil then
-				self._roles:ClearAssignments(matchRecord.MatchId)
-				if typeof(self._objectives.ClearObjectives) == "function" then
-					self._objectives:ClearObjectives(matchRecord.MatchId)
-				end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
-				return false, nil, "MultipleThreats"
-			end
-			threatUserId = userId
-		elseif assignment.Role == "Survivor" then
-			activeSurvivorCount += 1
-		end
-	end
-	if threatUserId == nil or activeSurvivorCount ~= #players - 1 then
-		self._roles:ClearAssignments(matchRecord.MatchId)
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			self._objectives:ClearObjectives(matchRecord.MatchId)
-		end
-		self._disasterController:DestroyMatch(matchRecord.MatchId)
-		self._wildfire:DestroyMatch(matchRecord.MatchId)
-		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
-		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
-		self._mapLoader:DestroyMap(matchRecord.MatchId)
-		return false, nil, "InvalidRoleAssignments"
 	end
 
 	self._match = {
