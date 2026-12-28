@@ -209,6 +209,16 @@ local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, 
 assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
 local stateEscalationStatus = stateService:ApplyMatchPhase(context.MatchId, "Escalation", 3)
 assert(stateEscalationStatus == "Succeeded", "Survivor phase fan-out should advance first")
+local driftEffectStatus, _, driftEffectReason = combat:ApplyEffect(
+	context.MatchId, { UserId = 2002 }, envelope("phase-drift-effect", "LIGHT")
+)
+assert(driftEffectStatus == "Unavailable" and driftEffectReason == "ParticipantPhaseRevisionMismatch",
+	"Effect application must fail closed during Survivor-first phase fan-out")
+local driftBeginStatus, _, driftBeginReason = combat:BeginRevive(
+	context.MatchId, { UserId = 2001 }, 2002, "client-revive-drift"
+)
+assert(driftBeginStatus == "Unavailable" and driftBeginReason == "ParticipantPhaseRevisionMismatch",
+	"New revive requests must fail closed during Survivor-first phase fan-out")
 local driftCommitStatus, _, driftCommitReason = combat:CommitRevive(context.MatchId, phaseReviveId)
 assert(driftCommitStatus == "Unavailable" and driftCommitReason == "ParticipantPhaseRevisionMismatch",
 	"Revive commit must fail closed during Survivor-first phase fan-out")
