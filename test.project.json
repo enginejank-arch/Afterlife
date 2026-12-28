@@ -62,6 +62,15 @@
         },
         "ReturnDestinationPolicyTest": {
           "$path": "tests/ReturnDestinationPolicyTest.server.lua"
+        },
+        "PartyServiceGroupSnapshotTest": {
+          "$path": "tests/PartyServiceGroupSnapshotTest.server.lua"
+        },
+        "PartyContinuityPolicyTest": {
+          "$path": "tests/PartyContinuityPolicyTest.server.lua"
+        },
+        "MatchBackendPartyGroupsTest": {
+          "$path": "tests/MatchBackendPartyGroupsTest.server.lua"
         }
       }
     }

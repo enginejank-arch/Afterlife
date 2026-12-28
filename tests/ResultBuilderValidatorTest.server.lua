@@ -10,6 +10,7 @@ local record = {
 	MapId = "HollowForest",
 	ThreatArchetypeId = "WARDEN",
 	RosterRevision = 4,
+	LobbyId = "lobby-01",
 }
 
 local function makeParticipants(survivorCount: number, threatCount: number?)
@@ -25,6 +26,17 @@ local function makeParticipants(survivorCount: number, threatCount: number?)
 end
 
 local function makeResult(participants: any)
+	local partyGroups = {}
+	for _, participant in ipairs(participants) do
+		table.insert(partyGroups, {
+			GroupId = "SOLO_" .. tostring(participant.UserId),
+			GroupKind = "Solo",
+			LobbyId = record.LobbyId,
+			LeaderUserId = participant.UserId,
+			MemberUserIds = { participant.UserId },
+		})
+	end
+	record.PartyGroups = partyGroups
 	return {
 		MatchId = record.MatchId,
 		ResultId = "match-result-01:result:1",
@@ -36,6 +48,7 @@ local function makeResult(participants: any)
 		MapId = record.MapId,
 		ThreatArchetypeId = record.ThreatArchetypeId,
 		Participants = participants,
+		PartyGroups = partyGroups,
 		Summary = { ObjectivesCompleted = 3, Escapes = 1 },
 	}
 end
@@ -87,6 +100,14 @@ assert(mismatchValid == false, "Map identity mismatch must be rejected")
 local badOutcome = makeResult(makeParticipants(1))
 local outcomeValid = Validator.ValidateCandidate(badOutcome, record, "ThreatVictory")
 assert(outcomeValid == false, "Outcome mismatch must be rejected")
+
+local mismatchedPartyResult = makeResult(makeParticipants(1))
+local expectedGroups = table.clone(record.PartyGroups)
+for index, group in ipairs(expectedGroups) do expectedGroups[index] = table.clone(group) end
+record.PartyGroups = expectedGroups
+mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
+local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
+assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
 
 local cycle = {}
 cycle.Self = cycle

@@ -47,6 +47,24 @@ local function copyRoster(source: any): {any}
 	return result
 end
 
+local function copyPartyGroups(source: any): {any}?
+	if typeof(source) ~= "table" then return nil end
+	local result = {}
+	for _, group in ipairs(source) do
+		table.insert(result, {
+			GroupId = group.GroupId,
+			GroupKind = group.GroupKind,
+			PartyId = group.PartyId,
+			LobbyId = group.LobbyId,
+			LeaderUserId = group.LeaderUserId,
+			PartyGeneration = group.PartyGeneration,
+			PartyRevision = group.PartyRevision,
+			MemberUserIds = copyArray(group.MemberUserIds),
+		})
+	end
+	return result
+end
+
 local function preparedMatch(record: any): any
 	return {
 		MatchId = record.MatchId,
@@ -55,6 +73,7 @@ local function preparedMatch(record: any): any
 		MapId = record.MapId,
 		RosterUserIds = copyArray(record.RosterUserIds),
 		Roster = copyRoster(record.Roster),
+		PartyGroups = copyPartyGroups(record.PartyGroups),
 	}
 end
 
@@ -121,7 +140,7 @@ function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
 	return self._repository:Update(lobbyId, transform)
 end
 
-function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?)
+function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?, {any}?)
 	if typeof(snapshot) ~= "table" or typeof(snapshot.Id) ~= "string" or #snapshot.Id < 1 or #snapshot.Id > 48 then
 		return false, "InvalidSnapshot", nil
 	end
@@ -152,7 +171,89 @@ function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {numb
 		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
 		return a.JoinOrder < b.JoinOrder
 	end)
-	return true, nil, roster, rosterEntries
+
+	local sourceGroups = snapshot.PartyGroups
+	if typeof(sourceGroups) ~= "table" then return false, "PartyGroupSnapshotRequired", nil, nil, nil end
+	local groupKeys = {}
+	for key in pairs(sourceGroups) do
+		if not isInteger(key) or key < 1 then return false, "InvalidPartyGroupArray", nil, nil, nil end
+		table.insert(groupKeys, key)
+	end
+	table.sort(groupKeys)
+	if #groupKeys < 1 or #groupKeys > #roster or #groupKeys ~= #sourceGroups then
+		return false, "InvalidPartyGroupCount", nil, nil, nil
+	end
+	local rosterSet, assigned, groupIds = {}, {}, {}
+	for _, userId in ipairs(roster) do rosterSet[userId] = true end
+	local partyGroups = {}
+	for expectedIndex, key in ipairs(groupKeys) do
+		if key ~= expectedIndex then return false, "InvalidPartyGroupArray", nil, nil, nil end
+		local group = sourceGroups[key]
+		if typeof(group) ~= "table" or typeof(group.GroupId) ~= "string" or group.GroupId == ""
+			or #group.GroupId > 96 or group.LobbyId ~= snapshot.Id
+			or not isInteger(group.LeaderUserId) or group.LeaderUserId <= 0
+			or typeof(group.MemberUserIds) ~= "table" then
+			return false, "InvalidPartyGroup", nil, nil, nil
+		end
+		if groupIds[group.GroupId] then return false, "DuplicatePartyGroupId", nil, nil, nil end
+		groupIds[group.GroupId] = true
+		local memberKeys = {}
+		for memberKey in pairs(group.MemberUserIds) do
+			if not isInteger(memberKey) or memberKey < 1 then
+				return false, "InvalidPartyGroupMembers", nil, nil, nil
+			end
+			table.insert(memberKeys, memberKey)
+		end
+		table.sort(memberKeys)
+		if #memberKeys < 1 or #memberKeys > 3 or #memberKeys ~= #group.MemberUserIds then
+			return false, "InvalidPartyGroupMembers", nil, nil, nil
+		end
+		local memberIds, memberSeen = {}, {}
+		for expectedIndex, memberKey in ipairs(memberKeys) do
+			if memberKey ~= expectedIndex then return false, "InvalidPartyGroupMembers", nil, nil, nil end
+			local userId = group.MemberUserIds[memberKey]
+			if not isInteger(userId) or userId <= 0 or memberSeen[userId] then
+				return false, "InvalidPartyGroupMember", nil, nil, nil
+			end
+			if not rosterSet[userId] or assigned[userId] ~= nil then
+				return false, "PartyGroupRosterConflict", nil, nil, nil
+			end
+			memberSeen[userId] = true
+			assigned[userId] = group.GroupId
+			table.insert(memberIds, userId)
+		end
+		table.sort(memberIds)
+		if group.GroupKind == "Party" then
+			if group.PartyId ~= group.GroupId or #memberIds < 2 or #memberIds > 3
+				or not isInteger(group.PartyGeneration) or group.PartyGeneration < 1
+				or not isInteger(group.PartyRevision) or group.PartyRevision < 1
+				or not memberSeen[group.LeaderUserId] then
+				return false, "InvalidPartyGroupIdentity", nil, nil, nil
+			end
+		elseif group.GroupKind == "Solo" then
+			if group.PartyId ~= nil or #memberIds ~= 1 or group.LeaderUserId ~= memberIds[1]
+				or group.GroupId ~= "SOLO_" .. tostring(memberIds[1]) then
+				return false, "InvalidSoloGroupIdentity", nil, nil, nil
+			end
+		else
+			return false, "InvalidPartyGroupKind", nil, nil, nil
+		end
+		table.insert(partyGroups, {
+			GroupId = group.GroupId,
+			GroupKind = group.GroupKind,
+			PartyId = group.PartyId,
+			LobbyId = group.LobbyId,
+			LeaderUserId = group.LeaderUserId,
+			PartyGeneration = group.PartyGeneration,
+			PartyRevision = group.PartyRevision,
+			MemberUserIds = memberIds,
+		})
+	end
+	for _, userId in ipairs(roster) do
+		if assigned[userId] == nil then return false, "PartyGroupSnapshotIncomplete", nil, nil, nil end
+	end
+	table.sort(partyGroups, function(a, b) return a.GroupId < b.GroupId end)
+	return true, nil, roster, rosterEntries, partyGroups
 end
 
 function MatchBackend:_buildPrepared(record: any)
@@ -162,7 +263,8 @@ function MatchBackend:_buildPrepared(record: any)
 		or typeof(record.ReservedServerId) ~= "string"
 		or typeof(record.MapId) ~= "string"
 		or typeof(record.RosterUserIds) ~= "table"
-		or typeof(record.Roster) ~= "table" then
+		or typeof(record.Roster) ~= "table"
+		or typeof(record.PartyGroups) ~= "table" or #record.PartyGroups < 1 then
 		return nil
 	end
 	return preparedMatch(record)
@@ -173,7 +275,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 	if typeof(startToken) ~= "string" or #startToken < 16 or #startToken > 128 then
 		return false, nil, "InvalidStartToken"
 	end
-	local valid, reason, roster, rosterEntries = self:_validateSnapshot(snapshot)
+	local valid, reason, roster, rosterEntries, partyGroups = self:_validateSnapshot(snapshot)
 	if not valid then return false, nil, reason end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, nil, "InvalidPlayer"
@@ -200,6 +302,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		MapId = snapshot.MapId,
 		RosterUserIds = roster,
 		Roster = rosterEntries,
+		PartyGroups = partyGroups,
 		Arrivals = {},
 		FailedUserIds = {},
 		RetryingUserIds = {},

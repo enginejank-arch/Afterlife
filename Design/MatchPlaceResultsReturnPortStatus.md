@@ -41,12 +41,12 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 28 are present on this branch; these 12 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 40 required modules. 29 are present on this branch; these 11 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `PartyContinuityPolicy`, `ReturnFailurePolicy`
+- `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
 - `MatchResultsStoreProvider`
 
@@ -68,7 +68,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 12 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 11 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -101,3 +101,13 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - Returns the exact policy version expected by ReturnToHubCoordinator.
 - Adds ReturnDestinationPolicyTest for valid, mismatched and unapproved destinations.
 - No place IDs are invented; the existing MultiplayerConfig values remain the source of truth.
+
+
+## Atomic party continuity (OD-070)
+- PartyService.GetGroupsForRoster captures all party/solo groups for the final authoritative lobby roster in one non-yielding snapshot. A partial party, duplicate member or cross-lobby group fails match preparation.
+- MatchCoordinator now requires PartyService and attaches the group snapshot before MatchBackend preparation.
+- MatchBackend validates that groups partition the roster exactly once and persists the group identities, PartyId, membership generation, leader and member IDs in the durable MatchRecord.
+- ResultValidator requires the final immutable result to preserve the exact MatchRecord PartyGroups snapshot and verifies the groups partition the participant roster. It does not constrain which party member has which role.
+- PartyContinuityPolicy requires the same PartyId, membership generation, leader and exact member set at requeue, and requires every member's return ledger entry to be Completed.
+- A party member may be the sole Threat Controller while the other party members are Survivors in the same match. The policy does not filter by Role.
+- Tests cover atomic group snapshots, changed membership/generation, complete return and Threat/Survivor mixed-role party continuity.
