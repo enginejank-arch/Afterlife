@@ -92,6 +92,7 @@ local ok, startupError = pcall(function()
 	}))
 	local matchResultsRepository = own(MatchResultsRepositoryModule.new({
 		DataStoreService = DataStoreService,
+		AllowedReturnPlaceId = Config.LobbyPlaceId,
 		Clock = os.time,
 	}))
 	local backend = own(MatchBackendModule.new({
