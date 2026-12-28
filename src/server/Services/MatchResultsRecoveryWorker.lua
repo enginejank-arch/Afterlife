@@ -16,13 +16,20 @@ local function isInteger(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge and value % 1 == 0
 end
 
-local function isBudgetUnavailable(reasonCode: any): boolean
+local function isPersistenceBackpressure(reasonCode: any): boolean
 	return reasonCode == "StandardReadBudgetUnavailable"
 		or reasonCode == "StandardReadBudgetExhausted"
 		or reasonCode == "StandardWriteBudgetUnavailable"
 		or reasonCode == "StandardWriteBudgetExhausted"
 		or reasonCode == "StandardListBudgetUnavailable"
 		or reasonCode == "StandardListBudgetExhausted"
+		or reasonCode == "StoreReadUnavailable"
+		or reasonCode == "StoreWriteUnavailable"
+		or reasonCode == "WriteOutcomeUnknown"
+		or reasonCode == "ResultKeyEnumerationUnavailable"
+		or reasonCode == "ResultKeyPageUnavailable"
+		or reasonCode == "ResultKeyCursorUnavailable"
+		or reasonCode == "OperationInterrupted"
 end
 
 function Worker.new(dependencies: any)
@@ -175,7 +182,7 @@ function Worker:RunPass(cursor: string?)
 				break
 			end
 			if readStatus ~= "Found" or aggregate == nil then
-				if isBudgetUnavailable(readReason) then
+				if isPersistenceBackpressure(readReason) then
 					passStatus = "Pending"
 					passReason = readReason
 					summary.Unavailable += 1
@@ -211,7 +218,7 @@ function Worker:RunPass(cursor: string?)
 				summary.Unavailable += 1
 				if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
 				passReason = reconcileReason or reconcileStatus
-				if isBudgetUnavailable(reconcileReason) then
+				if isPersistenceBackpressure(reconcileReason) then
 					pageBudgetBlocked = true
 					break
 				end
@@ -247,7 +254,7 @@ function Worker:RunPass(cursor: string?)
 			else
 				summary.RewardsPending += 1
 				if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
-				if isBudgetUnavailable(rewardReason) then
+				if isPersistenceBackpressure(rewardReason) then
 					passReason = rewardReason
 					pageBudgetBlocked = true
 					break
@@ -271,7 +278,7 @@ function Worker:RunPass(cursor: string?)
 				else
 					summary.ReturnsPending += 1
 					if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
-					if isBudgetUnavailable(returnReason) then
+					if isPersistenceBackpressure(returnReason) then
 						passReason = returnReason
 						pageBudgetBlocked = true
 						break
@@ -318,7 +325,7 @@ function Worker:RunPass(cursor: string?)
 						elseif dispatchStatus == "Pending" then
 							summary.ReturnsPending += 1
 							if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
-							if isBudgetUnavailable(dispatchReason) then
+							if isPersistenceBackpressure(dispatchReason) then
 								passReason = dispatchReason
 								pageBudgetBlocked = true
 								break
