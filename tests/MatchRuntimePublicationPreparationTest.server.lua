@@ -155,4 +155,55 @@ do
 	runtime:Destroy()
 end
 
+
+-- A failed preparation that returns a partial cleanup callback must retain that
+-- callback and unwind the publication graph before its gameplay dependencies.
+do
+	local order = {}
+	local players = { PlayerRemoving = signal(), byId = {} }
+	function players:GetPlayerByUserId(userId) return self.byId[userId] end
+	local player = { UserId = 91003, Parent = players, kicked = false }
+	function player:Kick() self.kicked = true end
+	players.byId[player.UserId] = player
+	local arrival = { RosterCompleted = signal() }
+	local profiles = { ProfileLoaded = signal() }
+	function profiles:IsLoaded(candidate) return candidate == player end
+	local matchService = {
+		InitializeMatch = function() table.insert(order, "match-init") return true end,
+		GetPhase = function() return "Lobby" end,
+		StartMatch = function() table.insert(order, "match-start") return true end,
+		Destroy = function() table.insert(order, "match-destroy") return true end,
+	}
+	local gameplay = {
+		InitializeMatch = function() table.insert(order, "gameplay-init") return true, {} end,
+		DestroyMatch = function() table.insert(order, "gameplay-destroy") return true end,
+	}
+	local runtime = MatchRuntimeService.new({
+		Players = players,
+		MatchArrivalService = arrival,
+		ProfileSessionService = profiles,
+		MatchService = matchService,
+		GameplayRuntimeService = gameplay,
+		PrepareGameplay = function()
+			table.insert(order, "publication-partial-prepare")
+			return false, function()
+				table.insert(order, "publication-partial-cleanup")
+				return true, nil
+			end, "ProjectionOwnerContractRejected"
+		end,
+		StartRetryScheduler = retryScheduler(),
+	})
+	assert(runtime:Start() == true, "runtime listener should start for partial setup case")
+	arrival.RosterCompleted:Fire({ MatchId = "publication-partial-cleanup-match", RosterUserIds = { player.UserId } })
+	waitFor(function() return table.find(order, "match-destroy") ~= nil end,
+		"terminal publication setup failure should unwind")
+	assert(table.find(order, "match-start") == nil, "match must not start when publication preparation rejects")
+	local publicationCleanup = table.find(order, "publication-partial-cleanup")
+	local gameplayDestroy = table.find(order, "gameplay-destroy")
+	local matchDestroy = table.find(order, "match-destroy")
+	assert(publicationCleanup ~= nil and publicationCleanup < gameplayDestroy and gameplayDestroy < matchDestroy,
+		"partial publication cleanup must run before gameplay and MatchService teardown")
+	runtime:Destroy()
+end
+
 print("MatchRuntimePublicationPreparationTest: passed")
