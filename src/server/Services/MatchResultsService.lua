@@ -29,9 +29,9 @@ local function stableFingerprint(parts: {string}): string
 	for index = 1, #source do
 		local byte = string.byte(source, index)
 		first = bit32.bxor(first, byte)
-		first = (first * 16777619) % 4294967296
+		first = (first * 31 + byte) % 4294967296
 		second = bit32.bxor(second, byte)
-		second = (second * 3266489917) % 4294967296
+		second = (second * 131 + byte + 17) % 4294967296
 	end
 	return string.format("%08x%08x", first, second)
 end
