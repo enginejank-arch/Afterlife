@@ -28,6 +28,17 @@ local function sameRoster(left: any, right: any): boolean
 	return true
 end
 
+local function resolveEventSignal(value: any)
+	if value == nil then return nil end
+	-- Native Roblox BindableEvent is an Instance whose .Event property is the
+	-- RBXScriptSignal. Injected/test adapters may supply that signal directly.
+	local ok, eventSignal = pcall(function()
+		return value.Event
+	end)
+	if ok and eventSignal ~= nil then return eventSignal end
+	return value
+end
+
 local function isPlayerInstance(player: any): boolean
 	return typeof(player) == "Instance" and player:IsA("Player")
 end
@@ -397,12 +408,7 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 	end
 	session.Bridge = bridge
 
-	local phaseChanged = matchService.PhaseChanged
-	-- MatchService owns a BindableEvent in production. Test doubles may provide
-	-- its Event signal directly; normalize both at the composition boundary.
-	if typeof(phaseChanged) == "table" and phaseChanged.Event ~= nil then
-		phaseChanged = phaseChanged.Event
-	end
+	local phaseChanged = resolveEventSignal(matchService.PhaseChanged)
 	if phaseChanged == nil or typeof(phaseChanged.Connect) ~= "function" then
 		return abort(session, "MatchPhaseSignalRequired")
 	end
@@ -424,12 +430,7 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 		end)
 	end))
 
-	local profileLoaded = self._profiles.ProfileLoaded
-	-- Production ProfileSessionService exposes a BindableEvent; tests and
-	-- injected adapters may supply its signal directly.
-	if typeof(profileLoaded) == "table" and profileLoaded.Event ~= nil then
-		profileLoaded = profileLoaded.Event
-	end
+	local profileLoaded = resolveEventSignal(self._profiles.ProfileLoaded)
 	if profileLoaded == nil or typeof(profileLoaded.Connect) ~= "function" then
 		return abort(session, "ProfileLoadedSignalRequired")
 	end
