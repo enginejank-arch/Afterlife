@@ -70,12 +70,22 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		Markers = markers,
 		Connections = connections,
 		Cooldowns = cooldowns,
+		IsPaused = false,
 	}
 	return true, { MatchId = matchContext.MatchId, MarkerCount = (function()
 		local count = 0
 		for _ in pairs(markers) do count += 1 end
 		return count
 	end)() }, nil
+end
+
+function EscapeCoordinator:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local context = self._matchContexts[matchId]
+	if context == nil then return false, "EscapeNotInitialized" end
+	context.IsPaused = paused
+	return true, nil
 end
 
 function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId: string)
@@ -86,6 +96,7 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	end
 	local context = self._matchContexts[matchId]
 	if context == nil then return "Rejected", nil, "EscapeNotInitialized" end
+	if context.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if self._roles:GetPlayerMatchId(player) ~= matchId or not self._roles:IsSurvivor(player) then
 		return "Rejected", nil, "SurvivorRoleRequired"
 	end
