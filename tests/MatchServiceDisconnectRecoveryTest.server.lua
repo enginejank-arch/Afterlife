@@ -11,7 +11,25 @@ local function expect(actual: any, expected: any, label: string)
 end
 
 local function eventSignal()
-	return { Connect = function() return { Disconnect = function() end } end }
+	local listeners = {}
+	local signal = {}
+	signal.Event = signal
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		local connected = true
+		return { Disconnect = function()
+			if not connected then return end
+			connected = false
+			for i, candidate in ipairs(listeners) do
+				if candidate == callback then table.remove(listeners, i) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
 end
 
 local function makeService(outcomeHandler: (any, any, any) -> (string, any, string?),
