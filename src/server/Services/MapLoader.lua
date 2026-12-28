@@ -35,6 +35,7 @@ function MapLoader.new(dependencies: any)
 	self._workspace = dependencies.Workspace
 	self._templateFolderName = dependencies.TemplateFolderName or "RuinedSeasonMaps"
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
+	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._loaded = {}
 	self._loadedData = {}
 	self._destroyed = false
