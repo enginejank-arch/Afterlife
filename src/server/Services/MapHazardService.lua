@@ -97,6 +97,8 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 		Regions = regionInstances,
 		Effects = {},
 		EffectsByRegion = {},
+		IsPaused = false,
+		PausedAt = nil,
 	}
 	return true, {
 		MatchId = matchId,
@@ -135,6 +137,59 @@ function MapHazardService:_refreshRegion(match: any, regionId: string)
 	region:SetAttribute("RuinedSeasonHazardExpiresAt", latest and latest.ExpiresAt or nil)
 end
 
+function MapHazardService:_scheduleExpiry(matchId: string, effect: any)
+	local scheduledExpiry = effect.ExpiresAt
+	task.delay(math.max(0, scheduledExpiry - self._clock()), function()
+		local currentMatch = self._matches[matchId]
+		local currentEffect = currentMatch and currentMatch.Effects[effect.EffectId]
+		if currentMatch == nil or currentEffect == nil or currentEffect.State == "Cleared"
+			or currentMatch.IsPaused == true then
+			return
+		end
+		if currentEffect.ExpiresAt == scheduledExpiry then
+			self:ClearHazard(matchId, effect.EffectId, "Expired")
+		end
+	end)
+end
+
+function MapHazardService:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "HazardsNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._clock()
+	if not finiteNumber(now) then return false, "HazardClockUnavailable" end
+	if paused then
+		match.IsPaused = true
+		match.PausedAt = now
+		for _, effect in pairs(match.Effects) do
+			if effect.State ~= "Cleared" then
+				effect.PausedRemaining = math.max(0, effect.ExpiresAt - now)
+			end
+		end
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if not finiteNumber(pausedAt) or now < pausedAt then return false, "HazardPauseClockInvalid" end
+	match.IsPaused = false
+	match.PausedAt = nil
+	for regionId in pairs(match.Regions) do
+		self:_refreshRegion(match, regionId)
+	end
+	for _, effect in pairs(match.Effects) do
+		if effect.State ~= "Cleared" then
+			local remaining = effect.PausedRemaining
+			if not finiteNumber(remaining) then remaining = math.max(0, effect.ExpiresAt - pausedAt) end
+			effect.ExpiresAt = now + remaining
+			effect.PausedRemaining = nil
+			self.HazardChanged:Fire("Refreshed", matchId, copySnapshot(effect))
+			self:_scheduleExpiry(matchId, effect)
+		end
+	end
+	return true, nil
+end
+
 function MapHazardService.CreateEffectFingerprint(
 	matchId: string,
 	mapId: string,
@@ -161,6 +216,7 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	local match = self._matches[matchId]
 	if match == nil then return "Rejected", nil, "HazardsNotInitialized" end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if typeof(effectEnvelope) ~= "table" then return "Rejected", nil, "InvalidEffectEnvelope" end
 
 	local effectId = effectEnvelope.EffectId
@@ -227,15 +283,7 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	match.EffectsByRegion[regionId][effectId] = true
 	self:_refreshRegion(match, regionId)
 	self.HazardChanged:Fire("Applied", matchId, copySnapshot(effect))
-	local scheduledExpiry = effect.ExpiresAt
-	task.delay(math.max(0, scheduledExpiry - self._clock()), function()
-		local currentMatch = self._matches[matchId]
-		local currentEffect = currentMatch and currentMatch.Effects[effectId]
-		if currentEffect ~= nil and currentEffect.State ~= "Cleared"
-			and currentEffect.ExpiresAt == scheduledExpiry then
-			self:ClearHazard(matchId, effectId, "Expired")
-		end
-	end)
+	self:_scheduleExpiry(matchId, effect)
 	return "Succeeded", copySnapshot(effect), nil
 end
 
