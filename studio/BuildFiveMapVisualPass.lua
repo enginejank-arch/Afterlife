@@ -225,6 +225,8 @@ local function addRidge(parent: Instance, center: Vector3, palette, rng: Random,
 	elseif string.find(regionName, "RIDGE_ROAD") or string.find(regionName, "EVAC_STAGING") then
 		sign(parent, "FireEvacuationSign", center + Vector3.new(0, 8, 25), "FIRE RESPONSE // KEEP ROUTE CLEAR", palette)
 		lightOn(parent, "EmergencyBeacon", center + Vector3.new(22, 10, -18), palette.light, 1.1, 30)
+	elseif string.find(regionName, "CAMPGROUND") then
+		sign(parent, "CampgroundShelterSign", center + Vector3.new(0, 8, -22), "CAMPGROUND SHELTER // SAFE ASSEMBLY", palette)
 	else
 		sign(parent, "RangerStationSign", center + Vector3.new(0, 8, -22), "RANGER STATION // EMERGENCY RADIO", palette)
 	end
