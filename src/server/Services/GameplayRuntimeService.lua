@@ -67,14 +67,17 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		or snapshot.RosterRevision ~= matchRecord.RosterRevision
 		or snapshot.Phase ~= "Lobby"
 		or typeof(snapshot.Assignments) ~= "table" then
+		return false, nil, snapshotReason or "AuthoritativeMatchContextNotReady"
+	end
+
+	-- Only dereference the assignment map after the snapshot envelope has passed
+	-- its identity/type checks. Previously this loop was nested in the invalid
+	-- branch and could throw when GetMatchSnapshot returned nil or malformed data.
 	for _, userId in ipairs(matchRecord.RosterUserIds) do
 		local assignment = snapshot.Assignments[userId]
 		if typeof(assignment) ~= "table" or assignment.UserId ~= userId then
 			return false, nil, "AuthoritativeRosterAssignmentMismatch"
 		end
-	end
-
-		return false, nil, snapshotReason or "AuthoritativeMatchContextNotReady"
 	end
 
 	local factoryOk, runtime, factoryReason = pcall(
