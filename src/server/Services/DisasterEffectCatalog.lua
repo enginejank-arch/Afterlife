@@ -13,19 +13,27 @@ local function findRequired(region: Instance, name: string): Instance
 	return found
 end
 
-local function captureAndSetEnabled(region: Instance, folderName: string, predicate: (Instance) -> boolean, enabled: boolean)
+local function captureAndSetEnabled(
+	region: Instance,
+	folderName: string,
+	predicate: (Instance) -> boolean,
+	enabled: boolean,
+	recordUndoState: ((any) -> ())?
+)
 	local folder = findRequired(region, folderName)
 	local snapshot = {}
 	for _, descendant in ipairs(folder:GetDescendants()) do
 		if predicate(descendant) then
 			local ok, previous = pcall(function() return descendant.Enabled end)
-			if ok then
-				table.insert(snapshot, { Instance = descendant, Enabled = previous })
-				descendant.Enabled = enabled
-			end
+			if ok then table.insert(snapshot, { Instance = descendant, Enabled = previous }) end
 		end
 	end
 	if #snapshot == 0 then error("HazardEffectHasNoTargets:" .. folderName) end
+	if recordUndoState ~= nil then recordUndoState(snapshot) end
+	for _, entry in ipairs(snapshot) do
+		local instance = entry.Instance
+		if instance ~= nil and instance.Parent ~= nil then instance.Enabled = enabled end
+	end
 	return snapshot
 end
 
@@ -62,12 +70,24 @@ local function stagedEffect(
 		SupportsActive = true,
 		Apply = function(region: Instance, envelope: any)
 			if envelope.State == "Warning" then
-				return {
-					Stage = "Warning",
-					Snapshot = captureAndSetEnabled(region, "HazardWarnings", isEmitter, true),
-				}
+				local snapshot = captureAndSetEnabled(
+					region, "HazardWarnings", isEmitter, true,
+					function(value)
+						if typeof(envelope.RecordUndoState) == "function" then
+							envelope.RecordUndoState({ Stage = "Warning", Snapshot = value })
+						end
+					end
+				)
+				return { Stage = "Warning", Snapshot = snapshot }
 			end
-			return { Stage = "Active", Snapshot = applyActive(region) }
+			return {
+				Stage = "Active",
+				Snapshot = applyActive(region, function(value)
+					if typeof(envelope.RecordUndoState) == "function" then
+						envelope.RecordUndoState({ Stage = "Active", Snapshot = value })
+					end
+				end),
+			}
 		end,
 		Pause = function(region: Instance, undoState: any)
 			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
@@ -92,8 +112,8 @@ end
 
 local function emitterEffect(folderName: string, hazardType: string)
 	return stagedEffect(hazardType,
-		function(region)
-			return captureAndSetEnabled(region, folderName, isEmitter, true)
+		function(region, recordUndoState)
+			return captureAndSetEnabled(region, folderName, isEmitter, true, recordUndoState)
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
@@ -115,8 +135,8 @@ end
 
 local function blackoutEffect()
 	return stagedEffect("GridBlackout",
-		function(region)
-			return captureAndSetEnabled(region, "PowerLights", isLight, false)
+		function(region, recordUndoState)
+			return captureAndSetEnabled(region, "PowerLights", isLight, false, recordUndoState)
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
@@ -133,7 +153,7 @@ end
 
 local function floodEffect()
 	return stagedEffect("FlashFlood",
-		function(region)
+		function(region, recordUndoState)
 			local surface = findRequired(region, "FloodSurface")
 			if not surface:IsA("BasePart") then error("FloodSurfaceMustBeBasePart") end
 			local riseStuds = surface:GetAttribute("FloodRiseStuds")
@@ -151,15 +171,16 @@ local function floodEffect()
 				CanQuery = surface.CanQuery,
 				RiseSeconds = riseSeconds,
 			}
-			surface.CanCollide = true
-			surface.CanTouch = true
-			surface.CanQuery = true
 			local tween = TweenService:Create(
 				surface,
 				TweenInfo.new(riseSeconds, Enum.EasingStyle.Linear),
 				{ CFrame = snapshot.CFrame * CFrame.new(0, riseStuds, 0), Transparency = 0.35 }
 			)
 			snapshot.Tween = tween
+			if recordUndoState ~= nil then recordUndoState(snapshot) end
+			surface.CanCollide = true
+			surface.CanTouch = true
+			surface.CanQuery = true
 			tween:Play()
 			return snapshot
 		end,
@@ -208,8 +229,8 @@ end
 
 local function ignitionEffect()
 	return stagedEffect("SpotIgnition",
-		function(region)
-			return captureAndSetEnabled(region, "FuelNodes", isFireOrSmoke, true)
+		function(region, recordUndoState)
+			return captureAndSetEnabled(region, "FuelNodes", isFireOrSmoke, true, recordUndoState)
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
@@ -226,7 +247,7 @@ end
 
 local function structuralShockEffect()
 	return stagedEffect("StructuralShock",
-		function(region)
+		function(region, recordUndoState)
 			local folder = findRequired(region, "StructuralShockBlockers")
 			local snapshot = {}
 			for _, instance in ipairs(folder:GetDescendants()) do
@@ -239,13 +260,17 @@ local function structuralShockEffect()
 						CanQuery = instance.CanQuery,
 						PreviousActive = instance:GetAttribute("RuinedSeasonStructuralShockActive"),
 					})
-					instance.CanCollide = true
-					instance.CanTouch = true
-					instance.CanQuery = true
-					instance:SetAttribute("RuinedSeasonStructuralShockActive", true)
 				end
 			end
 			if #snapshot == 0 then error("StructuralShockBlockersMissingOrIneligible") end
+			if recordUndoState ~= nil then recordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot) do
+				local instance = entry.Instance
+				instance.CanCollide = true
+				instance.CanTouch = true
+				instance.CanQuery = true
+				instance:SetAttribute("RuinedSeasonStructuralShockActive", true)
+			end
 			return snapshot
 		end,
 		function(_region, snapshot)
@@ -286,7 +311,7 @@ end
 
 local function fallingTimber()
 	return stagedEffect("FallingTimber",
-		function(region)
+		function(region, recordUndoState)
 			local folder = findRequired(region, "FallingTimber")
 			local snapshot = {}
 			for _, instance in ipairs(folder:GetDescendants()) do
@@ -309,20 +334,24 @@ local function fallingTimber()
 						CanQuery = instance.CanQuery,
 						DurationSeconds = duration,
 					}
-					table.insert(snapshot, record)
-					instance.CanCollide = true
-					instance.CanTouch = true
-					instance.CanQuery = true
 					local tween = TweenService:Create(
 						instance,
 						TweenInfo.new(duration, Enum.EasingStyle.Linear),
 						{ CFrame = record.CFrame * CFrame.fromAxisAngle(axis.Unit, angle) }
 					)
 					record.Tween = tween
-					tween:Play()
+					table.insert(snapshot, record)
 				end
 			end
 			if #snapshot == 0 then error("FallingTimberTargetsMissing") end
+			if recordUndoState ~= nil then recordUndoState(snapshot) end
+			for _, record in ipairs(snapshot) do
+				local instance = record.Instance
+				instance.CanCollide = true
+				instance.CanTouch = true
+				instance.CanQuery = true
+				record.Tween:Play()
+			end
 			return snapshot
 		end,
 		function(_region, snapshot)
