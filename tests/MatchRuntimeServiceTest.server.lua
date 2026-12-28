@@ -130,4 +130,44 @@ do
 	runtime:Destroy()
 end
 
+-- Gameplay graph readiness is mandatory before the match can start.
+do
+	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
+	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
+	local player = { UserId = 4301, Parent = players, Kicked = false }
+	function player:Kick() self.Kicked = true end
+	players.ByUserId[player.UserId] = player
+	local arrival = { RosterCompleted = newSignal() }
+	local profiles = { ProfileLoaded = newSignal(), Loaded = true }
+	function profiles:IsLoaded() return self.Loaded end
+	local startCalls = 0
+	local matchDestroyed = false
+	local matchService = {}
+	function matchService:InitializeMatch() return true end
+	function matchService:GetPhase() return "Lobby" end
+	function matchService:StartMatch() startCalls += 1; return true end
+	function matchService:HandlePlayerRemoving() return true end
+	function matchService:Destroy() matchDestroyed = true; return true end
+	local graphDestroyed = false
+	local runtime = MatchRuntimeService.new({
+		Players = players,
+		MatchArrivalService = arrival,
+		ProfileSessionService = profiles,
+		MatchService = matchService,
+		GameplayRuntimeCoordinator = {
+			Initialize = function() return false, nil, "MapContentNotReady" end,
+			DestroyMatch = function() graphDestroyed = true; return true, nil end,
+		},
+		StartRetryScheduler = newRetryScheduler(),
+	})
+	assert(runtime:Start() == true, "Runtime failed to start")
+	arrival.RosterCompleted:Fire({ MatchId = "gameplay-gate-match", RosterUserIds = { player.UserId } })
+	waitUntil(function() return runtime._failed == true end, "Gameplay graph failure did not reject match")
+	assert(startCalls == 0, "MatchStart must not run when gameplay graph is unready")
+	assert(matchDestroyed == true, "MatchService must unwind after gameplay graph failure")
+	assert(graphDestroyed == true, "Gameplay graph must unwind after initialization failure")
+	assert(player.Kicked == true, "Roster must be rejected after gameplay graph failure")
+	runtime:Destroy()
+end
+
 print("[MatchRuntimeServiceTest] PASS")
