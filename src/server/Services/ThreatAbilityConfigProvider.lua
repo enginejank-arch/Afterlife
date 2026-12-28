@@ -74,9 +74,18 @@ end
 function Provider.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	local profiles = {}
+	local sharedCooldownStartPolicy = nil
 	for _, profile in ipairs(dependencies.Profiles or {}) do
 		assert(typeof(profile) == "table" and nonEmpty(profile.MapId)
 			and nonEmpty(profile.MapVersion) and nonEmpty(profile.AbilityId), "InvalidThreatAbilityProfile")
+		if profile.CooldownStartPolicy ~= nil then
+			if sharedCooldownStartPolicy == nil then
+				sharedCooldownStartPolicy = profile.CooldownStartPolicy
+			else
+				assert(sharedCooldownStartPolicy == profile.CooldownStartPolicy,
+					"ThreatCooldownChargePointMustBeSharedAcrossArchetypes")
+			end
+		end
 		local profileKey = key(profile.MapId, profile.MapVersion, profile.AbilityId)
 		assert(profiles[profileKey] == nil, "DuplicateThreatAbilityProfile")
 		profiles[profileKey] = freezeDeep(cloneSafe(profile))
@@ -92,6 +101,7 @@ function Provider.new(dependencies: any)
 	return setmetatable({
 		_profiles = profiles,
 		_resourcePolicies = resourcePolicies,
+		_sharedCooldownStartPolicy = sharedCooldownStartPolicy,
 		_destroyed = false,
 	}, Provider)
 end
