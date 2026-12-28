@@ -23,6 +23,7 @@ local function fixture()
 	end
 	local options = { TeleportData = nil }
 	function options:SetTeleportData(data) self.TeleportData = data end
+	function options:GetTeleportData() return self.TeleportData end
 	local backend = Backend.new({
 		TeleportService = teleport, Players = players,
 		BuildTeleportOptions = function(destination, context) return options end,
