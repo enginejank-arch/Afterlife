@@ -555,8 +555,6 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
-	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "RevivePhaseNotActive" end
-	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	if not self._isPlayer(reviver) or not isPositiveInteger(reviver.UserId)
 		or not isPositiveInteger(targetUserId) or reviver.UserId == targetUserId
 		or not nonEmpty(clientRequestId) then
@@ -570,6 +568,8 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 		local currentRecord = match.Revives[previous.ReviveOperationId]
 		return "AlreadyApplied", freezeDeep(safeCopy(currentRecord or previous.Snapshot)), previous.ReviveOperationId
 	end
+	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "RevivePhaseNotActive" end
+	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	local reviverStatus, reviverState = match.SurvivorStateService:GetParticipantSnapshot(matchId, reviver.UserId)
 	local targetStatus, targetState = match.SurvivorStateService:GetParticipantSnapshot(matchId, targetUserId)
 	if reviverStatus ~= "Found" or targetStatus ~= "Found" or reviverState == nil or targetState == nil
