@@ -101,6 +101,10 @@ assert(selfCombatStatus == "Found" and selfCombat.Health == 100 and selfCombat.M
 	"Self-only combat snapshot failed")
 assert(selfCombat.ParticipationState == "Active" and selfCombat.PhaseRevision == 2,
 	"Self-only combat snapshot must include safe participant/phase state")
+assert(selfCombat.UserId == nil and selfCombat.PolicyVersion == nil,
+	"Self-only combat snapshot must omit internal identity/policy fields")
+local invalidSelfStatus = combat:GetParticipantCombatSnapshot(context.MatchId, nil)
+assert(invalidSelfStatus == "Rejected", "Invalid self snapshot caller must be rejected")
 local samePhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Active", 2)
 assert(samePhaseStatus == "AlreadyApplied", "Same phase revision/value must be idempotent")
 local conflictPhaseStatus, _, conflictPhaseReason = combat:ApplyMatchPhase(context.MatchId, "Results", 2)
@@ -131,6 +135,12 @@ assert(conflictStatus == "Conflict", "Changed effect payload must conflict")
 
 local statusStatus, statusSnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-slow-1", "SLOW"))
 assert(statusStatus == "Succeeded" and #statusSnapshot.StatusEffects == 1, "Status effect application failed")
+local activeSelfStatus, activeSelfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(activeSelfStatus == "Found" and #activeSelfCombat.StatusEffects == 1,
+	"Self-only snapshot must include active status")
+assert(activeSelfCombat.StatusEffects[1].SourceEffectId == nil
+	and activeSelfCombat.StatusEffects[1].RemainingSeconds > 0,
+	"Self-only status projection must omit internal effect identity")
 
 local heavyStatus, heavySnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-heavy-1", "HEAVY"))
 assert(heavyStatus == "Succeeded" and heavySnapshot.Health == 0, "Lethal damage did not reach zero health")
