@@ -139,16 +139,34 @@ assert(budgetWorker:GetStatus().Cursor == nil, "worker cursor must not advance p
 budgetWorker:Destroy()
 
 local mismatchedRepository = {}
+function mismatchedRepository:ListMatchIds() return "Found", {}, nil, true, nil end
+function mismatchedRepository:GetResultFresh() return "NotFound", nil, nil end
+function mismatchedRepository:ReconcileAggregate() return "Reconciled", {}, nil end
 local mismatchOk = pcall(function()
 	Worker.new({
 		Repository = mismatchedRepository,
 		RewardService = rewards,
+		ReturnCoordinator = returns,
 		ScheduleNextPass = function() return true end,
 		PageSize = 2,
 		MaxPagesPerPass = 1,
 	})
 end)
-assert(not mismatchOk, "worker must reject a competing result repository instance")
+assert(not mismatchOk, "worker must reject a RewardService with a competing repository")
+
+local mismatchedReturnCoordinator = { _repository = mismatchedRepository }
+function mismatchedReturnCoordinator:RecoverClaimedAttempts() return "Reconciled", {}, nil end
+local returnMismatchOk = pcall(function()
+	Worker.new({
+		Repository = repository,
+		RewardService = rewards,
+		ReturnCoordinator = mismatchedReturnCoordinator,
+		ScheduleNextPass = function() return true end,
+		PageSize = 2,
+		MaxPagesPerPass = 1,
+	})
+end)
+assert(not returnMismatchOk, "worker must reject a ReturnCoordinator with a competing repository")
 
 local enteredRead = Instance.new("BindableEvent")
 local releaseRead = Instance.new("BindableEvent")
