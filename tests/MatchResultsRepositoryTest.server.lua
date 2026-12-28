@@ -23,7 +23,7 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
-	local store = { FailRead = false, FailUpdate = false }
+	local store = { FailRead = false, FailUpdate = false, FailAfterUpdate = false }
 	function store:GetAsync(key)
 		if self.FailRead then error("ReadUnavailable") end
 		return clone(data[key])
@@ -32,7 +32,9 @@ local function fixture()
 		if self.FailUpdate then error("WriteUnavailable") end
 		local nextValue = transform(clone(data[key]))
 		if nextValue ~= nil then data[key] = clone(nextValue) end
-		return clone(data[key])
+		local result = clone(data[key])
+		if self.FailAfterUpdate then error("ResponseLostAfterCommit") end
+		return result
 	end
 	local repository = Repository.new({
 		Store = store,
@@ -91,6 +93,68 @@ local function fixture()
 	}
 	return repository, store, data, candidate, plan
 end
+
+run("terminal intent survives repository restart and upgrades atomically to result plus reward plan", function()
+	local repository, store, _, candidate, plan = fixture()
+	local stored, intent = repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1")
+	expect(stored, "IntentStored", "store intent")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "intent candidate fingerprint")
+	expect(intent.OperationId, "OP_FINALIZE_1", "intent operation identity")
+
+	local resultStatus, _, resultReason = repository:GetResult(candidate.MatchId)
+	expect(resultStatus, "Pending", "unfinalized result status")
+	expect(resultReason, "FinalizationIntentPending", "unfinalized result reason")
+	local intentStatus, recoveredIntent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(intentStatus, "Found", "intent read")
+	expect(recoveredIntent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "recovered candidate fingerprint")
+
+	expect(repository:Destroy(), true, "first repository shutdown")
+	local restarted = Repository.new({
+		Store = store,
+		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
+		SchemaVersion = "test-schema-v1",
+		ClaimLeaseSeconds = 30,
+		Clock = function() return 1001 end,
+		ReturnFailurePolicy = function(failureClass) return failureClass == "Transient" end,
+	})
+	local restartStatus, restartIntent = restarted:GetFinalizationIntent(candidate.MatchId)
+	expect(restartStatus, "Found", "restart intent status")
+	expect(restartIntent.OperationId, "OP_FINALIZE_1", "restart operation identity")
+	local finalized, aggregate = restarted:FinalizeResult(candidate, plan, restartIntent.OperationId, 0)
+	expect(finalized, "Finalized", "result and plan commit after restart")
+	expect(aggregate.FinalizationIntent, nil, "intent cleared only on atomic result commit")
+	expect(aggregate.Result.ResultFingerprint, candidate.ResultFingerprint, "finalized result")
+	expect(aggregate.RewardPlan.Fingerprint, plan.Fingerprint, "finalized reward plan")
+	expect(restarted:GetResult(candidate.MatchId), "Found", "durable result read")
+	restarted:Destroy()
+end)
+
+run("terminal intent is immutable and cannot be replaced by a different candidate", function()
+	local repository, _, _, candidate = fixture()
+	expect(repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1"), "IntentStored", "initial intent")
+	local changed = clone(candidate)
+	changed.ResultFingerprint = "different-terminal-result"
+	local status, _, reason = repository:StoreFinalizationIntent(changed, "OP_FINALIZE_2")
+	expect(status, "Conflict", "replacement intent status")
+	expect(reason, "FinalizationIntentIdentityConflict", "replacement intent reason")
+	local readStatus, intent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(readStatus, "Found", "original intent remains")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "original candidate retained")
+	repository:Destroy()
+end)
+
+run("unknown terminal intent write is reconciled by reading the durable value", function()
+	local repository, store, _, candidate = fixture()
+	store.FailAfterUpdate = true
+	local status, _, reason = repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1")
+	expect(status, "Pending", "unknown write status")
+	expect(reason, "StoreWriteUnavailable", "unknown write reason")
+	store.FailAfterUpdate = false
+	local readStatus, intent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(readStatus, "Found", "read-after-unknown status")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "read-after-unknown candidate")
+	repository:Destroy()
+end)
 
 run("finalization atomically stores immutable result plan and grant ledger", function()
 	local repository, _, data, candidate, plan = fixture()
