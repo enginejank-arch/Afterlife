@@ -3,6 +3,8 @@
 -- Durable reserved-match preparation and transfer reconciliation.
 -- Uses ReservedServerId + TeleportAsync; legacy access codes are intentionally omitted.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
 
@@ -44,12 +46,22 @@ local function copyRoster(source: any): {any}
 	return result
 end
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function preparedMatch(record: any): any
 	return {
 		MatchId = record.MatchId,
 		PlaceId = record.PlaceId,
 		ReservedServerId = record.ReservedServerId,
 		MapId = record.MapId,
+		MapVersion = record.MapVersion,
+		MapVersionBundle = copyMap(record.MapVersionBundle),
+		RosterRevision = record.RosterRevision,
 		RosterUserIds = copyArray(record.RosterUserIds),
 		Roster = copyRoster(record.Roster),
 	}
@@ -73,6 +85,14 @@ function MatchBackend.new(dependencies: any)
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
 	self._repository = dependencies.MatchRecordRepository
+	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
+	self._getMapDefinition = dependencies.GetMapDefinition or MapCatalog.GetDefinition
+	self._getMapVersionBundle = dependencies.GetMapVersionBundle or MapCatalog.GetVersionBundle
+	self._isVersionBundleReady = dependencies.IsVersionBundleReady or MapCatalog.IsVersionBundleReady
+	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
+	assert(typeof(self._getMapDefinition) == "function", "MapDefinitionResolverRequired")
+	assert(typeof(self._getMapVersionBundle) == "function", "MapVersionBundleResolverRequired")
+	assert(typeof(self._isVersionBundleReady) == "function", "MapVersionBundleReadinessRequired")
 	self._inFlight = {}
 	self._destroyed = false
 
@@ -189,6 +209,9 @@ function MatchBackend:_buildPrepared(record: any)
 		or typeof(record.PlaceId) ~= "number"
 		or typeof(record.ReservedServerId) ~= "string"
 		or typeof(record.MapId) ~= "string"
+		or typeof(record.MapVersion) ~= "string" or record.MapVersion == ""
+		or typeof(record.MapVersionBundle) ~= "table"
+		or not isInteger(record.RosterRevision) or record.RosterRevision < 1
 		or typeof(record.RosterUserIds) ~= "table"
 		or typeof(record.Roster) ~= "table" then
 		return nil
@@ -210,6 +233,16 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 	if typeof(snapshot.MapId) ~= "string" or snapshot.MapId == "" or #snapshot.MapId > 64 then
 		return false, nil, "MapSelectionRequired"
 	end
+	if not self._isMapRuntimeReady(snapshot.MapId) or self._isVersionBundleReady(snapshot.MapId) ~= true then
+		return false, nil, "MapNotRuntimeReady"
+	end
+	local mapDefinition = self._getMapDefinition(snapshot.MapId)
+	local mapVersionBundle = self._getMapVersionBundle(snapshot.MapId)
+	if typeof(mapDefinition) ~= "table" or typeof(mapDefinition.MapVersion) ~= "string"
+		or mapDefinition.MapVersion == "" or typeof(mapVersionBundle) ~= "table"
+		or mapVersionBundle.MapVersion ~= mapDefinition.MapVersion then
+		return false, nil, "MapVersionBundleNotReady"
+	end
 	for _, userId in ipairs(roster) do
 		local connected = self._players:GetPlayerByUserId(userId)
 		if connected == nil or connected.Parent ~= self._players then
@@ -225,6 +258,9 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		PlaceId = self._config.MatchPlaceId,
 		ReservedServerId = self._http:GenerateGUID(false),
 		MapId = snapshot.MapId,
+		MapVersion = mapDefinition.MapVersion,
+		MapVersionBundle = copyMap(mapVersionBundle),
+		RosterRevision = 1,
 		RosterUserIds = roster,
 		Roster = rosterEntries,
 		Arrivals = {},
@@ -293,6 +329,9 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		or prepared.PlaceId ~= self._config.MatchPlaceId
 		or typeof(prepared.MapId) ~= "string"
 		or prepared.MapId ~= snapshot.MapId
+		or typeof(prepared.MapVersion) ~= "string" or prepared.MapVersion == ""
+		or typeof(prepared.MapVersionBundle) ~= "table"
+		or not isInteger(prepared.RosterRevision) or prepared.RosterRevision < 1
 		or typeof(prepared.RosterUserIds) ~= "table"
 		or typeof(prepared.Roster) ~= "table" then
 		return false, "InvalidPreparedMatch"
@@ -322,7 +361,10 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		local record, updateReason = self:_write(lobbyId, function(previous)
 			claimed = false
 			launchLimitReached = false
-			if previous == nil or previous.StartToken ~= startToken or previous.MatchId ~= prepared.MatchId then
+			if previous == nil or previous.StartToken ~= startToken or previous.MatchId ~= prepared.MatchId
+				or previous.MapId ~= prepared.MapId or previous.MapVersion ~= prepared.MapVersion
+				or previous.RosterRevision ~= prepared.RosterRevision
+				or not mapsEqual(previous.MapVersionBundle, prepared.MapVersionBundle) then
 				return previous
 			end
 			if previous.State == "Prepared" then
@@ -500,7 +542,7 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, u
 	return true, nil
 end
 
-function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
+function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string, launchAttemptId: string)
 	if not self:_isAvailable() then return false, "BackendUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, "InvalidPlayer"
@@ -508,6 +550,10 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	if typeof(privateServerId) ~= "string" or privateServerId == "" then
 		return false, "InvalidReservedServer"
 	end
+	if typeof(launchAttemptId) ~= "string" or launchAttemptId == "" or #launchAttemptId > 128 then
+		return false, "InvalidLaunchAttemptId"
+	end
+	local userKey = tostring(player.UserId)
 	local updated, reason = self:_write(lobbyId, function(previous)
 		if previous == nil or previous.MatchId ~= matchId or previous.ReservedServerId ~= privateServerId then
 			return previous
@@ -517,6 +563,10 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 			or previous.State == "Pending"
 			or previous.State == "LaunchUnknown"
 		if not allowed then return previous end
+		local attemptIds = previous.PlayerTransferAttemptIds
+		if typeof(attemptIds) ~= "table" or attemptIds[userKey] ~= launchAttemptId then
+			return previous
+		end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds) do
 			if userId == player.UserId then isRosterMember = true break end
@@ -547,7 +597,11 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	if updated.MatchId ~= matchId or updated.ReservedServerId ~= privateServerId then
 		return false, "ArrivalRejected"
 	end
-	local arrived = updated.Arrivals and updated.Arrivals[tostring(player.UserId)] == true
+	local currentAttempts = updated.PlayerTransferAttemptIds
+	if typeof(currentAttempts) ~= "table" or currentAttempts[userKey] ~= launchAttemptId then
+		return false, "StaleTransferAttempt"
+	end
+	local arrived = updated.Arrivals and updated.Arrivals[userKey] == true
 	if not arrived then return false, "ArrivalRejected" end
 	local rosterEntry = nil
 	for _, entry in ipairs(updated.Roster or {}) do
@@ -576,6 +630,9 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		MatchId = record.MatchId,
 		LobbyId = record.LobbyId,
 		MapId = record.MapId,
+		MapVersion = record.MapVersion,
+		MapVersionBundle = copyMap(record.MapVersionBundle),
+		RosterRevision = record.RosterRevision,
 		PlaceId = record.PlaceId,
 		RosterUserIds = copyArray(record.RosterUserIds),
 		Roster = copyRoster(record.Roster),
@@ -601,7 +658,10 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 		if record == nil then return false, readReason or "Pending" end
 		if record.StartToken ~= startToken or record.MatchId ~= prepared.MatchId
 			or record.ReservedServerId ~= prepared.ReservedServerId
-			or record.PlaceId ~= prepared.PlaceId then
+			or record.PlaceId ~= prepared.PlaceId
+			or record.MapId ~= prepared.MapId or record.MapVersion ~= prepared.MapVersion
+			or record.RosterRevision ~= prepared.RosterRevision
+			or not mapsEqual(record.MapVersionBundle, prepared.MapVersionBundle) then
 			return false, "InvalidPreparedMatch"
 		end
 		if record.State == "Completed" then return true, "Completed" end
