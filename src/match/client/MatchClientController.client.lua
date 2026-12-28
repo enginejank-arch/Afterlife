@@ -1037,33 +1037,39 @@ local function render()
 	local participantRole = if typeof(survivorPayload) == "table"
 		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
 	local isSurvivor = participantRole == "Survivor"
+	local participationState = if typeof(survivorPayload) == "table"
+		then survivorPayload.ParticipationState else nil
+	local isSurvivorInPlay = isSurvivor and (
+		participationState == "Active" or participationState == "Revived" or participationState == "Downed"
+	)
 	local isObjectivePhase = view.Phase == "Preparation" or view.Phase == "Active"
 		or view.Phase == "Escalation" or view.Phase == "FinalObjective"
 	if participantRole ~= nil then showRoleReveal(participantRole, view.MapId) end
-	if not isSurvivor and objectivePanel.Visible then
+	if not isSurvivorInPlay and objectivePanel.Visible then
 		objectivePanel.Visible = false
 		panel.Visible = true
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = settingsButton
 		end
 	end
-	if not isSurvivor and inventoryPanel.Visible then
+	if not isSurvivorInPlay and inventoryPanel.Visible then
 		inventoryPanel.Visible = false
 		panel.Visible = true
 		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = settingsButton
 		end
 	end
-	conditionLabel.Visible = participantRole == nil
-		or (isSurvivor and typeof(survivorPayload.ParticipationState) == "string")
-	healthLabel.Visible = isSurvivor
-	healthBar.Visible = isSurvivor
-	statusLabel.Visible = isSurvivor
-	inventoryLabel.Visible = isSurvivor
+	conditionLabel.Visible = participantRole == nil or isSurvivor
+	healthLabel.Visible = isSurvivorInPlay
+	healthBar.Visible = isSurvivorInPlay
+	statusLabel.Visible = isSurvivorInPlay
+	inventoryLabel.Visible = isSurvivorInPlay
 	if participantRole == nil then
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
-	elseif isSurvivor and typeof(survivorPayload.ParticipationState) == "string" then
-		conditionLabel.Text = "SURVIVOR · " .. string.upper(survivorPayload.ParticipationState)
+	elseif isSurvivor and typeof(participationState) == "string" then
+		conditionLabel.Text = "SURVIVOR · " .. string.upper(participationState)
+	elseif isSurvivor then
+		conditionLabel.Text = "SURVIVOR · STATE SYNCING"
 	else
 		conditionLabel.Visible = false
 	end
@@ -1116,8 +1122,8 @@ local function render()
 
 	local objectiveSnapshot = state:GetDomainSnapshot("Objectives")
 	local objectivePayload = objectiveSnapshot and objectiveSnapshot.Payload
-	objectiveLabel.Visible = isSurvivor and isObjectivePhase
-	if isSurvivor and isObjectivePhase and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
+	objectiveLabel.Visible = isSurvivorInPlay and isObjectivePhase
+	if isSurvivorInPlay and isObjectivePhase and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
 		and typeof(objectivePayload.Objectives) == "table" then
 		local activeCount = if isFiniteNumber(objectivePayload.ActiveCount)
 			and objectivePayload.ActiveCount >= 0 and objectivePayload.ActiveCount % 1 == 0
@@ -1161,7 +1167,7 @@ local function render()
 			end
 			lastObjectiveRevision = objectiveSnapshot.DomainRevision
 		end
-	elseif isSurvivor and isObjectivePhase then
+	elseif isSurvivorInPlay and isObjectivePhase then
 		objectiveLabel.Text = "OBJECTIVES · WAITING FOR SERVER STATE\nSELECT WHEN READY"
 		objectivePanelSummary.Text = "WAITING FOR SERVER OBJECTIVE STATE"
 		if lastObjectiveRevision ~= nil then
