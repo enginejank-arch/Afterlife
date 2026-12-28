@@ -1,0 +1,165 @@
+--!strict
+-- RUIN SEASON | Safe MatchPlace snapshot/notification publisher.
+-- The composition root owns RemoteEvent creation and service lifecycle. This module
+-- publishes only projections explicitly registered by trusted server-side providers.
+
+local MatchSnapshotPublisher = {}
+MatchSnapshotPublisher.__index = MatchSnapshotPublisher
+
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function versionValue(value: any): boolean
+	if typeof(value) == "string" then return value ~= "" end
+	return typeof(value) == "number" and value == value and value > 0
+		and value < math.huge and value > -math.huge
+end
+
+local function revision(value: any): boolean
+	return typeof(value) == "number" and value == value and value > 0
+		and value % 1 == 0 and value < math.huge
+end
+
+local function validContext(context: any): boolean
+	return typeof(context) == "table"
+		and nonEmpty(context.MatchId)
+		and nonEmpty(context.MapId)
+		and versionValue(context.MapVersion)
+		and nonEmpty(context.MatchConfigVersion)
+		and nonEmpty(context.Phase)
+		and revision(context.PhaseRevision)
+end
+
+function MatchSnapshotPublisher.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(nonEmpty(dependencies.ProtocolVersion), "ProtocolVersionRequired")
+	assert(dependencies.MatchSnapshotRemote ~= nil, "MatchSnapshotRemoteRequired")
+	assert(dependencies.MatchNotificationRemote ~= nil, "MatchNotificationRemoteRequired")
+	assert(typeof(dependencies.GetPlayerMatchContext) == "function", "GetPlayerMatchContextRequired")
+	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
+
+	local self = setmetatable({}, MatchSnapshotPublisher)
+	self._protocolVersion = dependencies.ProtocolVersion
+	self._snapshotRemote = dependencies.MatchSnapshotRemote
+	self._notificationRemote = dependencies.MatchNotificationRemote
+	self._getContext = dependencies.GetPlayerMatchContext
+	self._http = dependencies.HttpService
+	self._clock = dependencies.Clock or os.time
+	self._providers = {}
+	self._destroyed = false
+	return self
+end
+
+function MatchSnapshotPublisher:RegisterDomain(domainType: string, provider: any): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if not nonEmpty(domainType) or typeof(provider) ~= "table"
+		or typeof(provider.GetSafeSnapshot) ~= "function" then
+		return false, "InvalidSnapshotProvider"
+	end
+	if self._providers[domainType] ~= nil then return false, "DomainAlreadyRegistered" end
+	self._providers[domainType] = provider
+	return true, nil
+end
+
+function MatchSnapshotPublisher:_contextFor(player: Player)
+	if self._destroyed or player == nil then return nil, "ServiceUnavailable" end
+	local ok, context = pcall(self._getContext, player)
+	if not ok or not validContext(context) then return nil, "MatchContextUnavailable" end
+	return context, nil
+end
+
+function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local provider = self._providers[domainType]
+	if provider == nil then return false, "DomainUnavailable" end
+	local context, contextReason = self:_contextFor(player)
+	if context == nil then return false, contextReason end
+
+	local ok, projection = pcall(provider.GetSafeSnapshot, provider, player, context)
+	if not ok or typeof(projection) ~= "table"
+		or not nonEmpty(projection.SnapshotType)
+		or not revision(projection.DomainRevision)
+		or typeof(projection.Payload) ~= "table" then
+		return false, "SafeSnapshotUnavailable"
+	end
+
+	local envelope = {
+		ProtocolVersion = self._protocolVersion,
+		SnapshotType = projection.SnapshotType,
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		MatchConfigVersion = context.MatchConfigVersion,
+		Phase = context.Phase,
+		PhaseRevision = context.PhaseRevision,
+		DomainType = domainType,
+		DomainRevision = projection.DomainRevision,
+		ServerTimestamp = self._clock(),
+		Payload = projection.Payload,
+	}
+	local sent, sendReason = pcall(function()
+		self._snapshotRemote:FireClient(player, envelope)
+	end)
+	if not sent then return false, "SnapshotDeliveryFailed:" .. tostring(sendReason) end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:PublishAll(player: Player): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local domains = {}
+	for domainType in pairs(self._providers) do table.insert(domains, domainType) end
+	table.sort(domains)
+	for _, domainType in ipairs(domains) do
+		local published, reason = self:PublishDomain(player, domainType)
+		if not published then return false, domainType .. ":" .. tostring(reason) end
+	end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: string, notification: any): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local provider = self._providers[domainType]
+	if provider == nil then return false, "DomainUnavailable" end
+	if typeof(provider.ProjectSafeNotification) ~= "function" then
+		return false, "NotificationProjectionUnavailable"
+	end
+	local context, contextReason = self:_contextFor(player)
+	if context == nil then return false, contextReason end
+
+	local projected, projection = pcall(provider.ProjectSafeNotification, provider, player, context, notification)
+	if not projected or typeof(projection) ~= "table"
+		or not nonEmpty(projection.EventType)
+		or not revision(projection.DomainRevision)
+		or typeof(projection.Payload) ~= "table"
+		or (projection.OperationId ~= nil and not nonEmpty(projection.OperationId)) then
+		return false, "InvalidNotificationProjection"
+	end
+
+	local envelope = {
+		ProtocolVersion = self._protocolVersion,
+		EventId = self._http:GenerateGUID(false),
+		MatchId = context.MatchId,
+		MapVersion = context.MapVersion,
+		PhaseRevision = context.PhaseRevision,
+		DomainType = domainType,
+		DomainRevision = projection.DomainRevision,
+		EventType = projection.EventType,
+		OperationId = projection.OperationId,
+		Payload = projection.Payload,
+	}
+	local sent, sendReason = pcall(function()
+		self._notificationRemote:FireClient(player, envelope)
+	end)
+	if not sent then return false, "NotificationDeliveryFailed:" .. tostring(sendReason) end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:Destroy()
+	if self._destroyed then return true end
+	self._destroyed = true
+	table.clear(self._providers)
+	return true
+end
+
+return MatchSnapshotPublisher
