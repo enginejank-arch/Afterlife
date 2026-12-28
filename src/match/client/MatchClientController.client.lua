@@ -1039,11 +1039,11 @@ local function render()
 	local isSurvivor = participantRole == "Survivor"
 	local participationState = if typeof(survivorPayload) == "table"
 		then survivorPayload.ParticipationState else nil
-	local isSurvivorInPlay = isSurvivor and (
-		participationState == "Active" or participationState == "Revived" or participationState == "Downed"
-	)
 	local isObjectivePhase = view.Phase == "Preparation" or view.Phase == "Active"
 		or view.Phase == "Escalation" or view.Phase == "FinalObjective"
+	local isSurvivorInPlay = isSurvivor and isObjectivePhase and (
+		participationState == "Active" or participationState == "Revived" or participationState == "Downed"
+	)
 	if participantRole ~= nil then showRoleReveal(participantRole, view.MapId) end
 	if not isSurvivorInPlay and objectivePanel.Visible then
 		objectivePanel.Visible = false
@@ -1060,11 +1060,18 @@ local function render()
 		end
 	end
 	conditionLabel.Visible = participantRole == nil or isSurvivor
+		or view.Phase == "Results" or view.Phase == "Returning" or view.Phase == "Closed"
 	healthLabel.Visible = isSurvivorInPlay
 	healthBar.Visible = isSurvivorInPlay
 	statusLabel.Visible = isSurvivorInPlay
 	inventoryLabel.Visible = isSurvivorInPlay
-	if participantRole == nil then
+	if view.Phase == "Results" then
+		conditionLabel.Text = "RESULTS · WAITING FOR PLAYER SUMMARY"
+	elseif view.Phase == "Returning" then
+		conditionLabel.Text = "RETURNING · WAITING FOR HUB HANDOFF"
+	elseif view.Phase == "Closed" then
+		conditionLabel.Text = "MATCH CLOSED"
+	elseif participantRole == nil then
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
 	elseif isSurvivor and typeof(participationState) == "string" then
 		conditionLabel.Text = "SURVIVOR · " .. string.upper(participationState)
