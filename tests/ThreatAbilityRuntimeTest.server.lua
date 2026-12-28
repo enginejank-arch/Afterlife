@@ -111,6 +111,7 @@ local profile = {
 	TelegraphEffectDefinitionVersion = "1",
 	EffectDefinitionId = definition.EffectDefinitionId,
 	EffectDefinitionVersion = "1",
+	EffectParameters = { TargetWalkSpeed = 8 },
 	AllowedRegionIds = { "HF_FOREST_EDGE" },
 }
 local configProvider = {
@@ -134,6 +135,14 @@ local runtime = ThreatAbilityRuntime.new({
 	MapHazardService = hazards,
 	CombatService = {
 		GetReadiness = function() return true, nil end,
+	},
+	MovementService = {
+		InitializeMatch = function() return true, {}, nil end,
+		GetReadiness = function() return true, nil end,
+		ApplyMovement = function() return "Succeeded", {}, nil end,
+		GetMovementStatus = function() return "Found", { Snapshot = {} }, nil end,
+		DestroyMatch = function() return true, nil end,
+		Destroy = function() return true, nil end,
 	},
 	AbilityConfigProvider = configProvider,
 	TargetResolver = targetResolver,
