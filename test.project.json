@@ -24,6 +24,9 @@
         "ObjectiveInteractionAdapterTest": {
           "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
         },
+        "GameplayCatalogTest": {
+          "$path": "tests/GameplayCatalogTest.server.lua"
+        },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
         },
