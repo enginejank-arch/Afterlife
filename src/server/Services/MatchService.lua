@@ -100,8 +100,8 @@ function MatchService.new(dependencies: any)
 	self._combatConfigProvider = dependencies.CombatConfigProvider
 	self._resultSnapshotBuilder = dependencies.ResultSnapshotBuilder
 	self._operationIdFactory = dependencies.OperationIdFactory
-	self._scheduleDisconnectExpiry = dependencies.ScheduleDisconnectExpiry
-	self._scheduleCleanupRetry = dependencies.ScheduleCleanupRetry
+	self._disconnectExpiryScheduler = dependencies.ScheduleDisconnectExpiry
+	self._cleanupRetryScheduler = dependencies.ScheduleCleanupRetry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -882,7 +882,7 @@ end
 function MatchService:_scheduleDisconnectExpiry(userId: number, disconnectId: string, graceDeadline: number)
 	local matchId = self._match.MatchId
 	local ok, scheduled = pcall(
-		self._scheduleDisconnectExpiry,
+		self._disconnectExpiryScheduler,
 		matchId,
 		userId,
 		disconnectId,
@@ -1027,7 +1027,7 @@ function MatchService:_scheduleCleanupRetry(reasonCode: string)
 	if self._cleanupRetryScheduled or self._match == nil then return false end
 	self._cleanupAttempts = (self._cleanupAttempts or 0) + 1
 	local ok, scheduled = pcall(
-		self._scheduleCleanupRetry,
+		self._cleanupRetryScheduler,
 		self._match.MatchId,
 		self._cleanupAttempts,
 		function() self:RetryCleanup() end
