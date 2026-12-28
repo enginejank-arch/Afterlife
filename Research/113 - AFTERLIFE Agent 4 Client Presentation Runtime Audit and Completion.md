@@ -121,3 +121,10 @@ Applied implications:
 8. Run PR CI, then Roblox Studio/TestEZ, device emulator and multiplayer validation when actual integrations are available.
 
 Do not mark the client complete while the composition root, service providers, Threat pipeline, durable result/reward/return projections or Studio/device verification remain open.
+
+
+## Stack reconciliation findings — 2026-12-28
+
+A full tree comparison between PR #62 head and PR #65 head found that PR #65 did not contain 14 PR #62 files despite using the PR #62 branch as its base label: the settings module, remote provisioner, Survivor publication bridge, Survivor snapshot/objective/shelter providers, two design contracts and six associated test files. These have now been restored on this Agent 4 continuation branch. `test.project.json` now registers 35 unique tests (the 29 retained by PR #65 plus the six omitted PR #62 tests) and maps MatchClientSettings into ReplicatedStorage.
+
+A further server interface mismatch remains open: `SurvivorClientPublicationBridge` requires `Publisher.PublishAll(player)` and `Publisher.PublishDomain(player, domainType)`, while the current MatchSnapshotPublisher exposes `PublishAll()` and `PublishPlayer(player)` and does not expose PublishDomain. Agent 1 has been notified on PR #69. No replacement publication protocol was invented in Agent 4.
