@@ -315,7 +315,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		matchRecord.MatchId
 	)
 	if not objectivesInitialized then
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
 		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
@@ -373,7 +375,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		if typeof(self._objectives.ClearObjectives) == "function" then
 			self._objectives:ClearObjectives(matchRecord.MatchId)
 		end
+		self._hazards:DestroyMatch(matchRecord.MatchId, "InitializationFailed")
 		self._disasterController:DestroyMatch(matchRecord.MatchId)
+		self._monsterController:DestroyMatch(matchRecord.MatchId)
 		self._wildfire:DestroyMatch(matchRecord.MatchId)
 		self._objectiveInteractions:DestroyMatch(matchRecord.MatchId)
 		self._escapeCoordinator:DestroyMatch(matchRecord.MatchId)
