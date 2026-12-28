@@ -710,6 +710,7 @@ function Service:GetThreatSnapshot(matchId: string)
 		ControllerMode = match.ControllerMode,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
 		ProductionReady = match.ProductionReady,
 		RuntimeReadiness = match.RuntimeReadiness,
 		Revision = match.Revision,
