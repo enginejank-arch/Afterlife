@@ -120,4 +120,16 @@ run("stale TeleportInitFailed event cannot poison a newer return attempt", funct
 	expect(current.State, "TeleportRequested", "new attempt remains requested")
 	backend:Destroy()
 end)
-print(string.format("ReturnTransferBackend self-test: %d/7 passed", passed))
+
+run("unclassified raw error text remains LaunchUnknown and is not persisted", function()
+	local backend, teleport, _, player, _, snapshot, identity = fixture()
+	teleport.ShouldFail = true
+	backend._config.ClassifyFailure = function() return "raw error details must not persist" end
+	local status, attempt = backend:LaunchReturn(player, snapshot, identity)
+	expect(status, "LaunchUnknown", "status")
+	expect(attempt.State, "LaunchUnknown", "attempt state")
+	expect(attempt.FailureClass, nil, "no raw failure class")
+	backend:Destroy()
+end)
+
+print(string.format("ReturnTransferBackend self-test: %d/8 passed", passed))
