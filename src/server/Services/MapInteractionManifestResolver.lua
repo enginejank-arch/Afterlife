@@ -182,6 +182,13 @@ function Resolver.Resolve(mapData: any, manifest: any)
 			if not instance:IsA("BasePart") or not instance:IsDescendantOf(mapData.Model) then
 				return nil, "InvalidInteractionMarkerInstance:" .. targetId
 			end
+			if compiled.IntentType == "Objective" then
+				local objectivePoints = mapData.ObjectivePoints
+				if typeof(objectivePoints) ~= "Instance" or not objectivePoints:IsA("Folder")
+					or not instance:IsDescendantOf(objectivePoints) then
+					return nil, "ObjectiveMarkerOutsideObjectivePoints:" .. targetId
+				end
+			end
 			compiled.Instance = instance
 		end
 		resolved[interactionId] = compiled
