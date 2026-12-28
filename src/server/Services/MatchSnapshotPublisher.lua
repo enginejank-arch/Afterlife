@@ -207,6 +207,8 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 	end
 	local context, contextReason = self:_contextFor(player)
 	if context == nil then return false, contextReason end
+	local serverTimestamp = self._clock()
+	if not finiteNumber(serverTimestamp) then return false, "ClockUnavailable" end
 
 	local projected, projection = pcall(provider.ProjectSafeNotification, provider, player, context, notification)
 	if not projected or typeof(projection) ~= "table"
@@ -228,8 +230,10 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 		MapId = context.MapId,
 		MapVersion = context.MapVersion,
 		MatchConfigVersion = context.MatchConfigVersion,
+		Phase = context.Phase,
 		PhaseRevision = context.PhaseRevision,
 		DomainType = domainType,
+		ServerTimestamp = serverTimestamp,
 		DomainRevision = projection.DomainRevision,
 		EventType = projection.EventType,
 		OperationId = projection.OperationId,
