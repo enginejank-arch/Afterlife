@@ -129,7 +129,8 @@ assert(service._matches["hazard-pause-test"].IsPaused == false, "Successful retr
 local secondStatus, secondActive = service:GetHazardStatus("hazard-pause-test", "effect-02")
 assert(secondStatus == "Succeeded" and secondActive.ExpiresAt == 135, "Retry must preserve the original remaining duration")
 
-assert(service:DestroyMatch("hazard-pause-test", "TestComplete") == true, "Hazard match cleanup failed")
+local cleanupStatus, cleanupReason = service:DestroyMatch("hazard-pause-test", "TestComplete")
+assert(cleanupStatus == true, "Hazard match cleanup failed: " .. tostring(cleanupReason))
 assert(service:Destroy() == true, "Hazard service cleanup failed")
 zones:Destroy()
 print("MapHazardPauseTest: physical adapter pause, remaining lifetime and failed-resume retry passed")
