@@ -181,6 +181,16 @@ run("missing aggregate is distinct from read uncertainty", function()
 	repository:Destroy()
 end)
 
+run("unsupported aggregate schema is not treated as a valid result", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].SchemaVersion = "older-schema"
+	local status, _, reason = repository:GetResult(candidate.MatchId)
+	expect(status, "UnsupportedSchema", "schema status")
+	expect(reason, "UnsupportedSchema", "schema reason")
+	repository:Destroy()
+end)
+
 run("unknown update result remains pending", function()
 	local repository, store, _, candidate, plan = fixture()
 	store.FailUpdate = true
@@ -210,4 +220,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/12 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/13 passed", passed))
