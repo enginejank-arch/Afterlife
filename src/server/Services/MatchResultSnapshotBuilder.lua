@@ -67,6 +67,78 @@ local function cloneSerializable(value: any, ancestors: {[table]: boolean}?): an
 	return output
 end
 
+local function countUniqueThreatOperations(threatSnapshot: any, userId: number): number
+	local seen = {}
+	local count = 0
+	for _, request in ipairs(threatSnapshot and threatSnapshot.Requests or {}) do
+		local state = request.State
+		if request.UserId == userId and nonEmpty(request.AbilityRequestId)
+			and (state == "Applied" or state == "Committed" or state == "Succeeded") then
+			if not seen[request.AbilityRequestId] then
+				seen[request.AbilityRequestId] = true
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+local function countUniqueObjectiveContributions(objectiveSnapshot: any, userId: number): number
+	local seen = {}
+	local count = 0
+	for _, objective in ipairs(objectiveSnapshot and objectiveSnapshot.Objectives or {}) do
+		if objective.ObjectiveType == "Survivor" and nonEmpty(objective.ObjectiveId) then
+			local contributed = false
+			for _, contributorUserId in ipairs(objective.ContributorUserIds or {}) do
+				if contributorUserId == userId then contributed = true break end
+			end
+			if contributed and not seen[objective.ObjectiveId] then
+				seen[objective.ObjectiveId] = true
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+local function individualOutcome(outcome: string, participant: any): string
+	if outcome == "AbortedNoContest" then return "NoContest" end
+	if participant.Role == "Threat" then
+		return if outcome == "SurvivorVictory" then "ThreatDefeat" else "ThreatVictory"
+	end
+	if participant.ParticipationState == "Escaped" then return "Escaped" end
+	if participant.ParticipationState == "Eliminated" then return "Eliminated" end
+	if participant.ParticipationState == "DisconnectedTerminal" then return "Disconnected" end
+	if outcome == "SurvivorVictory" then return "Survived" end
+	return "ThreatVictory"
+end
+
+local function buildResultParticipants(snapshot: any, expectedUserIds: {number},
+	outcome: string, threatUserId: number, threatSnapshot: any, objectiveSnapshot: any)
+	local sourceParticipants = participantArray(snapshot, expectedUserIds)
+	local output = {}
+	for _, participant in ipairs(sourceParticipants) do
+		local contribution = {
+			ObjectiveContributions = if participant.Role == "Survivor"
+				then countUniqueObjectiveContributions(objectiveSnapshot, participant.UserId) else 0,
+			SuccessfulEscapes = if participant.Role == "Survivor"
+				and participant.ParticipationState == "Escaped" then 1 else 0,
+			ThreatAbilitiesResolved = if participant.UserId == threatUserId
+				then countUniqueThreatOperations(threatSnapshot, participant.UserId) else 0,
+		}
+		local eligible = outcome ~= "AbortedNoContest"
+			and (contribution.ObjectiveContributions > 0 or contribution.SuccessfulEscapes > 0
+				or contribution.ThreatAbilitiesResolved > 0)
+		local enriched = cloneSerializable(participant)
+		enriched.Outcome = outcome
+		enriched.IndividualOutcome = individualOutcome(outcome, participant)
+		enriched.RewardEligible = eligible
+		enriched.ValidatedContribution = contribution
+		table.insert(output, enriched)
+	end
+	return output
+end
+
 local function participantArray(snapshot: any, expectedUserIds: {number})
 	if typeof(snapshot) ~= "table" or typeof(snapshot.Participants) ~= "table" then
 		error("CanonicalParticipantSnapshotRequired")
@@ -203,7 +275,15 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		error("InvalidMatchTerminalTimes")
 	end
 	if typeof(matchRecord.PartyGroups) ~= "table" then error("AuthoritativePartyGroupSnapshotRequired") end
-	local participants = participantArray(participantSnapshot, matchRecord.RosterUserIds)
+	local threatSnapshot = cloneSerializable(matchSnapshot.ThreatSnapshot or {})
+	local participants = buildResultParticipants(
+		participantSnapshot,
+		matchRecord.RosterUserIds,
+		outcome,
+		matchSnapshot.ThreatUserId,
+		threatSnapshot,
+		objectiveSnapshot
+	)
 	local threatSnapshot = matchSnapshot.ThreatSnapshot or {}
 	buildContributionFacts(participants, outcome, objectiveSnapshot, threatSnapshot)
 	local result = {
@@ -237,7 +317,7 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		Result = result,
 		ParticipantSnapshot = cloneSerializable(participantSnapshot),
 		ObjectiveSnapshot = cloneSerializable(objectiveSnapshot),
-		ThreatSnapshot = cloneSerializable(matchSnapshot.ThreatSnapshot or {}),
+		ThreatSnapshot = threatSnapshot,
 		OutcomePolicyVersion = matchSnapshot.SurvivorVictoryPolicyVersion,
 		DisconnectPolicyVersion = matchSnapshot.DisconnectPolicyVersion,
 	}
