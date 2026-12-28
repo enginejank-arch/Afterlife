@@ -625,7 +625,7 @@ function MatchService:_scheduleRewardRetry(outcome: string)
 	self._rewardRetryScheduled = true
 	local matchId = self._match.MatchId
 	local baseDelay = self._config.RewardRecovery.IntervalSeconds
-	local delaySeconds = math.min(30, baseDelay * (2 ^ math.min(math.max(0, self._rewardAttempts - 1), 5)))
+	local delaySeconds = math.min(30, baseDelay * (2 ^ math.min(math.max(0, self._rewardAttempts - 1), 5))) * (0.8 + math.random() * 0.4)
 	task.delay(delaySeconds, function()
 		self._rewardRetryScheduled = false
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
