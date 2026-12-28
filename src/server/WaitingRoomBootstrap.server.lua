@@ -9,6 +9,7 @@ local HttpService = game:GetService("HttpService")
 local TeleportService = game:GetService("TeleportService")
 local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local MessagingService = game:GetService("MessagingService")
 local CollectionService = game:GetService("CollectionService")
 
 local Services = script.Parent:WaitForChild("Services")
@@ -27,6 +28,9 @@ local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
 local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
+local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
+local MatchmakingPolicy = require(Services:WaitForChild("MatchmakingPolicy"))
+local MatchmakingQueueServiceModule = require(Services:WaitForChild("MatchmakingQueueService"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
 
@@ -40,6 +44,7 @@ runtimeLock.Parent = ServerScriptService
 
 local owned = {}
 local lobbyService = nil
+local sourceJobId = if game.JobId ~= "" then game.JobId else "STUDIO_" .. HttpService:GenerateGUID(false)
 
 local function cleanup()
 	for index = #owned, 1, -1 do
@@ -91,11 +96,19 @@ local ok, startupError = pcall(function()
 		HttpService = HttpService,
 		MapCatalog = MapCatalog,
 		SourcePlaceId = game.PlaceId,
-		SourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false),
+		SourceJobId = sourceJobId,
 		InviteTtlSeconds = Config.InviteTtlSeconds,
 		WallClock = os.time,
 	})
 	table.insert(owned, partyService)
+
+	local queueRepository = MatchmakingQueueRepositoryModule.new({
+		DataStoreService = DataStoreService,
+		Config = Config,
+		IsMapRuntimeReady = MapCatalog.IsRuntimeReady,
+		Clock = os.time,
+	})
+	table.insert(owned, queueRepository)
 
 	local mapVoteService = MapVoteServiceModule.new({
 		Players = Players,
@@ -180,8 +193,28 @@ local ok, startupError = pcall(function()
 		LobbyService = lobbyService,
 		Backend = backend,
 		Config = Config,
+		JobId = sourceJobId,
 	})
 	table.insert(owned, coordinator)
+
+	local queueService = MatchmakingQueueServiceModule.new({
+		QueueRepository = queueRepository,
+		PartyService = partyService,
+		LobbyService = lobbyService,
+		MatchmakingPolicy = MatchmakingPolicy,
+		MatchBackend = backend,
+		MatchCoordinator = coordinator,
+		MessagingService = MessagingService,
+		HttpService = HttpService,
+		MapCatalog = MapCatalog,
+		Config = Config,
+		JobId = sourceJobId,
+		PlaceId = game.PlaceId,
+		Clock = os.time,
+	})
+	table.insert(owned, queueService)
+	local queueStarted, queueStartReason = queueService:Start()
+	if not queueStarted then error("Matchmaking queue failed to start: " .. tostring(queueStartReason)) end
 
 	local adapter = WaitingRoomServerModule.new({
 		Players = Players,
@@ -191,6 +224,7 @@ local ok, startupError = pcall(function()
 		MatchCoordinator = coordinator,
 		MapVoteService = mapVoteService,
 		ProfileSessionService = profileSessionService,
+		MatchmakingQueueService = queueService,
 		Config = Config,
 		Clock = os.clock,
 	})
