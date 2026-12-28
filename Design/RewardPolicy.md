@@ -68,3 +68,20 @@ MatchResultsService calls `BuildRewardPlan(candidate)`. It now distinguishes Pen
 ## Verification
 
 Twelve deterministic policy test cases and an additional MatchResultsService Pending-status integration test are authored and registered. They have not been executed in Roblox Studio or a live profile/DataStore environment.
+
+
+## Durable grant delivery implementation
+
+The MatchPlace integration now includes `RewardService` as a durable outbox dispatcher:
+
+1. Reads the immutable RewardPlan and GrantDeliveryLedger from MatchResultsRepository.
+2. Claims each grant using a generated claim identity and the exact aggregate revision.
+3. Resolves the participant in the current Players service and applies the unchanged payload through `PlayerDataService:ApplyDurableRewardGrant`.
+4. That profile transaction stores `GrantId + PayloadFingerprint` atomically with currency/experience/stat/cosmetic deltas, making replay safe.
+5. Completes the outbox claim with the resulting profile revision through `MarkGrantApplied`.
+6. On a transient profile failure, releases only the matching claim back to Pending and schedules a bounded per-grant retry. The retry interval must be at least the configured durable claim lease.
+7. A fingerprint or malformed-envelope conflict moves the ledger entry to Conflict and is never retried as if it were transient.
+
+`MatchResultsRepository.ReleaseGrantClaim` is added with claim-identity and expected-revision guards. The existing `RewardService:AwardMatchRewards` direct-calculation path is replaced with the `SetActiveMatch` and `DeliverPending` interface expected by MatchService. RewardService does not calculate or invent amounts.
+
+Configuration and runtime graph remain unconnected until MatchPlaceBootstrap passes the configured store provider, profile data service, Players, HttpService, RewardRetryScheduler and exact ClaimLeaseSeconds. The reward dispatcher test suite is registered but not executed in Studio.
