@@ -540,8 +540,9 @@ end)
 local function hideRoleReveal()
 	roleRevealGeneration += 1
 	roleReveal.Visible = false
-	if GuiService.SelectedObject == roleRevealContinue then
-		GuiService.SelectedObject = nil
+	if GuiService.SelectedObject == roleRevealContinue
+		and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if inventoryLabel.Visible then inventoryLabel else settingsButton
 	end
 end
 
