@@ -24,6 +24,8 @@ local config = {
 }
 
 local objectiveChanged = Instance.new("BindableEvent")
+local returnReady = Instance.new("BindableEvent")
+local returnCompleted = Instance.new("BindableEvent")
 local objectiveService = {
 	ObjectiveChanged = objectiveChanged,
 	GetOutcomeSnapshot = function()
@@ -46,6 +48,9 @@ local service = MatchService.new({
 	MonsterEffectCatalog = {},
 	ObjectiveService = objectiveService,
 	RewardService = {},
+	MatchResultsService = {},
+	ReturnToHubCoordinator = { ReturnReady = returnReady, ReturnCompleted = returnCompleted },
+	ScheduleResultRetry = function() end,
 	DisconnectPolicy = function() return "Draw" end,
 	Clock = function() return 100 end,
 })
@@ -84,7 +89,11 @@ expect(active.PhaseRevision == 3, "second phase transition increments revision")
 service._destroyed = true
 service:_stopTimer()
 service._objectiveConnection:Disconnect()
+service._returnReadyConnection:Disconnect()
+service._returnConnection:Disconnect()
 service.PhaseChanged:Destroy()
 objectiveChanged:Destroy()
+returnReady:Destroy()
+returnCompleted:Destroy()
 
 print("MatchServicePhaseRevisionTest: passed")
