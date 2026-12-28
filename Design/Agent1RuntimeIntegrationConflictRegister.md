@@ -228,3 +228,66 @@ No production-ready map or complete runtime is claimed.
 **Owner:** Agent 2 owns MatchService outcome policy and disconnect lifecycle. Agent 1 posted a review comment on PR #66 asking for the replay path or a corrected commit point/bounded per-player retry. Agent 1 has not modified this code.
 
 **Status:** Open P0 recovery question. Do not claim disconnect recovery complete until a retry/replay path is verified and tested.
+
+
+### C13 — MatchPlace constructor dependency graph is still not composed
+
+**Current source inspected:** PR #69 branch `codex/agent1-gameplay-runtime-factory-20261228`; current MatchPlace bootstrap and constructor implementations were fetched from GitHub on 2026-12-28.
+
+**Verified bootstrap state:** `MatchPlaceBootstrap.server.lua` declares the gameplay service locals, but the startup block never assigns `matchService`, `matchRuntimeService`, `matchSnapshotPublisher`, `matchResultsService`, `rewardService`, `returnCoordinator`, or `gameplayRuntimeService`. It passes those nil values into `MatchPlaceStartupCoordinator.new`. The coordinator correctly rejects the missing required services. The current code is fail-closed, not constructible.
+
+**Verified MatchService constructor contract:** `MatchService.new` requires:
+- Platform/context: `Players`, `Config`, `MapLoader`, `OperationIdFactory`, `Clock`.
+- Core services: `RoleService`, `MapHazardService`, `WildfireSpreadService`, `ObjectiveService`, `SurvivorStateService`, `CombatService`, `ThreatService`, `MatchOutcomeCoordinator`.
+- Controller/effect/escape adapters: `DisasterEffectCatalog`, `MonsterEffectCatalog`, optional-at-construction controller references with explicit setters, `ObjectiveInteractionAdapter`, `EscapeCoordinator`.
+- Durable completion: `RewardService`, `MatchResultsService`, `ReturnToHubCoordinator`, `ResultSnapshotBuilder`.
+- Configuration/policies: `SurvivorStateConfigProvider`, `CombatConfigProvider`, `ScheduleDisconnectExpiry`, `ScheduleCleanupRetry`, `ScheduleResultRetry` (and optional `ScheduleDisconnectRecoveryRetry`).
+
+**Verified downstream constructors:**
+- `GameplayRuntimeService.new` requires `CreateRuntime`; this must be a closure over the actual `GameplayRuntimeFactory:CreateRuntime`, not a placeholder.
+- `MatchRuntimeService.new` requires Players, MatchArrivalService, ProfileSessionService, MatchService, GameplayRuntimeService and a bounded StartRetryScheduler implementing ScheduleStartRetry/GetStatus/CancelMatch.
+- `MatchSnapshotPublisher.new` requires Players, ReplicatedStorage, HttpService, MatchService and a non-empty MatchConfigVersion.
+- `MatchResultsService.new` requires the durable result repository, BuildCandidate, ValidateCandidate, RewardPolicy.BuildRewardPlan and OperationIdFactory.
+- `RewardService.new` requires the same durable results repository, PlayerDataService.ApplyDurableRewardGrant, Players, HttpService, RewardRetryScheduler and an approved positive ClaimLeaseSeconds. Its retry interval must cover the claim lease.
+- `ReturnToHubCoordinator.new` requires the results repository, Players, HttpService, deterministic/versioned destination policy, transfer backend with LaunchReturn and ReconcileReturnAttempt, and bounded retry callback.
+- `ReturnArrivalService.new` additionally requires actual destination PlaceIds, GameId, JobId, an arrival-validating destination policy, idempotent continuity policy and per-player retry callback.
+
+**Composition consequence:** The graph cannot be honestly constructed from current bootstrap dependencies alone. MatchService's required core graph, config providers, bounded schedulers, result/reward policy and return continuity/configuration need explicit composition bindings. No constructor arguments should be filled with empty tables, no-op callbacks, fabricated IDs, candidate policies or guessed numeric tuning.
+
+**Required implementation order:** instantiate durable result repository and bounded schedulers/policy providers → instantiate return backend and its adapters → instantiate result/reward services → instantiate core MatchService-owned service graph and outcome coordinator with owner-supplied contracts → inject the actual GameplayRuntimeFactory into GameplayRuntimeService → instantiate MatchRuntimeService and MatchSnapshotPublisher → bind profile/result/return events and publication fan-out → start all consumers → start MatchArrivalService last. Bootstrap owns and retries reverse-order cleanup for every constructed object, including partially constructed dependencies.
+
+**Status:** P0 remains open. This source inspection supersedes any implication that merely declaring the locals or constructing the startup coordinator completes composition.
+
+### C14 — Phase B transfer identity proposal for owner approval (not activated)
+
+**Existing Phase A facts:** MatchBackend persists a batch LaunchAttemptId and a PlayerTransferAttemptIds map keyed by stringified UserId. TeleportData carries LobbyId, MatchId and LaunchAttemptId. The current factory additionally requires MapVersion, MapVersionBundle and positive RosterRevision, which the durable MatchRecord does not supply.
+
+**Exact proposed identity tuple to take to the canonical decision register:**
+- `MatchId`: immutable match aggregate identity.
+- `LobbyId`: source lobby identity already carried by the Phase A transfer context.
+- `MapId`: stable canonical map identity.
+- `MapVersion`: exact authored map version selected for this match.
+- `MapVersionBundle`: complete immutable version bundle used to validate every map dependency.
+- `RosterRevision`: positive monotonic revision of the exact admitted roster.
+- `RosterUserIds`: canonical sorted roster for that revision.
+- `PartyGroups`: source-group boundaries used for whole-party admission and continuity.
+- `LaunchAttemptId`: existing batch launch/retry correlation identity; retain its current meaning unless the owner explicitly changes it.
+- `PlayerTransferAttemptIds`: required per-player attempt identity map, keyed by stringified UserId, with exact uniqueness/scope and rotation semantics to be approved rather than inferred from the current shared-value implementation.
+- `Arrivals`: durable per-player arrival facts bound to the current attempt identity; stale attempts cannot overwrite a newer attempt or a confirmed arrival.
+
+**Required invariants:** the pinned map tuple and roster revision are immutable for a launched match; each arrival must match the durable current attempt for that user and the exact MatchId/MapId/MapVersion/RosterRevision; retries rotate only the intended player's attempt identity and cannot silently re-admit stale arrivals; uncertain TeleportService outcomes remain LaunchUnknown until reconciled.
+
+**Migration boundary:** preserve the current Phase A store name, key builder, schema and existing records. The owner must approve the versioned schema/API change, compatibility behavior for old records, migration/read strategy and whether the per-player IDs are distinct from or aliases of LaunchAttemptId. No production writes or activation of this proposal until the canonical Afterlife decision register explicitly approves it.
+
+**Status:** Proposal only; approval and migration strategy remain external gates. The GameplayRuntimeFactory must continue rejecting records without the complete pinned tuple.
+
+### C15 — Return adapters now exist, but composition and executable semantics remain unverified
+
+**Source files now present on PR #69:**
+- `ReturnTransferBackendAdapter.lua` exposes `ReconcileReturnAttempt` by delegating to the existing backend's `GetAttemptStatus`, preserving the same ReturnId/ReturnAttemptId identity.
+- `ReturnDestinationPolicyAdapter.lua` bridges deterministic `ResolveDestination` to `ValidateArrival`, verifies policy version, destination PlaceId and result/return/user attempt identity.
+- `ReturnArrivalRetryAdapter.lua` adapts `(userId, ReturnAttemptId, callback)` to the shared bounded scheduler using a stable per-player/per-attempt key.
+
+**Correction to C8:** The three shape adapters have been authored; it is no longer accurate to say the methods are wholly absent. However, the bootstrap does not construct or inject them. The adapter test suite is registered but has not been executed. Return destination PlaceIds, continuity policy, scheduler bounds and approved policy version remain required inputs. Delegating reconciliation to GetAttemptStatus is safe only if the backend's status semantics distinguish confirmed completion, confirmed failure and ambiguous/in-flight outcomes without converting uncertainty into a retryable failure. That semantic equivalence still requires source-level test coverage and owner review.
+
+**Status:** Interface adaptation partially implemented; production return path remains blocked pending composition, approved configuration and executed regression tests.
