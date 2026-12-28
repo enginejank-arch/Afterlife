@@ -44,7 +44,7 @@ local function fixture()
 		BindingsProvider = function() return "Ready", {} end,
 		Players = { GetPlayerByUserId = function() return nil end },
 		Workspace = {},
-		RunService = { IsServer = function() return true end },
+		RunService = { IsServer = function(_self) return true end },
 		MapLoader = mapLoader,
 		RoleService = {},
 		MapHazardService = {},
@@ -261,7 +261,7 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local factory = Factory.new({
 		Modules = modules, BindingsProvider = function() return "Ready", bindings end,
-		Players = players, Workspace = workspace, RunService = { IsServer = function() return true end }, MapLoader = mapLoader,
+		Players = players, Workspace = workspace, RunService = { IsServer = function(_self) return true end }, MapLoader = mapLoader,
 		RoleService = {}, MapHazardService = hazards, ObjectiveService = objectives,
 	})
 	local record = {
