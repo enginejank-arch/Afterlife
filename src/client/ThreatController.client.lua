@@ -49,8 +49,8 @@ local screenGui = make("ScreenGui", {
 
 local panel = make("Frame", {
 	Name = "Panel",
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 16, 0.5, 0),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -16, 0.5, 0),
 	Size = UDim2.new(0, 350, 0, 520),
 	BackgroundColor3 = Color3.fromRGB(12, 17, 24),
 	BackgroundTransparency = 0.06,
