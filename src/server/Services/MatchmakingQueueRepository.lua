@@ -438,6 +438,10 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 			end
 		end
 		if total < 1 or total > self._config.MaximumPlayers then return state end
+		local cohortStartedAt = now
+		for _, group in ipairs(selected) do
+			if group.QueuedAt <= now then cohortStartedAt = math.min(cohortStartedAt, group.QueuedAt) end
+		end
 		local reservation = {
 			SchemaVersion = 1,
 			ReservationId = reservationInput.ReservationId,
@@ -445,11 +449,7 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 			MapId = reservationInput.MapId,
 			QueueFence = fence,
 			State = "Reserving",
-			CreatedAt = math.min(table.unpack((function()
-				local queuedTimes = {}
-				for _, group in ipairs(selected) do table.insert(queuedTimes, group.QueuedAt) end
-				return queuedTimes
-			end)())),
+			CreatedAt = cohortStartedAt,
 			QueueGeneration = 1,
 			Revision = 1,
 			SelectedGroups = selected,
