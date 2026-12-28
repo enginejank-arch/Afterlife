@@ -47,6 +47,14 @@ run("configured burst allowance absorbs a short horizontal burst", function()
 	expect(result.RemainingBurstAllowance, 0, "remaining allowance")
 end)
 
+run("movement within the normal speed budget does not consume burst reserve", function()
+	local result = MovementValidator.EvaluateSample(
+		Vector3.zero, Vector3.new(4, 0, 0), 1, 3, policy(4, 3, 0)
+	)
+	expect(result.Accepted, true, "accepted")
+	expect(result.RemainingBurstAllowance, 3, "remaining allowance")
+end)
+
 run("sustained movement beyond speed plus burst budget is rejected", function()
 	local result = MovementValidator.EvaluateSample(
 		Vector3.zero, Vector3.new(8, 0, 0), 1, 3, policy(4, 3, 0)
@@ -87,4 +95,4 @@ run("non-positive sample intervals are rejected", function()
 	expect(reason, "InvalidElapsedTime", "reason")
 end)
 
-print(string.format("MovementValidator policy self-test: %d/7 passed", passed))
+print(string.format("MovementValidator policy self-test: %d/8 passed", passed))
