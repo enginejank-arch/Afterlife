@@ -13,6 +13,21 @@ local survivorCalls = {}
 local combatCalls = {}
 local dependencies = {
 	IsPlayer = function(target) return target == player end,
+	InventoryService = {
+		GetInventorySnapshot = function(_, targetPlayer)
+			expect(targetPlayer == player, "inventory provider must query invoking player")
+			return {
+				MatchId = "match-1",
+				UserId = player.UserId,
+				Revision = 6,
+				CurrentWeight = 2.5,
+				MaxWeight = 10,
+				Items = {
+					{ UniqueId = "private-instance-1", ItemId = "MEDKIT", Quantity = 2, Metadata = { Secret = true } },
+				},
+			}
+		end,
+	},
 	SurvivorStateService = {
 		GetParticipantSnapshot = function(_, matchId, userId)
 			table.insert(survivorCalls, { MatchId = matchId, UserId = userId })
@@ -66,6 +81,14 @@ expect(combat.Payload.UserId == nil and combat.Payload.PolicyVersion == nil,
 	"omit combat identity and policy fields")
 expect(#combatCalls == 1 and combatCalls[1].Player == player,
 	"query combat state using invoking player")
+local inventory = providers.Inventory:GetSafeSnapshot(player, context)
+expect(inventory ~= nil and inventory.SnapshotType == "SelfInventory" and inventory.DomainRevision == 6,
+	"build self inventory snapshot")
+expect(inventory.Payload.CurrentWeight == 2.5 and inventory.Payload.MaxWeight == 10
+	and inventory.Payload.Items[1].ItemId == "MEDKIT" and inventory.Payload.Items[1].Quantity == 2,
+	"project inventory items and capacity")
+expect(inventory.Payload.UserId == nil and inventory.Payload.Items[1].UniqueId == nil
+	and inventory.Payload.Items[1].Metadata == nil, "omit inventory private identity and metadata")
 expect(providers.SurvivorState:GetSafeSnapshot({ UserId = 999 }, context) == nil,
 	"reject a caller that is not the invoking player")
 
