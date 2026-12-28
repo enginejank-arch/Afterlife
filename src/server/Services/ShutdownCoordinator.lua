@@ -5,7 +5,7 @@
 local Coordinator = {}
 Coordinator.__index = Coordinator
 
-type DrainCallback = (remainingSeconds: number) -> (boolean, string?)
+type DrainCallback = (getRemainingSeconds: () -> number) -> (boolean, string?)
 type DrainHook = {
 	Name: string,
 	Priority: number,
@@ -110,12 +110,15 @@ function Coordinator:Drain()
 		end
 
 		local finished = false
+		local getRemainingSeconds = function(): number
+			return math.max(0, self._deadline - self._clock())
+		end
 		local callbackSucceeded = false
 		local callbackFailed = false
 		local callbackReason: string? = nil
 		local spawnOk = pcall(function()
 			self._task.spawn(function()
-				local ok, result, reason = pcall(hook.Callback, remaining)
+				local ok, result, reason = pcall(hook.Callback, getRemainingSeconds)
 				if not ok then
 					callbackFailed = true
 					callbackReason = tostring(result)
