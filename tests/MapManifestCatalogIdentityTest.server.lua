@@ -40,6 +40,20 @@ for _, mapId in ipairs(ids) do
 		assert(not seenResourceNodeIds[nodeId], "Duplicate resource node identity")
 		seenResourceNodeIds[nodeId] = true
 	end
+	local expectedShelterCounts = { HollowForest = 2, ForgottenValley = 3, RookeryFairgrounds = 2, AshglassFoundry = 2, CinderlineRidge = 2 }
+	assert(typeof(manifest.ShelterZones) == "table" and #manifest.ShelterZones == expectedShelterCounts[mapId],
+		"Canonical shelter zone count mismatch: " .. mapId)
+	local seenShelterIds = {}
+	for _, zone in ipairs(manifest.ShelterZones) do
+		assert(string.sub(zone.ZoneId, 1, 3) == prefixes[mapId] .. "_", "Shelter zone identity prefix mismatch")
+		assert(not seenShelterIds[zone.ZoneId], "Duplicate shelter zone identity")
+		local regionExists = false
+		for _, regionId in ipairs(manifest.Regions) do if regionId == zone.RegionId then regionExists = true break end end
+		assert(regionExists, "Shelter zone must reference a canonical region")
+		assert(typeof(zone.CandidateAllowedBuildables) == "table" and #zone.CandidateAllowedBuildables > 0,
+			"Shelter candidate buildable set required")
+		seenShelterIds[zone.ZoneId] = true
+	end
 	local protected = manifest.ProtectedVolumes
 	assert(typeof(protected) == "table" and #protected == 2, "Exactly two canonical ProtectedVolumes identities required: " .. mapId)
 	assert(protected[1] == prefixes[mapId] .. "_SPAWN_PROTECTION_VOLUME", "Spawn ProtectedVolume identity mismatch: " .. mapId)
