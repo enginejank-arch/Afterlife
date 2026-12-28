@@ -38,6 +38,9 @@ expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
 accepted, reason = state:ApplySnapshot(snapshot({ MapVersion = "map-v2", PhaseRevision = 3 }))
 expect(not accepted and reason == "MapIdentityMismatch", "reject map identity drift")
 
+accepted, reason = state:ApplySnapshot(snapshot({ Phase = "Results", PhaseRevision = 2 }))
+expect(not accepted and reason == "PhaseRevisionConflict", "reject conflicting phase at same revision")
+
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
@@ -60,6 +63,14 @@ accepted, reason = state:ApplyNotification({
 	ServerTimestamp = 102,
 })
 expect(not accepted and reason == "StaleDomainRevision", "reject stale domain revision")
+
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-phase-old", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Preparation", PhaseRevision = 1, DomainType = "Match", DomainRevision = 2,
+	ServerTimestamp = 103,
+})
+expect(not accepted and reason == "StalePhaseRevision", "reject stale notification phase")
 
 accepted, reason = state:ApplyResponse({
 	ProtocolVersion = "1", RequestId = "request-1", Status = "Succeeded",
