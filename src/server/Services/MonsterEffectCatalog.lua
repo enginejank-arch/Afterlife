@@ -43,9 +43,10 @@ local function captureParts(region: Instance, folderName: string, change: (BaseP
 	return snapshot
 end
 
-local function staged(hazardType: string, applyActive: (Instance, any) -> any, clearActive: (Instance, any) -> ())
+local function staged(hazardType: string, applyActive: (Instance, any) -> any, clearActive: (Instance, any) -> (), supportsActive: boolean?)
 	return table.freeze({
 		HazardType = hazardType,
+		SupportsActive = supportsActive ~= false,
 		Apply = function(region: Instance, envelope: any)
 			if envelope.State == "Warning" then
 				return {
@@ -243,7 +244,8 @@ local function telegraphOnly(hazardType: string)
 		function(_region, _envelope)
 			error("ThreatAbilityUsesDomainEffectRoute")
 		end,
-		function(_region, _snapshot) end
+		function(_region, _snapshot) end,
+		false
 	)
 end
 
