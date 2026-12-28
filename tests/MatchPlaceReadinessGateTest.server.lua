@@ -69,6 +69,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 		end
 		expect(startupCoordinatorRequired, true, "startup coordinator is a required runtime module")
 		local gameplayRuntimeRequired = false
+		local gameplayFactoryRequired = false
 		local threatRuntimeRequired = false
 		local threatResolverRequired = false
 		local threatConfigRequired = false
@@ -79,6 +80,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 		local resourceCompilerRequired = false
 		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
 			if moduleName == "GameplayRuntimeService" then gameplayRuntimeRequired = true end
+			if moduleName == "GameplayRuntimeFactory" then gameplayFactoryRequired = true end
 			if moduleName == "ThreatAbilityRuntime" then threatRuntimeRequired = true end
 			if moduleName == "ThreatAbilityTargetResolver" then threatResolverRequired = true end
 			if moduleName == "ThreatAbilityConfigProvider" then threatConfigRequired = true end
@@ -89,6 +91,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 			if moduleName == "MapResourceDefinitionCompiler" then resourceCompilerRequired = true end
 		end
 		expect(gameplayRuntimeRequired, true, "per-match gameplay runtime owner is a required module")
+		expect(gameplayFactoryRequired, true, "concrete per-match gameplay factory is required")
 		expect(threatRuntimeRequired, true, "ThreatAbilityRuntime is required")
 		expect(threatResolverRequired, true, "ThreatAbilityTargetResolver is required")
 		expect(threatConfigRequired, true, "ThreatAbilityConfigProvider is required")
