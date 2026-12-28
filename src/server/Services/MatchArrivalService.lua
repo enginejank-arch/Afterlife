@@ -64,12 +64,41 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		return false, "UntrustedTeleportSource"
 	end
 	local transferData = joinData.TeleportData
-	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
-		return false, "InvalidTransferData"
+	if typeof(transferData.MatchId) ~= "string" then return false, "InvalidTransferData" end
+
+	-- Composite queue dispatches carry MatchId/TransferId/GroupId and exact
+	-- per-player attempt identity. They are admitted only by the M_<MatchId>
+	-- record and actual reserved-server identity.
+	if typeof(transferData.TransferId) == "string" and typeof(transferData.GroupId) == "string" then
+		local lastCompositeReason = "Pending"
+		for attempt = 1, self._retryAttempts do
+			local accepted, result = self._backend:RecordCompositeArrival(
+				transferData.MatchId, transferData.TransferId, transferData.GroupId,
+				player, self._privateServerId, transferData
+			)
+			if accepted then
+				player:SetAttribute("AfterlifeLobbyJoinedAt", result.JoinedAt)
+				player:SetAttribute("AfterlifeLobbyJoinOrder", result.JoinOrder)
+				if result.Status == "Completed" then
+					local matchRecord, recordReason = self._backend:GetCompositeMatchRecord(
+						transferData.MatchId, self._privateServerId
+					)
+					if matchRecord == nil then return false, recordReason or "Pending" end
+					self.RosterCompleted:Fire(matchRecord)
+				end
+				return true, result
+			end
+			lastCompositeReason = result or "Pending"
+			if lastCompositeReason ~= "Pending" or attempt == self._retryAttempts then break end
+			task.wait(math.min(8, self._retryBaseDelay * (2 ^ (attempt - 1))))
+		end
+		return false, lastCompositeReason
 	end
 
-	-- TeleportData is only a lookup hint. MatchBackend verifies the durable
-	-- roster, MatchId, and actual reserved-server identity before admitting.
+	if typeof(transferData.LobbyId) ~= "string" then return false, "InvalidTransferData" end
+
+	-- V1 TeleportData is only a lookup hint. MatchBackend verifies the durable
+	-- lobby roster, MatchId, and actual reserved-server identity before admitting.
 	local lastReason = "Pending"
 	for attempt = 1, self._retryAttempts do
 		local accepted, result = self._backend:RecordArrival(

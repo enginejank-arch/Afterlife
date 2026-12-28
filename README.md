@@ -22,11 +22,18 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
-- `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers; all economy mutations require the current server-owned profile lease.
+- `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
-- `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing and server-side gamepass checks.
-- `src/server/Services/MonetizationCatalog.lua` — intentionally empty until real Creator Hub product IDs exist.
+- `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing with versioned grant validation and permanent server-side gamepass ownership checks.
+- `src/server/Services/MonetizationCatalog.lua` — versioned catalog and commerce kill switch; product/pass tables remain empty until real Creator Hub IDs and approved grants exist.
+- `src/server/Services/PurchaseFingerprint.lua` — deterministic canonical purchase grant payload identity shared by receipt processing and durable profile grants.
+- `src/server/Services/CosmeticCatalog.lua` — versioned cosmetic catalog contract; no unapproved or placeholder products are exposed.
+- `src/server/Services/CatalogPublicationValidator.lua` — fail-closed validation of active cosmetic listings, preview metadata, platform price source, and exact permanent game-pass benefit mappings before lobby startup.
+- `Design/ShopImplementationStatus.md` — current storefront, catalog, purchase-integrity and verification boundary.
+- `src/server/Services/ShopService.lua` — server-authoritative shop snapshots, owned-cosmetic equip validation, and tagged `JunctionShopCounter` ProximityPrompt integration with server-side distance/line-of-sight checks.
+- `src/server/Services/JunctionShopAreaService.lua` — generates a lobby Outfitter & Exchange greybox only when no authored shop area/counter exists; supports a designer placement anchor.
+- `src/client/ShopController.client.lua` — persistent lobby shop entry, category browser, owned state, tagged counter-open event and native Roblox Shop handoff.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
 - `match.project.json` — separate Rojo MatchPlace mapping.
@@ -307,3 +314,80 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Expandable prototype library
 
 Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
+
+
+## Junction shop implementation increment — 2026-12-27
+
+The feature branch `feature/ruined-season-junction-shop-v1` begins the first shop implementation increment. It adds a versioned CosmeticCatalog with 18 hidden Draft planning slots and no active SKUs, a server ShopService with strict remote request schemas/rate limiting/profile gating, a persistent client shop panel, StarterPlayerScripts Rojo mapping, lobby bootstrap wiring, and permanent-versus-trial game pass ownership separation using `GetPassOwnershipAsync`. The custom panel currently reports empty catalog categories honestly; the Roblox native Shop handoff is disabled until at least one approved active catalog product is configured. No product IDs, prices, final cosmetic assets, or live grants are fabricated.
+
+This is source implementation, not runtime verification. The subsequent purchase-integrity increment on this branch adds acquisition-token profile fencing, per-user FIFO persistence, shutdown draining and versioned receipt fingerprints. The physical Outfitter & Exchange environment and its `JunctionShopCounter` tag placement, asset previews, product entries, legacy receipt reconciliation, purchase sandbox verification and Studio validation remain outstanding. The server prompt adapter is ready to bind when a tagged counter part/model is added. The project policy still does not authorize claiming tests or runtime success without execution.
+
+
+## Purchase integrity implementation increment — 2026-12-27
+
+The current shop branch extends the first UI/catalog increment with profile and receipt integrity work:
+- Player profiles are schema version 2. Session locks carry a unique per-acquisition LeaseToken; mutation, renewal and release compare the exact JobId + LeaseToken pair and check expiry inside UpdateAsync.
+- Active legacy schema-v1 locks without a token remain occupied until expiry. The acquisition path returns the raw record unchanged while blocked, so it does not migrate or rewrite a profile owned by an old server.
+- All per-user profile DataStore operations run through a bounded FIFO queue. Retries stay inside the queue, and committed cache publication happens before the next operation advances. Shutdown rejects new work, releases known sessions and drains accepted queues for a bounded period.
+- Developer-product definitions require ProductKey, CatalogVersion, GrantDefinitionVersion, status and an exact grant payload. A deterministic canonical payload fingerprint is recomputed by both MonetizationService and PlayerDataService.
+- Receipt tombstones now store ProductId, ProductKey, CatalogVersion, GrantDefinitionVersion, PayloadFingerprint, GrantedAt and AppliedProfileRevision. A repeated PurchaseId with any mismatched field—including a legacy tombstone without a fingerprint—is a conflict and is never granted twice.
+- The MonetizationCatalog has a single CommerceEnabled kill switch, currently false. It stops the in-game Shop handoff; ProcessReceipt remains able to resolve already-issued receipts for Active/Retired/RecoveryOnly product definitions.
+
+**Deployment constraint:** do not publish this schema-v2 code while schema-v1 servers may still receive new joins unless a controlled server-drain/rollout barrier is in place. Old code cannot read schema-v2 profiles. Keep commerce disabled until receipt recovery, lease migration, profile compatibility, Studio execution and purchase sandbox validation are complete.
+
+**Verification boundary:** source was statically reviewed only. No Luau compiler, Studio runtime, automated test, sandbox purchase or published verification was run. Reward transaction payload fingerprints and a durable reward outbox remain separate outstanding work; the current RewardPolicy is not approved.
+
+
+## Shop product detail and preview foundation
+
+The Junction shop client includes a detail surface for server-published or already-owned cosmetics. The server snapshot forwards preview image IDs and alt text only after the item passes the existing public visibility rules. Missing artwork is represented by an explicit placeholder; no draft concept, synthetic asset, price, cart, or custom checkout is introduced. Live price and purchase confirmation remain owned by Roblox's native purchase surface. All current catalog entries remain Draft and commerce remains disabled, so this is an implemented UI foundation rather than a live storefront.
+
+
+## Roblox Shop capability and ownership refresh note — 2026-12-27
+
+The custom Shop UI calls `MarketplaceService:OpenShop(LocalPlayer)` from StarterPlayerScripts. Roblox documents `OpenShop` as requiring `PromptExternalPurchase`; the current LocalScript is not placed inside a sandboxed container and this project does not enable experimental script-capability sandboxing. If sandboxing is introduced later, grant only the required PromptExternalPurchase capability to the script/container and verify the Studio configuration before release.
+
+The client does not use `PromptGamePassPurchaseFinished` as purchase authority. ShopService listens to the server-side event, then independently checks `GetPassOwnershipAsync().Owned` before sending `ShopRefresh`. A trial start can fire the event with a success-like signal, but temporary `Active` access never refreshes permanent ownership. Opening the shop after an external pass purchase performs a fresh server ownership check.
+
+
+## Individual Game Pass purchase flow
+
+The shop detail view supports current, local-player Game Pass pricing through `MarketplaceService:GetProductInfoAsync(..., Enum.InfoType.GamePass)` and an individual purchase CTA. The client sends only the CosmeticId; the server resolves and validates the active PassId, checks permanent ownership and current sale state, then opens Roblox's `PromptGamePassPurchase`. The server refreshes collection state only after permanent ownership is confirmed. Price lookup failure, off-sale products, invalid mappings, and purchase prompt errors fail closed. All catalog entries remain Draft, the pass catalog remains empty, and commerce remains disabled until approved Creator Hub IDs/assets are added.
+
+
+## Lobby Shop navigation integration — 2026-12-27
+
+The lobby composition prototype now exposes a first-class `Shop` destination through `LobbyScreen.Mount(..., actions)`. The host injects `actions.onShop`; the screen owns only the navigation affordance and delegates opening to the existing ShopController panel. The separate StarterPlayerScripts ShopController continues to provide its existing persistent Shop entry and physical-counter `ShopOpen` event path. No catalog, product, price, entitlement, purchase or inventory logic was changed.
+
+The lobby screen and ScreenRouter remain under `prototypes/` and are not included in the active Rojo runtime mapping. Therefore this is implemented prototype navigation, not a verified live lobby-menu callback. Runtime composition must supply `actions.onShop` and route it to the existing shop panel before the prototype can be considered end-to-end integrated.
+
+
+## Shop implementation handoff
+
+- `Design/JunctionShopSpecification.md` — reconciled Junction Outfitter & Exchange Codex handoff and acceptance criteria.
+- `Design/ShopImplementationStatus.md` — current shop implementation, policy gates and verification boundary.
+
+
+## Local cosmetic preview and try-on
+
+- The active shop supports local static 3D previews from Models named by CosmeticId under `ReplicatedStorage.ShopPreviewAssets`.
+- Accessory assets may be previewed on a sanitized local clone of the player's avatar only for Survivor-compatible catalog entries with a matching attachment. The live avatar, inventory, profile and match state are not changed.
+- Missing or incompatible assets fall back to an approved preview image or an explicit unavailable state. No final preview Models/Accessories are currently approved.
+- This is not full outfit replacement, Threat rig try-on, or emote animation preview. See `Design/ShopPreviewAssetAuthoring.md`.
+- Lobby composition can open the existing panel through `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()`. The prototype LobbyScreen can bind to this event, but remains outside the active Rojo runtime mapping.
+
+
+## OD-065/066 matchmaking implementation tranche
+
+Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Junction shop-area integration branch.
+
+- Five-map V1 MapCatalog and shared map identity validation.
+- 1–24 social Waiting Room and 2–12 match bounds; target 12, 30-second fill.
+- Local LobbyService queue snapshots and revision-fenced whole-group locks/releases.
+- Deterministic best-fit whole-group roster packing.
+- Durable Q_GLOBAL repository with worker fencing, two-phase lock acknowledgements, abort/unlock outbox and per-group dispatch outbox.
+- Studio contract test sources and `test.project.json`.
+
+**Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
+
+**Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.

@@ -3,6 +3,8 @@
 -- Durable reserved-match preparation and transfer reconciliation.
 -- Uses ReservedServerId + TeleportAsync; legacy access codes are intentionally omitted.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
 
@@ -64,7 +66,11 @@ function MatchBackend.new(dependencies: any)
 	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
-	assert(dependencies.DataStoreService ~= nil, "DataStoreServiceRequired")
+	assert(typeof(dependencies.MatchRecordRepository) == "table", "MatchRecordRepositoryRequired")
+	assert(typeof(dependencies.MatchRecordRepository.Read) == "function", "MatchRecordRepositoryReadRequired")
+	assert(typeof(dependencies.MatchRecordRepository.Update) == "function", "MatchRecordRepositoryUpdateRequired")
+	assert(typeof(dependencies.MatchRecordRepository.ReadComposite) == "function", "MatchRecordRepositoryReadCompositeRequired")
+	assert(typeof(dependencies.MatchRecordRepository.UpdateComposite) == "function", "MatchRecordRepositoryUpdateCompositeRequired")
 	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, MatchBackend)
@@ -74,7 +80,7 @@ function MatchBackend.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
-	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_MatchTransfers_v1")
+	self._repository = dependencies.MatchRecordRepository
 	self._inFlight = {}
 	self._activeByUserId = {}
 	self._destroyed = false
@@ -82,8 +88,18 @@ function MatchBackend.new(dependencies: any)
 	local validConfig, configReason = self._config.Validate(self._config)
 	assert(validConfig, configReason or "InvalidConfig")
 
-	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
+	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId, teleportOptions)
 		if placeId ~= self._config.MatchPlaceId then return end
+		local compositeOk, teleportData = pcall(function()
+			return if teleportOptions then teleportOptions:GetTeleportData() else nil
+		end)
+		if compositeOk and typeof(teleportData) == "table" and typeof(teleportData.MatchId) == "string"
+			and typeof(teleportData.TransferId) == "string" and typeof(teleportData.GroupId) == "string" then
+			task.spawn(function()
+				self:_recordCompositeTeleportFailure(player, teleportData)
+			end)
+			return
+		end
 		local active = self._activeByUserId[player.UserId]
 		if active ~= nil then
 			task.spawn(function()
@@ -112,19 +128,11 @@ function MatchBackend:_log(eventName: string, details: any?)
 end
 
 function MatchBackend:_read(lobbyId: string)
-	local ok, result = pcall(function()
-		return self._store:GetAsync(recordKey(lobbyId))
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Read(lobbyId)
 end
 
 function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
-	local ok, result = pcall(function()
-		return self._store:UpdateAsync(recordKey(lobbyId), transform)
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Update(lobbyId, transform)
 end
 
 function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?)
@@ -668,6 +676,445 @@ function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
 	end
 	if record.State == "Launched" then return "Launched", nil end
 	return "Pending", nil
+end
+
+
+local function validCompositeId(value: any, maximum: number?): boolean
+	return typeof(value) == "string" and #value > 0 and #value <= (maximum or 96)
+		and string.match(value, "^[%w_%-]+$") ~= nil
+end
+
+local function sameCompositeGroups(a: any, b: any): boolean
+	if typeof(a) ~= "table" or typeof(b) ~= "table" or #a ~= #b then return false end
+	for index, group in ipairs(a) do
+		local other = b[index]
+		if other == nil then return false end
+		for _, key in ipairs({
+			"GroupId", "GroupKind", "GroupGeneration", "RoleEligibility", "LobbyId",
+			"ExpectedLobbyRevision", "LockedLobbyRevision", "ExpectedGroupRevision",
+			"LockedGroupRevision", "StartToken", "SourcePlaceId", "SourceJobId",
+		}) do
+			if group[key] ~= other[key] then return false end
+		end
+		if typeof(group.Members) ~= "table" or typeof(other.Members) ~= "table"
+			or #group.Members ~= #other.Members then return false end
+		for memberIndex, member in ipairs(group.Members) do
+			local otherMember = other.Members[memberIndex]
+			if otherMember == nil or member.UserId ~= otherMember.UserId
+				or member.JoinOrder ~= otherMember.JoinOrder or member.JoinedAt ~= otherMember.JoinedAt then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function compositePrepared(record: any): any
+	return {
+		MatchId = record.MatchId,
+		TransferId = record.TransferId,
+		PlaceId = record.PlaceId,
+		ReservedServerId = record.ReservedServerId,
+		MapId = record.MapId,
+		RosterUserIds = copyArray(record.RosterUserIds),
+		Roster = table.clone(record.Roster),
+		RecordRevision = record.RecordRevision,
+	}
+end
+
+function MatchBackend:PrepareCompositeMatch(matchId: string, request: any)
+	if not self:_isAvailable() then return false, nil, "BackendUnavailable" end
+	if not validCompositeId(matchId) or typeof(request) ~= "table"
+		or not validCompositeId(request.ReservationId) or not validCompositeId(request.MapId, 64)
+		or typeof(request.Groups) ~= "table" then
+		return false, nil, "InvalidCompositeRequest"
+	end
+	if not MapCatalog.IsKnown(request.MapId) then return false, nil, "InvalidMapId" end
+	if not MapCatalog.IsRuntimeReady(request.MapId) then return false, nil, "MapNotRuntimeReady" end
+	local groups, roster, seenGroups, seenUsers = {}, {}, {}, {}
+	local total, hasControllerCandidate = 0, false
+	for _, source in ipairs(request.Groups) do
+		if typeof(source) ~= "table" or not validCompositeId(source.GroupId)
+			or not validCompositeId(source.LobbyId, 48)
+			or not validCompositeId(source.StartToken)
+			or not validCompositeId(source.SourceJobId)
+			or source.SourcePlaceId ~= self._config.LobbyPlaceId
+			or not isInteger(source.GroupGeneration) or source.GroupGeneration < 1
+			or not isInteger(source.ExpectedLobbyRevision) or not isInteger(source.LockedLobbyRevision)
+			or not isInteger(source.ExpectedGroupRevision) or not isInteger(source.LockedGroupRevision)
+			or source.LockedLobbyRevision < source.ExpectedLobbyRevision
+			or source.LockedGroupRevision <= source.ExpectedGroupRevision
+			or typeof(source.Members) ~= "table"
+			or (source.GroupKind ~= "Party" and source.GroupKind ~= "Solo")
+			or (source.RoleEligibility ~= "SurvivorOnly" and source.RoleEligibility ~= "ControllerOrSurvivor")
+			or seenGroups[source.GroupId] then
+			return false, nil, "InvalidSourceGroup"
+		end
+		seenGroups[source.GroupId] = true
+		local members = {}
+		for _, member in ipairs(source.Members) do
+			if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0
+				or not isInteger(member.JoinOrder) or member.JoinOrder < 1
+				or not isInteger(member.JoinedAt) or member.JoinedAt <= 0
+				or seenUsers[member.UserId] then
+				return false, nil, "InvalidGroupMembers"
+			end
+			seenUsers[member.UserId] = true
+			table.insert(members, { UserId = member.UserId, JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt })
+			table.insert(roster, {
+				UserId = member.UserId, GroupId = source.GroupId, GroupKind = source.GroupKind,
+					GroupGeneration = source.GroupGeneration, GroupRevision = source.LockedGroupRevision,
+				RoleEligibility = source.RoleEligibility,
+				JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt,
+			})
+			total += 1
+		end
+		if source.GroupKind == "Party" then
+			if #members < 2 or #members > 3 or source.RoleEligibility ~= "SurvivorOnly" then
+				return false, nil, "InvalidPartySize"
+			end
+		else
+			if #members ~= 1 or source.RoleEligibility ~= "ControllerOrSurvivor" then
+				return false, nil, "InvalidSoloGroup"
+			end
+			hasControllerCandidate = true
+		end
+		table.sort(members, function(a, b)
+			if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+			return a.JoinOrder < b.JoinOrder
+		end)
+		table.insert(groups, {
+			GroupId = source.GroupId, GroupKind = source.GroupKind,
+			GroupGeneration = source.GroupGeneration, RoleEligibility = source.RoleEligibility,
+			LobbyId = source.LobbyId, ExpectedLobbyRevision = source.ExpectedLobbyRevision,
+			LockedLobbyRevision = source.LockedLobbyRevision,
+			ExpectedGroupRevision = source.ExpectedGroupRevision, LockedGroupRevision = source.LockedGroupRevision,
+			StartToken = source.StartToken, SourcePlaceId = source.SourcePlaceId,
+			SourceJobId = source.SourceJobId, Members = members,
+		})
+	end
+	if total < self._config.MinimumPlayers or total > self._config.MaximumPlayers then
+		return false, nil, "InvalidRoster"
+	end
+	if not hasControllerCandidate then return false, nil, "InvalidGroups" end
+	table.sort(groups, function(a, b) return a.GroupId < b.GroupId end)
+	table.sort(roster, function(a, b)
+		if a.JoinOrder == b.JoinOrder then return a.UserId < b.UserId end
+		return a.JoinOrder < b.JoinOrder
+	end)
+	local fingerprintParts = { request.ReservationId, request.MapId }
+	for _, group in ipairs(groups) do
+		table.insert(fingerprintParts, table.concat({
+			group.GroupId, group.GroupKind, tostring(group.GroupGeneration), group.RoleEligibility,
+			group.LobbyId, tostring(group.ExpectedLobbyRevision), tostring(group.LockedLobbyRevision),
+			 tostring(group.ExpectedGroupRevision), tostring(group.LockedGroupRevision),
+			group.StartToken, tostring(group.SourcePlaceId), group.SourceJobId,
+		}, ":"))
+		for _, member in ipairs(group.Members) do
+			table.insert(fingerprintParts, table.concat({ tostring(member.UserId), tostring(member.JoinOrder), tostring(member.JoinedAt) }, ":"))
+		end
+	end
+	local fingerprint = table.concat(fingerprintParts, "|")
+	local proposed = {
+		SchemaVersion = 2, MatchId = matchId, ReservationId = request.ReservationId,
+		TransferId = self._http:GenerateGUID(false), PlaceId = self._config.MatchPlaceId,
+		ReservedServerId = self._http:GenerateGUID(false), MapId = request.MapId,
+		RosterUserIds = {}, Roster = roster, Groups = groups, GroupTransfers = {},
+		Arrivals = {}, State = "Prepared", RecordRevision = 1,
+		Fingerprint = fingerprint, CreatedAt = self:_now(), UpdatedAt = self:_now(),
+	}
+	for _, member in ipairs(roster) do table.insert(proposed.RosterUserIds, member.UserId) end
+	for _, group in ipairs(groups) do
+		proposed.GroupTransfers[group.GroupId] = {
+			GroupId = group.GroupId, State = "Prepared", PlayerAttempts = {},
+		}
+	end
+	local stored, writeReason = self._repository:UpdateComposite(matchId, function(previous)
+		if previous ~= nil then return previous end
+		return proposed
+	end)
+	if stored == nil then return false, nil, writeReason or "Pending" end
+	if stored.MatchId ~= matchId or stored.ReservationId ~= request.ReservationId
+		or stored.Fingerprint ~= fingerprint then
+		return false, nil, "AllocationPayloadConflict"
+	end
+	local result = compositePrepared(stored)
+	if result == nil then return false, nil, "Pending" end
+	return true, result, nil
+end
+
+function MatchBackend:LaunchCompositeGroup(matchId: string, dispatch: any)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if not validCompositeId(matchId) or typeof(dispatch) ~= "table"
+		or not validCompositeId(dispatch.GroupId) or not validCompositeId(dispatch.StartToken)
+		or not validCompositeId(dispatch.SourceJobId) then return false, "InvalidCompositeDispatch" end
+	local record, readReason = self._repository:ReadComposite(matchId)
+	if record == nil then return false, readReason or "Pending" end
+	if record.MatchId ~= matchId or record.State == "Rejected" then return false, "CompositeMatchInvalid" end
+	local sourceGroup, transfer = nil, record.GroupTransfers and record.GroupTransfers[dispatch.GroupId]
+	for _, group in ipairs(record.Groups or {}) do
+		if group.GroupId == dispatch.GroupId then sourceGroup = group break end
+	end
+	if sourceGroup == nil or transfer == nil or sourceGroup.LobbyId ~= dispatch.LobbyId
+		or sourceGroup.StartToken ~= dispatch.StartToken
+		or sourceGroup.SourceJobId ~= dispatch.SourceJobId
+		or sourceGroup.SourcePlaceId ~= dispatch.SourcePlaceId
+		or sourceGroup.LockedLobbyRevision ~= dispatch.LockedLobbyRevision
+		or sourceGroup.LockedGroupRevision ~= dispatch.LockedGroupRevision
+		or sourceGroup.GroupGeneration ~= dispatch.GroupGeneration
+		or sourceGroup.GroupKind ~= dispatch.GroupKind
+		or sourceGroup.RoleEligibility ~= dispatch.RoleEligibility
+		or typeof(dispatch.Members) ~= "table" or #dispatch.Members ~= #sourceGroup.Members then
+		return false, "CompositeGroupMismatch"
+	end
+	for index, member in ipairs(sourceGroup.Members) do
+		local dispatched = dispatch.Members[index]
+		if dispatched == nil or dispatched.UserId ~= member.UserId
+			or dispatched.JoinOrder ~= member.JoinOrder or dispatched.JoinedAt ~= member.JoinedAt then
+			return false, "CompositeMemberMismatch"
+		end
+	end
+	local players = {}
+	for _, member in ipairs(sourceGroup.Members) do
+		local player = self._players:GetPlayerByUserId(member.UserId)
+		if player == nil or player.Parent ~= self._players then return false, "SourcePlayerUnavailable" end
+		table.insert(players, player)
+	end
+	local operationKey = matchId .. ":" .. dispatch.GroupId
+	if self._inFlight[operationKey] then return false, "Pending" end
+	self._inFlight[operationKey] = true
+	local launchAttemptId = self._http:GenerateGUID(false)
+	local attemptIds = {}
+	for _, member in ipairs(sourceGroup.Members) do
+		attemptIds[tostring(member.UserId)] = self._http:GenerateGUID(false)
+	end
+	local claimed, alreadyLaunched, saved = false, false, nil
+	local updated, updateReason = self._repository:UpdateComposite(matchId, function(previous)
+		if previous == nil or previous.Fingerprint ~= record.Fingerprint then return previous end
+		local current = previous.GroupTransfers and previous.GroupTransfers[dispatch.GroupId]
+		if current == nil then return previous end
+		if current.State == "Launched" then alreadyLaunched = true; saved = previous; return previous end
+		if current.State == "LaunchClaimed" or current.State == "LaunchUnknown" or current.State == "PartiallyArrived" then
+			saved = previous
+			return previous
+		end
+		if current.State ~= "Prepared" then return previous end
+		local nextRecord = table.clone(previous)
+		nextRecord.GroupTransfers = table.clone(previous.GroupTransfers)
+		local nextTransfer = table.clone(current)
+		nextTransfer.State = "LaunchClaimed"
+		nextTransfer.LaunchAttemptId = launchAttemptId
+		nextTransfer.PlayerAttempts = {}
+		for userId, attemptId in pairs(attemptIds) do
+			nextTransfer.PlayerAttempts[userId] = { PlayerTransferAttemptId = attemptId, State = "TeleportRequested" }
+		end
+		nextRecord.GroupTransfers[dispatch.GroupId] = nextTransfer
+		nextRecord.State = "LaunchClaimed"
+		nextRecord.RecordRevision += 1
+		nextRecord.UpdatedAt = self:_now()
+		claimed, saved = true, nextRecord
+		return nextRecord
+	end)
+	if updated == nil then
+		self._inFlight[operationKey] = nil
+		return false, updateReason or "Pending"
+	end
+	if alreadyLaunched then
+		self._inFlight[operationKey] = nil
+		return true, record.TransferId
+	end
+	if not claimed then
+		self._inFlight[operationKey] = nil
+		return false, "Pending"
+	end
+	local options = Instance.new("TeleportOptions")
+	options.ReservedServerId = record.ReservedServerId
+	options:SetTeleportData({
+		MatchId = matchId, TransferId = record.TransferId, GroupId = dispatch.GroupId,
+		LaunchAttemptId = launchAttemptId, PlayerTransferAttemptIds = attemptIds,
+	})
+	local teleportOk = pcall(function()
+		self._teleport:TeleportAsync(record.PlaceId, players, options)
+	end)
+	local finalRecord = self._repository:UpdateComposite(matchId, function(previous)
+		if previous == nil then return previous end
+		local current = previous.GroupTransfers and previous.GroupTransfers[dispatch.GroupId]
+		if current == nil or current.LaunchAttemptId ~= launchAttemptId then return previous end
+		local nextRecord = table.clone(previous)
+		nextRecord.GroupTransfers = table.clone(previous.GroupTransfers)
+		local nextTransfer = table.clone(current)
+		if teleportOk then
+			nextTransfer.State = if next(previous.Arrivals or {}) ~= nil then "PartiallyArrived" else "Launched"
+		else
+			-- The engine call may have reached Roblox even when the caller sees an
+			-- exception. Preserve uncertainty; never relaunch the group blindly.
+			nextTransfer.State = "LaunchUnknown"
+		end
+		nextRecord.GroupTransfers[dispatch.GroupId] = nextTransfer
+		local allArrived = true
+		for _, userId in ipairs(previous.RosterUserIds) do
+			if nextRecord.Arrivals[tostring(userId)] == nil then allArrived = false break end
+		end
+		nextRecord.State = if allArrived then "Completed"
+			elseif next(previous.Arrivals or {}) ~= nil then "PartiallyArrived"
+			elseif teleportOk then "Launched" else "LaunchUnknown"
+		nextRecord.RecordRevision += 1
+		nextRecord.UpdatedAt = self:_now()
+		return nextRecord
+	end)
+	self._inFlight[operationKey] = nil
+	if finalRecord == nil then return false, "Pending" end
+	if not teleportOk then return false, "Pending" end
+	return true, record.TransferId
+end
+
+function MatchBackend:_recordCompositeTeleportFailure(player: any, teleportData: any)
+	if not self:_isAvailable() or typeof(teleportData) ~= "table" then return end
+	local matchId, transferId, groupId = teleportData.MatchId, teleportData.TransferId, teleportData.GroupId
+	local launchAttemptId = teleportData.LaunchAttemptId
+	local attempts = teleportData.PlayerTransferAttemptIds
+	if not validCompositeId(matchId) or not validCompositeId(transferId)
+		or not validCompositeId(groupId) or not validCompositeId(launchAttemptId)
+		or typeof(attempts) ~= "table" then return end
+	local playerAttemptId = attempts[tostring(player.UserId)]
+	if not validCompositeId(playerAttemptId) then return end
+	local updated = self._repository:UpdateComposite(matchId, function(previous)
+		if previous == nil or previous.TransferId ~= transferId then return previous end
+		local current = previous.GroupTransfers and previous.GroupTransfers[groupId]
+		if current == nil or current.LaunchAttemptId ~= launchAttemptId then return previous end
+		local existing = current.PlayerAttempts and current.PlayerAttempts[tostring(player.UserId)]
+		if existing == nil or existing.PlayerTransferAttemptId ~= playerAttemptId
+			or (previous.Arrivals and previous.Arrivals[tostring(player.UserId)] ~= nil) then return previous end
+			local nextRecord = table.clone(previous)
+			nextRecord.GroupTransfers = table.clone(previous.GroupTransfers)
+			local nextTransfer = table.clone(current)
+			nextTransfer.PlayerAttempts = table.clone(current.PlayerAttempts)
+			local nextAttempt = table.clone(existing)
+			nextAttempt.State = "InitFailed"
+			nextAttempt.FailedAt = self:_now()
+			nextTransfer.PlayerAttempts[tostring(player.UserId)] = nextAttempt
+			nextRecord.GroupTransfers[groupId] = nextTransfer
+			nextRecord.RecordRevision += 1
+			nextRecord.UpdatedAt = self:_now()
+			return nextRecord
+	end)
+	if updated == nil then self:_log("CompositeTeleportFailurePending", { MatchId = matchId, UserId = player.UserId }) end
+end
+
+function MatchBackend:RecordCompositeArrival(matchId: string, transferId: string, groupId: string,
+	player: any, privateServerId: string, teleportData: any)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
+		or not validCompositeId(matchId) or not validCompositeId(transferId) or not validCompositeId(groupId)
+		or typeof(privateServerId) ~= "string" or privateServerId == ""
+		or typeof(teleportData) ~= "table"
+		or teleportData.MatchId ~= matchId or teleportData.TransferId ~= transferId
+		or teleportData.GroupId ~= groupId or game.PlaceId ~= self._config.MatchPlaceId then
+		return false, "InvalidCompositeArrival"
+	end
+	local playerAttemptId = teleportData.PlayerTransferAttemptIds
+		and teleportData.PlayerTransferAttemptIds[tostring(player.UserId)]
+	if not validCompositeId(playerAttemptId) then return false, "InvalidPlayerTransferAttempt" end
+	local arrived = false
+	local updated, reason = self._repository:UpdateComposite(matchId, function(previous)
+		if previous == nil or previous.TransferId ~= transferId
+			or previous.ReservedServerId ~= privateServerId then return previous end
+		local group = nil
+		for _, candidate in ipairs(previous.Groups or {}) do
+			if candidate.GroupId == groupId then group = candidate break end
+		end
+		if group == nil then return previous end
+		local memberAllowed = false
+		for _, member in ipairs(group.Members or {}) do if member.UserId == player.UserId then memberAllowed = true break end end
+		if not memberAllowed then return previous end
+		local transfer = previous.GroupTransfers and previous.GroupTransfers[groupId]
+		local attempt = transfer and transfer.PlayerAttempts and transfer.PlayerAttempts[tostring(player.UserId)]
+		if transfer == nil or attempt == nil or attempt.PlayerTransferAttemptId ~= playerAttemptId
+			or transfer.LaunchAttemptId ~= teleportData.LaunchAttemptId then return previous end
+		local existing = previous.Arrivals and previous.Arrivals[tostring(player.UserId)]
+		if existing ~= nil then
+			arrived = existing.PlayerTransferAttemptId == playerAttemptId
+			return previous
+		end
+		local nextRecord = table.clone(previous)
+		nextRecord.Arrivals = copyMap(previous.Arrivals)
+		nextRecord.Arrivals[tostring(player.UserId)] = {
+			UserId = player.UserId, GroupId = groupId, TransferId = transferId,
+			PlayerTransferAttemptId = playerAttemptId, ArrivedAt = self:_now(),
+			DestinationPlaceId = game.PlaceId, ReservedServerId = privateServerId,
+		}
+		nextRecord.GroupTransfers = table.clone(previous.GroupTransfers)
+		local nextTransfer = table.clone(transfer)
+		nextTransfer.State = "Launched"
+		nextTransfer.PlayerAttempts = table.clone(transfer.PlayerAttempts)
+		local nextAttempt = table.clone(attempt)
+		nextAttempt.State = "ArrivalVerified"
+		nextAttempt.ArrivedAt = self:_now()
+		nextTransfer.PlayerAttempts[tostring(player.UserId)] = nextAttempt
+		nextRecord.GroupTransfers[groupId] = nextTransfer
+		local allArrived = true
+		for _, userId in ipairs(previous.RosterUserIds) do
+			if nextRecord.Arrivals[tostring(userId)] == nil then allArrived = false break end
+		end
+		nextRecord.State = if allArrived then "Completed" else "PartiallyArrived"
+		nextRecord.RecordRevision += 1
+		nextRecord.UpdatedAt = self:_now()
+		arrived = true
+		return nextRecord
+	end)
+	if updated == nil then return false, reason or "Pending" end
+	if not arrived then return false, "ArrivalRejected" end
+	local rosterEntry = nil
+	for _, entry in ipairs(updated.Roster or {}) do if entry.UserId == player.UserId then rosterEntry = entry break end end
+	if rosterEntry == nil then return false, "ArrivalRejected" end
+	return true, {
+		Status = if updated.State == "Completed" then "Completed" else "Arrived",
+		JoinedAt = rosterEntry.JoinedAt, JoinOrder = rosterEntry.JoinOrder,
+		GroupId = groupId, RecordRevision = updated.RecordRevision,
+	}
+end
+
+function MatchBackend:GetCompositeMatchRecord(matchId: string, privateServerId: string)
+	if not self:_isAvailable() then return nil, "BackendUnavailable" end
+	if not validCompositeId(matchId) or typeof(privateServerId) ~= "string" then
+		return nil, "InvalidMatchIdentity"
+	end
+	local record, reason = self._repository:ReadComposite(matchId)
+	if record == nil then return nil, reason or "MatchNotFound" end
+	if record.MatchId ~= matchId or record.ReservedServerId ~= privateServerId then
+		return nil, "MatchIdentityMismatch"
+	end
+	return {
+		MatchId = record.MatchId, TransferId = record.TransferId, MapId = record.MapId,
+		PlaceId = record.PlaceId, ReservedServerId = record.ReservedServerId,
+		RosterUserIds = copyArray(record.RosterUserIds), Roster = table.clone(record.Roster),
+		Groups = table.clone(record.Groups), Arrivals = copyMap(record.Arrivals),
+		State = record.State, RecordRevision = record.RecordRevision,
+	}, nil
+end
+
+function MatchBackend:ReconcileCompositeTransfer(matchId: string)
+	if not self:_isAvailable() then return "Pending", nil, "BackendUnavailable" end
+	local record, reason = self._repository:ReadComposite(matchId)
+	if record == nil then return "Pending", nil, reason or "RecordUnavailable" end
+	if record.MatchId ~= matchId or record.SchemaVersion ~= 2 then return "Invalid", nil, "CompositeRecordInvalid" end
+	local arrived = 0
+	for _, userId in ipairs(record.RosterUserIds or {}) do
+		if record.Arrivals and record.Arrivals[tostring(userId)] ~= nil then arrived += 1 end
+	end
+	local total = #(record.RosterUserIds or {})
+	local summary = { MatchId = matchId, Arrived = arrived, Total = total, State = record.State, RecordRevision = record.RecordRevision }
+	if total > 0 and arrived == total then return "Completed", summary, nil end
+	if arrived > 0 then return "PartiallyArrived", summary, nil end
+	for _, transfer in pairs(record.GroupTransfers or {}) do
+		if transfer.State == "LaunchUnknown" or transfer.State == "LaunchClaimed" then
+			return "Pending", summary, transfer.State
+		end
+	end
+	for _, transfer in pairs(record.GroupTransfers or {}) do
+		if transfer.State == "Launched" then return "Launched", summary, nil end
+	end
+	return "NotLaunched", summary, nil
 end
 
 function MatchBackend:Destroy()

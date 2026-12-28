@@ -21,6 +21,7 @@ function MatchCoordinator.new(dependencies: any)
 	self._lobbies = dependencies.LobbyService
 	self._backend = dependencies.Backend
 	self._players = dependencies.Players
+	self._jobId = dependencies.JobId or game.JobId
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
 	self._accepting = {}
@@ -307,6 +308,49 @@ function MatchCoordinator:RecoverTransfer(lobbyId: string, startToken: string, s
 		return false, reason or status
 	end
 	return self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
+end
+
+function MatchCoordinator:BeginCompositeTransfer(matchId: string, dispatch: any)
+	if not self:_isAvailable() then return false, "CoordinatorUnavailable" end
+	if typeof(matchId) ~= "string" or matchId == "" or typeof(dispatch) ~= "table"
+		or typeof(dispatch.GroupId) ~= "string" or typeof(dispatch.SourceJobId) ~= "string"
+		or typeof(dispatch.SourcePlaceId) ~= "number" then
+		return false, "InvalidCompositeDispatch"
+	end
+	if dispatch.SourceJobId ~= self._jobId or dispatch.SourcePlaceId ~= game.PlaceId then
+		return false, "WrongSourceServer"
+	end
+	local lobby = self._lobbies:GetSnapshot(dispatch.LobbyId)
+	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < dispatch.LockedLobbyRevision then
+		return false, "SourceLobbyChanged"
+	end
+	if typeof(dispatch.Members) ~= "table" or #dispatch.Members < 1 then
+		return false, "DispatchRosterMissing"
+	end
+	for _, expected in ipairs(dispatch.Members) do
+		local found = false
+		for _, member in ipairs(lobby.Members or {}) do
+			if member.UserId == expected.UserId and member.JoinOrder == expected.JoinOrder
+				and member.JoinedAt == expected.JoinedAt and member.Ready == true then
+				found = true
+				break
+			end
+		end
+		if not found then return false, "SourceGroupMembershipChanged" end
+	end
+	local key = matchId .. ":" .. dispatch.GroupId
+	if self._inFlight[key] then return false, "Pending" end
+	self._inFlight[key] = true
+	local ok, launched, reason = pcall(function()
+		return self._backend:LaunchCompositeGroup(matchId, dispatch)
+	end)
+	self._inFlight[key] = nil
+	if not ok then
+		self:_log("CompositeGroupLaunchUncertain", matchId .. ":" .. dispatch.GroupId)
+		return false, "Pending"
+	end
+	if not launched then return false, reason or "Pending" end
+	return true, reason or "Launched"
 end
 
 function MatchCoordinator:Destroy()
