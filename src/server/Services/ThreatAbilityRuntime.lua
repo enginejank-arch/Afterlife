@@ -717,6 +717,8 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 	if previous ~= nil then
 		if previous.Fingerprint ~= reservation.Fingerprint then return "Conflict", nil, "ThreatEffectPayloadConflict" end
 		if previous.Status == "Succeeded" then return "AlreadyApplied", previous.Snapshot, nil end
+		if previous.Status == "Rejected" then return "Rejected", previous.Snapshot, previous.Reason end
+		if previous.Status == "Conflict" then return "Conflict", previous.Snapshot, previous.Reason end
 	end
 	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
