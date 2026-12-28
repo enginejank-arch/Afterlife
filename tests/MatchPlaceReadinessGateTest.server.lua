@@ -50,6 +50,11 @@ run("complete dependency inventory and one ready map pass", function()
 		end
 		expect(boundedRetryRequired, true, "bounded retry core is a required runtime module")
 		expect(matchStartRetryRequired, true, "match start retry adapter is a required runtime module")
+		local threatCatalogRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "ThreatAbilityCatalog" then threatCatalogRequired = true end
+		end
+		expect(threatCatalogRequired, true, "threat ability catalog is a required runtime module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
