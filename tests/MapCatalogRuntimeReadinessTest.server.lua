@@ -12,6 +12,13 @@ local expected = {
 	"ForgottenValley",
 	"CinderlineRidge",
 }
+local expectedDefinitions = {
+	HollowForest = { Pillar = "Monster", ThreatArchetypeId = "WARDEN", ControllerMode = "EmbodiedMonster", ThreatRole = "Warden" },
+	ForgottenValley = { Pillar = "Disaster", ThreatArchetypeId = "TEMPEST", ControllerMode = "EnvironmentController", ThreatRole = "Tempest" },
+	RookeryFairgrounds = { Pillar = "Monster", ThreatArchetypeId = "BELLMAN", ControllerMode = "EmbodiedMonster", ThreatRole = "Bellman" },
+	AshglassFoundry = { Pillar = "Monster", ThreatArchetypeId = "BREAKER", ControllerMode = "EmbodiedMonster", ThreatRole = "Breaker" },
+	CinderlineRidge = { Pillar = "Disaster", ThreatArchetypeId = "WILDFIRE", ControllerMode = "EnvironmentController", ThreatRole = "Wildfire" },
+}
 local all = MapCatalog.GetAll()
 local count = 0
 for mapId in pairs(all) do count += 1 end
@@ -23,6 +30,12 @@ for _, mapId in ipairs(expected) do
 	if definition == nil then error("Missing V1 map: " .. mapId) end
 	if definition.RuntimeReady ~= false then
 		error("V1 map unexpectedly runtime-ready in this source baseline: " .. mapId)
+	end
+	local expectedDefinition = expectedDefinitions[mapId]
+	for field, expectedValue in pairs(expectedDefinition) do
+		if definition[field] ~= expectedValue then
+			error(string.format("%s.%s mismatch: expected %s, got %s", mapId, field, expectedValue, tostring(definition[field])))
+		end
 	end
 end
 local voteService = MapVoteService.new({
