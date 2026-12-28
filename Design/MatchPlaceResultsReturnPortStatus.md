@@ -51,3 +51,13 @@ The current structural gate lists 40 required modules. 24 are present on this br
 - `MatchResultsStoreProvider`, `ShutdownCoordinator`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
+
+
+## ShutdownCoordinator implementation
+- Adds a process-wide singleton owner for the single BindToClose registration.
+- Requires an explicit positive global drain budget, monotonic clock and task scheduler; no budget is invented.
+- Registers uniquely named drains with deterministic priority order.
+- Uses one global deadline for the entire drain; work not confirmed complete by the deadline remains Pending, exceptions remain Failed, and late completion is never promoted to success.
+- Status snapshots are defensive copies.
+- Adds a deterministic test for single registration, ordering, deadline exhaustion, exception handling and no success promotion.
+- The module is present but not yet constructed by MatchPlaceBootstrap; composition must register the approved profile/session/match/return drains.

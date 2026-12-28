@@ -50,6 +50,9 @@
         },
         "MatchRecordRepositoryTest": {
           "$path": "tests/MatchRecordRepositoryTest.server.lua"
+        },
+        "ShutdownCoordinatorTest": {
+          "$path": "tests/ShutdownCoordinatorTest.server.lua"
         }
       }
     }
