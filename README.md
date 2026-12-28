@@ -10,6 +10,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 - `src/server/Services/MultiplayerConfig.lua` — centralized multiplayer limits, provisional readiness/rate-limit values, and startup validation gates.
 - `src/server/Services/LobbyPolicy.lua` — shared lobby constraints and structural validation.
+- `src/server/Services/MatchmakingPolicy.lua` — pure OD-065–OD-069 queue-unit validation, whole-party fit checks, population-first Forming-match selection, 30-second fill evaluation, server-derived solo Threat eligibility, and rejection of player role-choice fields.
 - `src/server/Services/LobbyService.lua` — authoritative in-memory lobby lifecycle, membership, invitations, readiness, map selection, start locking, and transfer-state transitions.
 - `src/server/Services/MapVoteService.lua` — server-authoritative map voting and tie resolution.
 - `src/server/Services/MatchBackend.lua` — durable transfer records, ReservedServerId routing, and arrival reconciliation.
@@ -307,3 +308,14 @@ Source [Research/82](Research/82%20-%20AFTERLIFE%20Horror%20Competitor%20Title%2
 ## Expandable prototype library
 
 Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototypes/README.md). These files are source-controlled but deliberately excluded from the Rojo runtime mappings until reviewed and promoted into `src/`. See the prototype index for the intake, review, and promotion workflow.
+
+
+## OD-069 matchmaking implementation slice — 2026-12-27
+
+The feature/od069-population-first-matchmaking branch adds MatchmakingPolicy.lua and deterministic conformance cases in tests/MatchmakingPolicyTest.server.lua. The policy is deliberately pure: it validates atomic solo/party queue units, rejects all player-supplied role-choice fields, selects the oldest compatible Forming match before creating a new one, preserves whole parties, reserves a final slot for a solo Threat candidate while a Forming roster has none, and evaluates the 12-player/30-second launch boundary against a server-supplied queue generation.
+
+This is a policy implementation slice, not a complete matchmaking runtime. It does not claim distributed reservation, queue persistence, party service, queue cancellation/reconnect handling, durable Forming-match lifecycle, transfer orchestration, or Roblox Studio execution. These require a cross-server reservation protocol and a compatible MatchBackend/MatchCoordinator API; they must not be simulated with a per-server Lua table. The current source also retains legacy 8–12 lobby assumptions and two-map runtime validation, which remain explicit integration blockers for the approved 1–24 social lobby, 2–12 match and five-map portfolio.
+
+Official platform references and project cross-reference are recorded in [Research/101 — OD-069 Matchmaking Policy Implementation and Roblox Platform Cross-Reference](Research/101%20-%20OD-069%20Matchmaking%20Policy%20Implementation%20and%20Roblox%20Platform%20Cross-Reference.md).
+
+**Verification status:** test cases authored but not executed in Roblox Studio or a Luau runtime. No live MemoryStore, TeleportService, multi-server or place integration test is claimed.
