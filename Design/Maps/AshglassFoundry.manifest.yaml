@@ -121,6 +121,14 @@ objectives:
       requiredProgress: TBD_POSITIVE_INTEGER
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_AF_SHIFT_RECORDS]
+resourceNodeIds:
+  - AF_NODE_WOOD_01
+  - AF_NODE_SCRAP_01
+  - AF_NODE_METAL_01
+  - AF_NODE_CLOTH_01
+  - AF_NODE_MEDICAL_01
+  - AF_NODE_ELECTRICAL_01
+  - AF_NODE_FUEL_01
 resources:
   nodes:
     - nodeId: AF_NODE_WOOD_01
