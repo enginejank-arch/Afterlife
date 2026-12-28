@@ -134,13 +134,23 @@ local function validateBuildableCatalog(manifest: any): ({[string]: any}?, strin
 	return definitions, nil
 end
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function validateProductionHeader(matchContext: any, manifest: any): (boolean, string?)
 	if typeof(matchContext) ~= "table" or typeof(manifest) ~= "table" then
 		return false, "MatchContextAndBuildableManifestRequired"
 	end
 	if not isValidString(matchContext.MapId)
-		or not isInteger(matchContext.MapVersion) or matchContext.MapVersion < 1
-		or manifest.MapId ~= matchContext.MapId or manifest.MapVersion ~= matchContext.MapVersion then
+		or not isValidString(matchContext.MapVersion)
+		or typeof(matchContext.MapVersionBundle) ~= "table"
+		or manifest.MapId ~= matchContext.MapId or manifest.MapVersion ~= matchContext.MapVersion
+		or not mapsEqual(manifest.VersionBundle, matchContext.MapVersionBundle)
+		or manifest.CatalogVersion ~= matchContext.MapVersionBundle.ShelterRegionSetVersion then
 		return false, "BuildableManifestIdentityMismatch"
 	end
 	if manifest.CatalogStatus ~= "Approved"
@@ -299,7 +309,8 @@ function ShelterService:_getContext(player: Player): (any?, string?)
 	if not ok or typeof(context) ~= "table" then return nil, "PlayerContextUnavailable" end
 	if context.UserId ~= player.UserId or context.InMatch ~= true
 		or not isValidString(context.MatchId) or not isValidString(context.MapId)
-		or not isInteger(context.MapVersion) or not isValidString(context.Phase)
+		or not isValidString(context.MapVersion) or typeof(context.MapVersionBundle) ~= "table"
+		or not isValidString(context.Phase)
 		or not isValidString(context.Role) then
 		return nil, "InvalidPlayerContext"
 	end
