@@ -83,12 +83,16 @@ end
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Now) == "function", "MonotonicNowRequired")
-	return setmetatable({
+	local self = setmetatable({
 		_now = dependencies.Now,
 		_rejoinValidator = dependencies.RejoinValidator,
 		_matches = {},
 		_destroyed = false,
 	}, Service)
+	self.StateChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
+	return self
 end
 
 function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: any, stateConfig: any)
