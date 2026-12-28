@@ -43,7 +43,14 @@ function Admission.new(dependencies: any)
 	self._lobbies = dependencies.LobbyService
 	self._parties = dependencies.PartyService
 	self._repository = dependencies.Repository
+	self._knownTickets = {}
 	self._destroyed = false
+	local partyChanged = self._parties.PartyChanged
+	if partyChanged ~= nil and partyChanged.Event ~= nil then
+		self._partyConnection = partyChanged.Event:Connect(function(changeType, lobbyId, lobbySnapshot, partySnapshot, groupId, queueStatus)
+			self:_handlePartyChanged(changeType, lobbyId, partySnapshot, groupId, queueStatus)
+		end)
+	end
 	return self
 end
 
@@ -91,6 +98,33 @@ function Admission:_durableStatus(ticket: any)
 	return "Missing", nil
 end
 
+function Admission:_handlePartyChanged(changeType: string, lobbyId: string, partySnapshot: any?, groupId: string?, queueStatus: string?)
+	local resolvedGroupId = groupId or (if partySnapshot then partySnapshot.PartyId else nil)
+	if resolvedGroupId == nil then return end
+	local status = if partySnapshot then partySnapshot.QueueStatus else queueStatus
+	-- A reserved/invalidated group is owned by the reservation unlock/recovery
+	-- protocol. Only unreserved local invalidation removes the durable queue item.
+	if status == "Queued" or status == "Reserved" or status == "Invalidated" then return end
+	local ticket = self._knownTickets[resolvedGroupId]
+	if ticket == nil then return end
+	task.spawn(function()
+		if self._destroyed then return end
+		local removed, removeReason = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
+		if removed then
+			self._knownTickets[resolvedGroupId] = nil
+			return
+		end
+		if removeReason == "Pending" then return end
+		local durableStatus = self:_durableStatus(ticket)
+		if durableStatus == "Missing" then
+			self._knownTickets[resolvedGroupId] = nil
+		elseif durableStatus == "Queued" then
+			local retried = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
+			if retried then self._knownTickets[resolvedGroupId] = nil end
+		end
+	end)
+end
+
 function Admission:Enqueue(player: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not self:_isConnected(player) then return false, nil, "InvalidPlayer" end
@@ -110,6 +144,7 @@ function Admission:Enqueue(player: any)
 	if typeof(ticket) ~= "table" or typeof(ticket.GroupId) ~= "string" then
 		return false, nil, "InvalidQueueGroup"
 	end
+	self._knownTickets[ticket.GroupId] = ticket
 
 	local persisted, _, persistReason = self._repository:EnqueueGroup(ticket)
 	if persisted then return true, ticket, nil end
@@ -152,6 +187,7 @@ function Admission:Cancel(player: any)
 	if removed then
 		local unqueued, snapshot, unqueueReason = self._parties:UnqueueGroup(player)
 		if unqueued or unqueueReason == "NotQueued" then
+			self._knownTickets[ticket.GroupId] = nil
 			return true, snapshot or { GroupId = ticket.GroupId, Queued = false }, nil
 		end
 		-- Durable cancellation is complete; source cleanup can be retried.
@@ -169,6 +205,7 @@ function Admission:Cancel(player: any)
 
 	local unqueued, snapshot, unqueueReason = self._parties:UnqueueGroup(player)
 	if unqueued or unqueueReason == "NotQueued" then
+		self._knownTickets[ticket.GroupId] = nil
 		return true, snapshot or { GroupId = ticket.GroupId, Queued = false }, nil
 	end
 	return true, ticket, "QueuePersistencePending"
@@ -177,6 +214,9 @@ end
 function Admission:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	if self._partyConnection then self._partyConnection:Disconnect() end
+	self._partyConnection = nil
+	table.clear(self._knownTickets)
 	return true
 end
 
