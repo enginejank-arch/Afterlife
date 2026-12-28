@@ -33,7 +33,6 @@ local entry = {
 	ReturnId = "return-01",
 	UserId = 1001,
 	ReturnAttemptId = "attempt-01",
-	TargetDestinationPlaceId = 12345,
 	TargetDestinationPolicyVersion = policy.Version,
 }
 local arrivalAggregate = {
