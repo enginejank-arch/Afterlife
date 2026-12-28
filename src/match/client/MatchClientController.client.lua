@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local function isGamepadPreferredInput(): boolean
 	local preferred = UserInputService.PreferredInput
@@ -34,13 +35,17 @@ gui.IgnoreGuiInset = false
 gui.DisplayOrder = 20
 gui.Parent = playerGui
 
-local panel = Instance.new("Frame")
+local panel = Instance.new("ScrollingFrame")
 panel.Name = "MatchStatusPanel"
 panel.AnchorPoint = Vector2.new(0, 0)
 panel.Position = UDim2.fromOffset(18, 18)
 panel.Size = UDim2.new(1, -36, 0, 340)
+panel.CanvasSize = UDim2.new(0, 0, 0, 340)
+panel.ScrollingDirection = Enum.ScrollingDirection.Y
+panel.ScrollBarThickness = 5
+panel.Active = true
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 340)
+sizeConstraint.MinSize = Vector2.new(200, 180)
 sizeConstraint.MaxSize = Vector2.new(320, 340)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -224,12 +229,17 @@ local settingsButtonCorner = Instance.new("UICorner")
 settingsButtonCorner.CornerRadius = UDim.new(0, 5)
 settingsButtonCorner.Parent = settingsButton
 
-local settingsPanel = Instance.new("Frame")
+local settingsPanel = Instance.new("ScrollingFrame")
 settingsPanel.Name = "AccessibilitySettings"
 settingsPanel.Position = UDim2.fromOffset(18, 18)
 settingsPanel.Size = UDim2.new(1, -36, 0, 420)
+settingsPanel.CanvasSize = UDim2.new(0, 0, 0, 0)
+settingsPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+settingsPanel.ScrollingDirection = Enum.ScrollingDirection.Y
+settingsPanel.ScrollBarThickness = 5
+settingsPanel.Selectable = true
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
-settingsSizeConstraint.MinSize = Vector2.new(220, 420)
+settingsSizeConstraint.MinSize = Vector2.new(200, 180)
 settingsSizeConstraint.MaxSize = Vector2.new(320, 420)
 settingsSizeConstraint.Parent = settingsPanel
 settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -244,7 +254,7 @@ inventoryPanel.Name = "InventoryScreen"
 inventoryPanel.Position = UDim2.fromOffset(18, 18)
 inventoryPanel.Size = UDim2.new(1, -36, 0, 400)
 local inventorySizeConstraint = Instance.new("UISizeConstraint")
-inventorySizeConstraint.MinSize = Vector2.new(220, 400)
+inventorySizeConstraint.MinSize = Vector2.new(200, 180)
 inventorySizeConstraint.MaxSize = Vector2.new(320, 400)
 inventorySizeConstraint.Parent = inventoryPanel
 inventoryPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -351,7 +361,7 @@ objectivePanel.Name = "ObjectiveBoard"
 objectivePanel.Position = UDim2.fromOffset(18, 18)
 objectivePanel.Size = UDim2.new(1, -36, 0, 420)
 local objectiveSizeConstraint = Instance.new("UISizeConstraint")
-objectiveSizeConstraint.MinSize = Vector2.new(220, 420)
+objectiveSizeConstraint.MinSize = Vector2.new(200, 180)
 objectiveSizeConstraint.MaxSize = Vector2.new(320, 420)
 objectiveSizeConstraint.Parent = objectivePanel
 objectivePanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -456,7 +466,7 @@ shelterPanel.Name = "ShelterBoard"
 shelterPanel.Position = UDim2.fromOffset(18, 18)
 shelterPanel.Size = UDim2.new(1, -36, 0, 420)
 local shelterSizeConstraint = Instance.new("UISizeConstraint")
-shelterSizeConstraint.MinSize = Vector2.new(220, 420)
+shelterSizeConstraint.MinSize = Vector2.new(200, 180)
 shelterSizeConstraint.MaxSize = Vector2.new(320, 420)
 shelterSizeConstraint.Parent = shelterPanel
 shelterPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -1191,6 +1201,28 @@ local function addInventoryRow(textValue: string, order: number)
 	rowCorner.Parent = row
 	table.insert(inventoryRows, row)
 end
+
+local function updateResponsiveLayout()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then return end
+	local availableHeight = math.max(180, camera.ViewportSize.Y - 36)
+	panel.Size = UDim2.new(1, -36, 0, math.min(340, availableHeight))
+	settingsPanel.Size = UDim2.new(1, -36, 0, math.min(420, availableHeight))
+	inventoryPanel.Size = UDim2.new(1, -36, 0, math.min(400, availableHeight))
+	objectivePanel.Size = UDim2.new(1, -36, 0, math.min(420, availableHeight))
+	shelterPanel.Size = UDim2.new(1, -36, 0, math.min(420, availableHeight))
+end
+
+local function bindViewport(camera: Camera?)
+	if camera == nil then return end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveLayout)
+	updateResponsiveLayout()
+end
+
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+	bindViewport(Workspace.CurrentCamera)
+end)
+bindViewport(Workspace.CurrentCamera)
 
 local function applyAudioSettings()
 	local musicGroup = SoundService:FindFirstChild("Music")
