@@ -48,12 +48,15 @@ function Service.new(dependencies: any)
 end
 
 
-function Service:_queueRetry(userId: number, transfer: any, joinData: any)
+function Service:_queueRetry(userId: number, transfer: any)
 	local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
 	if self._retryScheduled[key] then return end
 	local ok, scheduled = pcall(self._scheduleRetryPolicy, userId, transfer.ReturnAttemptId, function()
 		self._retryScheduled[key] = nil
-		if not self._destroyed then self:HandleTransfer(userId, joinData) end
+		if not self._destroyed then
+			local currentPlayer = self._players:GetPlayerByUserId(userId)
+			if currentPlayer ~= nil then self:HandlePlayerAdded(currentPlayer) end
+		end
 	end)
 	self._retryScheduled[key] = ok and scheduled == true
 end
@@ -73,11 +76,11 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		return false, "InvalidReturnTransferData"
 	end
 	local player = self._players:GetPlayerByUserId(userId)
-	if player == nil then return false, "PlayerNotPresent" end
+	if player == nil or player.Parent ~= self._players then return false, "PlayerNotPresent" end
 
 	local readStatus, aggregate, readReason = self._repository:GetResult(transfer.MatchId)
 	if readStatus ~= "Found" or aggregate == nil then
-		if readStatus == "Pending" or readStatus == "Unavailable" then self:_queueRetry(userId, transfer, joinData) end
+		if readStatus == "Pending" or readStatus == "Unavailable" then self:_queueRetry(userId, transfer) end
 		return false, readReason or readStatus
 	end
 	if aggregate.Result == nil or aggregate.Result.ResultId ~= transfer.ResultId then
@@ -95,7 +98,8 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		or entry.UserId ~= userId or entry.ReturnAttemptId ~= transfer.ReturnAttemptId then
 		return false, "ReturnAttemptIdentityMismatch"
 	end
-	if entry.TargetDestinationPolicyVersion ~= self._destinationPolicy.Version then
+	if aggregate.ReturnPolicyVersion ~= self._destinationPolicy.Version
+		or entry.TargetDestinationPolicyVersion ~= self._destinationPolicy.Version then
 		return false, "ReturnDestinationPolicyVersionMismatch"
 	end
 	if entry.State == "Completed" then return true, "AlreadyReturned" end
@@ -141,10 +145,12 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		},
 		aggregate.RecordRevision
 	)
-	if status == "Completed" or status == "AlreadyCompleted" then
+	if status == "Completed" then
 		local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
 		self._retryScheduled[key] = nil
 		self.PlayerReturned:Fire(player, context)
+		return true, status
+	elseif status == "AlreadyCompleted" then
 		return true, status
 	end
 	if status == "Pending" or status == "Unavailable" or reason == "RevisionMismatch" then
