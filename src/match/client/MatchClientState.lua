@@ -171,6 +171,9 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.Phase) or not VALID_PHASES[envelope.Phase]
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
+		or not isNonEmptyString(envelope.EventType)
+		or typeof(envelope.Payload) ~= "table"
+		or (envelope.OperationId ~= nil and not isNonEmptyString(envelope.OperationId))
 		or not isRevision(envelope.DomainRevision)
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
@@ -213,6 +216,10 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		DomainType = envelope.DomainType,
 		DomainRevision = envelope.DomainRevision,
 		EventId = envelope.EventId,
+		EventType = envelope.EventType,
+		OperationId = envelope.OperationId,
+		Payload = envelope.Payload,
+		ServerTimestamp = envelope.ServerTimestamp,
 	}
 	return true, nil
 end
