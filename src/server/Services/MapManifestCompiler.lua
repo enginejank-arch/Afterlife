@@ -5,6 +5,7 @@
 
 local MapManifestCatalog = require(script.Parent:WaitForChild("MapManifestCatalog"))
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+local GameplayCatalog = require(script.Parent:WaitForChild("GameplayCatalog"))
 
 local Compiler = {}
 
@@ -155,7 +156,7 @@ local function compileResourceNodeIds(source: any)
 	return ids, nil
 end
 
-local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?, purpose: string)
+local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?, purpose: string, mapId: string?)
 	local count = denseArrayLength(source)
 	if count == nil then return nil, "InvalidCollection:" .. idKey end
 	local output, seen = {}, {}
@@ -191,9 +192,24 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				return nil, "InvalidCandidateAllowedBuildables:" .. record[idKey]
 			end
 			compiled.CandidateAllowedBuildables = candidateBuildables
+			local mapBuildableIds = GameplayCatalog.GetBuildableIds(mapId)
+			local mapBuildableSet = {}
+			for _, buildableId in ipairs(mapBuildableIds) do mapBuildableSet[buildableId] = true end
+			local unresolvedCandidateBuildables = {}
+			for _, buildableId in ipairs(candidateBuildables) do
+				if not mapBuildableSet[buildableId] then table.insert(unresolvedCandidateBuildables, buildableId) end
+			end
+			compiled.UnresolvedCandidateBuildables = unresolvedCandidateBuildables
+			compiled.CandidateBuildableCatalogComplete = #unresolvedCandidateBuildables == 0
+			compiled.GameplayCatalogStatus = GameplayCatalog.Status
+			compiled.CandidateBuildableCatalogStatus = if #unresolvedCandidateBuildables > 0
+				then "UnresolvedCandidateIds"
+				elseif GameplayCatalog.RuntimeReady == true and GameplayCatalog.Status == "Approved"
+					and GameplayCatalog.NumericTuningApproved == true then "Approved"
+				else "DraftOnly"
 			local candidateSet = {}
 			for _, buildableId in ipairs(candidateBuildables) do candidateSet[buildableId] = true end
-			local allowedBuildables = copyStringArray(record.AllowedBuildables)
+			local allowedBuildables = copyStringArray(record.AllowedBuildables, true)
 			if record.AllowedBuildables ~= nil and allowedBuildables == nil then
 				return nil, "InvalidApprovedShelterBuildables:" .. record[idKey]
 			end
@@ -201,6 +217,9 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				if #allowedBuildables == 0 then return nil, "EmptyApprovedShelterBuildables:" .. record[idKey] end
 				for _, buildableId in ipairs(allowedBuildables) do
 					if not candidateSet[buildableId] then return nil, "ApprovedShelterBuildableOutsideCandidateSet:" .. record[idKey] end
+					if not mapBuildableSet[buildableId] then
+						return nil, "ApprovedShelterBuildableNotInGameplayCatalog:" .. record[idKey] .. ":" .. buildableId
+					end
 				end
 				compiled.AllowedBuildables = allowedBuildables
 			end
@@ -226,7 +245,12 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				return nil, "InvalidShelterStructureLimit:" .. record[idKey]
 			end
 			compiled.StructureLimit = record.StructureLimit
-			if purpose == "Production" and (compiled.PlacementValidationImplemented ~= true
+			if purpose == "Production" and (GameplayCatalog.RuntimeReady ~= true
+				or GameplayCatalog.Status ~= "Approved" or GameplayCatalog.NumericTuningApproved ~= true) then
+				return nil, "ShelterBuildableCatalogNotApproved:" .. record[idKey]
+			end
+			if purpose == "Production" and (not compiled.CandidateBuildableCatalogComplete
+				or compiled.PlacementValidationImplemented ~= true
 				or allowedBuildables == nil or #allowedBuildables == 0
 				or not validBounds or not isPositiveInteger(record.StructureLimit)) then
 				return nil, "ShelterPlacementDefinitionMissing:" .. record[idKey]
@@ -364,6 +388,8 @@ local function compileInteractions(manifest: any, objectives: any, regionSet: {[
 			Generation = record.Generation,
 			StationContext = record.StationContext,
 			Placement = record.Placement,
+			BuildableCatalogStatus = if intent == "ShelterPlace" then shelterById[record.TargetStableId].CandidateBuildableCatalogStatus else nil,
+			BuildableCatalogResolved = if intent == "ShelterPlace" then not table.find(shelterById[record.TargetStableId].UnresolvedCandidateBuildables, record.BuildableId) else nil,
 		}
 	end
 
@@ -413,7 +439,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 	if resources == nil then return nil, resourceReason end
 	local resourceNodeIds, resourceNodeReason = compileResourceNodeIds(manifest.ResourceNodeIds)
 	if resourceNodeIds == nil then return nil, resourceNodeReason end
-	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose)
+	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose, manifest.MapId)
 	if shelters == nil then return nil, shelterReason end
 	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose, shelters)
 	if interactions == nil then return nil, interactionReason end
