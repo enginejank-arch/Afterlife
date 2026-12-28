@@ -161,6 +161,9 @@
         },
         "MatchResultsServiceTest": {
           "$path": "tests/MatchResultsServiceTest.server.lua"
+        },
+        "TrustedInteractionAdapterSecurityTest": {
+          "$path": "tests/TrustedInteractionAdapterSecurityTest.server.lua"
         }
       }
     }
