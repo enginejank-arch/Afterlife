@@ -17,7 +17,8 @@ end
 
 run("unready map is rejected before storage access", function()
 	local storageCalls = 0
-	local storage = { FindFirstChild = function() storageCalls += 1; return nil end }
+	local requestedFolder: string? = nil
+	local storage = { FindFirstChild = function(name) storageCalls += 1; requestedFolder = name; return nil end }
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = {},
@@ -45,6 +46,7 @@ run("ready map continues to template validation", function()
 	expect(ok, false, "load")
 	expect(reason, "MapTemplatesMissing", "template gate")
 	expect(storageCalls, 1, "storage calls")
+	expect(requestedFolder, "AfterlifeMaps", "canonical template folder")
 	loader:Destroy()
 end)
 
