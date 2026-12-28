@@ -149,7 +149,7 @@ local function compileRegions(manifest: any)
 	return regions, regionSet, nil
 end
 
-local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?)
+local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?, purpose: string)
 	local count = denseArrayLength(source)
 	if count == nil then return nil, "InvalidCollection:" .. idKey end
 	local output, seen = {}, {}
@@ -166,20 +166,36 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 		local compiled = {
 			[idKey] = record[idKey],
 			RegionId = record.RegionId,
+			PrototypeOnly = purpose ~= "Production",
 		}
 		if idKey == "HazardId" then
 			compiled.HazardType = record.HazardType
-			compiled.PrototypeOnly = true
-			compiled.RuntimeEffectImplemented = false
+			compiled.EffectDefinitionId = record.EffectDefinitionId
+			compiled.EffectDefinitionVersion = record.EffectDefinitionVersion
+			compiled.RuntimeEffectImplemented = record.RuntimeEffectImplemented == true
+			if purpose == "Production" and (record.RuntimeEffectImplemented ~= true
+				or typeof(record.EffectDefinitionId) ~= "string" or record.EffectDefinitionId == ""
+				or typeof(record.EffectDefinitionVersion) ~= "string" or record.EffectDefinitionVersion == "") then
+				return nil, "HazardEffectDefinitionMissing:" .. record[idKey]
+			end
+			if compiled.RuntimeEffectImplemented ~= true then compiled.PrototypeOnly = true end
 		elseif idKey == "ZoneId" then
-			compiled.PrototypeOnly = true
-			compiled.PlacementValidationImplemented = false
+			local allowedBuildables = copyStringArray(record.AllowedBuildables)
+			if allowedBuildables ~= nil then compiled.AllowedBuildables = allowedBuildables end
+			compiled.PlacementValidationImplemented = record.PlacementValidationImplemented == true
+			if purpose == "Production" and (compiled.PlacementValidationImplemented ~= true
+				or allowedBuildables == nil or #allowedBuildables == 0) then
+				return nil, "ShelterPlacementDefinitionMissing:" .. record[idKey]
+			end
+			if compiled.PlacementValidationImplemented ~= true then compiled.PrototypeOnly = true end
 		end
 		if itemIdsRequired then
 			local itemIds = copyStringArray(record.ItemIds)
 			if itemIds == nil then return nil, "InvalidResourceItemIds:" .. record[idKey] end
 			compiled.ItemIds = itemIds
-			compiled.PrototypeOnly = true
+			if purpose == "Production" and record.ResourceDefinitionStatus ~= "Approved" then
+				return nil, "ResourceDefinitionNotApproved:" .. record[idKey]
+			end
 		end
 		table.insert(output, compiled)
 	end
@@ -332,11 +348,11 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 	if regions == nil then return nil, regionReason end
 	local objectives, objectiveReason = compileObjectives(manifest, purpose)
 	if objectives == nil then return nil, objectiveReason end
-	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false)
+	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false, purpose)
 	if hazardZones == nil then return nil, hazardReason end
-	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true)
+	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true, purpose)
 	if resources == nil then return nil, resourceReason end
-	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false)
+	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose)
 	if shelters == nil then return nil, shelterReason end
 	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose)
 	if interactions == nil then return nil, interactionReason end
