@@ -33,6 +33,19 @@ local function waitUntil(predicate, message)
 	assert(predicate(), message)
 end
 
+local function newRetryScheduler()
+	local state = { LastAttempt = 0 }
+	return {
+		GetStatus = function() return state end,
+		ScheduleStartRetry = function(_, _, attempt, callback)
+			state.LastAttempt = attempt
+			callback()
+			return true
+		end,
+		CancelMatch = function() return true end,
+	}
+end
+
 -- A departure during a yielding InitializeMatch must be reconciled before StartMatch.
 do
 	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
@@ -65,6 +78,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		StartRetryScheduler = newRetryScheduler(),
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
 	arrival.RosterCompleted:Fire({ MatchId = "race-match-01", RosterUserIds = { player.UserId } })
