@@ -602,9 +602,54 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 	local status, snapshot, reason
 	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
 		status, snapshot, reason = self:_applyMapEffect(context, player, definition, reservation)
-	elseif definition.EffectRoute == "Combat" then
-		status, snapshot, reason = self:_applyCombatEffect(context, player, definition, reservation)
-	elseif definition.EffectRoute == "ThreatIntel" then
+	elseif profile.EffectRoute == "Combat" then
+		local movementSnapshot = nil
+		if profile.MovementParameters ~= nil then
+			local movementEffectId = effectId .. ":movement"
+			local movementFingerprint = reservation.Fingerprint .. ":movement"
+			local movementStatus, movementRecord, movementReason
+			if reservation.PartialCommit == true then
+				movementStatus, movementRecord, movementReason = self._movement:GetMovementStatus(
+					context.MatchId, movementEffectId, movementFingerprint
+				)
+				if movementStatus == "NotFound" then
+					return "Pending", nil, "ThreatMovementCommitUncertain"
+				end
+			else
+				movementStatus, movementRecord, movementReason = self._movement:ApplyMovement(
+					context.MatchId,
+					context.MapVersion,
+					context.PhaseRevision,
+					player,
+					movementEffectId,
+					movementFingerprint,
+					reservation.Target.Position,
+					profile.MovementParameters
+				)
+			end
+			if movementStatus ~= "Succeeded" and movementStatus ~= "AlreadyApplied" and movementStatus ~= "Found" then
+				return movementStatus, movementRecord, movementReason or "ThreatMovementCommitPending"
+			end
+			reservation.PartialCommit = true
+			movementSnapshot = movementRecord and movementRecord.Snapshot or movementRecord
+			local movementFinalized, movementFinalizeReason = self:_finalizeCommit(match, reservation)
+			if not movementFinalized then return "Unavailable", movementSnapshot, movementFinalizeReason end
+		end
+		local combatStatus, combatSnapshot, combatReason = self:_applyCombatEffect(context, player, definition, reservation)
+		if movementSnapshot ~= nil then
+			if combatStatus == "Rejected" then
+				status = "Succeeded"
+				snapshot = { Movement = movementSnapshot, Combat = { Status = "NoEligibleTargets", Reason = combatReason } }
+			elseif combatStatus == "Succeeded" or combatStatus == "AlreadyApplied" then
+				status = "Succeeded"
+				snapshot = { Movement = movementSnapshot, Combat = combatSnapshot }
+			else
+				status, snapshot, reason = combatStatus, { Movement = movementSnapshot, Combat = combatSnapshot }, combatReason
+			end
+		else
+			status, snapshot, reason = combatStatus, combatSnapshot, combatReason
+		end
+	elseif profile.EffectRoute == "ThreatIntel" then
 		local ok, intel, intelReason = pcall(
 			self._targets.GetCoarseIntel, self._targets, context, player, definition, reservation.Target, profile
 		)
@@ -677,6 +722,7 @@ function Runtime:ReleaseReservation(context: any, reservation: any, reasonCode: 
 	local current = match.Reservations[reservation.AbilityRequestId]
 	if current == nil then return true, nil end
 	if current.State == "Committed" then return false, "ThreatReservationAlreadyCommitted" end
+	if current.PartialCommit == true then return false, "ThreatPartialEffectRequiresRecovery" end
 	if current.State == "Released" then return true, nil end
 	if current.ResourceState == "Reserved" then
 		local ok, reason = self:_refreshResource(match)
