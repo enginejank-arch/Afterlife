@@ -139,7 +139,7 @@ assert(invalidSelfStatus == "Rejected", "Invalid self snapshot caller must be re
 local samePhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Active", 2)
 assert(samePhaseStatus == "AlreadyApplied", "Same phase revision/value must be idempotent")
 local conflictPhaseStatus, _, conflictPhaseReason = combat:ApplyMatchPhase(context.MatchId, "Results", 2)
-assert(conflictPhaseStatus == "Conflict" and conflictPhaseReason == "PhaseRevisionConflict",
+assert(conflictPhaseStatus == "Conflict" and conflictPhaseReason == "PhaseRevisionPayloadConflict",
 	"Same phase revision with a different phase must conflict")
 local stalePhaseStatus, _, stalePhaseReason = combat:ApplyMatchPhase(context.MatchId, "Preparation", 1)
 assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision",
