@@ -185,3 +185,26 @@ A static source cross-check confirms all five YAML extraction-region/required-ob
 - `65c65b5ba64aa4e5a62ca9d6c7aa95cf14e93f8c` — Studio README documents the extraction/controller identity gate and the non-clearable production blockers.
 
 The validator's successful semantic check still does not certify or set RuntimeReady. It intentionally leaves all production gates open.
+
+
+## 14. Consolidated static source cross-check (2026-12-28)
+
+A fresh read of the current branch rechecked the YAML manifests, runtime catalog, MapLoader, Studio generator and Studio validator. All checks below are source inspection only; none is an executed Luau, Studio or multiplayer test.
+
+| Map | Canonical Survivor spawns | Resource node IDs | Shelter zone IDs | Objective interaction points | Region graph |
+|---|---:|---:|---:|---:|---|
+| Hollow Forest | 11/11 aligned | 7/7 aligned | 2/2 aligned | 6/6 aligned | 7 regions, 8 links, connected |
+| Forgotten Valley | 11/11 aligned | 8/8 aligned | 3/3 aligned | 6/6 aligned | 7 regions, 8 links, connected |
+| Rookery Fairgrounds | 11/11 aligned | 7/7 aligned | 2/2 aligned | 6/6 aligned | 8 regions, 10 links, connected |
+| Ashglass Foundry | 11/11 aligned | 7/7 aligned | 2/2 aligned | 6/6 aligned | 8 regions, 10 links, connected |
+| Cinderline Ridge | 11/11 aligned | 8/8 aligned | 2/2 aligned | 6/6 aligned | 8 regions, 10 links, connected |
+
+Additional static checks passed:
+- YAML, runtime catalog and generator use the same eleven canonical Survivor spawn IDs on every map; the validator constructs the exact expected names from each map prefix and a required count of eleven.
+- All resource and shelter ID sets match exactly between YAML, generator and validator.
+- Each map's six interaction IDs match between YAML, generator and validator; objective, region, action, role and phase mappings were cross-checked in the earlier section.
+- All five extraction region / required final-objective pairs match YAML, generator and validator.
+- MapLoader defaults to `AfterlifeMaps` and enforces the compiled manifest's canonical spawn candidate names; the template test includes rejection of eleven unique noncanonical names.
+- Threat start/controller anchor and survival-pillar identity checks are present.
+
+No claim is made that routes are physically traversable, hazard volumes are tuned, spawn positions are safe, objectives are playable, or solo/full-roster matches complete. Roblox Studio execution and human playtests remain outstanding.
