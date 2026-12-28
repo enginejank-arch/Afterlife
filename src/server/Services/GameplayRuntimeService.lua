@@ -103,7 +103,7 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
 		MapVersion = snapshot.MapVersion,
-		MapVersionBundle = copyMap and copyMap(snapshot.MapVersionBundle) or table.clone(snapshot.MapVersionBundle),
+		MapVersionBundle = table.clone(snapshot.MapVersionBundle),
 		RosterRevision = snapshot.RosterRevision,
 		Runtime = runtime,
 		Readiness = readiness,
