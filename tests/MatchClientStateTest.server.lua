@@ -53,9 +53,13 @@ accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
 	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
+	EventType = "ObjectiveChanged", OperationId = "operation-1", Payload = { ObjectiveId = "objective-1", State = "InProgress" },
 	ServerTimestamp = 101,
 })
 expect(accepted, "accept fresh notification")
+local lastNotification = state:GetView().LastNotification
+expect(lastNotification.EventType == "ObjectiveChanged" and lastNotification.OperationId == "operation-1"
+	and lastNotification.Payload.State == "InProgress", "retain approved event type, operation identity and projected payload")
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
@@ -68,6 +72,7 @@ accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-old", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
 	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 2,
+	EventType = "ObjectiveChanged", Payload = { ObjectiveId = "objective-1", State = "InProgress" },
 	ServerTimestamp = 102,
 })
 expect(not accepted and reason == "StaleDomainRevision", "reject stale domain revision")
@@ -76,6 +81,7 @@ accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-phase-old", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
 	Phase = "Preparation", PhaseRevision = 1, DomainType = "Match", DomainRevision = 2,
+	EventType = "MatchPhaseChanged", Payload = { Phase = "Preparation" },
 	ServerTimestamp = 103,
 })
 expect(not accepted and reason == "StalePhaseRevision", "reject stale notification phase")
@@ -102,9 +108,19 @@ expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject negative sn
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-invalid-phase", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
-	Phase = "Unknown", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, ServerTimestamp = 104,
+	Phase = "Unknown", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, EventType = "MatchPhaseChanged", Payload = {}, ServerTimestamp = 104,
 })
 expect(not accepted and reason == "InvalidNotificationEnvelope", "reject unknown notification phase")
+
+local malformedNotificationState = MatchClientState.new()
+accepted, reason = malformedNotificationState:ApplySnapshot(snapshot())
+expect(accepted, "initialize malformed notification test state")
+accepted, reason = malformedNotificationState:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-no-payload", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 1, ServerTimestamp = 107,
+})
+expect(not accepted and reason == "InvalidNotificationEnvelope", "reject notifications without approved event type and payload")
 
 local partialState = MatchClientState.new()
 accepted, reason = partialState:ApplySnapshot(snapshot({ Payload = { OwnRole = "Survivor" } }))
@@ -118,14 +134,14 @@ expect(accepted and partialState:GetDomainSnapshot("Inventory") ~= nil, "accept 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-results", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
-	Phase = "Results", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, ServerTimestamp = 105,
+	Phase = "Results", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, EventType = "MatchPhaseChanged", Payload = { Phase = "Results" }, ServerTimestamp = 105,
 })
 expect(accepted and state:GetView().Phase == "Results", "apply terminal phase notification for immediate render")
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-backward", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
-	Phase = "Active", PhaseRevision = 4, DomainType = "Match", DomainRevision = 4, ServerTimestamp = 106,
+	Phase = "Active", PhaseRevision = 4, DomainType = "Match", DomainRevision = 4, EventType = "MatchPhaseChanged", Payload = { Phase = "Active" }, ServerTimestamp = 106,
 })
 expect(not accepted and reason == "InvalidPhaseTransition", "reject backward notification phase")
 accepted, reason = state:ApplySnapshot(snapshot({ Phase = "Active", PhaseRevision = 4, DomainRevision = 4 }))
