@@ -93,6 +93,8 @@ local service = MatchService.new({
 })
 
 service._match = {
+	RosterUserIds = {},
+	PhaseHistory = {},
 	MatchId = "MATCH_RESULT_HANDOFF_TEST",
 	Phase = "Active",
 	PhaseRevision = 2,
