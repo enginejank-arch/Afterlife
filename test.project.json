@@ -81,11 +81,17 @@
         "SurvivorStateServiceTest": {
           "$path": "tests/SurvivorStateServiceTest.server.lua"
         },
+        "SurvivorStateConfigProviderTest": {
+          "$path": "tests/SurvivorStateConfigProviderTest.server.lua"
+        },
         "RoleServiceAssignmentCoverageTest": {
           "$path": "tests/RoleServiceAssignmentCoverageTest.server.lua"
         },
         "CombatServiceTest": {
           "$path": "tests/CombatServiceTest.server.lua"
+        },
+        "CombatConfigProviderTest": {
+          "$path": "tests/CombatConfigProviderTest.server.lua"
         },
         "ThreatAbilityCatalogTest": {
           "$path": "tests/ThreatAbilityCatalogTest.server.lua"
