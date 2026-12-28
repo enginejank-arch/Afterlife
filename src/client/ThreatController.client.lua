@@ -366,6 +366,7 @@ local function renderSnapshot(mode: string, snapshot: any)
 				statusLabel.Text = "Disaster camera is unavailable; controller anchor could not be loaded."
 			end
 		else
+			restorePlayerCamera()
 			statusLabel.Text = "Disaster controller anchor is missing from this map manifest."
 		end
 	else
