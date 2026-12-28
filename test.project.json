@@ -149,6 +149,9 @@
         },
         "MapHazardPauseTest": {
           "$path": "tests/MapHazardPauseTest.server.lua"
+        },
+        "MatchOutcomePolicyProviderTest": {
+          "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
         }
       }
     }
