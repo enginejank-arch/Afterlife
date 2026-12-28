@@ -41,7 +41,7 @@ local function hasCanonicalSurvivorSpawns(folder: Instance, expectedCandidates: 
 	if #children ~= 11 then return false end
 	local seen = {}
 	for _, child in ipairs(children) do
-		if not child:IsA("BasePart) or child.Name == "" or not expected[child.Name] or seen[child.Name] then
+		if not child:IsA("BasePart") or child.Name == "" or not expected[child.Name] or seen[child.Name] then
 			return false
 		end
 		seen[child.Name] = true
