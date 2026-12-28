@@ -275,3 +275,20 @@ The runtime placement path was traced in `MapLoader:SpawnPlayers`: it sorts the 
 The placement transform is now factored into `MapLoader.ComputeCharacterSpawnPivot(spawnPart)`, which is used by the actual `SpawnPlayers` path. The existing deterministic MapLoader readiness self-test now includes a third test using a rotated Roblox Part to verify the resulting character pivot retains the spawn marker's forward and up axes while applying the local three-stud offset.
 
 This is a transform-level regression test. It does not exercise a live Player, character lifecycle, loaded production map, Threat arrival, solo round or multiplayer match. It has not been executed in Studio in this session.
+
+
+## ProtectedVolumes integration follow-up — 2026-12-28
+
+Agent 1 PR #69 requires a server-only `ProtectedVolumes` folder with exact canonical `VolumeId` identities. The Agent 3 greybox generator previously created two prototype opening-protection regions under `OpeningProtectionZones` without stable IDs; these did not satisfy the runtime template contract.
+
+### Source changes
+- Renamed the prototype folder to `ProtectedVolumes`.
+- Bound the existing computed Survivor-opening and first-objective volumes to the exact canonical IDs already present in MapManifestCatalog for each map.
+- Added the `VolumeId` attribute to each prototype BasePart.
+- Preserved `PrototypeOnly=true` and `GameplayProtectionImplemented=false`; these volumes are not active gameplay protection and do not authorize production readiness.
+- Updated the Studio semantic validator to require exact IDs, unique instances, valid map regions and prototype-only safeguards.
+- Updated MapLoader to reject missing, duplicate or unexpected volume IDs, retain the source folder in server map context, and remove it from the active Workspace clone.
+- Extended MapLoader's template-contract suite with missing-folder, missing-ID, duplicate-ID and unexpected-ID rejection cases.
+
+### Verification boundary
+The source and test registration are committed. The generator, validator and Luau tests have not been executed in Roblox Studio. Existing greybox bounds are provisional and must not be treated as approved production protection geometry. All five maps remain `RuntimeReady=false`.
