@@ -551,15 +551,14 @@ local function renderSnapshot(mode: string, snapshot: any)
 	end
 	if mode == "Disaster" then
 		instructions.Text = "ENVIRONMENT COMMAND: select a region. " .. getInputHint()
-		selectTargetButton.Text = selectingTarget and "TAP / CLICK A MAP REGION..." or "SELECT HAZARD REGION"
+		selectTargetButton.Text = selectingTarget and "SELECTING TARGET..." or "SELECT HAZARD REGION"
 	else
 		instructions.Text = "EMBODIED HUNTER: select a route point. " .. getInputHint()
-		selectTargetButton.Text = selectingTarget and "TAP / CLICK A HUNT POINT..." or "SELECT HUNT POINT"
+		selectTargetButton.Text = selectingTarget and "SELECTING TARGET..." or "SELECT HUNT POINT"
 	end
 	updateAbilities(snapshot)
 	updateInputHint()
 	focusThreatHud()
-	applyTextPreferences()
 end
 
 local function invokeSnapshot(remoteSet: any)
@@ -626,16 +625,6 @@ local function refresh()
 end
 
 
-selectTargetButton.Activated:Connect(function()
-	selectingTarget = true
-	statusLabel.Text = "Choose a visible world point or region. The server will validate it."
-	selectTargetButton.Text = "SELECTING TARGET..."
-	if isGamepadPreferred() or UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-		GuiService.SelectedObject = nil
-	end
-	updateInputHint()
-end)
-
 local function cancelTargetSelection()
 	if not selectingTarget then return end
 	selectingTarget = false
@@ -645,8 +634,22 @@ local function cancelTargetSelection()
 	updateInputHint()
 end
 
+selectTargetButton.Activated:Connect(function()
+	if selectingTarget then
+		cancelTargetSelection()
+		return
+	end
+	selectingTarget = true
+	statusLabel.Text = "Choose a visible world point or region. The server will validate it."
+	selectTargetButton.Text = "SELECTING TARGET..."
+	if isGamepadPreferred() or UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		GuiService.SelectedObject = nil
+	end
+	updateInputHint()
+end)
+
 UserInputService.InputBegan:Connect(function(input, processed)
-	if selectingTarget and not processed then
+	if selectingTarget then
 		if (input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonB)
 			or (input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.Escape) then
 			cancelTargetSelection()
