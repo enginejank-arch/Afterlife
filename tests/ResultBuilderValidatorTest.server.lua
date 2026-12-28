@@ -109,6 +109,64 @@ mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
 local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
 assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
 
+-- OD-067: a 2-3 person premade party remains a Survivor-only group. A solo
+-- player may independently be the Threat Controller.
+local partyValidResult = makeResult(makeParticipants(2))
+local partySnapshot = {
+	{
+		GroupId = "SOLO_1001",
+		GroupKind = "Solo",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		MemberUserIds = { 1001 },
+	},
+	{
+		GroupId = "PARTY_2001",
+		GroupKind = "Party",
+		PartyId = "PARTY_2001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 2001,
+		PartyGeneration = 1,
+		PartyRevision = 3,
+		MemberUserIds = { 2001, 2002 },
+	},
+}
+record.PartyGroups = partySnapshot
+partyValidResult.PartyGroups = table.clone(partySnapshot)
+partyValidResult.PartyGroups[1] = table.clone(partySnapshot[1])
+partyValidResult.PartyGroups[2] = table.clone(partySnapshot[2])
+local validPartyStatus, validPartyReason = Validator.ValidateCandidate(partyValidResult, record, "SurvivorVictory")
+assert(validPartyStatus == true and validPartyReason == nil, "Intact Survivor-only premade party must be accepted")
+
+local threatInPartyResult = makeResult(makeParticipants(2))
+local threatPartySnapshot = {
+	{
+		GroupId = "PARTY_1001",
+		GroupKind = "Party",
+		PartyId = "PARTY_1001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		PartyGeneration = 2,
+		PartyRevision = 1,
+		MemberUserIds = { 1001, 2001 },
+	},
+	{
+		GroupId = "SOLO_2002",
+		GroupKind = "Solo",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 2002,
+		MemberUserIds = { 2002 },
+	},
+}
+record.PartyGroups = threatPartySnapshot
+threatInPartyResult.PartyGroups = table.clone(threatPartySnapshot)
+threatInPartyResult.PartyGroups[1] = table.clone(threatPartySnapshot[1])
+threatInPartyResult.PartyGroups[2] = table.clone(threatPartySnapshot[2])
+local threatPartyStatus, threatPartyReason = Validator.ValidateCandidate(threatInPartyResult, record, "SurvivorVictory")
+assert(threatPartyStatus == false and threatPartyReason == "ThreatRoleCannotJoinPremadeSurvivorParty",
+	"OD-067 must reject a Threat Controller inside a premade Survivor party")
+
+
 local cycle = {}
 cycle.Self = cycle
 local cyclicResult = makeResult(makeParticipants(1))
