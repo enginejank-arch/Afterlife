@@ -9,6 +9,10 @@ local publisher = {
 		table.insert(calls, "register:" .. domain)
 		return true, nil
 	end,
+	UnregisterDomain = function(_, domain, provider)
+		table.insert(calls, "unregister:" .. domain)
+		return true, nil
+	end,
 	PublishDomain = function(_, player, domain)
 		table.insert(calls, "domain:" .. domain)
 		return true, nil
@@ -36,6 +40,7 @@ assert(adapter:Start() == true, "Start should succeed")
 local secondStart, secondReason = adapter:Start()
 assert(secondStart == false and secondReason == "AlreadyStarted", "Start must be idempotently fenced")
 assert(adapter:RegisterDomain("Combat", {}) == true, "per-match provider registration after Start must be supported")
+assert(adapter:UnregisterDomain("Combat", {}) == true, "partial domain setup must be reversible")
 assert(adapter:PublishDomain({}, "SurvivorState") == true, "domain publication should delegate")
 assert(adapter:PublishAll({}) == true, "full publication should delegate")
 assert(adapter:PublishNotification({}, "Combat", {}) == true, "notification publication should delegate")
