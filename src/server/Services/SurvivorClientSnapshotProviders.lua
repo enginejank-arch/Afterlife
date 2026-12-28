@@ -17,11 +17,13 @@ function Providers.new(dependencies: any)
 	assert(typeof(dependencies.CombatService) == "table", "CombatServiceRequired")
 	assert(typeof(dependencies.CombatService.GetParticipantCombatSnapshot) == "function",
 		"GetParticipantCombatSnapshotRequired")
+	local isPlayer = dependencies.IsPlayer or function(player)
+		return typeof(player) == "Instance" and player:IsA("Player")
+	end
 
 	local survivorProvider = {}
 	function survivorProvider:GetSafeSnapshot(player: Player, matchContext: any)
-		if typeof(player) ~= "Instance" or not player:IsA("Player")
-			or typeof(matchContext) ~= "table" then return nil end
+		if not isPlayer(player) or typeof(matchContext) ~= "table" then return nil end
 		local status, participant = dependencies.SurvivorStateService:GetParticipantSnapshot(
 			matchContext.MatchId, player.UserId
 		)
