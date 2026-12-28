@@ -80,8 +80,8 @@ do
 	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
 	local player = { UserId = 4201, Parent = players }
 	local arrival = { RosterCompleted = newSignal() }
-	local profiles = { ProfileLoaded = newSignal() }
-	function profiles:IsLoaded() return true end
+	local profiles = { ProfileLoaded = newSignal(), Loaded = false }
+	function profiles:IsLoaded() return self.Loaded end
 	local initializeCalls = 0
 	local matchService = {}
 	function matchService:InitializeMatch()
@@ -98,9 +98,10 @@ do
 		MatchService = matchService,
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
+	arrival.RosterCompleted:Fire({ MatchId = "race-match-02", RosterUserIds = { player.UserId } })
+	task.wait(0.05)
 	player.Parent = nil
 	players.PlayerRemoving:Fire(player)
-	arrival.RosterCompleted:Fire({ MatchId = "race-match-02", RosterUserIds = { player.UserId } })
 	task.wait(0.1)
 	assert(initializeCalls == 0, "A partial roster must never initialize a match")
 	runtime:Destroy()
