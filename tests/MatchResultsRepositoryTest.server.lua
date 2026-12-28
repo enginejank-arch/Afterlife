@@ -53,16 +53,34 @@ local function fixture()
 		RosterRevision = 1,
 		Participants = {
 			{ UserId = 101, Role = "Survivor", Outcome = "Escaped" },
-			{ UserId = 202, Role = "Warden", Outcome = "ThreatVictory" },
+			{ UserId = 202, Role = "Threat", Outcome = "ThreatVictory" },
 		},
 	}
 	local plan = {
 		RewardPlanId = "PLAN_001",
 		RewardDefinitionVersion = "reward-v1",
+		MatchId = candidate.MatchId,
+		ResultId = candidate.ResultId,
+		ResultRevision = candidate.ResultRevision,
+		ResultFingerprint = candidate.ResultFingerprint,
 		Fingerprint = "plan-fingerprint-1",
 		Grants = {
-			{ GrantId = "GRANT_101", UserId = 101, PayloadFingerprint = "grant-fp-101", Payload = { Currency = 10 } },
-			{ GrantId = "GRANT_202", UserId = 202, PayloadFingerprint = "grant-fp-202", Payload = { Currency = 5 } },
+			{
+				GrantId = "GRANT_101", UserId = 101,
+				RewardDefinitionVersion = "reward-v1", ResultId = candidate.ResultId, ResultRevision = candidate.ResultRevision,
+				PayloadFingerprint = "grant-fp-101",
+				Payload = { MatchId = candidate.MatchId, ResultId = candidate.ResultId,
+					ResultRevision = candidate.ResultRevision, ResultFingerprint = candidate.ResultFingerprint,
+					UserId = 101, Role = "Survivor", Currency = 10 },
+			},
+			{
+				GrantId = "GRANT_202", UserId = 202,
+				RewardDefinitionVersion = "reward-v1", ResultId = candidate.ResultId, ResultRevision = candidate.ResultRevision,
+				PayloadFingerprint = "grant-fp-202",
+				Payload = { MatchId = candidate.MatchId, ResultId = candidate.ResultId,
+					ResultRevision = candidate.ResultRevision, ResultFingerprint = candidate.ResultFingerprint,
+					UserId = 202, Role = "Threat", Currency = 5 },
+			},
 		},
 	}
 	return repository, store, data, candidate, plan
@@ -303,6 +321,39 @@ run("invalid key builder output is rejected without storage access", function()
 	repository:Destroy()
 end)
 
+run("reward plan must bind to the exact immutable result identity", function()
+	local repository, _, data, candidate, plan = fixture()
+	local changed = clone(plan)
+	changed.ResultFingerprint = "different-result-fingerprint"
+	local status, _, reason = repository:FinalizeResult(candidate, changed, "OP_FINALIZE_1", 0)
+	expect(status, "Invalid", "identity mismatch status")
+	expect(reason, "RewardPlanResultIdentityMismatch", "identity mismatch reason")
+	expect(data["RESULT:MATCH_001"], nil, "mismatched plan is not persisted")
+	repository:Destroy()
+end)
+
+run("grant payload must bind to the exact result participant", function()
+	local repository, _, data, candidate, plan = fixture()
+	local changed = clone(plan)
+	changed.Grants[1].Payload.ResultFingerprint = "different-result-fingerprint"
+	local status, _, reason = repository:FinalizeResult(candidate, changed, "OP_FINALIZE_1", 0)
+	expect(status, "Invalid", "grant identity mismatch status")
+	expect(reason, "RewardGrantResultIdentityMismatch", "grant identity mismatch reason")
+	expect(data["RESULT:MATCH_001"], nil, "mismatched grant is not persisted")
+	repository:Destroy()
+end)
+
+run("terminal roster must contain exactly one Threat and at least one Survivor", function()
+	local repository, _, data, candidate, plan = fixture()
+	local changed = clone(candidate)
+	changed.Participants[2].Role = "Survivor"
+	local status, _, reason = repository:FinalizeResult(changed, plan, "OP_FINALIZE_1", 0)
+	expect(status, "Invalid", "invalid roster status")
+	expect(reason, "InvalidResultParticipants", "invalid roster reason")
+	expect(data["RESULT:MATCH_001"], nil, "invalid roster is not persisted")
+	repository:Destroy()
+end)
+
 run("invalid result and reward plan are rejected before storage", function()
 	local repository, _, data, candidate, plan = fixture()
 	local changed = clone(candidate)
@@ -313,4 +364,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/22 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/25 passed", passed))
