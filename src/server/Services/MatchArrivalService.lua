@@ -2,6 +2,8 @@
 -- AFTERLIFE | MatchArrivalService
 -- Validates incoming players against the durable MatchBackend record.
 
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
 local MatchArrivalService = {}
 MatchArrivalService.__index = MatchArrivalService
 
@@ -32,6 +34,8 @@ function MatchArrivalService.new(dependencies: any)
 	self._expectedGameId = dependencies.ExpectedGameId
 	self._retryAttempts = dependencies.RetryAttempts or 5
 	self._retryBaseDelay = dependencies.RetryBaseDelaySeconds or 1
+	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
+	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._connection = nil
 	self._admitting = {}
 	self.PlayerAdmitted = Instance.new("BindableEvent")
@@ -67,6 +71,23 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
 		return false, "InvalidTransferData"
 	end
+
+	-- Resolve the durable record before writing an arrival. A stale or manually
+	-- replayed transfer cannot admit a participant into a map that is not ready.
+	local matchRecord, recordReason = self._backend:GetMatchRecord(
+		transferData.LobbyId,
+		transferData.MatchId,
+		self._privateServerId
+	)
+	if matchRecord == nil then
+		if recordReason == "Pending" or recordReason == "BackendUnavailable" then return false, "Pending" end
+		return false, recordReason or "Pending"
+	end
+	if not self._isMapRuntimeReady(matchRecord.MapId) then
+		player:SetAttribute("AfterlifeMatchAdmissionReason", "MapNotRuntimeReady")
+		return false, "Pending"
+	end
+	player:SetAttribute("AfterlifeMatchAdmissionReason", nil)
 
 	-- TeleportData is only a lookup hint. MatchBackend verifies the durable
 	-- roster, MatchId, and actual reserved-server identity before admitting.
