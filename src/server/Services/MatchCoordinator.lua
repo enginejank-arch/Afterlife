@@ -321,7 +321,8 @@ function MatchCoordinator:BeginCompositeTransfer(matchId: string, dispatch: any)
 		return false, "WrongSourceServer"
 	end
 	local lobby = self._lobbies:GetSnapshot(dispatch.LobbyId)
-	if lobby == nil or lobby.State ~= "Open" or lobby.Revision < dispatch.LockedLobbyRevision then
+	if lobby == nil or lobby.Id ~= dispatch.LobbyId or lobby.MapId ~= dispatch.MapId
+		or lobby.State ~= "Open" or lobby.Revision < dispatch.LockedLobbyRevision then
 		return false, "SourceLobbyChanged"
 	end
 	if typeof(dispatch.Members) ~= "table" or #dispatch.Members < 1 then
