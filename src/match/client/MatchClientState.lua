@@ -54,6 +54,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
 		or not isRevision(envelope.DomainRevision)
+		or typeof(envelope.Payload) ~= "table"
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
 		or envelope.ServerTimestamp == math.huge
