@@ -33,6 +33,19 @@ identityMismatch.Pillar = "Disaster"
 local identityResult, identityReason = Compiler.CompileManifest(identityMismatch, definition, { Purpose = "Authoring" })
 assert(identityResult == nil and identityReason == "MapIdentityMismatch", "Manifest/runtime identity mismatch must fail")
 
+local invalidStatus = deepClone(base)
+invalidStatus.ManifestStatus = "Draft"
+local statusResult, statusReason = Compiler.CompileManifest(invalidStatus, definition, { Purpose = "Authoring" })
+assert(statusResult == nil and statusReason == "InvalidManifestStatusOrVersion", "Unknown manifest status must fail")
+
+local sparseObjectives = deepClone(base)
+sparseObjectives.RequiredObjectives = {
+	[1] = sparseObjectives.RequiredObjectives[1],
+	[3] = sparseObjectives.RequiredObjectives[3],
+}
+local sparseResult, sparseReason = Compiler.CompileManifest(sparseObjectives, definition, { Purpose = "Authoring" })
+assert(sparseResult == nil and sparseReason == "ObjectiveCollectionsMissing", "Sparse objective collections must fail")
+
 local invalidRegion = deepClone(base)
 invalidRegion.HazardZones[1].RegionId = "UNKNOWN_REGION"
 local regionResult, regionReason = Compiler.CompileManifest(invalidRegion, definition, { Purpose = "Authoring" })
