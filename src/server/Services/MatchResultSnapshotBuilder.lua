@@ -74,6 +74,7 @@ local function sanitizeThreatSnapshot(source: any): any
 		MatchId = source.MatchId,
 		MapId = source.MapId,
 		MapVersion = source.MapVersion,
+		RosterRevision = source.RosterRevision,
 		ThreatUserId = source.ThreatUserId,
 		ThreatArchetypeId = source.ThreatArchetypeId,
 		ControllerMode = source.ControllerMode,
@@ -294,7 +295,10 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 	local objectiveOutcome = objectiveSnapshot.Outcome
 	if typeof(objectiveOutcome) ~= "table"
 		or objectiveOutcome.MatchId ~= matchRecord.MatchId
-		or objectiveOutcome.MapId ~= matchRecord.MapId then
+		or objectiveOutcome.MapId ~= matchRecord.MapId
+		or objectiveOutcome.MapVersion ~= mapVersion
+		or objectiveOutcome.RosterRevision ~= rosterRevision
+		or objectiveOutcome.IsPaused ~= (matchSnapshot.IsPaused == true) then
 		error("TerminalObjectiveSnapshotIdentityMismatch")
 	end
 	for _, objective in ipairs(objectiveSnapshot.Objectives or {}) do
@@ -322,7 +326,9 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 	end
 	if not finite(threatUserId) or threatUserId <= 0 then error("ThreatParticipantMissingFromResultSnapshot") end
 	if threatSnapshot.MatchId ~= matchRecord.MatchId or threatSnapshot.MapId ~= matchRecord.MapId
-		or threatSnapshot.MapVersion ~= mapVersion or threatSnapshot.ThreatUserId ~= threatUserId then
+		or threatSnapshot.MapVersion ~= mapVersion
+		or threatSnapshot.RosterRevision ~= rosterRevision
+		or threatSnapshot.ThreatUserId ~= threatUserId then
 		error("TerminalThreatSnapshotIdentityMismatch")
 	end
 	if threatSnapshot.PhaseRevision ~= matchSnapshot.PhaseRevision
