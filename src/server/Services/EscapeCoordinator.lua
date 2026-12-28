@@ -54,7 +54,8 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		local prompt = marker:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if typeof(markerId) ~= "string" or markerId == "" or #markerId > 64
 			or not finite(cooldownSeconds) or cooldownSeconds < 0 or prompt == nil
-			or markers[markerId] ~= nil then
+			or marker.Anchored ~= true or marker.CanQuery ~= true
+			or not prompt.Enabled or markers[markerId] ~= nil then
 			return false, nil, "InvalidExtractionMarkerDefinition"
 		end
 		markers[markerId] = { Part = marker, Prompt = prompt, CooldownSeconds = cooldownSeconds }
@@ -79,6 +80,15 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 	end)() }, nil
 end
 
+function EscapeCoordinator:SetMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if movementValidator ~= nil and typeof(movementValidator.IsTrusted) ~= "function" then
+		return false, "MovementTrustMethodRequired"
+	end
+	self._movementValidator = movementValidator
+	return true, nil
+end
+
 function EscapeCoordinator:SetMatchPaused(matchId: string, paused: boolean)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
@@ -97,11 +107,19 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	local context = self._matchContexts[matchId]
 	if context == nil then return "Rejected", nil, "EscapeNotInitialized" end
 	if context.IsPaused == true then return "Rejected", nil, "MatchPaused" end
+	if self._movementValidator == nil or typeof(self._movementValidator.IsTrusted) ~= "function" then
+		return "Unavailable", nil, "MovementValidatorUnavailable"
+	end
+	local movementCallOk, movementTrusted, movementReason = pcall(
+		self._movementValidator.IsTrusted, self._movementValidator, player
+	)
+	if not movementCallOk then return "Unavailable", nil, "MovementValidationUnavailable" end
+	if movementTrusted ~= true then return "Rejected", nil, movementReason or "MovementUntrusted" end
 	if self._roles:GetPlayerMatchId(player) ~= matchId or not self._roles:IsSurvivor(player) then
 		return "Rejected", nil, "SurvivorRoleRequired"
 	end
 	local match = self._matches:GetMatchSnapshot()
-	if match == nil or match.MatchId ~= matchId
+	if match == nil or match.MatchId ~= matchId or match.MapVersion ~= context.MapVersion
 		or (match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective") then
 		return "Rejected", nil, "InvalidMatchPhase"
 	end
@@ -117,7 +135,10 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 		return "Rejected", participant, "ParticipantNotEligibleToEscape"
 	end
 	local marker = context.Markers[markerId]
-	if marker == nil or marker.Part.Parent == nil then return "Rejected", nil, "ExtractionMarkerUnavailable" end
+	if marker == nil or marker.Part.Parent == nil or not marker.Part.Anchored
+		or not marker.Part.CanQuery or not marker.Prompt.Enabled then
+		return "Rejected", nil, "ExtractionMarkerUnavailable"
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -162,6 +183,7 @@ end
 function EscapeCoordinator:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	self._movementValidator = nil
 	for matchId in pairs(self._matchContexts) do self:DestroyMatch(matchId) end
 	self.EscapeChanged:Destroy()
 	return true
