@@ -34,6 +34,7 @@ local matchSnapshot = {
 		MapVersion = "HF_V1_TEST",
 		RosterRevision = 7,
 		ThreatUserId = 1001,
+		Phase = "Active",
 		PhaseRevision = 2,
 		IsPaused = true,
 		Requests = {
