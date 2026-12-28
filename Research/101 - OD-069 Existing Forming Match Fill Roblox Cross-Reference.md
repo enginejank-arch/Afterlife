@@ -48,7 +48,7 @@ MemoryStoreQueue reads are temporarily invisible rather than deleted; items requ
 
 The durable repository already records each group's SourcePlaceId and SourceJobId and exposes pending lock requests. The source-side RPC adapter is now authored at src/server/Services/MatchmakingQueueMessagingAdapter.lua. It subscribes to per-JobId lock/unlock topics, validates the source PlaceId/JobId, calls PartyService.LockQueueGroup/ReleaseQueueGroup on the owning server, and writes fenced acknowledgements to the durable repository. The repository lock-request payload now includes expected group revision and generation. The adapter is registered in the test project but is not yet composed in WaitingRoomBootstrap or invoked by a worker. The missing integration is the worker/poller that publishes requests to the exact source JobId and replays them after missed messages/restart. A worker must never mutate another server's in-memory LobbyService/PartyService state directly.
 
-MessagingService can be used as a wake-up/transport hint, but it cannot be the sole durable record. The repository must remain the source of truth and the worker must recover pending requests by polling after missed messages or restart.
+MessagingService is best-effort delivery (typically 1–2 seconds), with topics limited to 1–80 characters and messages to 1 KiB. The source adapter uses a short per-JobId topic and small group-lock payloads. MessagingService can be used as a wake-up/transport hint, but it cannot be the sole durable record. The repository must remain the source of truth and the worker must recover pending requests by polling after missed messages or restart. The adapter's source subscriptions are not yet composed in WaitingRoomBootstrap.
 
 ### 3.3 Transfer and destination trust
 
@@ -82,7 +82,9 @@ The shared MapCatalog contains the five approved V1 identities, but all five ent
 - tests/MatchmakingPolicyTest.server.lua
   - 13 authored deterministic cases.
 - src/server/Services/MatchmakingQueueMessagingAdapter.lua
-  - source JobId-scoped lock/unlock subscriptions, outbound publication, PartyService mutation on the owning server, and repository acknowledgements fenced by worker ID/generation.
+  - source JobId-scoped lock/unlock subscriptions, outbound publication, PartyService mutation on the owning server, and repository acknowledgements fenced by worker ID/generation; the module is authored but not yet composed by WaitingRoomBootstrap.
+- tests/MatchmakingQueueMessagingAdapterTest.server.lua
+  - 5 authored/registered contract cases for exact source identity, fenced lock acknowledgements, unlock acknowledgement and teardown.
 - tests/MatchmakingQueueRepositoryV2Test.server.lua
   - 10 authored deterministic cases, including Forming append and reserved controller slot.
 - tests/MatchmakingQueueMessagingAdapterTest.server.lua
@@ -119,6 +121,7 @@ The shared MapCatalog contains the five approved V1 identities, but all five ent
 - [x] OD-069 policy and repository code authored.
 - [x] Forming-match policy tests authored (13 cases).
 - [x] Forming reservation repository tests authored (10 cases).
+- [x] Source lock/unlock adapter tests authored and registered (5 cases; not executed).
 - [x] Source lock/unlock MessagingService adapter and 5 contract tests authored/registered (adapter not yet composed).
 - [x] Source implementation status and README reconciled.
 - [ ] Luau parser/type analysis executed.
