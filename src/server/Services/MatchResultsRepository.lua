@@ -201,11 +201,11 @@ function Repository:ClaimGrant(matchId: string, grantId: string, claimIdentity: 
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "Applied" then disposition = "Applied"; return previous end
 		if entry.State == "Conflict" or entry.State == "RecoveryRequired" then disposition = "Conflict"; return previous end
-		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
 		if entry.State == "Claimed" and (entry.ClaimUntil or math.huge) > self:_now() then
 			disposition = if entry.ClaimIdentity == claimIdentity then "Claimed" else "AlreadyClaimed"
 			return previous
 		end
+		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
 		local nextRecord = cloneAggregate(previous)
 		local nextEntry = table.clone(entry)
 		nextEntry.State = "Claimed"
@@ -332,7 +332,6 @@ function Repository:ClaimReturn(matchId: string, userId: number, returnAttemptId
 		local entry = previous.ReturnLedger and previous.ReturnLedger[tostring(userId)]
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "Completed" then disposition = "Completed"; return previous end
-		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
 		if entry.State == "Claimed" or entry.State == "TeleportRequested" then
 			if entry.ReturnAttemptId == returnAttemptId and entry.ClaimIdentity == claimIdentity then
 				disposition = if entry.State == "Claimed" then "Claimed" else "AlreadyClaimed"
@@ -343,6 +342,7 @@ function Repository:ClaimReturn(matchId: string, userId: number, returnAttemptId
 				return previous
 			end
 		end
+		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
 		if entry.State ~= "Pending" and entry.State ~= "RetryEligible" and entry.State ~= "Claimed" then
 			disposition = "Conflict"
 			return previous
