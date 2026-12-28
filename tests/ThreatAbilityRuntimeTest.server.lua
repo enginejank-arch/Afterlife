@@ -188,7 +188,9 @@ local status, reservation, reason = runtime:ValidateAndReserve(
 expect(status, "Succeeded", "reservation (" .. tostring(reason) .. ")")
 expect(reason, nil, "reservation reason")
 expect(reservation.State, "Reserved", "reservation state")
-expect(runtime:GetResourceSnapshot(context.MatchId, player.UserId)[1], "Found", "resource snapshot status")
+local initialResourceStatus, initialResourceSnapshot = runtime:GetResourceSnapshot(context.MatchId, player.UserId)
+expect(initialResourceStatus, "Found", "resource snapshot status")
+expect(initialResourceSnapshot.Balance >= 0, true, "initial resource balance")
 
 local telegraphStatus, telegraph = runtime:StartTelegraph(
 	context, player, definition, reservation, "SERVER-REQ-1", "SERVER-EFFECT-1"
