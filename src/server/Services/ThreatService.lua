@@ -264,7 +264,12 @@ function Service:GetAbilitySnapshot(player: any)
 	return "Found", freezeDeep({
 		MatchId = match.MatchId,
 		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		ThreatUserId = match.ThreatUserId,
 		ThreatArchetypeId = match.ThreatRole,
+		ControllerMode = match.ControllerMode,
+		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
 		Abilities = self._catalog.GetMapAbilities(match.MapId),
 		Runtime = runtimeSnapshot,
 	}), nil
