@@ -74,6 +74,7 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 				if typeof(player) ~= "Instance" or not player:IsA("Player") then return end
 				local match = self._matches:GetMatchSnapshot()
 				if match == nil or match.MatchId ~= matchContext.MatchId
+					or match.ResolutionPending == true
 					or (match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective") then
 					return
 				end
