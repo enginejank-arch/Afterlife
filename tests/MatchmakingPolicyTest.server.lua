@@ -205,4 +205,4 @@ run("client role-choice fields are rejected in queue group snapshots", function(
 	expect(reason, "InvalidQueueGroup", "role choice rejection reason")
 end)
 
-print(string.format("MatchmakingPolicy self-test: %d/8 passed", passed))
+print(string.format("MatchmakingPolicy self-test: %d/13 passed", passed))
