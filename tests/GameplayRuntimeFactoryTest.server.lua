@@ -248,7 +248,7 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 				local validator = {
 					Start = function() return true, nil end,
 					IsTrusted = function() return true, nil end,
-					GetReadiness = function() return true, { Ready = true, MatchId = "MATCH_READY" }, nil end,
+					GetReadiness = function() return true, nil end,
 					Destroy = function() table.insert(destroyed, "MovementValidator") return true end,
 				}
 				return validator
