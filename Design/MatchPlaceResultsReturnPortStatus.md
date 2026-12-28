@@ -41,14 +41,14 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 24 are present on this branch; these 16 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 40 required modules. 27 are present on this branch; these 13 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
-- `RewardPolicy`, `ResultBuilder`, `ResultValidator`
+- `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnDestinationPolicy`, `ReturnContinuityPolicy`, `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
-- `MatchResultsStoreProvider`, `ShutdownCoordinator`
+- `MatchResultsStoreProvider`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
 
@@ -60,7 +60,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Uses one global deadline for the entire drain; work not confirmed complete by the deadline remains Pending, exceptions remain Failed, and late completion is never promoted to success.
 - Status snapshots are defensive copies.
 - Adds a deterministic test for single registration, ordering, deadline exhaustion, exception handling and no success promotion.
-- The module is present but not yet constructed by MatchPlaceBootstrap; composition must register the approved profile/session/match/return drains.
+- LobbyPlace and MatchPlace bootstraps construct the process singleton, register one owned-service cleanup drain and start it before creating services. The live remaining-budget provider is passed into the PlayerDataService drain.
 
 
 ## Centralized BindToClose wiring
@@ -68,7 +68,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 15 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 13 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
