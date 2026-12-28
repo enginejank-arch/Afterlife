@@ -351,6 +351,15 @@ end
 function MovementValidator:IsTrusted(player: Player): (boolean, string?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if not self._started then return false, "ServiceNotStarted" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player")
+		or player.Parent ~= self._players then
+		return false, "InvalidPlayer"
+	end
+	local now = self._clock()
+	if not isFiniteNumber(now) then return false, "MovementClockUnavailable" end
+	-- Heartbeat samples are a detection aid, not an authorization cache. Refresh
+	-- the current server-observed root synchronously before granting an interaction.
+	self:_samplePlayer(player, now)
 	local state = self._states[player.UserId]
 	if state == nil then return false, "MovementSampleUnavailable" end
 	if state.Trusted ~= true then return false, state.TrustReason or "MovementUntrusted" end
