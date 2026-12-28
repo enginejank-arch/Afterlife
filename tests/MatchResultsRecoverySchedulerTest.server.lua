@@ -67,6 +67,7 @@ local synchronous = Scheduler.new({
 		Version = "recovery-sync-test-v1",
 		PageContinuationDelaySeconds = 0.1,
 		FullSweepIntervalSeconds = 10,
+		PendingRecoveryIntervalSeconds = 2,
 	},
 	ScheduleDelay = function(_, callback)
 		callback()
@@ -88,6 +89,6 @@ local invalidOk = pcall(function()
 		ScheduleDelay = scheduleDelay,
 	})
 end)
-assert(not invalidOk, "missing full-sweep interval must fail closed")
+assert(not invalidOk, "missing pending recovery interval must fail closed")
 
 print("MatchResultsRecoveryScheduler self-test: passed")
