@@ -242,6 +242,8 @@ run("one solo participant can open a Forming match and append a whole party", fu
 	})
 	expect(begun, true, "begin one-player Forming reservation")
 	local soloSnapshot = reservation.SelectedGroups[1]
+	local prematureOpen = repository:OpenFormingReservation(lease.OwnerId, lease.Fence, "RES_FORMING")
+	expect(prematureOpen, false, "Forming state waits for source lock acknowledgement")
 	expect(repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_FORMING", solo.GroupId, lockAck(soloSnapshot, "TOKEN_FORMING_SOLO")), true, "ack initial solo lock")
 	local opened, forming = repository:OpenFormingReservation(lease.OwnerId, lease.Fence, "RES_FORMING")
 	expect(opened, true, "open Forming reservation")
@@ -261,6 +263,8 @@ run("one solo participant can open a Forming match and append a whole party", fu
 	local partyLock = nil
 	for _, request in ipairs(pending) do if request.GroupId == party.GroupId then partyLock = request end end
 	expect(partyLock ~= nil, true, "appended group requires source lock acknowledgement")
+	expect(partyLock.GroupRevision, party.GroupRevision, "lock request carries expected group revision")
+	expect(partyLock.GroupGeneration, party.GroupGeneration, "lock request carries expected group generation")
 	local partySnapshot = saved.SelectedGroups[2]
 	expect(repository:AcknowledgeGroupLock(lease.OwnerId, lease.Fence, "RES_FORMING", party.GroupId, lockAck(partySnapshot, "TOKEN_FORMING_PARTY")), true, "ack appended party lock")
 
