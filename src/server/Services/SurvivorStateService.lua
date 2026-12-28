@@ -95,7 +95,8 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
 		or not isPositiveInteger(matchContext.RosterRevision) or not nonEmpty(matchContext.MapVersion)
-		or not isPositiveInteger(matchContext.PhaseRevision) or typeof(roster) ~= "table"
+		or not isPositiveInteger(matchContext.PhaseRevision) or not nonEmpty(matchContext.Phase)
+		or typeof(roster) ~= "table"
 		or typeof(roleAssignments) ~= "table" or typeof(stateConfig) ~= "table"
 		or not nonEmpty(stateConfig.PolicyVersion)
 		or typeof(stateConfig.DownedEnabled) ~= "boolean"
@@ -165,6 +166,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		MapVersion = matchContext.MapVersion,
+		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
 		PolicyVersion = stateConfig.PolicyVersion,
 		DownedEnabled = stateConfig.DownedEnabled,
@@ -252,12 +254,32 @@ function Service:_outcomeSnapshot(match: any): any
 		MatchId = match.MatchId,
 		RosterRevision = match.RosterRevision,
 		MapVersion = match.MapVersion,
+		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		PolicyVersion = match.PolicyVersion,
 		SnapshotRevision = maxRevision,
 		Participants = participants,
 		Counts = counts,
 	})
+end
+
+function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or not nonEmpty(phase) or not isPositiveInteger(phaseRevision) then
+		return "Rejected", nil, "InvalidMatchPhaseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	if phaseRevision < match.PhaseRevision then return "Rejected", nil, "StalePhaseRevision" end
+	if phaseRevision == match.PhaseRevision then
+		if match.Phase == phase then return "AlreadyApplied", self:_outcomeSnapshot(match), nil end
+		return "Conflict", nil, "PhaseRevisionPayloadConflict"
+	end
+	if phaseRevision ~= match.PhaseRevision + 1 then return "Rejected", nil, "PhaseRevisionGap" end
+	match.Phase = phase
+	match.PhaseRevision = phaseRevision
+	match.StateRevision += 1
+	return "Succeeded", self:_outcomeSnapshot(match), nil
 end
 
 function Service:GetParticipantSnapshot(matchId: string, userId: number)
@@ -296,6 +318,9 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	if previous then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationPayloadConflict" end
 		return "AlreadyApplied", previous.Snapshot, previous.Reason
+	end
+	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
+		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantStateMutationClosedForPhase"
 	end
 	if participant.ParticipationState == nextState then
 		local snapshot = self:_participantSnapshot(match, participant)
@@ -377,6 +402,9 @@ function Service:MarkEscaped(matchId: string, userId: number, escapeOperationId:
 	end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective" then
+		return "Rejected", nil, "InvalidMatchPhase"
+	end
 	if extractionContext.MapVersion ~= match.MapVersion then return "Rejected", nil, "ExtractionMapVersionMismatch" end
 	local participant = match.Participants[userId]
 	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
