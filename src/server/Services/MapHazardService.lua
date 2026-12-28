@@ -167,40 +167,82 @@ function MapHazardService:_scheduleExpiry(matchId: string, effect: any)
 	end)
 end
 
+function MapHazardService:_setEffectPaused(match: any, effect: any, paused: boolean): (boolean, string?)
+	local definition = match.Definitions[effect.EffectDefinitionId]
+	local region = match.Regions[effect.RegionId]
+	if definition == nil or region == nil then return false, "HazardPauseDefinitionMissing" end
+	local callback = if paused then definition.Pause else definition.Resume
+	if callback == nil then return true, nil end
+	local ok, result, reason = pcall(callback, region, effect.UndoState)
+	if not ok then return false, "HazardAdapterPauseFailed:" .. tostring(result) end
+	if result == false then return false, reason or "HazardAdapterPauseRejected" end
+	return true, nil
+end
+
 function MapHazardService:SetMatchPaused(matchId: string, paused: boolean)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
 	local match = self._matches[matchId]
 	if match == nil then return false, "HazardsNotInitialized" end
-	if match.IsPaused == paused then return true, nil end
+	if match.IsPaused == paused and match.PausePropagationPending ~= true then return true, nil end
 	local now = self._clock()
 	if not finiteNumber(now) then return false, "HazardClockUnavailable" end
+
+	local activeEffects = {}
+	for _, effect in pairs(match.Effects) do
+		if effect.State ~= "Cleared" then table.insert(activeEffects, effect) end
+	end
+	table.sort(activeEffects, function(a, b) return a.EffectId < b.EffectId end)
+
 	if paused then
-		match.IsPaused = true
-		match.PausedAt = now
-		for _, effect in pairs(match.Effects) do
-			if effect.State ~= "Cleared" then
+		if match.IsPaused ~= true then
+			match.IsPaused = true
+			match.PausedAt = now
+			for _, effect in ipairs(activeEffects) do
 				effect.PausedRemaining = math.max(0, effect.ExpiresAt - now)
 			end
 		end
+		local failures = {}
+		for _, effect in ipairs(activeEffects) do
+			local ok, reason = self:_setEffectPaused(match, effect, true)
+			if not ok then table.insert(failures, effect.EffectId .. ":" .. tostring(reason)) end
+		end
+		match.PausePropagationPending = #failures > 0
+		if #failures > 0 then return false, table.concat(failures, "|") end
 		return true, nil
 	end
+
+	if match.IsPaused ~= true then return true, nil end
 	local pausedAt = match.PausedAt
 	if not finiteNumber(pausedAt) or now < pausedAt then return false, "HazardPauseClockInvalid" end
-	match.IsPaused = false
-	match.PausedAt = nil
-	for regionId in pairs(match.Regions) do
-		self:_refreshRegion(match, regionId)
-	end
-	for _, effect in pairs(match.Effects) do
-		if effect.State ~= "Cleared" then
-			local remaining = effect.PausedRemaining
-			if not finiteNumber(remaining) then remaining = math.max(0, effect.ExpiresAt - pausedAt) end
-			effect.ExpiresAt = now + remaining
-			effect.PausedRemaining = nil
-			self.HazardChanged:Fire("Refreshed", matchId, copySnapshot(effect))
-			self:_scheduleExpiry(matchId, effect)
+
+	-- Resume every physical/environmental adapter before reopening hazard expiry.
+	-- If one fails, re-pause all adapters already resumed and retain the original
+	-- remaining-time ledger so retries cannot add the pause duration twice.
+	local resumedEffects = {}
+	for _, effect in ipairs(activeEffects) do
+		local ok, reason = self:_setEffectPaused(match, effect, false)
+		if not ok then
+			for _, previous in ipairs(resumedEffects) do
+				self:_setEffectPaused(match, previous, true)
+			end
+			match.PausePropagationPending = true
+			return false, effect.EffectId .. ":" .. tostring(reason)
 		end
+		table.insert(resumedEffects, effect)
+	end
+
+	match.IsPaused = false
+	match.PausePropagationPending = false
+	match.PausedAt = nil
+	for _, effect in ipairs(activeEffects) do
+		local remaining = effect.PausedRemaining
+		if not finiteNumber(remaining) then remaining = math.max(0, effect.ExpiresAt - pausedAt) end
+		effect.ExpiresAt = now + remaining
+		effect.PausedRemaining = nil
+		self:_refreshRegion(match, effect.RegionId)
+		self.HazardChanged:Fire("Refreshed", matchId, copySnapshot(effect))
+		self:_scheduleExpiry(matchId, effect)
 	end
 	return true, nil
 end
