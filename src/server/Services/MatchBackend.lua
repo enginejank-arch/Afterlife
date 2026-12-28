@@ -197,8 +197,21 @@ function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {numb
 		end
 		if groupIds[group.GroupId] then return false, "DuplicatePartyGroupId", nil, nil, nil end
 		groupIds[group.GroupId] = true
+		local memberKeys = {}
+		for memberKey in pairs(group.MemberUserIds) do
+			if not isInteger(memberKey) or memberKey < 1 then
+				return false, "InvalidPartyGroupMembers", nil, nil, nil
+			end
+			table.insert(memberKeys, memberKey)
+		end
+		table.sort(memberKeys)
+		if #memberKeys < 1 or #memberKeys > 3 or #memberKeys ~= #group.MemberUserIds then
+			return false, "InvalidPartyGroupMembers", nil, nil, nil
+		end
 		local memberIds, memberSeen = {}, {}
-		for memberIndex, userId in ipairs(group.MemberUserIds) do
+		for expectedIndex, memberKey in ipairs(memberKeys) do
+			if memberKey ~= expectedIndex then return false, "InvalidPartyGroupMembers", nil, nil, nil end
+			local userId = group.MemberUserIds[memberKey]
 			if not isInteger(userId) or userId <= 0 or memberSeen[userId] then
 				return false, "InvalidPartyGroupMember", nil, nil, nil
 			end
@@ -209,7 +222,6 @@ function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {numb
 			assigned[userId] = group.GroupId
 			table.insert(memberIds, userId)
 		end
-		if #memberIds ~= #group.MemberUserIds then return false, "InvalidPartyGroupMembers", nil, nil, nil end
 		table.sort(memberIds)
 		if group.GroupKind == "Party" then
 			if group.PartyId ~= group.GroupId or #memberIds < 2 or #memberIds > 3
