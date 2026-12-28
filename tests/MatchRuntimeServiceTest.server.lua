@@ -163,6 +163,10 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		GameplayRuntimeService = {
+			InitializeMatch = function() return true, {} end,
+			DestroyMatch = function() return true end,
+		},
 		Spawn = function(callback) callback() end,
 		StartRetryScheduler = newRetryScheduler(),
 	})
