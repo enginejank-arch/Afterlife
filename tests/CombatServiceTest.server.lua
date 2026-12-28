@@ -207,16 +207,27 @@ local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effe
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
 local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
 assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
-local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
-assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Results"
-	and phaseSnapshot.PhaseRevision == 4, "Phase advance failed")
+local stateEscalationStatus = stateService:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(stateEscalationStatus == "Succeeded", "Survivor phase fan-out should advance first")
+local driftCommitStatus, _, driftCommitReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(driftCommitStatus == "Unavailable" and driftCommitReason == "ParticipantPhaseRevisionMismatch",
+	"Revive commit must fail closed during Survivor-first phase fan-out")
 local unsynchronizedSnapshotStatus, _, unsynchronizedReason =
 	combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
 assert(unsynchronizedSnapshotStatus == "Unavailable"
 	and unsynchronizedReason == "ParticipantPhaseRevisionMismatch",
-	"Combat snapshot must fail closed before Survivor phase fan-out")
-local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 4)
-assert(statePhaseStatus == "Succeeded", "Survivor phase fan-out failed")
+	"Combat snapshot must fail closed before Combat phase fan-out")
+local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Escalation"
+	and phaseSnapshot.PhaseRevision == 3, "Combat phase fan-out failed")
+local stateResultsStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(stateResultsStatus == "Succeeded", "Survivor Results phase fan-out should advance first")
+local secondDriftCommitStatus, _, secondDriftReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(secondDriftCommitStatus == "Unavailable" and secondDriftReason == "ParticipantPhaseRevisionMismatch",
+	"Revive commit must fail closed during terminal phase fan-out")
+local phaseResultsStatus, phaseResultsSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseResultsStatus == "Succeeded" and phaseResultsSnapshot.Phase == "Results"
+	and phaseResultsSnapshot.PhaseRevision == 4, "Terminal phase transition failed")
 local phaseReplayStatus = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
 assert(phaseReplayStatus == "AlreadyApplied", "Combat phase replay must be idempotent")
 local phaseReviveCommit, _, phaseReviveReason = combat:CommitRevive(context.MatchId, phaseReviveId)
