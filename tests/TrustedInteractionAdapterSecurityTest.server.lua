@@ -72,8 +72,10 @@ local function makeFixture()
 			MapId = context.MapId,
 			MapVersion = context.MapVersion,
 		},
-		{ Model = mapModel },
+		{ Model = mapModel, MapId = context.MapId, MapVersion = context.MapVersion },
 		{
+			MapId = context.MapId,
+			MapVersion = context.MapVersion,
 			Interactions = {
 				RepairPoint = {
 					TargetStableId = "objective-target-1",
