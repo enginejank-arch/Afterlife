@@ -1,0 +1,86 @@
+--!strict
+-- AFTERLIFE | MatchService phase revision contract test.
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local MatchService = require(Services:WaitForChild("MatchService"))
+
+local function expect(condition: boolean, message: string)
+	if not condition then error("MatchServicePhaseRevisionTest:" .. message) end
+end
+
+local config = {
+	MatchTimings = {
+		PreparationSeconds = 3600,
+		ActiveSeconds = 3600,
+		EscalationSeconds = 3600,
+		FinalObjectiveSeconds = 3600,
+		ResultsSeconds = 3600,
+		ReturningSeconds = 3600,
+	},
+	Validate = function()
+		return true, nil
+	end,
+}
+
+local objectiveService = {
+	GetOutcomeSnapshot = function()
+		return {
+			ExtractionReady = false,
+			EscapedUserIds = {},
+			EscapedCount = 0,
+		}
+	end,
+}
+
+local service = MatchService.new({
+	Players = {},
+	Config = config,
+	RoleService = { ClearAssignments = function() end },
+	MapLoader = { DestroyMap = function() end },
+	MapHazardService = { DestroyMatch = function() end },
+	WildfireSpreadService = { DestroyMatch = function() end },
+	DisasterEffectCatalog = {},
+	MonsterEffectCatalog = {},
+	ObjectiveService = objectiveService,
+	RewardService = {},
+	DisconnectPolicy = function() return "Draw" end,
+	Clock = function() return 100 end,
+})
+
+service._match = {
+	MatchId = "phase-revision-test",
+	MapId = "HollowForest",
+	Phase = "Lobby",
+	PhaseRevision = 1,
+	PhaseStartedAt = 100,
+	PhaseDeadline = nil,
+	Outcome = nil,
+	RosterUserIds = {},
+	Assignments = {},
+	ThreatUserId = nil,
+	ActiveSurvivorCount = 0,
+	DisconnectedUserIds = {},
+	MapData = { MapVersion = "map-test-v1" },
+}
+
+local initial = service:GetMatchSnapshot()
+expect(initial.PhaseRevision == 1, "initial revision is positive")
+
+local preparationChanged = service:SetPhase("Preparation")
+expect(preparationChanged == true, "Lobby to Preparation transition succeeds")
+local preparation = service:GetMatchSnapshot()
+expect(preparation.Phase == "Preparation", "Preparation phase is visible")
+expect(preparation.PhaseRevision == 2, "first phase transition increments revision")
+
+local activeChanged = service:SetPhase("Active")
+expect(activeChanged == true, "Preparation to Active transition succeeds")
+local active = service:GetMatchSnapshot()
+expect(active.Phase == "Active", "Active phase is visible")
+expect(active.PhaseRevision == 3, "second phase transition increments revision")
+
+service._destroyed = true
+service:_stopTimer()
+service.PhaseChanged:Destroy()
+
+print("MatchServicePhaseRevisionTest: passed")
