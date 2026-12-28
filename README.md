@@ -21,6 +21,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
+- `src/server/Services/MatchSnapshotPublisher.lua` — server-created, version-fenced match snapshots/phase notifications with per-recipient role projection; composition-root wiring remains pending.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
 - `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
@@ -391,3 +392,8 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 **Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
 
 **Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
+
+
+## Match snapshot publisher implementation — 2026-12-28
+
+[Research/108](Research/108%20-%20AFTERLIFE%20Match%20Snapshot%20Publisher%20Phase%20Revision%20Contract%20and%20Roblox%20Networking%20Re-Audit.md) records the first server-side implementation paired with the version-fenced MatchPlace client foundation: monotonic MatchService phase revisions, explicit MatchConfigVersion, server-owned snapshot/notification remotes and per-recipient safe state projection. The publisher module is implemented but is not yet constructed by MatchPlaceBootstrap. Tests are authored and registered, not executed. No Luau analysis, Rojo build, Studio/runtime execution, multiplayer validation, publish or deployment is claimed.
