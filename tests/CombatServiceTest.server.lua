@@ -96,6 +96,10 @@ local combatConfig = {
 	end,
 }
 assert(combat:Initialize(context, roster, roles, combatConfig) == "Succeeded", "Combat initialization failed")
+local participantChanges = {}
+combat.ParticipantChanged.Event:Connect(function(matchId, userId, reason)
+	table.insert(participantChanges, { MatchId = matchId, UserId = userId, Reason = reason })
+end)
 local selfCombatStatus, selfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
 assert(selfCombatStatus == "Found" and selfCombat.Health == 100 and selfCombat.MaxHealth == 100,
 	"Self-only combat snapshot failed")
@@ -150,8 +154,10 @@ end
 
 local lightStatus, lightSnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-light-1", "LIGHT"))
 assert(lightStatus == "Succeeded" and lightSnapshot.Health == 75, "Server catalog damage was not applied")
+assert(#participantChanges == 1 and participantChanges[1].UserId == 2001 and participantChanges[1].Reason == "EffectApplied", "Committed effect must emit a self-publication signal")
 local duplicateStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-light-1", "LIGHT"))
 assert(duplicateStatus == "AlreadyApplied", "Duplicate effect must be idempotent")
+assert(#participantChanges == 1, "Duplicate effect replay must not emit a second change event")
 local changedPayload = envelope("effect-light-1", "LIGHT", 1002)
 local conflictStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, changedPayload)
 assert(conflictStatus == "Conflict", "Changed effect payload must conflict")
@@ -178,6 +184,7 @@ assert(earlyCommit == "Pending", "Revive must not complete before its configured
 now = now + 6
 local commitStatus, committed = combat:CommitRevive(context.MatchId, reviveOperationId)
 assert(commitStatus == "Succeeded" and committed.State == "Completed" and committed.HealthAfter == 30, "Revive commit failed")
+assert(participantChanges[#participantChanges].UserId == 2001 and participantChanges[#participantChanges].Reason == "ReviveCommitted", "Committed revive must emit a self-publication signal")
 local duplicateCommit = combat:CommitRevive(context.MatchId, reviveOperationId)
 assert(duplicateCommit == "AlreadyApplied", "Duplicate revive commit must be idempotent")
 
