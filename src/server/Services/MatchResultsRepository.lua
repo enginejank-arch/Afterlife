@@ -304,6 +304,8 @@ function Repository.new(dependencies: any)
 	end
 	assert(getOptions.UseCache == false, "FreshReadOptionsRequired")
 	self._getOptions = getOptions
+	self._signalFactory = dependencies.CreateSignal or function() return Instance.new("BindableEvent") end
+	self._spawn = dependencies.Spawn or task.spawn
 	self._queues = {}
 	self._destroyed = false
 	return self
@@ -323,13 +325,13 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 		self._queues[matchId] = queue
 	end
 
-	local signal = Instance.new("BindableEvent")
+	local signal = self._signalFactory()
 	local item = { Operation = operation, Signal = signal, Done = false, Result = nil }
 	table.insert(queue.Items, item)
 
 	if not queue.Running then
 		queue.Running = true
-		task.spawn(function()
+		self._spawn(function()
 			while #queue.Items > 0 do
 				local current = table.remove(queue.Items, 1)
 				current.Result = table.pack(pcall(current.Operation))
