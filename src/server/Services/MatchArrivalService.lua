@@ -76,6 +76,9 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 	end
 	local transferData = joinData.TeleportData
 	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string"
+		or typeof(transferData.MapId) ~= "string" or typeof(transferData.MapVersion) ~= "string"
+		or typeof(transferData.RosterRevision) ~= "number" or transferData.RosterRevision < 1
+		or transferData.RosterRevision % 1 ~= 0
 		or typeof(transferData.LaunchAttemptId) ~= "string" or transferData.LaunchAttemptId == "" then
 		return false, "InvalidTransferData"
 	end
@@ -102,6 +105,9 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		or typeof(matchRecord.MapVersion) ~= "string"
 		or matchRecord.MapVersion ~= mapDefinition.MapVersion
 		or not mapsEqual(matchRecord.MapVersionBundle, expectedBundle)
+		or transferData.MapId ~= matchRecord.MapId
+		or transferData.MapVersion ~= matchRecord.MapVersion
+		or transferData.RosterRevision ~= matchRecord.RosterRevision
 		or typeof(matchRecord.RosterRevision) ~= "number"
 		or matchRecord.RosterRevision < 1 or matchRecord.RosterRevision % 1 ~= 0 then
 		return false, "MatchVersionIdentityMismatch"
