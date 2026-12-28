@@ -284,6 +284,11 @@ end
 
 function Coordinator:_createSession(matchRecord: any, matchService: any, gameplayRuntimeService: any)
 	if self._destroyed then return nil, "ServiceUnavailable" end
+	local function abort(session: any, reason: string)
+		local cleaned, cleanupReason = self:_cleanupSession(session)
+		if cleaned then return nil, reason end
+		return session, reason .. ";CleanupPending:" .. tostring(cleanupReason)
+	end
 	if self._activeMatchId ~= nil and self._activeMatchId ~= matchRecord.MatchId then
 		return nil, "ReservedServerPublicationAlreadyOwned"
 	end
@@ -355,16 +360,13 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 	}
 	for _, entry in ipairs(domains) do
 		if typeof(entry.Provider) ~= "table" or typeof(entry.Provider.GetSafeSnapshot) ~= "function" then
-			local cleanup = self:_cleanupSession(session)
-			return nil, "RequiredSnapshotProviderMissing:" .. entry.Name
+			return abort(session, "RequiredSnapshotProviderMissing:" .. entry.Name)
 		end
 		local ok, registered, reason = pcall(function()
 			return self._publisher:RegisterDomain(entry.Name, entry.Provider)
 		end)
 		if not ok or registered ~= true then
-			local cleanupOk, cleanupReason = self:_cleanupSession(session)
-			return nil, "SnapshotDomainRegistrationFailed:" .. entry.Name .. ":"
-				.. tostring(reason or registered) .. (if cleanupOk then "" else ";Cleanup:" .. tostring(cleanupReason))
+			return abort(session, "SnapshotDomainRegistrationFailed:" .. entry.Name .. ":" .. tostring(reason or registered))
 		end
 		table.insert(session.RegisteredDomains, entry)
 	end
@@ -390,15 +392,13 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 		})
 	end)
 	if not bridgeOk or typeof(bridge) ~= "table" then
-		local cleanupOk, cleanupReason = self:_cleanupSession(session)
-		return nil, "PublicationBridgeUnavailable" .. (if cleanupOk then "" else ";Cleanup:" .. tostring(cleanupReason))
+		return abort(session, "PublicationBridgeUnavailable")
 	end
 	session.Bridge = bridge
 
 	local phaseChanged = matchService.PhaseChanged
 	if phaseChanged == nil or typeof(phaseChanged.Connect) ~= "function" then
-		local cleanupOk, cleanupReason = self:_cleanupSession(session)
-		return nil, "MatchPhaseSignalRequired" .. (if cleanupOk then "" else ";Cleanup:" .. tostring(cleanupReason))
+		return abort(session, "MatchPhaseSignalRequired")
 	end
 	table.insert(session.Connections, phaseChanged:Connect(function(_phaseName, eventSnapshot)
 		if self._destroyed or session.Destroyed or typeof(eventSnapshot) ~= "table"
@@ -420,8 +420,7 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 
 	local profileLoaded = self._profiles.ProfileLoaded
 	if profileLoaded == nil or typeof(profileLoaded.Connect) ~= "function" then
-		local cleanupOk, cleanupReason = self:_cleanupSession(session)
-		return nil, "ProfileLoadedSignalRequired" .. (if cleanupOk then "" else ";Cleanup:" .. tostring(cleanupReason))
+		return abort(session, "ProfileLoadedSignalRequired")
 	end
 	table.insert(session.Connections, profileLoaded.Event:Connect(function(player)
 		if self._destroyed or session.Destroyed or not self._isPlayer(player) then return end
@@ -450,6 +449,9 @@ function Coordinator:Prepare(matchRecord: any, matchService: any, gameplayRuntim
 		local sessionReason
 		session, sessionReason = self:_createSession(matchRecord, matchService, gameplayRuntimeService)
 		if session == nil then return false, nil, sessionReason or "PublicationSessionUnavailable" end
+		if sessionReason ~= nil then
+			return false, self:_cleanupFunction(session), sessionReason
+		end
 	elseif session.MatchService ~= matchService or session.GameplayRuntimeService ~= gameplayRuntimeService then
 		return false, nil, "PublicationSessionOwnerMismatch"
 	end
