@@ -391,6 +391,7 @@ function Repository:RecordReturnArrival(matchId: string, userId: number, returnA
 			or arrivalContext.MatchId ~= matchId or arrivalContext.UserId ~= userId
 			or arrivalContext.ReturnId ~= entry.ReturnId or arrivalContext.ResultId ~= entry.ResultId
 			or arrivalContext.ReturnAttemptId ~= returnAttemptId
+			or arrivalContext.ClaimIdentity ~= entry.ClaimIdentity
 			or arrivalContext.DestinationPolicyVersion ~= entry.TargetDestinationPolicyVersion then
 			disposition = "Conflict"; return previous
 		end
