@@ -1245,7 +1245,7 @@ local function layoutSummaryLabels()
 
 	local contentHeight = math.max(90, y + 8)
 	panel.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
-	if currentParticipantRole == "Threat" or currentMatchPhase == "Results" or currentMatchPhase == "Returning" or currentMatchPhase == "Closed" then
+	if currentParticipantRole == nil or currentParticipantRole == "Threat" or currentMatchPhase == "Results" or currentMatchPhase == "Returning" or currentMatchPhase == "Closed" then
 		local compactHeight = math.clamp(contentHeight, 90, 180)
 		panel.Size = UDim2.new(1, -36, 0, compactHeight)
 		sizeConstraint.MinSize = Vector2.new(180, 90)
