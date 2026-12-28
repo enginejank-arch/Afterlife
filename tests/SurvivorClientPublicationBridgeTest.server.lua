@@ -86,6 +86,7 @@ expect(rejectedAll == false and rejectedReason == "PlayerNotAdmittedToMatch",
 expect(bridge:Destroy(), "disconnect publication event listeners")
 inventoryChanged:Fire(playerA, {}, "inventory-op-3", "ResourceService")
 objectiveChanged:Fire("ProgressUpdated", "match-1", {})
+shelterChanged:Fire("StructureDamaged", { MatchId = "match-1", OwnerUserId = 1001 })
 expect(#calls == 8, "do not publish after bridge destruction")
 local destroyedStatus, _, destroyedReason = bridge:PublishAll(playerA)
 expect(destroyedStatus == false and destroyedReason == "BridgeDestroyed",
