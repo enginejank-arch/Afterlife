@@ -326,6 +326,7 @@ function DisasterEffectCatalog.GetForMap(mapId: string)
 		result[effectDefinitionId] = table.freeze({
 			MapId = mapId,
 			HazardType = definition.HazardType,
+			SupportsActive = definition.SupportsActive == true,
 			Apply = definition.Apply,
 			Pause = definition.Pause,
 			Resume = definition.Resume,
