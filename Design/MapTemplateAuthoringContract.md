@@ -186,3 +186,14 @@ This does not resolve the runtime resource/shelter schema. The ResourceService o
 The Studio generator emits each manifest objective point as a BasePart named by its canonical pointId and carrying MarkerId, InteractionId, ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases. A ProximityPrompt is included but disabled. This maps the manifest's interactionId/pointId to the ObjectiveInteractionAdapter's MarkerId convention.
 
 The adapter's required numeric ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds are intentionally not set while their source values remain TBD. No prompt may be enabled until the ObjectiveInteractionAdapter owner approves the mapping and server-owned numeric catalog values. FinalEscape remains owned by EscapeCoordinator and is not a normal ObjectivePoints interaction marker.
+
+
+## Canonical resource node identity contract (2026-12-28)
+
+Each map carries an exact `ResourceNodeIds` array in MapManifestCatalog and its YAML manifest. Every physical `ResourceSpawns` BasePart must have:
+- `Name = ManifestNodeId = NodeInstanceId`, with the ID present in the map's canonical ResourceNodeIds set;
+- `NodeIdentityStatus = CanonicalDesignIdentityOnly` while the map is DesignOnly;
+- `ItemId` and `RegionId` as design references;
+- `ResourceId = nil` and `Quantity = nil` until the resource owner approves the node-to-resource-group mapping and yield.
+
+MapLoader validates the exact ResourceNodeIds set. MapResourceDefinitionCompiler rejects unknown node IDs and rejects a physical node whose RegionId does not match its referenced ResourceId group's RegionId. ResourceService cannot initialize from identity-only markers; ResourceId, Quantity, required-tool and respawn rules remain owner-approval gates.
