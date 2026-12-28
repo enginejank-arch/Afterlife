@@ -731,6 +731,7 @@ local function refresh()
 			currentSnapshot = nil
 			selectingTarget = false
 			setSurvivorHudSuppressed(false)
+			restorePlayerCamera()
 			showingUnavailable = true
 			screenGui.Enabled = true
 			panel.Visible = true
