@@ -277,6 +277,19 @@ function MatchClientState:GetView()
 			ServerTimestamp = snapshot.ServerTimestamp,
 		}
 	end
+	local lastNotification = nil
+	if self._lastNotification ~= nil then
+		lastNotification = table.freeze({
+			DomainType = self._lastNotification.DomainType,
+			DomainRevision = self._lastNotification.DomainRevision,
+			EventId = self._lastNotification.EventId,
+			EventType = self._lastNotification.EventType,
+			OperationId = self._lastNotification.OperationId,
+			Payload = copyPayload(self._lastNotification.Payload),
+			ServerTimestamp = self._lastNotification.ServerTimestamp,
+		})
+	end
+	local lastResponse = if self._lastResponse ~= nil then table.freeze(table.clone(self._lastResponse)) else nil
 	return table.freeze({
 		MatchId = self._matchId,
 		MapId = self._mapId,
@@ -285,8 +298,8 @@ function MatchClientState:GetView()
 		PhaseRevision = self._phaseRevision,
 		DomainRevisions = table.freeze(table.clone(self._domainRevisions)),
 		Domains = table.freeze(domains),
-		LastNotification = self._lastNotification,
-		LastResponse = self._lastResponse,
+		LastNotification = lastNotification,
+		LastResponse = lastResponse,
 	})
 end
 
