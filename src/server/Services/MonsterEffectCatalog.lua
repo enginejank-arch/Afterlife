@@ -354,7 +354,14 @@ local function resonancePulse()
 			if #snapshot == 0 then error("ResonanceNodesEmpty") end
 			return snapshot
 		end,
-		function(_region, snapshot) pause(snapshot) end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					if entry.Kind == "Sound" then instance:Stop() else instance.Enabled = entry.Enabled end
+				end
+			end
+		end,
 		nil,
 		function(_region, snapshot) pause(snapshot) end,
 		function(_region, snapshot) resume(snapshot) end
@@ -370,7 +377,10 @@ local function breachCharge()
 				part.Transparency = math.max(part.Transparency, 0.65)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -383,7 +393,10 @@ local function shatterGrip()
 				part.Transparency = math.max(part.Transparency, 0.65)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -398,6 +411,20 @@ local function telegraphOnly(hazardType: string)
 end
 
 local function reversibleMechanic(hazardType: string, folderName: string, eligibilityAttribute: string, stateAttribute: string)
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				instance:SetAttribute(stateAttribute, entry.Previous)
+			end
+		end
+	end
+	local function activate(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then instance:SetAttribute(stateAttribute, true) end
+		end
+	end
 	return staged(hazardType,
 		function(region)
 			local folder = findRequired(region, folderName)
@@ -414,14 +441,10 @@ local function reversibleMechanic(hazardType: string, folderName: string, eligib
 			if #snapshot == 0 then error("ThreatMechanicHasNoEligibleTargets:" .. folderName) end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local instance = entry.Instance
-				if instance ~= nil and instance.Parent ~= nil then
-					instance:SetAttribute(stateAttribute, entry.Previous)
-				end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) activate(snapshot) end
 	)
 end
 
@@ -433,7 +456,10 @@ local function mirrorLure()
 				part.CanCollide = false
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -444,7 +470,10 @@ local function showtime()
 				part.Transparency = math.min(part.Transparency, 0.15)
 			end)
 		end,
-		function(_region, snapshot) restoreParts(snapshot) end
+		function(_region, snapshot) restoreParts(snapshot) end,
+		nil,
+		function(_region, snapshot) restoreParts(snapshot) end,
+		function(_region, snapshot) applyParts(snapshot) end
 	)
 end
 
@@ -482,6 +511,8 @@ function MonsterEffectCatalog.GetForMap(mapId: string)
 			HazardType = definition.HazardType,
 			SupportsActive = definition.SupportsActive == true,
 			Apply = definition.Apply,
+			Pause = definition.Pause,
+			Resume = definition.Resume,
 			Clear = definition.Clear,
 		})
 	end
