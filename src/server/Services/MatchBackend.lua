@@ -5,6 +5,7 @@
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 local MatchRecordRepository = require(script.Parent:WaitForChild("MatchRecordRepository"))
+local TransferAttemptCorrelation = require(script.Parent:WaitForChild("TransferAttemptCorrelation"))
 
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
@@ -84,14 +85,34 @@ function MatchBackend.new(dependencies: any)
 	local validConfig, configReason = self._config.Validate(self._config)
 	assert(validConfig, configReason or "InvalidConfig")
 
-	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
+	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId, teleportOptions)
 		if placeId ~= self._config.MatchPlaceId then return end
-		local active = self._activeByUserId[player.UserId]
-		if active ~= nil then
-			task.spawn(function()
-				self:_recordTeleportFailure(active.LobbyId, active.StartToken, player.UserId)
-			end)
+		if typeof(player) ~= "Instance" or not player:IsA("Player")
+			or typeof(teleportOptions) ~= "Instance" then
+			return
 		end
+
+		-- Never infer event identity from a UserId-only process-local map. The
+		-- fifth event argument is the exact TeleportOptions used for this attempt.
+		local readOk, teleportData = pcall(function()
+			return teleportOptions:GetTeleportData()
+		end)
+		if not readOk or typeof(teleportData) ~= "table" then
+			self:_log("TeleportFailureCorrelationUnavailable", {
+				UserId = player.UserId,
+				PlaceId = placeId,
+			})
+			return
+		end
+
+		task.spawn(function()
+			self:_recordTeleportFailure(
+				teleportData.LobbyId,
+				teleportData.MatchId,
+				player.UserId,
+				teleportData
+			)
+		end)
 	end)
 
 	return self
@@ -359,10 +380,9 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = record.ReservedServerId
-		options:SetTeleportData({
-			MatchId = record.MatchId,
-			LobbyId = record.LobbyId,
-		})
+		local attemptData = TransferAttemptCorrelation.BuildTeleportData(record, "Launch")
+		if attemptData == nil then return false, "Pending" end
+		options:SetTeleportData(attemptData)
 		local teleportOk = pcall(function()
 			self._teleport:TeleportAsync(record.PlaceId, playersToMove, options)
 		end)
@@ -400,33 +420,41 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 	return result, resultReason
 end
 
-function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string, userId: number)
+function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, userId: number, attemptData: any)
 	if not self:_isAvailable() then return end
+	local correlated = false
 	local updated = self:_write(lobbyId, function(previous)
-		if previous == nil or previous.StartToken ~= startToken then return previous end
+		correlated = false
+		if not TransferAttemptCorrelation.MatchesFailure(previous, attemptData, userId) then
+			return previous
+		end
+		correlated = true
 		local nextRecord = table.clone(previous)
 		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
 		nextRecord.FailedUserIds[tostring(userId)] = true
 		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
 		nextRecord.RetryingUserIds[tostring(userId)] = nil
-		local allFailed = true
-		for _, rosterUserId in ipairs(previous.RosterUserIds) do
-			if nextRecord.FailedUserIds[tostring(rosterUserId)] ~= true
-				or (previous.Arrivals and previous.Arrivals[tostring(rosterUserId)] == true) then
-				allFailed = false
-				break
-			end
-		end
-		if allFailed then
-			nextRecord.State = "NotLaunched"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
+
+		-- A failed per-player attempt is not proof that the aggregate match was
+		-- never launched. Keep the attempt recoverable and retry only the exact
+		-- failed participant; do not reopen the full-roster launch path here.
+		if previous.State == "LaunchRequested" or previous.State == "Pending" then
 			nextRecord.State = "Launched"
 		end
 		nextRecord.UpdatedAt = self:_now()
 		return nextRecord
 	end)
-	self._activeByUserId[userId] = nil
-	if updated == nil then self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId }) end
+	if updated == nil then
+		self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId })
+	elseif not correlated then
+		self:_log("StaleTeleportFailureIgnored", {
+			LobbyId = lobbyId,
+			MatchId = matchId,
+			UserId = userId,
+		})
+	else
+		self._activeByUserId[userId] = nil
+	end
 end
 
 function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
@@ -603,10 +631,9 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = prepared.ReservedServerId
-		options:SetTeleportData({
-			MatchId = prepared.MatchId,
-			LobbyId = lobbyId,
-		})
+		local attemptData = TransferAttemptCorrelation.BuildTeleportData(updated, "Retry")
+		if attemptData == nil then return false, "Pending" end
+		options:SetTeleportData(attemptData)
 		for _, player in ipairs(playersToTeleport) do
 			self._activeByUserId[player.UserId] = {
 				LobbyId = lobbyId,
