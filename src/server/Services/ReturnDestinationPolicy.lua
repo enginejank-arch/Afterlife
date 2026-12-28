@@ -41,9 +41,31 @@ function Policy.new(config: any?)
 			return nil, "ReturnSourcePlaceMismatch"
 		end
 		return {
+			Approved = true,
 			DestinationPlaceId = self._LobbyPlaceId,
 			PolicyVersion = self.Version,
 		}, nil
+	end
+	function instance:ValidateArrival(context: any, entry: any, aggregate: any)
+		if typeof(context) ~= "table" or typeof(entry) ~= "table"
+			or typeof(aggregate) ~= "table" or typeof(aggregate.Result) ~= "table"
+			or context.MatchId ~= aggregate.Result.MatchId
+			or context.ResultId ~= aggregate.Result.ResultId
+			or context.UserId ~= entry.UserId
+			or context.ReturnId ~= entry.ReturnId
+			or context.ReturnAttemptId ~= entry.ReturnAttemptId
+			or context.DestinationPlaceId ~= self._LobbyPlaceId
+			or context.DestinationPolicyVersion ~= self.Version
+			or entry.TargetDestinationPlaceId ~= self._LobbyPlaceId
+			or entry.TargetDestinationPolicyVersion ~= self.Version
+			or aggregate.ReturnPolicyVersion ~= self.Version
+			or not nonEmpty(context.DestinationJobId) then
+			return false, "ReturnArrivalPolicyMismatch"
+		end
+		if aggregate.Result.MatchPlaceId ~= nil and aggregate.Result.MatchPlaceId ~= self._MatchPlaceId then
+			return false, "ReturnSourcePlaceMismatch"
+		end
+		return true, nil
 	end
 	return table.freeze(instance)
 end
