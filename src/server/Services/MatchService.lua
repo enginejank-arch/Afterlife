@@ -582,6 +582,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		EndedAt = nil,
 		ResultAggregate = nil,
 		RuntimeContext = baseContext,
+		DownedEnabled = stateConfig.DownedEnabled == true,
 	}
 	return true, self:_snapshot(), nil
 end
@@ -709,28 +710,26 @@ function MatchService:EvaluateMatchOutcome()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
 	if self._match.Outcome ~= nil then return true, self._match.Outcome end
-	local ok, outcomeSnapshot = pcall(function()
-		return self._objectives:GetOutcomeSnapshot(self._match.MatchId)
-	end)
-	if not ok or typeof(outcomeSnapshot) ~= "table" then
-		return false, "OutcomeUnavailable"
+	local context = table.clone(self._match.RuntimeContext)
+	context.Phase = self._match.Phase
+	context.PhaseRevision = self._match.PhaseRevision
+	local flags = {
+		DeadlineReached = self._match.DeadlineReached == true,
+		ThreatForfeit = self._match.ThreatForfeit == true,
+		PreStartAborted = self._match.PreStartAborted == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true,
+		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
+		DownedEnabled = self._match.DownedEnabled == true,
+	}
+	local ok, decision, snapshot, reason = pcall(
+		self._outcomes.Evaluate, self._outcomes, context, flags
+	)
+	if not ok then return false, "OutcomeEvaluationUnavailable" end
+	if decision == "Continue" then return true, nil end
+	if decision == "SurvivorVictory" or decision == "ThreatVictory" or decision == "AbortedNoContest" then
+		return self:ResolveMatch(decision, reason, snapshot)
 	end
-	if outcomeSnapshot.SurvivorEscapeComplete == true then
-		return self:ResolveMatch("SurvivorVictory")
-	end
-	if self._match.ActiveSurvivorCount <= 0 then
-		return self:ResolveMatch("ThreatVictory")
-	end
-	if typeof(outcomeSnapshot.ActiveSurvivorCount) == "number" then
-		self._match.ActiveSurvivorCount = math.min(
-			self._match.ActiveSurvivorCount,
-			math.max(0, outcomeSnapshot.ActiveSurvivorCount)
-		)
-		if self._match.ActiveSurvivorCount <= 0 then
-			return self:ResolveMatch("ThreatVictory")
-		end
-	end
-	return true, nil
+	return false, reason or "OutcomePending"
 end
 
 function MatchService:_scheduleResultRetry(outcome: string)
