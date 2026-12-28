@@ -4,6 +4,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local MapLoader = require(Services:WaitForChild("MapLoader"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
 
 local passed = 0
 local function expect(actual: any, expected: any, label: string)
@@ -19,7 +20,7 @@ local function run(name: string, callback: () -> ())
 end
 
 local sequence = 0
-local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?)
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
@@ -38,9 +39,12 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	local spawns = Instance.new("Folder")
 	spawns.Name = "SurvivorSpawns"
 	spawns.Parent = model
+	local spawnPrefixes = { HollowForest = "HF", ForgottenValley = "FV", RookeryFairgrounds = "RF", AshglassFoundry = "AF", CinderlineRidge = "CR" }
 	for index = 1, spawnCount or 11 do
 		local spawn = Instance.new("Part")
-		spawn.Name = if duplicateNames then "DUPLICATE" else string.format("SURVIVOR_%02d", index)
+		spawn.Name = if duplicateNames then "DUPLICATE"
+			elseif nonCanonicalNames then string.format("WRONG_SURVIVOR_%02d", index)
+			else string.format("%s_SURVIVOR_SPAWN_%02d", spawnPrefixes[mapId], index)
 		spawn.Anchored = true
 		spawn.Parent = spawns
 	end
@@ -75,14 +79,14 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	return storage, world
 end
 
-local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
-	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch)
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames)
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates }, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
@@ -143,6 +147,15 @@ end)
 
 run("duplicate Survivor spawn names are rejected", function()
 	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, true)
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("eleven unique but noncanonical Survivor spawn names are rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, false, false, false, true)
 	expect(ok, false, "load")
 	expect(reason, "InvalidMapTemplate", "reason")
 	loader:Destroy()
