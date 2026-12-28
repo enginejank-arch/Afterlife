@@ -26,6 +26,9 @@
         },
         "MapLoaderFiveMapTemplateContractTest": {
           "$path": "tests/MapLoaderFiveMapTemplateContractTest.server.lua"
+        },
+        "FiveMapIdentityContractTest": {
+          "$path": "tests/FiveMapIdentityContractTest.server.lua"
         }
       }
     }
