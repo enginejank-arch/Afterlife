@@ -213,31 +213,37 @@ interactions:
 objectivePoints:
   - pointId: INT_AF_CONTROL_STATION
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_FURNACE_STABILIZE
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_CLEAR_SHIPPING
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SHIPPING_GATE
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SAFETY_LIGHTS
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_AF_SHIFT_RECORDS
     objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
