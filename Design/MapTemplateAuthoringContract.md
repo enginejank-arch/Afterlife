@@ -162,3 +162,6 @@ The repository includes a manual Studio-only generator at `studio/BuildFiveMapGr
 - The Studio validator checks map/region/objective/ability IDs, controller mode, marker references, final-escape separation, objective dependency references and graph acyclicity. It does not certify collision, path connectivity, traversal, accessibility, performance or gameplay.
 
 **Promotion gate:** review and revise the greyboxes in Studio, complete one-Survivor traversal and counterplay tests, author the full approved manifest and numeric tuning, then create production map templates in ServerStorage. Never flip RuntimeReady on a generated prototype.
+
+
+The greybox generator also creates four provisional boundary walls per map and two non-enforcing opening review volumes: the Survivor opening pocket and the first required objective interaction. These volumes carry `GameplayProtectionImplemented=false`; they are visual/layout review aids only and do not prevent hazards or threat abilities from affecting those areas.
