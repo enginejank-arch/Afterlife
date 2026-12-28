@@ -1,6 +1,6 @@
 --!strict
 -- MatchResultsStoreProvider tests use only an injected service double.
-local Services = game:GetService("ServerScriptService"):WaitForChild("AfterlifeServices")
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Provider = require(Services:WaitForChild("MatchResultsStoreProvider"))
 
 local passed = 0
