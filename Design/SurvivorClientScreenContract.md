@@ -64,7 +64,7 @@ Critical threat/hazard cues need a visual shape/icon and text/caption equivalent
 ## Contract and privacy rules
 
 - Client sends intent only; server derives Player/UserId, role, phase, position, target Instance, range/LOS, costs, progress, damage, item counts, escape and outcomes.
-- MatchId, MapVersion, MatchConfigVersion, PhaseRevision and DomainRevision fence stale state.
+- MatchId, MapVersion, MatchConfigVersion, PhaseRevision and DomainRevision fence stale state. The current service branches disagree on string-vs-number MapVersion representation; the client preserves the supplied scalar without coercion pending owner canonicalization.
 - RequestId is a client correlation nonce; OperationId is server-generated mutation identity. They are not interchangeable.
 - Duplicate requests reuse the same identity; Pending/Unavailable do not authorize a new operation.
 - MatchStatusRequest may query only the invoking player's own request/operation or approved safe domain snapshots.
