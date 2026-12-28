@@ -214,6 +214,7 @@ local ok, startupError = pcall(function()
 	local coordinator = MatchCoordinatorModule.new({
 		Players = Players,
 		LobbyService = lobbyService,
+		PartyService = partyService,
 		Backend = backend,
 		Config = Config,
 	})
