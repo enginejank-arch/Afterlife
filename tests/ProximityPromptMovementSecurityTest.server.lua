@@ -183,6 +183,21 @@ escapeStatus = escapeCoordinator:AttemptEscape(player, "PROMPT-MATCH", "ExitA")
 expect(escapeStatus, "Succeeded", "trusted extraction prompt status")
 expect(escapeCommits, 1, "trusted extraction commits exactly once")
 
+-- Extraction requests are server-rate-limited even when validation rejects them.
+local rateContext = { RateLimit = {} }
+for index = 1, 6 do
+	expect(escapeCoordinator:_consumeRateLimit(rateContext, 12345, 100), true,
+		"extraction request within token bucket capacity " .. tostring(index))
+end
+expect(escapeCoordinator:_consumeRateLimit(rateContext, 12345, 100), false,
+	"seventh extraction request is rate-limited")
+local liveEscapeContext = escapeCoordinator._matchContexts["PROMPT-MATCH"]
+liveEscapeContext.RateLimit[777] = { Tokens = 1, UpdatedAt = 100 }
+local destroyedMatch, destroyMatchReason = escapeCoordinator:DestroyMatch("PROMPT-MATCH")
+expect(destroyedMatch, true, "extraction DestroyMatch")
+expect(destroyMatchReason, nil, "extraction DestroyMatch reason")
+expect(next(liveEscapeContext.RateLimit), nil, "match teardown clears extraction rate-limit state")
+
 escapeCoordinator:Destroy()
 objectiveAdapter:Destroy()
 extractionFolder:Destroy()
