@@ -25,6 +25,7 @@ region.Parent = zones
 local definition = {
 	MapId = "ForgottenValley",
 	HazardType = "PauseProbe",
+	UndoJournalVersion = 1,
 	Apply = function(_region, _envelope)
 		return { Stage = "Active", Snapshot = { PhysicalTweenState = "Playing" } }
 	end,
