@@ -83,6 +83,16 @@ local function freezeDeep(value: any): any
 	return table.freeze(value)
 end
 
+local function validPlayerId(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value > 0 and value < math.huge and value % 1 == 0
+end
+
+local function isDefaultPlayer(player: any): boolean
+	local players = game:GetService("Players")
+	return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == players
+end
+
 local function validContext(context: any): boolean
 	return typeof(context) == "table"
 		and nonEmpty(context.MatchId)
@@ -91,6 +101,8 @@ local function validContext(context: any): boolean
 		and nonEmpty(context.MatchConfigVersion)
 		and nonEmpty(context.Phase)
 		and revision(context.PhaseRevision)
+		and validPlayerId(context.UserId)
+		and context.InRoster == true
 end
 
 function MatchSnapshotPublisher.new(dependencies: any)
@@ -106,6 +118,7 @@ function MatchSnapshotPublisher.new(dependencies: any)
 	self._snapshotRemote = dependencies.MatchSnapshotRemote
 	self._notificationRemote = dependencies.MatchNotificationRemote
 	self._getContext = dependencies.GetPlayerMatchContext
+	self._isPlayer = dependencies.IsPlayer or isDefaultPlayer
 	self._http = dependencies.HttpService
 	self._clock = dependencies.Clock or os.time
 	self._providers = {}
@@ -135,9 +148,12 @@ function MatchSnapshotPublisher:UnregisterDomain(domainType: string, provider: a
 end
 
 function MatchSnapshotPublisher:_contextFor(player: Player)
-	if self._destroyed or player == nil then return nil, "ServiceUnavailable" end
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	if not self._isPlayer(player) then return nil, "MatchContextUnavailable" end
 	local ok, context = pcall(self._getContext, player)
-	if not ok or not validContext(context) then return nil, "MatchContextUnavailable" end
+	if not ok or not validContext(context) or context.UserId ~= player.UserId then
+		return nil, "MatchContextUnavailable"
+	end
 	return context, nil
 end
 
