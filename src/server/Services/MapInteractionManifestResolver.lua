@@ -140,6 +140,20 @@ local function indexShelterZones(folder: any, expectedZones: any)
 		elseif typeof(approved) ~= "table" or physicalApproved ~= table.concat(approved, ",") then
 			return nil, "ShelterApprovedBuildablesMismatch:" .. zoneId
 		end
+		local bounds = definition.PlacementBounds
+		if bounds ~= nil then
+			if typeof(bounds) ~= "table" or typeof(bounds.CFrame) ~= "CFrame"
+				or typeof(bounds.Size) ~= "Vector3" or bounds.Size.X <= 0 or bounds.Size.Y <= 0 or bounds.Size.Z <= 0
+				or marker.CFrame ~= bounds.CFrame or marker.Size ~= bounds.Size then
+				return nil, "ShelterZoneBoundsMismatch:" .. zoneId
+			end
+		end
+		local physicalStructureLimit = marker:GetAttribute("StructureLimit")
+		if definition.StructureLimit == nil then
+			if physicalStructureLimit ~= nil then return nil, "ShelterZoneStructureLimitMismatch:" .. zoneId end
+		elseif not positiveInteger(definition.StructureLimit) or physicalStructureLimit ~= definition.StructureLimit then
+			return nil, "ShelterZoneStructureLimitMismatch:" .. zoneId
+		end
 		index[zoneId] = marker
 	end
 	for zoneId in pairs(expected) do if index[zoneId] == nil then return nil, "ShelterZoneMarkerMissing:" .. zoneId end end
