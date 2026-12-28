@@ -92,6 +92,7 @@ do
 			end
 		end,
 		StartRetryScheduler = retryScheduler(),
+		Spawn = function(callback) callback() end,
 	})
 	assert(runtime:Start() == true, "runtime listener should start")
 	arrival.RosterCompleted:Fire({ MatchId = "publication-order-match", RosterUserIds = { player.UserId } })
@@ -147,6 +148,7 @@ do
 		GameplayRuntimeService = gameplay,
 		PrepareGameplay = function() return false, nil, "ProjectionProviderUnavailable" end,
 		StartRetryScheduler = retryScheduler(),
+		Spawn = function(callback) callback() end,
 	})
 	assert(runtime:Start() == true, "runtime listener should start")
 	arrival.RosterCompleted:Fire({ MatchId = "publication-failure-match", RosterUserIds = { player.UserId } })
@@ -195,6 +197,7 @@ do
 			end, "ProjectionOwnerContractRejected"
 		end,
 		StartRetryScheduler = retryScheduler(),
+		Spawn = function(callback) callback() end,
 	})
 	assert(runtime:Start() == true, "runtime listener should start for partial setup case")
 	arrival.RosterCompleted:Fire({ MatchId = "publication-partial-cleanup-match", RosterUserIds = { player.UserId } })
