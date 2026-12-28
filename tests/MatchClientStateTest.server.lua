@@ -70,8 +70,11 @@ accepted, reason = state:ApplySnapshot(snapshot({ PhaseRevision = 1 }))
 expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
 accepted, reason = state:ApplySnapshot(snapshot())
 expect(accepted and reason == nil, "accept idempotent duplicate domain snapshot")
-accepted, reason = state:ApplySnapshot(snapshot({ DomainRevision = 0 }))
-expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject invalid domain revision")
+accepted, reason = state:ApplySnapshot(snapshot({
+	DomainType = "Inventory", SnapshotType = "SelfInventory", DomainRevision = 0,
+}))
+expect(accepted and state:GetDomainSnapshot("Inventory").DomainRevision == 0,
+	"accept zero as the initial non-negative domain revision")
 accepted, reason = state:ApplySnapshot(snapshot({ Payload = "unsafe-shape" }))
 expect(not accepted and reason == "InvalidSnapshotEnvelope", "require table snapshot payload")
 
