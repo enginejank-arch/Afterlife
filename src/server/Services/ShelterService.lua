@@ -209,6 +209,7 @@ function ShelterService.new(dependencies: any)
 	assert(dependencies.MovementValidator ~= nil, "MovementValidatorRequired")
 	assert(typeof(dependencies.GetPlayerContext) == "function", "GetPlayerContextRequired")
 	assert(typeof(dependencies.CanPlaceBuildable) == "function", "CanPlaceBuildablePolicyRequired")
+	assert(typeof(dependencies.CanRepairStructure) == "function", "CanRepairStructurePolicyRequired")
 	assert(typeof(dependencies.EvaluatePlacement) == "function", "EvaluatePlacementRequired")
 	assert(typeof(dependencies.CreateStructure) == "function", "CreateStructureRequired")
 	assert(typeof(dependencies.GetStructureByPlacementRequest) == "function", "GetStructureByPlacementRequestRequired")
@@ -234,6 +235,8 @@ function ShelterService.new(dependencies: any)
 		"InvalidMaxClientRequestIdLength")
 	assert(isInteger(policy.MaxReservationsPerPlayer) and policy.MaxReservationsPerPlayer >= 1,
 		"InvalidMaxReservationsPerPlayer")
+	assert(isInteger(policy.MaxRepairOperationsPerPlayer) and policy.MaxRepairOperationsPerPlayer >= 1,
+		"InvalidMaxRepairOperationsPerPlayer")
 	assert(isInteger(policy.MaxRevisionRetries) and policy.MaxRevisionRetries >= 0,
 		"InvalidMaxRevisionRetries")
 
@@ -247,6 +250,7 @@ function ShelterService.new(dependencies: any)
 	self._movement = dependencies.MovementValidator
 	self._getPlayerContext = dependencies.GetPlayerContext
 	self._canPlaceBuildable = dependencies.CanPlaceBuildable
+	self._canRepairStructure = dependencies.CanRepairStructure
 	self._evaluatePlacement = dependencies.EvaluatePlacement
 	self._createStructure = dependencies.CreateStructure
 	self._getStructureByPlacementRequest = dependencies.GetStructureByPlacementRequest
@@ -268,6 +272,9 @@ function ShelterService.new(dependencies: any)
 	self._structuresByPlacementRequest = {}
 	self._structureBySlot = {}
 	self._damageByEffectId = {}
+	self._repairsByOperationId = {}
+	self._repairRequestsByPlayer = {}
+	self._repairCounts = {}
 	self._destroyed = false
 	return self
 end
@@ -1210,6 +1217,448 @@ function ShelterService:SweepExpiredReservations()
 	return expired
 end
 
+function ShelterService:_repairSnapshot(operation: any)
+	return table.freeze({
+		RepairOperationId = operation.RepairOperationId,
+		ClientRequestId = operation.ClientRequestId,
+		UserId = operation.UserId,
+		MatchId = operation.MatchId,
+		MapId = operation.MapId,
+		MapVersion = operation.MapVersion,
+		StructureId = operation.StructureId,
+		BuildableId = operation.BuildableId,
+		RepairTokenItemId = operation.RepairTokenItemId,
+		RepairAmount = operation.RepairAmount,
+		PreviousHealth = operation.PreviousHealth,
+		NewHealth = operation.NewHealth,
+		PreviousRevision = operation.PreviousRevision,
+		NewRevision = operation.NewRevision,
+		Status = operation.Status,
+		InventoryStatus = operation.InventoryStatus,
+		StructureStatus = operation.StructureStatus,
+		CompensationStatus = operation.CompensationStatus,
+		CreatedAt = operation.CreatedAt,
+		CompletedAt = operation.CompletedAt,
+		Reason = operation.Reason,
+	})
+end
+
+function ShelterService:_releaseRepairLock(operation: any)
+	local structure = self._structuresById[operation.StructureId]
+	if structure ~= nil and structure.MutationInProgress == operation.RepairOperationId then
+		structure.MutationInProgress = nil
+	end
+end
+
+function ShelterService:_finishRepairRejected(operation: any, reason: string)
+	operation.Status = "Rejected"
+	operation.Reason = reason
+	operation.InventoryStatus = if operation.InventoryStatus == "NotStarted"
+		then "Rejected" else operation.InventoryStatus
+	self:_releaseRepairLock(operation)
+	return "Rejected", self:_repairSnapshot(operation), reason
+end
+
+function ShelterService:_applyRepairCompensation(operation: any): (string, any?, string?)
+	local player = self._players:GetPlayerByUserId(operation.UserId)
+	if player == nil then
+		operation.Status = "Pending"
+		operation.CompensationStatus = "Pending"
+		operation.Reason = "PlayerUnavailableForRepairCompensation"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	local ledgerOk, ledgerStatus, ledgerSnapshot, ledgerReason = pcall(
+		self._inventory.GetTransactionStatus,
+		self._inventory,
+		player,
+		operation.CompensationOperationId
+	)
+	if not ledgerOk then
+		operation.Status = "Pending"
+		operation.CompensationStatus = "Pending"
+		operation.Reason = "RepairCompensationStatusCallFailed"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	if ledgerStatus == "Succeeded" or ledgerStatus == "AlreadyApplied" then
+		operation.Status = "Rejected"
+		operation.CompensationStatus = "Succeeded"
+		operation.CompensationInventoryRevision = if typeof(ledgerSnapshot) == "table"
+			then ledgerSnapshot.Revision else nil
+		operation.Reason = "StructureRepairFailedRepairTokenReturned"
+		self:_releaseRepairLock(operation)
+		return "Rejected", self:_repairSnapshot(operation), operation.Reason
+	end
+	if ledgerStatus == "Rejected" and ledgerReason ~= "NotFound" then
+		operation.Status = "Pending"
+		operation.CompensationStatus = "Rejected"
+		operation.Reason = tostring(ledgerReason or "RepairCompensationRejected")
+		return "Pending", self:_repairSnapshot(operation), "RepairCompensationRejected"
+	end
+	if ledgerStatus ~= "Rejected" or ledgerReason ~= "NotFound" then
+		operation.Status = "Pending"
+		operation.CompensationStatus = "Pending"
+		operation.Reason = tostring(ledgerReason or ledgerStatus or "RepairCompensationUnknown")
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+
+	for attempt = 0, self._policy.MaxRevisionRetries do
+		local snapshotOk, status, snapshot, reason = pcall(
+			self._inventory.GetInventorySnapshot,
+			self._inventory,
+			player
+		)
+		if not snapshotOk or status ~= "Succeeded"
+			or typeof(snapshot) ~= "table" or not isInteger(snapshot.Revision) then
+			operation.Status = "Pending"
+			operation.CompensationStatus = "Pending"
+			operation.Reason = if snapshotOk then tostring(reason or "RepairCompensationInventoryUnavailable")
+				else "RepairCompensationInventoryCallFailed"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		local applyOk, applyStatus, updated, applyReason = pcall(
+			self._inventory.ApplyInventoryTransaction,
+			self._inventory,
+			player,
+			operation.CompensationOperationId,
+			snapshot.Revision,
+			{},
+			{ { ItemId = operation.RepairTokenItemId, Quantity = 1 } },
+			"ShelterService.RepairCompensation",
+			{
+				RepairOperationId = operation.RepairOperationId,
+				StructureId = operation.StructureId,
+				OriginalOperationId = operation.RepairOperationId,
+			}
+		)
+		if not applyOk then
+			operation.Status = "Pending"
+			operation.CompensationStatus = "Pending"
+			operation.Reason = "RepairCompensationTransactionCallFailed"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		if applyStatus == "Succeeded" or applyStatus == "AlreadyApplied" then
+			operation.Status = "Rejected"
+			operation.CompensationStatus = "Succeeded"
+			operation.CompensationInventoryRevision = if typeof(updated) == "table" then updated.Revision else nil
+			operation.Reason = "StructureRepairFailedRepairTokenReturned"
+			self:_releaseRepairLock(operation)
+			return "Rejected", self:_repairSnapshot(operation), operation.Reason
+		end
+		if applyStatus == "Conflict" and applyReason == "InventoryRevisionConflict" then
+			if attempt < self._policy.MaxRevisionRetries then continue end
+			operation.Status = "Pending"
+			operation.CompensationStatus = "Pending"
+			operation.Reason = "RepairCompensationRevisionRetryBudgetExhausted"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		operation.Status = "Pending"
+		operation.CompensationStatus = if applyStatus == "Rejected" then "Rejected" else "Pending"
+		operation.Reason = tostring(applyReason or applyStatus or "RepairCompensationOutcomeUnknown")
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	return "Pending", self:_repairSnapshot(operation), "RepairCompensationRevisionRetryBudgetExhausted"
+end
+
+function ShelterService:_applyRepairState(operation: any): (string, any?, string?)
+	local structure = self._structuresById[operation.StructureId]
+	if structure == nil then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Unavailable"
+		operation.Reason = "RepairStructureRecordUnavailable"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	if structure.MutationInProgress ~= operation.RepairOperationId then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Conflict"
+		operation.Reason = "RepairMutationLockLost"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	if structure.Revision ~= operation.PreviousRevision then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Conflict"
+		operation.Reason = "RepairStructureRevisionChanged"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	local applyOk, applied, applyReason = pcall(
+		self._applyStructureState,
+		structure.Model,
+		{
+			StructureId = structure.StructureId,
+			Health = operation.NewHealth,
+			MaximumHealth = structure.MaximumHealth,
+			Revision = operation.NewRevision,
+			State = "Active",
+			LastRepairOperationId = operation.RepairOperationId,
+			RepairTokenItemId = operation.RepairTokenItemId,
+			RepairAmount = operation.RepairAmount,
+		}
+	)
+	if not applyOk then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Pending"
+		operation.Reason = "RepairStructureApplyCallFailed"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	if applied == "Rejected" then
+		operation.Status = "CompensationRequired"
+		operation.CompensationStatus = "Pending"
+		operation.StructureStatus = "Rejected"
+		operation.Reason = tostring(applyReason or "StructureRepairDefinitivelyRejected")
+		return self:_applyRepairCompensation(operation)
+	end
+	if applied ~= true then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Pending"
+		operation.Reason = tostring(applyReason or "RepairStructureApplyPending")
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	structure.Health = operation.NewHealth
+	structure.Revision = operation.NewRevision
+	structure.State = "Active"
+	structure.MutationInProgress = nil
+	operation.Status = "Succeeded"
+	operation.StructureStatus = "Succeeded"
+	operation.CompletedAt = self._clock()
+	operation.Reason = nil
+	return "Succeeded", self:_structureSnapshot(operation.StructureId), nil
+end
+
+function ShelterService:_applyRepairInventory(operation: any, player: Player): (string, any?, string?)
+	for attempt = 0, self._policy.MaxRevisionRetries do
+		local snapshotOk, status, snapshot, reason = pcall(
+			self._inventory.GetInventorySnapshot,
+			self._inventory,
+			player
+		)
+		if not snapshotOk or status ~= "Succeeded"
+			or typeof(snapshot) ~= "table" or not isInteger(snapshot.Revision) then
+			operation.Status = "Pending"
+			operation.InventoryStatus = "Unavailable"
+			operation.Reason = if snapshotOk then tostring(reason or "RepairInventorySnapshotUnavailable")
+				else "RepairInventorySnapshotCallFailed"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		local applyOk, applyStatus, updated, applyReason = pcall(
+			self._inventory.ApplyInventoryTransaction,
+			self._inventory,
+			player,
+			operation.RepairOperationId,
+			snapshot.Revision,
+			{ { ItemId = operation.RepairTokenItemId, Quantity = 1 } },
+			{},
+			"ShelterService.Repair",
+			{
+				RepairOperationId = operation.RepairOperationId,
+				StructureId = operation.StructureId,
+				BuildableId = operation.BuildableId,
+			}
+		)
+		if not applyOk then
+			operation.Status = "Pending"
+			operation.InventoryStatus = "Unavailable"
+			operation.Reason = "RepairInventoryTransactionCallFailed"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		operation.InventoryStatus = applyStatus
+		if applyStatus == "Succeeded" or applyStatus == "AlreadyApplied" then
+			operation.InventoryStatus = "Succeeded"
+			operation.InventoryRevision = if typeof(updated) == "table" then updated.Revision else nil
+			return self:_applyRepairState(operation)
+		end
+		if applyStatus == "Conflict" and applyReason == "InventoryRevisionConflict" then
+			if attempt < self._policy.MaxRevisionRetries then continue end
+			operation.Status = "Pending"
+			operation.Reason = "RepairRevisionRetryBudgetExhausted"
+			return "Pending", self:_repairSnapshot(operation), operation.Reason
+		end
+		if applyStatus == "Rejected" or applyStatus == "Conflict" then
+			operation.Status = applyStatus
+			operation.Reason = tostring(applyReason or applyStatus)
+			self:_releaseRepairLock(operation)
+			return applyStatus, self:_repairSnapshot(operation), operation.Reason
+		end
+		operation.Status = "Pending"
+		operation.Reason = tostring(applyReason or applyStatus or "RepairInventoryOutcomeUnknown")
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	operation.Status = "Pending"
+	operation.Reason = "RepairRevisionRetryBudgetExhausted"
+	return "Pending", self:_repairSnapshot(operation), operation.Reason
+end
+
+function ShelterService:_reconcileRepair(operation: any): (string, any?, string?)
+	if operation.Status == "Succeeded" then
+		return "AlreadyApplied", self:_structureSnapshot(operation.StructureId), nil
+	end
+	if operation.Status == "Rejected" or operation.Status == "Conflict" then
+		return operation.Status, self:_repairSnapshot(operation), operation.Reason
+	end
+	if operation.Status == "CompensationRequired" then
+		return self:_applyRepairCompensation(operation)
+	end
+	if operation.InventoryStatus == "Succeeded" then
+		return self:_applyRepairState(operation)
+	end
+	local player = self._players:GetPlayerByUserId(operation.UserId)
+	if player == nil then return "Pending", self:_repairSnapshot(operation), "PlayerUnavailableForRepairReconciliation" end
+	local statusOk, status, snapshot, reason = pcall(
+		self._inventory.GetTransactionStatus,
+		self._inventory,
+		player,
+		operation.RepairOperationId
+	)
+	if not statusOk then
+		operation.Status = "Pending"
+		operation.Reason = "RepairInventoryStatusCallFailed"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
+	if status == "Succeeded" or status == "AlreadyApplied" then
+		operation.InventoryStatus = "Succeeded"
+		operation.InventoryRevision = if typeof(snapshot) == "table" then snapshot.Revision else nil
+		return self:_applyRepairState(operation)
+	end
+	if status == "Rejected" and reason == "NotFound" then
+		return self:_applyRepairInventory(operation, player)
+	end
+	if status == "Rejected" or status == "Conflict" then
+		operation.Status = status
+		operation.Reason = tostring(reason or status)
+		self:_releaseRepairLock(operation)
+		return status, self:_repairSnapshot(operation), operation.Reason
+	end
+	operation.Status = "Pending"
+	operation.Reason = tostring(reason or status or "RepairInventoryOutcomeUnknown")
+	return "Pending", self:_repairSnapshot(operation), operation.Reason
+end
+
+function ShelterService:RepairStructure(player: any, structureId: string, requestId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	if not isValidString(structureId, 128)
+		or not isValidString(requestId, self._policy.MaxClientRequestIdLength) then
+		return "Rejected", nil, "InvalidRepairRequest"
+	end
+	local previousRequests = self._repairRequestsByPlayer[player.UserId]
+	local previousId = if previousRequests ~= nil then previousRequests[requestId] else nil
+	if previousId ~= nil then
+		local existing = self._repairsByOperationId[previousId]
+		if existing == nil then return "Unavailable", nil, "RepairOperationRecordMissing" end
+		return self:_reconcileRepair(existing)
+	end
+
+	local structure = self._structuresById[structureId]
+	if structure == nil then return "Rejected", nil, "StructureNotFound" end
+	if structure.State == "Destroyed" then return "Rejected", self:_structureSnapshot(structureId), "StructureDestroyed" end
+	if structure.Health >= structure.MaximumHealth then
+		return "Rejected", self:_structureSnapshot(structureId), "StructureAtMaximumHealth"
+	end
+	if structure.MutationInProgress ~= nil or structure.PendingDamageEffectId ~= nil then
+		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+	end
+	local context, contextReason = self:_getContext(player)
+	if context == nil or context.MatchId ~= structure.MatchId
+		or context.MapId ~= structure.MapId or context.MapVersion ~= structure.MapVersion then
+		return "Rejected", self:_structureSnapshot(structureId), contextReason or "RepairContextMismatch"
+	end
+	local policyOk, allowed, policyReason = pcall(self._canRepairStructure, player, context, structure)
+	if not policyOk or allowed ~= true then
+		return "Rejected", self:_structureSnapshot(structureId),
+			if policyOk then tostring(policyReason or "RepairNotAllowed") else "RepairPolicyError"
+	end
+	local movementOk, trusted, movementReason = pcall(self._movement.IsTrusted, self._movement, player)
+	if not movementOk or trusted ~= true then
+		return "Rejected", self:_structureSnapshot(structureId),
+			if movementOk then tostring(movementReason or "MovementUntrusted") else "MovementValidatorError"
+	end
+	local character, _, humanoid = getCharacterParts(player)
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return "Rejected", self:_structureSnapshot(structureId), "CharacterUnavailable"
+	end
+	local itemOk, itemStatus, hasToken, itemReason = pcall(
+		self._inventory.HasItem,
+		self._inventory,
+		player,
+		structure.RepairTokenItemId,
+		1
+	)
+	if not itemOk or itemStatus ~= "Succeeded" or hasToken ~= true then
+		return "Rejected", self:_structureSnapshot(structureId),
+			if itemOk then tostring(itemReason or "RepairTokenUnavailable") else "RepairInventoryLookupFailed"
+	end
+	local rateOk, rateAllowed, rateReason = pcall(self._consumeRateLimit, player, context, self._clock())
+	if not rateOk or rateAllowed ~= true then
+		return "Rejected", self:_structureSnapshot(structureId),
+			if rateOk then tostring(rateReason or "RateLimited") else "RepairRateLimitUnavailable"
+	end
+
+	local latestRequests = self._repairRequestsByPlayer[player.UserId]
+	if latestRequests ~= nil and latestRequests[requestId] ~= nil then
+		local existing = self._repairsByOperationId[latestRequests[requestId]]
+		if existing ~= nil then return self:_reconcileRepair(existing) end
+		return "Unavailable", nil, "RepairOperationRecordMissing"
+	end
+	local count = self._repairCounts[player.UserId] or 0
+	if count >= self._policy.MaxRepairOperationsPerPlayer then
+		return "Unavailable", nil, "RepairOperationLedgerFull"
+	end
+	if structure.MutationInProgress ~= nil or structure.PendingDamageEffectId ~= nil then
+		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+	end
+	local guidOk, guid = pcall(self._http.GenerateGUID, self._http, false)
+	if not guidOk or not isValidString(guid, 64) then
+		return "Unavailable", nil, "RepairOperationIdUnavailable"
+	end
+	local operation = {
+		RepairOperationId = "repair:" .. guid,
+		CompensationOperationId = "repair-refund:" .. guid,
+		ClientRequestId = requestId,
+		UserId = player.UserId,
+		MatchId = structure.MatchId,
+		MapId = structure.MapId,
+		MapVersion = structure.MapVersion,
+		StructureId = structure.StructureId,
+		BuildableId = structure.BuildableId,
+		RepairTokenItemId = structure.RepairTokenItemId,
+		RepairAmount = structure.RepairAmount,
+		PreviousHealth = structure.Health,
+		NewHealth = math.min(structure.MaximumHealth, structure.Health + structure.RepairAmount),
+		PreviousRevision = structure.Revision,
+		NewRevision = structure.Revision + 1,
+		Status = "Committing",
+		InventoryStatus = "NotStarted",
+		StructureStatus = "NotStarted",
+		CompensationStatus = "NotRequired",
+		CreatedAt = self._clock(),
+		CompletedAt = nil,
+		Reason = nil,
+	}
+	structure.MutationInProgress = operation.RepairOperationId
+	self._repairsByOperationId[operation.RepairOperationId] = operation
+	if latestRequests == nil then
+		latestRequests = {}
+		self._repairRequestsByPlayer[player.UserId] = latestRequests
+	end
+	latestRequests[requestId] = operation.RepairOperationId
+	self._repairCounts[player.UserId] = count + 1
+	return self:_applyRepairInventory(operation, player)
+end
+
+function ShelterService:GetRepairStatus(matchId: string, userId: number, repairOperationId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if not isValidString(matchId) or not isInteger(userId) or userId <= 0
+		or not isValidString(repairOperationId, 128) then
+		return "Rejected", nil, "InvalidRepairStatusQuery"
+	end
+	local operation = self._repairsByOperationId[repairOperationId]
+	if operation == nil then return "Rejected", nil, "RepairOperationNotFound" end
+	if operation.MatchId ~= matchId or operation.UserId ~= userId then
+		return "Rejected", nil, "RepairOperationIdentityMismatch"
+	end
+	return self:_reconcileRepair(operation)
+end
+
 function ShelterService:ApplyDamage(structureId: string, effectId: string, amount: number, damageType: string, context: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if not isValidString(structureId, 128) or not isValidString(effectId, 128)
@@ -1227,6 +1676,9 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 		context.SourceService, context.SourceOperationId,
 	}, "|")
 	local previous = self._damageByEffectId[effectId]
+	if previous == nil and (record.MutationInProgress ~= nil or record.PendingDamageEffectId ~= nil) then
+		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+	end
 	if previous ~= nil then
 		if previous.Fingerprint ~= fingerprint then
 			return "Conflict", self:_structureSnapshot(structureId), "DamageEffectPayloadConflict"
@@ -1337,8 +1789,15 @@ function ShelterService:DestroyMatch(matchId: string, reason: string)
 			pending += 1
 		end
 	end
+	for _, operation in pairs(self._repairsByOperationId) do
+		if operation.MatchId == matchId
+			and (operation.Status == "Pending" or operation.Status == "Committing"
+				or operation.Status == "CompensationRequired") then
+			pending += 1
+		end
+	end
 	if pending > 0 then
-		return "Pending", table.freeze({ PendingPlacementsAndDamage = pending }), "ShelterReconciliationRequired"
+		return "Pending", table.freeze({ PendingShelterOperations = pending }), "ShelterReconciliationRequired"
 	end
 	for _, reservation in pairs(self._reservationsById) do
 		if reservation.MatchId == matchId and reservation.Status == "Reserved" then
@@ -1364,6 +1823,9 @@ function ShelterService:DestroyMatch(matchId: string, reason: string)
 	table.clear(self._structuresByPlacementRequest)
 	table.clear(self._structureBySlot)
 	table.clear(self._damageByEffectId)
+	table.clear(self._repairsByOperationId)
+	table.clear(self._repairRequestsByPlayer)
+	table.clear(self._repairCounts)
 	return "Succeeded", { MatchId = matchId, Reason = reason }, nil
 end
 
