@@ -43,6 +43,8 @@ local function fixture()
 		Modules = {},
 		BindingsProvider = function() return "Ready", {} end,
 		Players = { GetPlayerByUserId = function() return nil end },
+		IsPlayer = function() return false end,
+		RunService = { IsServer = function() return true end },
 		Workspace = {},
 		MapLoader = mapLoader,
 		RoleService = {},
@@ -177,7 +179,14 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 			[200] = { UserId = 200, Role = "Survivor" },
 		},
 	}
-	local matchService = { GetMatchSnapshot = function() return table.clone(snapshot) end }
+	local movementValidatorBound = nil
+	local matchService = {
+		GetMatchSnapshot = function() return table.clone(snapshot) end,
+		BindMovementValidator = function(_, validator)
+			movementValidatorBound = validator
+			return true, nil
+		end,
+	}
 	local template = Instance.new("Model")
 	local mapData = {
 		MatchId = "MATCH_READY", MapId = "HollowForest", MapVersion = "MAP_V1",
@@ -193,6 +202,8 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	local objectives = { GetOutcomeSnapshot = function() return {} end }
 	local constructedCore = 0
 	local destroyed = {}
+	local capturedMovementDependencies = nil
+	local capturedTrustedDependencies = nil
 	local function auxiliaryModule(name, initializeMethod)
 		return {
 			new = function()
@@ -221,7 +232,28 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 		ResourceService = auxiliaryModule("ResourceService"),
 		CraftingService = auxiliaryModule("CraftingService"),
 		ShelterService = auxiliaryModule("ShelterService"),
-		TrustedInteractionAdapter = auxiliaryModule("TrustedInteractionAdapter"),
+		TrustedInteractionAdapter = {
+			new = function(dependencies)
+				capturedTrustedDependencies = dependencies
+				return {
+					Initialize = function() return true, nil, nil end,
+					GetReadiness = function() return true, nil end,
+					Destroy = function() table.insert(destroyed, "TrustedInteractionAdapter") return true end,
+				}
+			end,
+		},
+		MovementValidator = {
+			new = function(dependencies)
+				capturedMovementDependencies = dependencies
+				local validator = {
+					Start = function() return true, nil end,
+					IsTrusted = function() return true, nil end,
+					GetReadiness = function() return true, { Ready = true, MatchId = "MATCH_READY" }, nil end,
+					Destroy = function() table.insert(destroyed, "MovementValidator") return true end,
+				}
+				return validator
+			end,
+		},
 		SurvivorStateService = { new = function() constructedCore += 1 error("DuplicateSurvivorStateService") end },
 		CombatService = { new = function() constructedCore += 1 error("DuplicateCombatService") end },
 		ThreatService = { new = function() constructedCore += 1 error("DuplicateThreatService") end },
@@ -230,7 +262,24 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local bindings = {
 		InventoryConfig = {}, GameplayCatalogApproval = {},
-		TrustedInteractionPolicy = { AllowRequest = function() return true end, RateConfig = {} },
+		TrustedInteractionPolicy = {
+			AllowRequest = function() return true end,
+			RateConfig = {},
+			MovementConfig = {
+				SampleIntervalSeconds = 0.1,
+				MaxSampleGapSeconds = 1,
+				MaxExemptionSeconds = 3,
+			},
+			GetMovementPolicy = function(_player, _character, context)
+				assert(context.MatchId == "MATCH_READY", "movement policy receives pinned MatchId")
+				return {
+					MaxHorizontalSpeed = 16,
+					BurstAllowanceStuds = 2,
+					BurstRefillStudsPerSecond = 1,
+				}
+			end,
+			OnMovementViolation = function() return true end,
+		},
 		IsInventoryEligible = function() return true end,
 		ValidateResourceCollector = function() return true end,
 		ValidateCraftingPlayer = function() return true end,
@@ -244,7 +293,10 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local factory = Factory.new({
 		Modules = modules, BindingsProvider = function() return "Ready", bindings end,
-		Players = players, Workspace = workspace, MapLoader = mapLoader,
+		Players = players,
+		IsPlayer = function(player) return typeof(player) == "table" and player.Parent == players end,
+		RunService = { IsServer = function() return true end },
+		Workspace = workspace, MapLoader = mapLoader,
 		RoleService = {}, MapHazardService = hazards, ObjectiveService = objectives,
 	})
 	local record = {
@@ -256,14 +308,39 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	assert(runtime ~= nil, "Runtime creation failed: " .. tostring(reason))
 	local started, readiness, startReason = runtime:Start()
 	assert(started == true, "Runtime start failed: " .. tostring(startReason))
-	assert(readiness.Domains.CoreMatchService == true and readiness.Domains.TrustedInteraction == true,
-		"Readiness must include core and auxiliary domains")
+	assert(readiness.Domains.CoreMatchService == true and readiness.Domains.TrustedInteraction == true
+		and readiness.Domains.MovementValidation == true,
+		"Readiness must include core, interaction and movement-trust domains")
 	assert(constructedCore == 0, "Factory must not duplicate MatchService-owned core services")
+	assert(movementValidatorBound ~= nil, "MatchService must receive the started MovementValidator")
+	assert(capturedMovementDependencies ~= nil and capturedTrustedDependencies ~= nil,
+		"Both interaction boundaries must receive the same MovementValidator")
+	assert(capturedTrustedDependencies.MovementValidator == movementValidatorBound,
+		"TrustedInteractionAdapter must share the MatchService-bound validator")
+	assert(capturedTrustedDependencies.GetMatchContext ~= nil,
+		"TrustedInteractionAdapter must receive a live match-context callback")
+	local currentContext = capturedTrustedDependencies.GetMatchContext(rosterPlayers[200])
+	assert(currentContext ~= nil and currentContext.InRoster == true and currentContext.Role == "Survivor"
+		and currentContext.Phase == "Lobby", "context must be derived from the live authoritative match snapshot")
+	snapshot.Phase = "Active"
+	local updatedContext = capturedTrustedDependencies.GetMatchContext(rosterPlayers[200])
+	assert(updatedContext ~= nil and updatedContext.Phase == "Active",
+		"interaction context must track phase changes, not remain stuck at Lobby")
+	local outsider = { UserId = 404, Parent = players }
+	local outsiderContext = capturedTrustedDependencies.GetMatchContext(outsider)
+	assert(outsiderContext ~= nil and outsiderContext.InRoster == false and outsiderContext.Role == nil,
+		"non-roster players must not receive an authorized gameplay context")
+	local movementPolicy = capturedMovementDependencies.PolicyProvider(rosterPlayers[200], {})
+	assert(movementPolicy ~= nil and movementPolicy.MatchId == "MATCH_READY",
+		"movement policy must be pinned to the active match")
+	assert(movementPolicy.MaxHorizontalSpeed == 16,
+		"movement validator must use the injected server-authorized policy")
 	local destroyedOk = runtime:Destroy()
 	assert(destroyedOk == true, "Auxiliary runtime cleanup failed")
-	assert(#destroyed == 5, "All five auxiliary services must be destroyed")
+	assert(#destroyed == 6, "All five auxiliary services and MovementValidator must be destroyed")
+	assert(movementValidatorBound == nil, "Runtime destruction must unbind MovementValidator from MatchService")
 	template:Destroy()
 	factory:Destroy()
 end)
 
-print(string.format("GameplayRuntimeFactory identity tests: %d/10 passed", passed))
+print(string.format("GameplayRuntimeFactory security tests: %d/10 passed", passed))
