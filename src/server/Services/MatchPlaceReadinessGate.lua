@@ -53,6 +53,7 @@ local REQUIRED_MODULES = table.freeze({
 	"MatchRuntimeService",
 	"MatchSnapshotPublisher",
 	"MatchPlaceStartupCoordinator",
+	"GameplayRuntimeService",
 })
 
 local function isModuleScript(value: any): boolean
