@@ -77,6 +77,9 @@ expect(bridge:Destroy(), "disconnect publication event listeners")
 inventoryChanged:Fire(playerA, {}, "inventory-op-3", "ResourceService")
 objectiveChanged:Fire("ProgressUpdated", "match-1", {})
 expect(#calls == 6, "do not publish after bridge destruction")
+local destroyedStatus, _, destroyedReason = bridge:PublishAll(playerA)
+expect(destroyedStatus == false and destroyedReason == "BridgeDestroyed",
+	"reject explicit publication after bridge destruction")
 
 inventoryChanged:Destroy()
 objectiveChanged:Destroy()
