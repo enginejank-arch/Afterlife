@@ -102,6 +102,14 @@ local service = MatchService.new({
 service._match = {
 	MatchId = "phase-revision-test",
 	MapId = "HollowForest",
+	RuntimeContext = {
+		MatchId = "phase-revision-test",
+		MapId = "HollowForest",
+		MapVersion = "map-test-v1",
+		RosterRevision = 1,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	},
 	Phase = "Lobby",
 	PhaseRevision = 1,
 	PhaseStartedAt = 100,
