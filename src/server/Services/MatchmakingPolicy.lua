@@ -57,11 +57,18 @@ local function copyGroup(group: any)
 		return a.JoinOrder < b.JoinOrder
 	end)
 	if group.GroupKind == "Party" then
-		if #members < 2 or #members > 3 or group.RoleEligibility ~= "SurvivorOnly" then return nil end
+		if #members < 2 or #members > 3
+			or (group.RoleEligibility ~= "SurvivorOnly" and group.RoleEligibility ~= "ControllerOrSurvivor") then
+			return nil
+		end
 	else
 		if #members ~= 1 or group.RoleEligibility ~= "ControllerOrSurvivor" then return nil end
 	end
 	local result = table.clone(group)
+	-- OD-070 makes role selection independent of PartyId. Normalize legacy
+	-- SurvivorOnly party queue tickets so every admitted member can be chosen
+	-- for the single Threat role during initial match formation.
+	if group.GroupKind == "Party" then result.RoleEligibility = "ControllerOrSurvivor" end
 	result.Members = members
 	return result
 end
