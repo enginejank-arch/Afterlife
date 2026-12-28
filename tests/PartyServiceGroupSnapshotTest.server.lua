@@ -29,6 +29,14 @@ partyService._parties["party-01"] = {
 partyService._partyByUser[1001] = "party-01"
 partyService._partyByUser[1002] = "party-01"
 
+local queueTicket = partyService:_groupSnapshot("Party", partyService._parties["party-01"], nil, {
+	Id = "lobby-01",
+	Revision = 8,
+	MapId = "HollowForest",
+})
+assert(queueTicket ~= nil and queueTicket.RoleEligibility == "ControllerOrSurvivor",
+	"OD-070 queue ticket must preserve atomic party identity while allowing a member to be initial Threat")
+
 local groups, reason = partyService:GetGroupsForRoster("lobby-01", { 1001, 1002, 1003 })
 assert(reason == nil and groups ~= nil and #groups == 2, "Party and solo groups should cover roster")
 assert(groups[1].GroupId == "SOLO_1003" or groups[2].GroupId == "SOLO_1003", "Solo group missing")
