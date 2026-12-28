@@ -157,7 +157,7 @@ end
 
 local maps = {
 	{
-		id = "HollowForest", display = "The Hollow Forest", threat = "Warden", mode = "EmbodiedMonster",
+		id = "HollowForest", display = "The Hollow Forest", threat = "Warden", mode = "EmbodiedHunter",
 		regions = {
 			{"HF_FOREST_EDGE", "ForestGrove", -170, 0, "Forest edge / arrival"},
 			{"HF_DEEP_WOODLAND", "ForestGrove", -65, -105, "Deep woodland"},
@@ -235,7 +235,7 @@ local maps = {
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 	},
 	{
-		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedMonster",
+		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedHunter",
 		regions = {
 			{"RF_MAIN_GATE","FairgroundMidway",-170,0,"Main gate"},
 			{"RF_MIDWAY","FairgroundMidway",-65,-105,"Midway"},
@@ -275,7 +275,7 @@ local maps = {
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 	},
 	{
-		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedMonster",
+		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedHunter",
 		regions = {
 			{"AF_RECEIVING_YARD","TownBlock",-170,0,"Receiving yard"},
 			{"AF_FURNACE_HALL","FoundryFurnace",-65,-105,"Furnace hall"},
