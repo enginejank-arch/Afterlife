@@ -430,3 +430,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Cross-domain outcome snapshot identity and phase consistency — 2026-12-28
 
 116. [[116 - AFTERLIFE Cross-Domain Outcome Snapshot Identity and Phase Consistency]] — pins ObjectiveService to MatchService's MapVersion/RosterRevision, adds Threat roster identity, rejects stale participant/objective/Threat projections before winner evaluation and immutable result construction, and adds canonical identity regression coverage.
+
+
+## Durable terminal intent process restart recovery and DataStore read consistency — 2026-12-28
+
+117. [[117 - AFTERLIFE Durable Terminal Intent Process Restart Recovery and DataStore Read Consistency]] — persists an immutable terminal candidate + operation ID before reward planning, resumes from the persisted intent after MatchPlace process restart, checks policy/map/roster identity before recovery, and bypasses Roblox's default four-second GetAsync cache for unknown-write reconciliation.
