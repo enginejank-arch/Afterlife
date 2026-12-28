@@ -333,4 +333,4 @@ run("rejects missing server-only resource node identity", function()
 	resources:Destroy()
 end)
 
-print(string.format("MapInteractionManifestResolver self-test: %d/15 passed", passed))
+print(string.format("MapInteractionManifestResolver self-test: %d/19 passed", passed))
