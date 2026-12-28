@@ -99,6 +99,26 @@ local contextStatus, _, contextReason = coordinator:GetCanonicalSnapshot(wrongCo
 expect(contextStatus, "Conflict", "changed context status")
 expect(contextReason, "OutcomeMatchContextConflict", "changed context reason")
 
+local originalObjectiveGetOutcomeSnapshot = objectives.GetOutcomeSnapshot
+objectives.GetOutcomeSnapshot = function(matchId: string)
+	local snapshot = originalObjectiveGetOutcomeSnapshot(matchId)
+	snapshot.MapVersion = "HF_STALE_OBJECTIVE_VERSION"
+	return snapshot
+end
+local staleObjectiveStatus, _, staleObjectiveReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(staleObjectiveStatus, "Conflict", "stale objective identity status")
+expect(staleObjectiveReason, "ObjectiveSnapshotIdentityMismatch", "stale objective identity reason")
+objectives.GetOutcomeSnapshot = originalObjectiveGetOutcomeSnapshot
+
+local originalObjectivePause = participantSnapshot.IsPaused
+participantSnapshot.IsPaused = false
+context.IsPaused = true
+local stalePauseStatus, _, stalePauseReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(stalePauseStatus, "Pending", "stale objective pause status")
+expect(stalePauseReason, "ObjectiveSnapshotPauseStateStale", "stale objective pause reason")
+context.IsPaused = false
+participantSnapshot.IsPaused = originalObjectivePause
+
 local originalGetPolicies = policyProvider.GetPolicies
 policyProvider.GetPolicies = function()
 	local status, policies, policyReason = originalGetPolicies()
