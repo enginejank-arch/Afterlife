@@ -20,6 +20,7 @@ local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfile
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
+local MatchPlaceStartupCoordinatorModule = require(Services:WaitForChild("MatchPlaceStartupCoordinator"))
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
@@ -54,6 +55,14 @@ local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
 local monetizationService = nil
+local matchService = nil
+local matchRuntimeService = nil
+local matchSnapshotPublisher = nil
+local matchResultsService = nil
+local rewardService = nil
+local returnCoordinator = nil
+local gameplayRuntimeService = nil
+local startupCoordinator = nil
 
 local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 	local failures = {}
@@ -72,9 +81,16 @@ local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
 		end
 	end
-	destroyOwned(monetizationService, "MonetizationService")
-	destroyOwned(profileSessionService, "ProfileSessionService")
 	destroyOwned(arrivalService, "MatchArrivalService")
+	destroyOwned(monetizationService, "MonetizationService")
+	destroyOwned(matchSnapshotPublisher, "MatchSnapshotPublisher")
+	destroyOwned(matchRuntimeService, "MatchRuntimeService")
+	destroyOwned(profileSessionService, "ProfileSessionService")
+	destroyOwned(gameplayRuntimeService, "GameplayRuntimeService")
+	destroyOwned(matchService, "MatchService")
+	destroyOwned(rewardService, "RewardService")
+	destroyOwned(matchResultsService, "MatchResultsService")
+	destroyOwned(returnCoordinator, "ReturnToHubCoordinator")
 	destroyOwned(playerDataService, "PlayerDataService")
 	destroyOwned(backend, "MatchBackend")
 	if runtimeLock.Parent ~= nil then
@@ -130,9 +146,6 @@ local ok, startupError = pcall(function()
 		Mode = "Match",
 		MatchArrivalService = arrivalService,
 	})
-	local profilesStarted, profileStartReason = profileSessionService:Start()
-	if not profilesStarted then error("Player profile sessions failed: " .. tostring(profileStartReason)) end
-
 	monetizationService = MonetizationServiceModule.new({
 		MarketplaceService = MarketplaceService,
 		HttpService = HttpService,
@@ -143,11 +156,41 @@ local ok, startupError = pcall(function()
 		ProductCatalog = MonetizationCatalog.DeveloperProducts,
 		GamePassCatalog = MonetizationCatalog.GamePasses,
 	})
-	local monetizationStarted, monetizationStartReason = monetizationService:Start()
-	if not monetizationStarted then error("Monetization service failed: " .. tostring(monetizationStartReason)) end
-
-	local started, startReason = arrivalService:Start()
-	if not started then error("Match arrival service failed: " .. tostring(startReason)) end
+	startupCoordinator = MatchPlaceStartupCoordinatorModule.new({
+		Services = {
+			MatchService = matchService,
+			MatchRuntimeService = matchRuntimeService,
+			MatchSnapshotPublisher = matchSnapshotPublisher,
+			MatchResultsService = matchResultsService,
+			RewardService = rewardService,
+			ReturnToHubCoordinator = returnCoordinator,
+			GameplayRuntimeService = gameplayRuntimeService,
+			ProfileSessionService = profileSessionService,
+			MonetizationService = monetizationService,
+			MatchArrivalService = arrivalService,
+		},
+		RequiredServiceNames = {
+			"MatchService",
+			"MatchRuntimeService",
+			"MatchSnapshotPublisher",
+			"MatchResultsService",
+			"RewardService",
+			"ReturnToHubCoordinator",
+			"GameplayRuntimeService",
+		},
+		-- All consumers subscribe before MatchArrivalService can emit RosterCompleted.
+		StartOrder = {
+			"ProfileSessionService",
+			"MatchRuntimeService",
+			"MatchSnapshotPublisher",
+			"MonetizationService",
+			"MatchArrivalService",
+		},
+	})
+	local started, startReason = startupCoordinator:Start()
+	if not started then
+		error("MatchPlace composition/startup blocked: " .. tostring(startReason))
+	end
 end)
 
 if not ok then
