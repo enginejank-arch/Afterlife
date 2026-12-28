@@ -52,8 +52,13 @@ end
 
 local function validateObjectiveSnapshot(matchContext: any, snapshot: any): (boolean, string?)
 	if typeof(snapshot) ~= "table" or snapshot.MatchId ~= matchContext.MatchId
-		or snapshot.MapId ~= matchContext.MapId then
+		or snapshot.MapId ~= matchContext.MapId
+		or snapshot.MapVersion ~= matchContext.MapVersion
+		or snapshot.RosterRevision ~= matchContext.RosterRevision then
 		return false, "ObjectiveSnapshotIdentityMismatch"
+	end
+	if typeof(matchContext.IsPaused) == "boolean" and snapshot.IsPaused ~= matchContext.IsPaused then
+		return false, "ObjectiveSnapshotPauseStateStale"
 	end
 	if typeof(snapshot.ExtractionReady) ~= "boolean" then
 		return false, "ObjectiveExtractionReadinessMissing"
@@ -181,7 +186,10 @@ function Coordinator:GetCanonicalSnapshot(matchContext: any, flags: any?)
 		return "Unavailable", nil, "ObjectiveOutcomeSnapshotUnavailable"
 	end
 	local objectiveValid, objectiveReason = validateObjectiveSnapshot(matchContext, objectiveSnapshot)
-	if not objectiveValid then return "Conflict", nil, objectiveReason end
+	if not objectiveValid then
+		local stalePause = objectiveReason == "ObjectiveSnapshotPauseStateStale"
+		return if stalePause then "Pending" else "Conflict", nil, objectiveReason
+	end
 	local policies, policyReason = self:_policies(matchContext)
 	if policies == nil then return "Pending", nil, policyReason end
 	local snapshot = table.clone(participantSnapshot)
