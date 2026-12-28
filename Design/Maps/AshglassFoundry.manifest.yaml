@@ -171,12 +171,12 @@ shelters:
     - zoneId: AF_SHELTER_BREAKROOM
       regionId: AF_BREAK_ROOM_SHELTER
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_COOLANT_LINE, KIT_WORKLIGHT, KIT_REINFORCED_SHELTER]
+      candidateAllowedBuildables: [KIT_COOLANT_LINE, KIT_WORKLIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: AF_SHELTER_CONTROL
       regionId: AF_CONTROL_LOFT
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_FIRE_SUPPRESSION, KIT_WORKLIGHT]
+      candidateAllowedBuildables: [KIT_FIRE_SUPPRESSION, KIT_WORKLIGHT]
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_AF_CONTROL_STATION
