@@ -201,6 +201,7 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 	end
 	matchRecord = matchRecord or self._matchRecords[matchId]
 	local completed, pending, failed = 0, 0, 0
+	local policyBlocked = false
 	for _, participant in ipairs(aggregate.Result.Participants) do
 		local latest, latestStatus = self:_read(matchId)
 		if latest == nil then
@@ -215,7 +216,10 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 		elseif entry.State == "Failed" or entry.State == "RecoveryRequired" then
 			failed += 1
 		else
-			if matchRecord ~= nil then self:_dispatch(matchRecord, latest, participant) end
+			if matchRecord ~= nil then
+				local dispatchStatus = self:_dispatch(matchRecord, latest, participant)
+				if dispatchStatus == "RecoveryRequired" then policyBlocked = true end
+			end
 			pending += 1
 		end
 	end
@@ -239,8 +243,8 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 		end
 		return "Complete", summary, nil
 	end
-	if pending > 0 then self:_schedule(matchId) end
-	return if failed > 0 then "RecoveryRequired" else "Pending", summary, nil
+	if pending > 0 and not policyBlocked then self:_schedule(matchId) end
+	return if failed > 0 or policyBlocked then "RecoveryRequired" else "Pending", summary, nil
 end
 
 function Coordinator:DestroyMatch(matchId: string, _reason: string?)
