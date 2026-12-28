@@ -8,7 +8,7 @@ function RewardService:_readResult(matchId: string)
 	if typeof(self._repository.GetResultFresh) == "function" then
 		return self._repository:GetResultFresh(matchId)
 	end
-	return self:_readResult(matchId)
+	return self._repository:GetResult(matchId)
 end
 function RewardService.new(d: any)
 	assert(typeof(d) == "table", "DependenciesRequired")
