@@ -710,12 +710,14 @@ local function buildMap(root: Folder, map)
 		overlapParams.ExcludeInstances = {floorTile, ground}
 		overlapParams.RespectCanCollide = true
 		local candidates = {}
-		local candidateCount = 72
-		for candidateIndex = 0, candidateCount - 1 do
-			local angle = math.rad(-90 + candidateIndex * (360 / candidateCount))
-			local candidate = center + Vector3.new(math.cos(angle) * 32, 2, math.sin(angle) * 28)
-			if #workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams) == 0 then
-				table.insert(candidates, candidate)
+		local xOffsets = {-35, -25, -15, -5, 5, 15, 25, 35}
+		local zOffsets = {-30, -20, -10, 0, 10, 20, 30}
+		for _, xOffset in ipairs(xOffsets) do
+			for _, zOffset in ipairs(zOffsets) do
+				local candidate = center + Vector3.new(xOffset, 2, zOffset)
+				if #workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams) == 0 then
+					table.insert(candidates, candidate)
+				end
 			end
 		end
 		candidatePositionsByRegion[regionId] = candidates

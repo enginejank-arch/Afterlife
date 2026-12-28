@@ -214,7 +214,7 @@ No claim is made that routes are physically traversable, hazard volumes are tune
 
 The prior generator put every interaction marker at the center of its assigned region. In regions with multiple objectives, prompts could occupy identical coordinates; the extraction point could share the same location. Fixed resource offsets could also crowd the eleven-Survivor opening spawn ring.
 
-The generator now allocates all eleven Survivor spawns and each map's ThreatSpawn/ControllerAnchor through a deterministic 72-candidate perimeter search. Objective interactions are sorted by stable ID and allocated next, followed by extraction, resources and shelters. A candidate must have a clear 8×6×8-stud query volume against collidable part bounding boxes and remain at least 10 studs from every already reserved marker. Generation fails closed when no free slot exists.
+The generator now allocates all eleven Survivor spawns and each map's ThreatSpawn/ControllerAnchor through a deterministic 56-cell, 8×7 region-floor grid. Objective interactions are sorted by stable ID and allocated next, followed by extraction, resources and shelters. A candidate must have a clear 8×6×8-stud query volume against collidable part bounding boxes and remain at least 10 studs from every already reserved marker. Generation fails closed when no free slot exists.
 
 The Studio validator independently checks:
 - marker center is inside its assigned RegionVolume;
@@ -246,3 +246,14 @@ The five map prototypes now explicitly orient every Survivor spawn marker toward
 The builder stores `FacingObjectiveId`, `FacingRegionId` and `SpawnFacingStatus=PrototypeFacing`, with each marker rotated using `CFrame.lookAt`. The Studio validator independently checks canonical target identity and requires a horizontal LookVector dot product of at least 0.98 toward the target region center.
 
 This verifies deterministic authoring intent, not whether the objective is visible, whether the position has safe ground/sightlines, or whether Warden/Bellman/Breaker can immediately attack the arrival pocket. Those remain human Studio review gates.
+
+
+## 18. Opening-region candidate capacity correction
+
+A capacity review found that the 72-point perimeter ring can hold at most 16 markers under the 10-stud center-spacing rule when unobstructed. That is already the full authored marker count in two opening regions before any landmark or route bounds reject candidates:
+- Forgotten Valley / `FV_RESIDENTIAL_DISTRICT`: 11 Survivor spawns + 1 rescue interaction + 3 resource candidates + 1 shelter marker = 16.
+- Cinderline Ridge / `CR_RANGER_STATION`: 11 Survivor spawns + 4 resource candidates + 1 shelter marker = 16.
+
+The cached search now uses an 8×7 grid of 56 centers spanning each 78×68-stud region floor: X offsets `-35..35` at 10-stud steps and Z offsets `-30..30` at 10-stud steps. Each 8×6×8-stud query volume remains within the floor footprint. Grid centers are at least 10 studs apart, preserving minimum center spacing while increasing theoretical capacity from 16 to 56 before geometry rejection.
+
+**Static geometry arithmetic:** 56 grid candidates; minimum center separation 10 studs; maximum query bounds are 39 studs from the region center on X and 34 on Z, matching the 78×68-stud floor half-extents. This is not a Studio query result. Bounds filtering may still reject too many locations; generation remains fail-closed.
