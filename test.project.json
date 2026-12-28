@@ -20,6 +20,9 @@
         },
         "FiveMapIdentityContractTest": {
           "$path": "tests/FiveMapIdentityContractTest.server.lua"
+        },
+        "MapManifestCatalogIdentityTest": {
+          "$path": "tests/MapManifestCatalogIdentityTest.server.lua"
         }
       }
     }
