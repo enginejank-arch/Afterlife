@@ -164,4 +164,4 @@ for _, spec in ipairs(mapSpecs) do
 end
 
 expect(count, 21, "all five maps telegraph definitions")
-print("ThreatEffectCatalogCoverageTest: all 21 map-specific telegraph definitions validated and cleared")
+print("ThreatEffectCatalogCoverageTest: all 21 telegraphs and all active MapHazard routes validated and cleared")
