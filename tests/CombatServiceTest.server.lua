@@ -185,11 +185,18 @@ local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effe
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
 local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
 assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
-local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 3)
-assert(statePhaseStatus == "Succeeded", "Survivor phase fan-out failed")
 local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
 assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Results"
 	and phaseSnapshot.PhaseRevision == 3, "Phase advance failed")
+local unsynchronizedSnapshotStatus, _, unsynchronizedReason =
+	combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(unsynchronizedSnapshotStatus == "Unavailable"
+	and unsynchronizedReason == "ParticipantPhaseRevisionMismatch",
+	"Combat snapshot must fail closed before Survivor phase fan-out")
+local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 3)
+assert(statePhaseStatus == "Succeeded", "Survivor phase fan-out failed")
+local phaseReplayStatus = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
+assert(phaseReplayStatus == "AlreadyApplied", "Combat phase replay must be idempotent")
 local phaseReviveCommit, _, phaseReviveReason = combat:CommitRevive(context.MatchId, phaseReviveId)
 assert(phaseReviveCommit == "Rejected" and phaseReviveReason == "ReviveCancelled",
 	"Phase transition must cancel in-progress revive")
