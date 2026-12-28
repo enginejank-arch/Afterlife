@@ -12,6 +12,7 @@ local context = {
 	MatchId = "match-combat-01",
 	RosterRevision = 5,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 2,
 }
 local roster = { 1001, 2001, 2002 }
@@ -95,6 +96,19 @@ local combatConfig = {
 	end,
 }
 assert(combat:Initialize(context, roster, roles, combatConfig) == "Succeeded", "Combat initialization failed")
+local selfCombatStatus, selfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(selfCombatStatus == "Found" and selfCombat.Health == 100 and selfCombat.MaxHealth == 100,
+	"Self-only combat snapshot failed")
+assert(selfCombat.ParticipationState == "Active" and selfCombat.PhaseRevision == 2,
+	"Self-only combat snapshot must include safe participant/phase state")
+local samePhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Active", 2)
+assert(samePhaseStatus == "AlreadyApplied", "Same phase revision/value must be idempotent")
+local conflictPhaseStatus, _, conflictPhaseReason = combat:ApplyMatchPhase(context.MatchId, "Results", 2)
+assert(conflictPhaseStatus == "Conflict" and conflictPhaseReason == "PhaseRevisionConflict",
+	"Same phase revision with a different phase must conflict")
+local stalePhaseStatus, _, stalePhaseReason = combat:ApplyMatchPhase(context.MatchId, "Preparation", 1)
+assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision",
+	"Stale phase revision must conflict")
 
 local function envelope(effectId, definitionId, sourceUserId)
 	return {
@@ -158,6 +172,13 @@ assert(clientDamageStatus == "Rejected", "Client-supplied damage magnitude must 
 
 local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effect-heavy-1")
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
+local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
+assert(phaseStatus == "Succeeded" and phaseSnapshot.PhaseRevision == 3, "Phase advance failed")
+local oldPhaseEffect = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, envelope("old-phase-effect", "LIGHT"))
+assert(oldPhaseEffect == "Rejected", "Old phase effect must be rejected after phase advance")
+local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 3 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
+	"Combat snapshot must advance with phase revision")
 assert(combat:DestroyMatch(context.MatchId, "TestComplete") == true, "Combat match cleanup failed")
 combat:Destroy()
 stateService:Destroy()
