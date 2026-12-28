@@ -148,4 +148,29 @@ run("recipe and buildable IDs are stable candidate inventories", function()
 	expect(#allBuildables, 7, "all buildable candidates")
 end)
 
-print(string.format("GameplayCatalog self-test: %d/10 passed", passed))
+run("recipe and buildable compilers remain blocked pending approval", function()
+	local approval = {
+		ApprovalStatus = "Approved",
+		CatalogVersion = Catalog.Version,
+		Recipes = {},
+		Buildables = {},
+	}
+	local recipes, recipeReason = Catalog.CompileRecipeCatalog(approval, "HollowForest")
+	expect(recipes, nil, "recipes")
+	expect(recipeReason, "GameplayCatalogNotApproved", "recipe gate")
+	local buildables, buildableReason = Catalog.CompileBuildableDefinitions(approval, "HollowForest")
+	expect(buildables, nil, "buildables")
+	expect(buildableReason, "GameplayCatalogNotApproved", "buildable gate")
+end)
+
+run("inventory compiler requires approved tuning and stays runtime-disabled", function()
+	local definitions, reason = Catalog.CompileInventoryDefinitions({
+		ApprovalStatus = "Approved",
+		CatalogVersion = Catalog.Version,
+		Items = {},
+	})
+	expect(definitions, nil, "definitions")
+	expect(reason, "GameplayCatalogNotApproved", "inventory approval gate")
+end)
+
+print(string.format("GameplayCatalog self-test: %d/12 passed", passed))
