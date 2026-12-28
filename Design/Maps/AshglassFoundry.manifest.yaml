@@ -17,6 +17,7 @@ map:
   displayName: "Ashglass Foundry"
   theme: "A decommissioned glass-and-steel foundry where furnace heat, casting machinery and a failing cooling plant turn every route into a calculated risk."
   threatArchetypeId: BREAKER
+  pillar: Monster
   controllerMode: EmbodiedHunter
   survivalPillar: MonsterSurvival
   mapModelName: "AshglassFoundry"
