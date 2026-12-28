@@ -12,7 +12,8 @@ local function contains(values: any, userId: number): boolean
 end
 
 local function safeId(value: any): string
-	return string.gsub(tostring(value), "[^%w_%-]", "_")
+	local sanitized = string.gsub(tostring(value), "[^%w_%-]", "_")
+	return sanitized
 end
 
 local function payloadFingerprint(payload: any): string
