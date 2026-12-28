@@ -34,6 +34,15 @@ local function isInteger(value: any): boolean
 		and value % 1 == 0
 end
 
+local function finite(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
 local function safeAssignments(assignments: any): any
 	local result = {}
 	for userId, assignment in pairs(assignments) do
@@ -1183,8 +1192,10 @@ function MatchService:_startDisconnectRecovery(userId: number, player: any)
 	local request = match.PendingDisconnectRequests[userId]
 	if request == nil then
 		local occurredAt = self:_now()
-		local disconnectId = self._operationIdFactory(match.MatchId, userId, "Disconnect")
-		if not nonEmpty(disconnectId) or not finite(occurredAt) then
+		local idOk, disconnectId = pcall(
+			self._operationIdFactory, match.MatchId, userId, "Disconnect"
+		)
+		if not idOk or not nonEmpty(disconnectId) or not finite(occurredAt) then
 			match.InfrastructureRecoveryPending = true
 			return false, "DisconnectOperationIdentityUnavailable"
 		end
