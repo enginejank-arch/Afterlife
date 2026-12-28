@@ -7,6 +7,13 @@ map:
   mapId: CinderlineRidge
   mapVersion: TBD
   contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
   displayName: "Cinderline Ridge"
   theme: "A remote mountain recreation corridor overtaken by a fast-moving wildfire, where wind, smoke and falling timber threaten the evacuation network."
   threatArchetypeId: Wildfire
@@ -29,14 +36,14 @@ map:
       - CR_SURVIVOR_SPAWN_RANGER_B
     controller: CR_CONTROLLER_ANCHOR
   regions:
-    - CR__RANGER_STATION
-    - CR__WATER_TANK_CREEK
-    - CR__NORTH_FIREBREAK
-    - CR__QUARRY
-    - CR__RIDGE_ROAD
-    - CR__LOOKOUT
-    - CR__CAMPGROUND_SHELTER
-    - CR__EVAC_STAGING
+    - CR_RANGER_STATION
+    - CR_WATER_TANK_CREEK
+    - CR_NORTH_FIREBREAK
+    - CR_QUARRY
+    - CR_RIDGE_ROAD
+    - CR_LOOKOUT
+    - CR_CAMPGROUND_SHELTER
+    - CR_EVAC_STAGING
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -97,53 +104,53 @@ resources:
   nodes:
     - nodeId: CR_NODE_WOOD_01
       itemId: MAT_WOOD
-      regionId: CR__CAMPGROUND_SHELTER
+      regionId: CR_CAMPGROUND_SHELTER
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_SCRAP_01
       itemId: MAT_SCRAP
-      regionId: CR__RANGER_STATION
+      regionId: CR_RANGER_STATION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_METAL_01
       itemId: MAT_METAL
-      regionId: CR__QUARRY
+      regionId: CR_QUARRY
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_CLOTH_01
       itemId: MAT_CLOTH
-      regionId: CR__RANGER_STATION
+      regionId: CR_RANGER_STATION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_FOOD_01
       itemId: SUPPLY_FOOD
-      regionId: CR__CAMPGROUND_SHELTER
+      regionId: CR_CAMPGROUND_SHELTER
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_MEDICAL_01
       itemId: SUPPLY_MEDICAL
-      regionId: CR__RANGER_STATION
+      regionId: CR_RANGER_STATION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_FUEL_01
       itemId: MAT_FUEL
-      regionId: CR__RANGER_STATION
+      regionId: CR_RANGER_STATION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: CR_NODE_ELECTRICAL_01
       itemId: MAT_ELECTRICAL
-      regionId: CR__WATER_TANK_CREEK
+      regionId: CR_WATER_TANK_CREEK
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
 shelters:
   zones:
     - zoneId: CR_SHELTER_CAMPGROUND
-      regionId: CR__CAMPGROUND_SHELTER
+      regionId: CR_CAMPGROUND_SHELTER
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: CR_SHELTER_RANGER
-      regionId: CR__RANGER_STATION
+      regionId: CR_RANGER_STATION
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_SMOKE_FILTER, KIT_EMERGENCY_BEACON]
       structureLimit: TBD_POSITIVE_INTEGER
@@ -188,10 +195,61 @@ interactions:
     range: TBD_SERVER_RANGE
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_RESCUE_CAMPERS
+    actionType: Interact
+    objectiveId: CR_RESCUE_CAMPERS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_LOOKOUT_BEACON
+    actionType: Interact
+    objectiveId: CR_ACTIVATE_LOOKOUT_BEACON
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+objectivePoints:
+  - pointId: INT_CR_WATER_PUMP
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_FIREBREAK
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_RIDGE_ROUTE
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_EVAC_SIGNAL
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_RESCUE_CAMPERS
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_LOOKOUT_BEACON
+    objectiveId: CR_RESTORE_WATER_PUMP
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: CR_EXTRACTION_MARKER_01
-      regionId: CR__EVAC_STAGING
+      regionId: CR_EVAC_STAGING
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: CR_EXTRACTION_READY
       handledBy: EscapeCoordinator
