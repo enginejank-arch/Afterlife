@@ -45,7 +45,9 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 	local objectiveTypes = {}
 	for _, definition in ipairs(definitions:GetChildren()) do
 		local objectiveId = definition:GetAttribute("ObjectiveId")
-		local objectiveType = definition:GetAttribute("ObjectiveType")
+		local objectiveType = if definition:GetAttribute("IsFinalEscape") == true
+			then "FinalEscape"
+			else definition:GetAttribute("ObjectiveType")
 		if typeof(objectiveId) == "string" and typeof(objectiveType) == "string" then
 			objectiveTypes[objectiveId] = objectiveType
 		end
