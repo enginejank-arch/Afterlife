@@ -1,8 +1,8 @@
 --!strict
 -- RUINED SEASON | PartyService
 -- Party identity is deliberately separate from the 1–24 social LobbyService.
--- Premade parties are indivisible Survivor groups; solo players remain eligible
--- for either Survivor or the single human Threat Controller role.
+-- Premade parties are indivisible match/queue continuity groups. Any member may
+-- be selected as the sole Threat Controller; other party members remain Survivors.
 
 local PartyService = {}
 PartyService.__index = PartyService
@@ -131,6 +131,97 @@ function PartyService:GetPartySnapshot(player: any)
 	local party = self._parties[partyId]
 	if party == nil then return nil, nil end
 	return self:_partySnapshot(party), nil
+end
+
+
+-- Capture party identity for a final authoritative match roster without yielding.
+-- A party is atomic: either every current member is in this match or preparation fails.
+function PartyService:GetGroupsForRoster(lobbyId: string, rosterUserIds: {number})
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	if not validId(lobbyId) or typeof(rosterUserIds) ~= "table" then return nil, "InvalidRosterContext" end
+	local rosterSet = {}
+	local rosterCount = 0
+	for key, userId in pairs(rosterUserIds) do
+		if not isInteger(key) or key < 1 or not isInteger(userId) or userId <= 0 then
+			return nil, "InvalidRosterUser"
+		end
+		rosterCount += 1
+		if rosterSet[userId] then return nil, "DuplicateRosterUser" end
+		rosterSet[userId] = true
+	end
+	if rosterCount < 1 or rosterCount > 24 or rosterCount ~= #rosterUserIds then
+		return nil, "InvalidRosterSize"
+	end
+
+	local groupsById = {}
+	local assigned = {}
+	for _, userId in ipairs(rosterUserIds) do
+		local partyId = self._partyByUser[userId]
+		if partyId ~= nil then
+			local party = self._parties[partyId]
+			if party == nil or party.PartyId ~= partyId or party.LobbyId ~= lobbyId or party.State == "Closed" then
+				return nil, "PartySnapshotUnavailable"
+			end
+			local group = groupsById[partyId]
+			if group == nil then
+				if typeof(party.Members) ~= "table" or #party.Members < MIN_PARTY_MEMBERS
+					or #party.Members > MAX_PARTY_MEMBERS or not isInteger(party.LeaderUserId)
+					or party.LeaderUserId <= 0 or not isInteger(party.Generation) or party.Generation < 1
+					or not isInteger(party.Revision) or party.Revision < 1 then
+					return nil, "InvalidPartySnapshot"
+				end
+				local memberIds = {}
+				local memberSeen = {}
+				for _, member in ipairs(party.Members) do
+					if typeof(member) ~= "table" or not isInteger(member.UserId) or member.UserId <= 0
+						or memberSeen[member.UserId] then
+						return nil, "InvalidPartyMember"
+					end
+					if not rosterSet[member.UserId] then return nil, "PartyGroupIncomplete" end
+					if assigned[member.UserId] ~= nil and assigned[member.UserId] ~= partyId then
+						return nil, "PartyMembershipConflict"
+					end
+					memberSeen[member.UserId] = true
+					assigned[member.UserId] = partyId
+					table.insert(memberIds, member.UserId)
+				end
+				if not memberSeen[party.LeaderUserId] then return nil, "PartyLeaderMissing" end
+				table.sort(memberIds)
+				group = {
+					GroupId = partyId,
+					GroupKind = "Party",
+					PartyId = partyId,
+					LobbyId = lobbyId,
+					LeaderUserId = party.LeaderUserId,
+					PartyGeneration = party.Generation,
+					PartyRevision = party.Revision,
+					MemberUserIds = memberIds,
+				}
+				groupsById[partyId] = group
+			elseif assigned[userId] ~= partyId then
+				return nil, "PartyMembershipConflict"
+			end
+		else
+			if assigned[userId] ~= nil then return nil, "PartyMembershipChanged" end
+			local groupId = "SOLO_" .. tostring(userId)
+			groupsById[groupId] = {
+				GroupId = groupId,
+				GroupKind = "Solo",
+				LobbyId = lobbyId,
+				LeaderUserId = userId,
+				MemberUserIds = { userId },
+			}
+			assigned[userId] = groupId
+		end
+	end
+
+	for userId in pairs(rosterSet) do
+		if assigned[userId] == nil then return nil, "PartyGroupSnapshotIncomplete" end
+	end
+	local groups = {}
+	for _, group in pairs(groupsById) do table.insert(groups, group) end
+	table.sort(groups, function(a, b) return a.GroupId < b.GroupId end)
+	return groups, nil
 end
 
 function PartyService:GetLobbySnapshot(lobbyId: string)
