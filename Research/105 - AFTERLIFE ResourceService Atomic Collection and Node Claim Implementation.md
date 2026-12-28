@@ -17,6 +17,17 @@ This slice reconciles the current source and the following project contracts:
 
 The approved resource/item catalog is candidate identity data only. It does not establish production grants or numeric balance. Therefore the service requires a versioned manifest to supply each node instance, region, item outputs, allowed phases and interaction radius. Missing values fail closed.
 
+### Manifest mismatch that blocks direct integration
+
+The separate five-map authoring stack was inspected rather than assumed compatible:
+
+- PR #21 YAML uses `resources.nodes[]` entries with `nodeId`, `itemId`, `regionId`, `yield: TBD_POSITIVE_INTEGER` and `respawn: TBD_POLICY`.
+- PR #34's compiler emits `Regions` and `Resources[]` records with `ResourceId`, `RegionId` and `ItemIds`. It does not emit concrete node-instance IDs, output quantities, allowed phases or interaction radii.
+- The current greybox generator emits only `PrototypeOnly` resource candidate markers with `ResourceKind: TBD` and `Yield: TBD`; it does not supply runtime node identities or grants.
+- PR #34's compiler uses a string MapVersion, while the PR #54 InventoryService and this ResourceService runtime context use an integer MapVersion.
+
+ResourceService therefore consumes a *normalized, enriched production resource manifest*, not either raw YAML or the current MapManifestCompiler output directly. The adapter/compiler work must reconcile IDs, yields, output quantities and version types; it must not fill TBD values by guesswork. Initialization now requires `ManifestStatus=Approved`, `RuntimeReady=true`, `NumericTuningApproved=true`, `Purpose=Production`, exact MapId/MapVersion identity and a version bundle. Current manifests intentionally fail this gate.
+
 ## 2. Source added
 
 `src/server/Services/ResourceService.lua` implements:
@@ -52,7 +63,7 @@ Current project blockers:
 5. MatchPlaceBootstrap still lacks the complete MatchRuntime/gameplay composition graph.
 6. ResourceService is not integrated into ObjectiveService or domain-event ingestion; only the injected event contract is provided.
 7. Respawn scheduling/eligibility is not implemented because no approved respawn policy/timing exists.
-8. Nine schema cases are authored but not registered in an automated test runner or executed.
+8. Thirteen schema cases are authored but not registered in an automated test runner or executed.
 
 ## 4. Verification status
 
