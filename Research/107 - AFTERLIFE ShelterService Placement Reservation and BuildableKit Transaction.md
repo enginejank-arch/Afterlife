@@ -1,7 +1,7 @@
 # 107 — AFTERLIFE ShelterService Placement Reservation and BuildableKit Transaction
 
 **Date:** 2026-12-27  
-**Status:** Placement source implementation authored; repair integration and runtime validation remain open.  
+**Status:** Placement, repair, damage and compensation source implementation authored; runtime integration and validation remain open.  
 **Code branch:** `codex/afterlife-shelter-service-f3`  
 **Upstream:** PR #60 branch `codex/afterlife-crafting-service-f3`.
 
@@ -16,6 +16,9 @@ Implements the exact ShelterService placement boundary in Research/57 and Resear
 - CancelPlacement is valid only while Reserved; committed or uncertain transactions cannot be cancelled.
 - GetPlacementStatus reconciles the same InventoryService operation.
 - Only registered server-owned effect services can apply structure damage.
+- RepairStructure consumes one RepairTokenItemId through a stable RepairOperationId, applies a structure health/revision compare-and-set via the server state adapter, and reconciles uncertain inventory/state writes. Definitive post-consumption state rejection creates a linked repair-token compensation obligation; Pending never triggers compensation.
+- Repair requests are payload-bound to one structure, movement trust and approved server-side repair proximity/line-of-sight metadata. Repair range is read from AfterlifeRepairInteractionRadius; no value is invented.
+- Damage source validation is followed by a second effect-ledger/structure-lock check because the injected authorization callback may yield. Same-effect adapter writes are serialized under the structure mutation lock.
 - InventoryService remains the only owner of item mutation; ShelterService owns structure health/revision/placement state.
 
 ## 2. Source added
@@ -44,14 +47,25 @@ PR #59 ResourceService/GameplayCatalog/MapVersion contracts remain parallel and 
 
 ## 4. Remaining work
 
-1. Implement RepairStructure with stable RepairOperationId, one RepairToken input transaction, health revision CAS and linked compensation obligation for definitive post-consumption state-write failure.
-2. Implement pending compensation transaction-status reconciliation and durable/owned shutdown recovery semantics.
-3. Add server-side world adapter and map-specific no-build/placement/structure templates for all five maps.
+1. Implement durable/owned persistence and restart recovery semantics for placement, repair, damage and compensation operation ledgers; current state is match-local memory and the shutdown gate refuses to discard unresolved outcomes.
+2. Add server-side world adapter and map-specific no-build/placement/structure templates for all five maps.
 4. Integrate ShelterService into the idempotent trusted interaction bridge only after canonical API and map version migration.
 5. Execute parser/type/static tests and runtime Studio/multiplayer placement, duplicate, conflict, damage, compensation and shutdown scenarios.
 
 ## 5. Verification status
 
-- Sixteen schema/state-classifier cases are authored only; not registered in a test project or executed.
+- Twenty schema/state-classifier cases are authored only; not registered in a test project or executed.
 - Source and docs are committed and fetched back; no Luau parser/type analysis, Studio, multiplayer, inventory transaction or structure creation test was run.
 - PR is draft; no merge or deployment is claimed.
+
+
+## 6. Repair and concurrency follow-on
+
+Repair source was added after the original placement slice:
+- RepairStructure(player,structureId,requestId) checks same match/map/version, caller policy, movement trust, alive character, explicit AfterlifeRepairInteractionRadius metadata, server distance and raycast visibility, one RepairToken and server rate limit.
+- It writes one stable RepairOperationId and holds the structure mutation lease before consuming the token. The item transaction is idempotent; a committed cost updates owner-controlled health via a revisioned server adapter.
+- If the structure adapter definitively rejects after cost commit, a separate stable compensation transaction returns one RepairToken. Uncertain state/ledger results remain pending; duplicate repair IDs resolve to the original structure and payload.
+- Damage validation now rechecks the global effect ledger and structure lock after the injected authorization callback, which may yield. A structure write lock prevents duplicate same-effect concurrent adapter writes.
+- Twenty pure schema/state classifier cases are authored, not executed.
+
+The repair adapter must enforce an idempotent LastRepairOperationId and expected revision on its side. Its true response must mean the exact revision/state was committed. A Pending/Unavailable return retains the operation lock. The map asset must author a PrimaryPart and positive AfterlifeRepairInteractionRadius or repair remains unavailable.
