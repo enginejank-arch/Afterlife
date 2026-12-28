@@ -80,6 +80,9 @@
         },
         "SurvivorStateServiceTest": {
           "$path": "tests/SurvivorStateServiceTest.server.lua"
+        },
+        "RoleServiceAssignmentCoverageTest": {
+          "$path": "tests/RoleServiceAssignmentCoverageTest.server.lua"
         }
       }
     }
