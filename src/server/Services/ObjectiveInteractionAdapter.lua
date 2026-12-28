@@ -131,8 +131,9 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
-	assert(dependencies.MovementValidator ~= nil, "MovementValidatorRequired")
-	assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustMethodRequired")
+	if dependencies.MovementValidator ~= nil then
+		assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustMethodRequired")
+	end
 	assert(dependencies.Players == nil or typeof(dependencies.Players) == "Instance", "InvalidPlayersService")
 	assert(dependencies.Workspace == nil or typeof(dependencies.Workspace) == "Instance", "InvalidWorkspace")
 	assert(dependencies.MonotonicClock == nil or typeof(dependencies.MonotonicClock) == "function", "InvalidClock")
@@ -151,6 +152,15 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	self._destroyed = false
 	self.InteractionChanged = Instance.new("BindableEvent")
 	return self
+end
+
+function ObjectiveInteractionAdapter:SetMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if movementValidator ~= nil and typeof(movementValidator.IsTrusted) ~= "function" then
+		return false, "MovementTrustMethodRequired"
+	end
+	self._movementValidator = movementValidator
+	return true, nil
 end
 
 function ObjectiveInteractionAdapter:_consumeToken(userId: number): boolean
@@ -212,6 +222,9 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 	-- ProximityPrompt activation is client-triggerable at arbitrary range and
 	-- frequency. Do not trust the character's replicated position without a
 	-- current positive server movement-trust decision.
+	if self._movementValidator == nil then
+		return self:_reject(matchId, markerId, player, "MovementValidatorUnavailable")
+	end
 	local movementCallOk, movementTrusted, movementReason = pcall(
 		self._movementValidator.IsTrusted, self._movementValidator, player
 	)
@@ -480,6 +493,7 @@ end
 function ObjectiveInteractionAdapter:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	self._movementValidator = nil
 	local matchIds = {}
 	for matchId in pairs(self._matchesById) do table.insert(matchIds, matchId) end
 	for _, matchId in ipairs(matchIds) do self:DestroyMatch(matchId) end
