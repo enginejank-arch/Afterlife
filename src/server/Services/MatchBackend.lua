@@ -702,6 +702,10 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		PlaceId = record.PlaceId,
 		RosterUserIds = copyArray(record.RosterUserIds),
 		Roster = copyRoster(record.Roster),
+		-- PartyGroups are part of the durable admitted roster. The immutable
+		-- result builder consumes this exact transfer snapshot; never reconstruct
+		-- source party boundaries from the live lobby after teleport.
+		PartyGroups = copyPartyGroups(record.PartyGroups),
 		Arrivals = copyMap(record.Arrivals),
 		FailedUserIds = copyMap(record.FailedUserIds),
 		State = record.State,
