@@ -425,10 +425,15 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 	end))
 
 	local profileLoaded = self._profiles.ProfileLoaded
+	-- Production ProfileSessionService exposes a BindableEvent; tests and
+	-- injected adapters may supply its signal directly.
+	if typeof(profileLoaded) == "table" and profileLoaded.Event ~= nil then
+		profileLoaded = profileLoaded.Event
+	end
 	if profileLoaded == nil or typeof(profileLoaded.Connect) ~= "function" then
 		return abort(session, "ProfileLoadedSignalRequired")
 	end
-	table.insert(session.Connections, profileLoaded.Event:Connect(function(player)
+	table.insert(session.Connections, profileLoaded:Connect(function(player)
 		if self._destroyed or session.Destroyed or not self._isPlayer(player) then return end
 		local published, publishReason = self:_publishPlayer(session, player)
 		if not published then
