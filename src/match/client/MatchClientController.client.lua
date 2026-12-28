@@ -280,19 +280,29 @@ local function bindRemote(remote: Instance)
 	end
 end
 
-local function bindRemoteFolder(folder: Instance)
-	if not folder:IsA("Folder") or folder.Name ~= "RuinedSeasonRemotes" then return end
-	for _, child in ipairs(folder:GetChildren()) do bindRemote(child) end
-	folder.ChildAdded:Connect(bindRemote)
-	local snapshotReady = folder:FindFirstChild(REMOTE_NAMES.MatchSnapshot)
-	local notificationReady = folder:FindFirstChild(REMOTE_NAMES.MatchNotification)
-	local responseReady = folder:FindFirstChild(REMOTE_NAMES.MatchStatusResponse)
-	if snapshotReady and notificationReady and responseReady then
+local function refreshRemoteStatus(folder: Instance)
+	local function isRemote(name: string): boolean
+		local candidate = folder:FindFirstChild(name)
+		return candidate ~= nil and candidate:IsA("RemoteEvent")
+	end
+	if isRemote(REMOTE_NAMES.MatchSnapshot)
+		and isRemote(REMOTE_NAMES.MatchNotification)
+		and isRemote(REMOTE_NAMES.MatchStatusResponse) then
 		remoteStatus = "CHANNELS READY · WAITING FOR SNAPSHOT"
 	else
 		remoteStatus = "CHANNELS INCOMPLETE"
 	end
 	render()
+end
+
+local function bindRemoteFolder(folder: Instance)
+	if not folder:IsA("Folder") or folder.Name ~= "RuinedSeasonRemotes" then return end
+	for _, child in ipairs(folder:GetChildren()) do bindRemote(child) end
+	folder.ChildAdded:Connect(function(child)
+		bindRemote(child)
+		refreshRemoteStatus(folder)
+	end)
+	refreshRemoteStatus(folder)
 end
 
 local remoteFolder = ReplicatedStorage:FindFirstChild("RuinedSeasonRemotes")
