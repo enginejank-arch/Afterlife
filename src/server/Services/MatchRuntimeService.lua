@@ -84,7 +84,6 @@ end
 
 function MatchRuntimeService:_unwindMatch()
 	if self._unwound then return true end
-	self._unwound = true
 	local failures = {}
 	if self._matchRecord ~= nil then
 		local gameplayOk, gameplayDestroyed, gameplayReason = pcall(function()
@@ -102,9 +101,10 @@ function MatchRuntimeService:_unwindMatch()
 			table.insert(failures, "MatchService:" .. tostring(matchReason or matchDestroyed))
 		end
 	end
+	if #failures > 0 then return false, table.concat(failures, ";") end
+	self._unwound = true
 	self._gameplayInitialized = false
 	self._initialized = false
-	if #failures > 0 then return false, table.concat(failures, ";") end
 	return true, nil
 end
 
@@ -272,20 +272,24 @@ function MatchRuntimeService:Start()
 end
 
 function MatchRuntimeService:Destroy()
-	if self._destroyed then return true end
-	self._destroyed = true
-	for _, connection in ipairs(self._connections) do
-		connection:Disconnect()
-	end
-	table.clear(self._connections)
-	if self._matchRecord ~= nil then
-		pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
+	if not self._destroyed then
+		self._destroyed = true
+		for _, connection in ipairs(self._connections) do
+			connection:Disconnect()
+		end
+		table.clear(self._connections)
+		if self._matchRecord ~= nil then
+			pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
+		end
 	end
 	local unwound, unwindReason = self:_unwindMatch()
-	if not unwound then self:_log("MatchRuntimeDestroyUnwindFailed", unwindReason) end
+	if not unwound then
+		self:_log("MatchRuntimeDestroyUnwindFailed", unwindReason)
+		return false, unwindReason
+	end
 	table.clear(self._pendingRemovals)
 	table.clear(self._preStartRemovalUserIds)
-	return true
+	return true, nil
 end
 
 return MatchRuntimeService
