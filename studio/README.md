@@ -9,9 +9,10 @@ This directory contains a Roblox Studio Command Bar generator for the five owner
 3. Copy the complete source into Studio's Command Bar and execute it.
 4. Run `studio/BuildFiveMapVisualPass.lua` if the visual dressing review is required.
 5. Run `studio/ValidateFiveMapGreyboxes.lua` and resolve all authoring-contract errors.
-6. Run `studio/InstallFiveMapGreyboxesAsTemplates.lua` to clone the five prototype models into `ServerStorage/RuinedSeasonMaps`.
-7. Run `studio/ValidateFiveMapTemplateRegistration.lua` to verify the installed five-map template set.
-8. Review each map using `Design/GreyboxReviewChecklist.md`.
+6. Run `studio/ValidateFiveMapTraversalPaths.lua` to probe spawn-to-objective and spawn-to-extraction navigation connectivity.
+7. Run `studio/InstallFiveMapGreyboxesAsTemplates.lua` to clone the five prototype models into `ServerStorage/RuinedSeasonMaps`.
+8. Run `studio/ValidateFiveMapTemplateRegistration.lua` to verify the installed five-map template set.
+9. Review each map using `Design/GreyboxReviewChecklist.md`.
 
 The generator replaces only `Workspace.AfterlifeGreyboxMaps`. The separate installer clones only validated design-only prototypes into `ServerStorage.RuinedSeasonMaps`; it refuses to replace any existing map template not explicitly marked as an Afterlife greybox prototype. Neither script publishes, uploads assets, approves tuning, changes MapCatalog readiness, or enables runtime admission.
 
@@ -96,3 +97,5 @@ The per-region 8×7 grid has 56 possible centers before bounds filtering. When a
 ## Prototype template installation boundary
 
 The installer is intentionally a guarded authoring convenience, not a production deployment tool. It preserves `PrototypeOnly=true`, `RuntimeReady=false`, `ManifestStatus=DesignOnly` and `MapVersion=TBD`. The registration validator checks the five model identities, required non-empty folders, eleven Survivor spawn markers, two ProtectedVolumes, six objective interaction points and one extraction point per map. It does not certify final art, approved gameplay definitions, collision, streaming, accessibility, or physical playability. MapLoader must continue to reject these templates.
+
+The traversal probe uses PathfindingService's default agent parameters and tests every Survivor spawn against all six objective markers and the extraction marker, plus ThreatSpawn-to-objective routes for embodied-hunter maps. It is a connectivity baseline only; use the actual approved Survivor/Threat agent dimensions and inspect the navigation mesh in Studio before production sign-off. The script does not change readiness.
