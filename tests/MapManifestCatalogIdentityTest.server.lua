@@ -12,6 +12,7 @@ for _, mapId in ipairs(ids) do
 	local manifest = MapManifestCatalog.Get(mapId)
 	assert(definition ~= nil and manifest ~= nil, "Map definition/manifest missing: " .. mapId)
 	assert(manifest.MapId == definition.MapId, "MapId mismatch: " .. mapId)
+	assert(manifest.MapVersion == definition.MapVersion, "MapVersion mismatch: " .. mapId)
 	assert(manifest.Pillar == definition.Pillar, "Pillar mismatch: " .. mapId)
 	assert(manifest.SurvivalPillar == definition.SurvivalPillar, "SurvivalPillar mismatch: " .. mapId)
 	assert(manifest.ThreatArchetypeId == definition.ThreatArchetypeId, "Threat identity mismatch: " .. mapId)
