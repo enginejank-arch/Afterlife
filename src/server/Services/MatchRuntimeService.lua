@@ -50,6 +50,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
 	self._gameplayRuntime = dependencies.GameplayRuntimeService
+	self._spawn = dependencies.Spawn or task.spawn
 	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
 	self._prepareGameplay = dependencies.PrepareGameplay
@@ -149,7 +150,7 @@ function MatchRuntimeService:_tryStart()
 	if not self:_allProfilesLoaded() then return end
 	self._starting = true
 
-	task.spawn(function()
+	self._spawn(function()
 		local success = false
 		local resolvedDuringAdmission = false
 		local reason = nil
