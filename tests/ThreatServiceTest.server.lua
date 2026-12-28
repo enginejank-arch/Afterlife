@@ -184,8 +184,14 @@ runtime.TelegraphDuration = 20
 runtime.CancelFailOnce = true
 local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilityId, "client-telegraph")
 assert(telegraphStatus == "Pending" and telegraphSnapshot.State == "Telegraphing", "Telegraph should remain pending")
+local telegraphRecord = service._matches[context.MatchId].Requests[telegraphSnapshot.AbilityRequestId]
+local telegraphThread = telegraphRecord.TelegraphThread
+assert(typeof(telegraphThread) == "thread" and coroutine.status(telegraphThread) ~= "dead",
+	"Telegraph must retain its cancellable task.delay thread")
 local phaseStatus = service:ApplyMatchPhase(context.MatchId, "Results", 2)
 assert(phaseStatus == "Succeeded", "Phase transition failed")
+assert(coroutine.status(telegraphThread) == "dead",
+	"Phase transition must cancel the stale telegraph timer immediately")
 runtime.CancelFailOnce = true
 local pendingCleanupStatus, pendingCleanupSnapshot = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
 assert(pendingCleanupStatus == "Pending" and pendingCleanupSnapshot.Stage == "Cleanup", "Failed telegraph cleanup must remain pending")
