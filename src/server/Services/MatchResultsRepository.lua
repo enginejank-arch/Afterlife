@@ -290,6 +290,13 @@ function Repository.new(dependencies: any)
 	self._claimLeaseSeconds = dependencies.ClaimLeaseSeconds
 	self._returnFailurePolicy = dependencies.ReturnFailurePolicy
 	self._clock = dependencies.Clock or os.time
+	local getOptions = dependencies.GetOptions
+	if getOptions == nil then
+		getOptions = Instance.new("DataStoreGetOptions")
+		getOptions.UseCache = false
+	end
+	assert(typeof(getOptions) == "Instance" and getOptions.UseCache == false, "FreshReadOptionsRequired")
+	self._getOptions = getOptions
 	self._queues = {}
 	self._destroyed = false
 	return self
@@ -341,7 +348,10 @@ end
 function Repository:_read(matchId: string)
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
-	local ok, record = pcall(function() return self._store:GetAsync(key) end)
+	-- Bypass the engine's local GetAsync cache for recovery and unknown-write
+	-- reconciliation. A cached nil or old ledger can otherwise misclassify a
+	-- write that reached the backend but did not return a successful response.
+	local ok, record = pcall(function() return self._store:GetAsync(key, self._getOptions) end)
 	if not ok then return "Pending", nil, "StoreReadUnavailable" end
 	if record == nil then return "NotFound", nil, nil end
 	if typeof(record) ~= "table" or record.MatchId ~= matchId then
