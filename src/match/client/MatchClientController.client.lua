@@ -1440,11 +1440,14 @@ local function render()
 	statusLabel.Visible = isSurvivorInPlay
 	inventoryLabel.Visible = isSurvivorInPlay
 	if view.Phase == "Results" then
-		conditionLabel.Text = "RESULTS · SUMMARY PENDING · REWARD STATUS UNAVAILABLE"
+		conditionLabel.Text = "RESULTS · PENDING"
+		detail.Text = "REWARD STATUS UNAVAILABLE"
 	elseif view.Phase == "Returning" then
-		conditionLabel.Text = "RETURNING · WAITING FOR HUB HANDOFF"
+		conditionLabel.Text = "RETURNING · PENDING"
+		detail.Text = "WAITING FOR HUB HANDOFF"
 	elseif view.Phase == "Closed" then
 		conditionLabel.Text = "MATCH CLOSED"
+		detail.Text = "SESSION CLEANUP PENDING"
 	elseif participantRole == nil then
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
 	elseif isSurvivor and typeof(participationState) == "string" then
