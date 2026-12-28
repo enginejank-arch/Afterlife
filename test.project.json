@@ -35,6 +35,9 @@
         },
         "ReturnArrivalServiceTest": {
           "$path": "tests/ReturnArrivalServiceTest.server.lua"
+        },
+        "RequeueCoordinatorTest": {
+          "$path": "tests/RequeueCoordinatorTest.server.lua"
         }
       }
     }
