@@ -86,6 +86,12 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 		return false, nil, "InvalidMatchContext"
 	end
 	if self._matchContexts[matchContext.MatchId] ~= nil then return false, nil, "AlreadyInitialized" end
+	local mapDefinition = MapCatalog.GetDefinition(matchContext.MapId)
+	if mapDefinition == nil or mapDefinition.ControllerMode ~= "EnvironmentController"
+		or typeof(mapContext.ControllerAnchor) ~= "Instance"
+		or not mapContext.ControllerAnchor:IsA("BasePart") then
+		return false, nil, "DisasterControllerAnchorMissing"
+	end
 	local definitionsFolder = mapContext.ThreatAbilityDefinitions
 	if typeof(definitionsFolder) ~= "Instance" or not definitionsFolder:IsA("Folder") then
 		return false, nil, "ThreatAbilityDefinitionsMissing"
@@ -145,6 +151,8 @@ function DisasterControllerService:Initialize(matchContext: any, mapContext: any
 	self._matchContexts[matchContext.MatchId] = {
 		MatchId = matchContext.MatchId,
 		MapId = matchContext.MapId,
+		MapVersion = mapContext.MapVersion,
+		ControllerAnchor = mapContext.ControllerAnchor,
 		Abilities = abilities,
 		RegionInstances = regionInstances,
 		Pending = {},
