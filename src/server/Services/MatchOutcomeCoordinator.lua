@@ -20,6 +20,47 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
+local function validateInitializedContext(contexts: any, matchContext: any): (boolean, string?)
+	local initialized = contexts[matchContext.MatchId]
+	if initialized == nil then return false, "OutcomeMatchContextNotInitialized" end
+	if initialized.MapId ~= matchContext.MapId
+		or initialized.MapVersion ~= matchContext.MapVersion
+		or initialized.RosterRevision ~= matchContext.RosterRevision then
+		return false, "OutcomeMatchContextConflict"
+	end
+	return true, nil
+end
+
+local function validateParticipantSnapshot(matchContext: any, snapshot: any): (boolean, string?)
+	if typeof(snapshot) ~= "table"
+		or snapshot.MatchId ~= matchContext.MatchId
+		or snapshot.MapVersion ~= matchContext.MapVersion
+		or snapshot.RosterRevision ~= matchContext.RosterRevision then
+		return false, "CanonicalParticipantSnapshotIdentityMismatch"
+	end
+	if matchContext.Phase ~= nil and snapshot.Phase ~= matchContext.Phase then
+		return false, "CanonicalParticipantPhaseStale"
+	end
+	if matchContext.PhaseRevision ~= nil and snapshot.PhaseRevision ~= matchContext.PhaseRevision then
+		return false, "CanonicalParticipantPhaseRevisionStale"
+	end
+	if typeof(matchContext.IsPaused) == "boolean" and snapshot.IsPaused ~= matchContext.IsPaused then
+		return false, "CanonicalParticipantPauseStateStale"
+	end
+	return true, nil
+end
+
+local function validateObjectiveSnapshot(matchContext: any, snapshot: any): (boolean, string?)
+	if typeof(snapshot) ~= "table" or snapshot.MatchId ~= matchContext.MatchId
+		or snapshot.MapId ~= matchContext.MapId then
+		return false, "ObjectiveSnapshotIdentityMismatch"
+	end
+	if typeof(snapshot.ExtractionReady) ~= "boolean" then
+		return false, "ObjectiveExtractionReadinessMissing"
+	end
+	return true, nil
+end
+
 function Coordinator.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.SurvivorStateService ~= nil, "SurvivorStateServiceRequired")
@@ -87,35 +128,60 @@ end
 
 function Coordinator:GetReadiness(matchContext: any)
 	if self._destroyed then return false, "ServiceDestroyed" end
-	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId) then
+	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
+		or not nonEmpty(matchContext.MapId) or not nonEmpty(matchContext.MapVersion)
+		or not positiveInteger(matchContext.RosterRevision) then
 		return false, "InvalidOutcomeMatchContext"
 	end
+	local contextValid, contextReason = validateInitializedContext(self._contexts, matchContext)
+	if not contextValid then return false, contextReason end
 	local policies, reason = self:_policies(matchContext)
 	if policies == nil then return false, reason or "OwnerApprovedOutcomePoliciesRequired" end
 	local stateReady, stateReason = self._participants:GetReadiness(matchContext.MatchId)
 	if stateReady ~= true then return false, stateReason or "SurvivorStateNotReady" end
+	local stateStatus, participantSnapshot, participantReason = self._participants:GetOutcomeSnapshot(matchContext.MatchId)
+	if stateStatus ~= "Found" or typeof(participantSnapshot) ~= "table" then
+		return false, participantReason or "CanonicalParticipantSnapshotUnavailable"
+	end
+	local participantValid, participantReasonCode = validateParticipantSnapshot(matchContext, participantSnapshot)
+	if not participantValid then return false, participantReasonCode end
 	local objectiveOk, objectiveSnapshot = pcall(
 		self._objectives.GetOutcomeSnapshot, self._objectives, matchContext.MatchId
 	)
 	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
 		return false, "ObjectiveOutcomeSnapshotUnavailable"
 	end
+	local objectiveValid, objectiveReason = validateObjectiveSnapshot(matchContext, objectiveSnapshot)
+	if not objectiveValid then return false, objectiveReason end
 	return true, nil
 end
 
 function Coordinator:GetCanonicalSnapshot(matchContext: any, flags: any?)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
-	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId) then
+	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
+		or not nonEmpty(matchContext.MapId) or not nonEmpty(matchContext.MapVersion)
+		or not positiveInteger(matchContext.RosterRevision) then
 		return "Rejected", nil, "InvalidOutcomeMatchContext"
 	end
+	local contextValid, contextReason = validateInitializedContext(self._contexts, matchContext)
+	if not contextValid then return "Conflict", nil, contextReason end
 	local stateStatus, participantSnapshot, stateReason = self._participants:GetOutcomeSnapshot(matchContext.MatchId)
 	if stateStatus ~= "Found" or typeof(participantSnapshot) ~= "table" then
 		return stateStatus, nil, stateReason or "CanonicalParticipantSnapshotUnavailable"
+	end
+	local participantValid, participantReason = validateParticipantSnapshot(matchContext, participantSnapshot)
+	if not participantValid then
+		local stalePhase = participantReason == "CanonicalParticipantPhaseStale"
+			or participantReason == "CanonicalParticipantPhaseRevisionStale"
+			or participantReason == "CanonicalParticipantPauseStateStale"
+		return if stalePhase then "Pending" else "Conflict", nil, participantReason
 	end
 	local objectiveOk, objectiveSnapshot = pcall(self._objectives.GetOutcomeSnapshot, self._objectives, matchContext.MatchId)
 	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
 		return "Unavailable", nil, "ObjectiveOutcomeSnapshotUnavailable"
 	end
+	local objectiveValid, objectiveReason = validateObjectiveSnapshot(matchContext, objectiveSnapshot)
+	if not objectiveValid then return "Conflict", nil, objectiveReason end
 	local policies, policyReason = self:_policies(matchContext)
 	if policies == nil then return "Pending", nil, policyReason end
 	local snapshot = table.clone(participantSnapshot)

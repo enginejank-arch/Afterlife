@@ -30,16 +30,27 @@ local function fixture()
 		return if self.Current and self.Current.UserId == userId then self.Current else nil
 	end
 
+	local result = {
+		MatchId = "MATCH_1",
+		ResultId = "RESULT_1",
+		ResultRevision = 1,
+		ResultFingerprint = "result-fingerprint-1",
+		Participants = { { UserId = 2001, Role = "Survivor" } },
+	}
 	local grant = {
 		GrantId = "MATCH_1:2001:REWARD_V1",
 		UserId = 2001,
+		RewardDefinitionVersion = "REWARD_V1",
+		ResultId = result.ResultId,
+		ResultRevision = result.ResultRevision,
 		PayloadFingerprint = "grant-fingerprint-1",
 		Payload = {
 			MatchId = "MATCH_1",
-			ResultId = "RESULT_1",
-			ResultRevision = 1,
-			ResultFingerprint = "result-fingerprint-1",
+			ResultId = result.ResultId,
+			ResultRevision = result.ResultRevision,
+			ResultFingerprint = result.ResultFingerprint,
 			UserId = 2001,
+			Role = "Survivor",
 			Currency = 25,
 			Experience = 10,
 		},
@@ -47,7 +58,17 @@ local function fixture()
 	local aggregate = {
 		MatchId = "MATCH_1",
 		RecordRevision = 1,
-		RewardPlan = { Grants = { grant } },
+		Result = result,
+		RewardPlan = {
+			RewardPlanId = "MATCH_1:reward-plan:REWARD_V1",
+			RewardDefinitionVersion = "REWARD_V1",
+			MatchId = result.MatchId,
+			ResultId = result.ResultId,
+			ResultRevision = result.ResultRevision,
+			ResultFingerprint = result.ResultFingerprint,
+			Fingerprint = "reward-plan-fingerprint-1",
+			Grants = { grant },
+		},
 		GrantDeliveryLedger = {
 			[grant.GrantId] = {
 				GrantId = grant.GrantId,
@@ -267,6 +288,7 @@ run("another worker claim is not stolen before its durable lease expires", funct
 	entry.State = "Claimed"
 	entry.ClaimIdentity = "OTHER_WORKER"
 	entry.ClaimUntil = 1020
+	entry.AttemptCount = 1
 	f.Service:SetActiveMatch("MATCH_1")
 	local status = f.Service:DeliverPending("MATCH_1")
 	expect(status, "Pending", "status")
@@ -301,4 +323,54 @@ run("claim release refuses a stale or different claim identity", function()
 	expect(entry.State, "Claimed", "claim preserved")
 end)
 
-print(string.format("RewardService self-test: %d/10 passed", passed))
+run("result and reward-plan identities must match before any grant claim", function()
+	local f = fixture()
+	f.Repository.Aggregate.RewardPlan.ResultFingerprint = "different-result-fingerprint"
+	f.Service:SetActiveMatch("MATCH_1")
+	local status, _, reason = f.Service:DeliverPending("MATCH_1")
+	expect(status, "RecoveryRequired", "status")
+	expect(reason, "RewardAggregateResultIdentityMismatch", "reason")
+	expect(f.Repository.ClaimCalls, 0, "no grant claim")
+	expect(f.PlayerData.Calls, 0, "no profile mutation")
+	f.Service:Destroy()
+end)
+
+run("orphan or missing grant ledger entries fail closed", function()
+	local f = fixture()
+	f.Repository.Aggregate.GrantDeliveryLedger.ORPHAN = {
+		GrantId = "ORPHAN", UserId = 2001, PayloadFingerprint = "orphan", State = "Pending", AttemptCount = 0,
+	}
+	f.Service:SetActiveMatch("MATCH_1")
+	local status, _, reason = f.Service:DeliverPending("MATCH_1")
+	expect(status, "RecoveryRequired", "orphan status")
+	expect(reason, "RewardLedgerGrantSetMismatch", "orphan reason")
+	expect(f.Repository.ClaimCalls, 0, "no claim for orphan ledger")
+	f.Service:Destroy()
+
+	local missing = fixture()
+	missing.Repository.Aggregate.GrantDeliveryLedger[missing.Grant.GrantId] = nil
+	missing.Service:SetActiveMatch("MATCH_1")
+	local missingStatus, _, missingReason = missing.Service:DeliverPending("MATCH_1")
+	expect(missingStatus, "RecoveryRequired", "missing status")
+	expect(missingReason, "RewardLedgerGrantSetMismatch", "missing reason")
+	expect(missing.Repository.ClaimCalls, 0, "no claim for missing ledger")
+	missing.Service:Destroy()
+end)
+
+run("claimed ledger requires complete claim identity and lease before replay", function()
+	local f = fixture()
+	local entry = f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId]
+	entry.State = "Claimed"
+	entry.ClaimIdentity = nil
+	entry.ClaimUntil = nil
+	entry.AttemptCount = 1
+	f.Service:SetActiveMatch("MATCH_1")
+	local status, _, reason = f.Service:DeliverPending("MATCH_1")
+	expect(status, "RecoveryRequired", "status")
+	expect(reason, "RewardClaimLeaseIdentityInvalid", "reason")
+	expect(f.Repository.ClaimCalls, 0, "must not silently replace malformed claim")
+	expect(f.PlayerData.Calls, 0, "must not apply profile grant")
+	f.Service:Destroy()
+end)
+
+print(string.format("RewardService self-test: %d/13 passed", passed))

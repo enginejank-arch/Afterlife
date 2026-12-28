@@ -407,26 +407,21 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 100. [[100 - AFTERLIFE Latest Vault Additions Review and Audio Controller Prototype Static Audit]] — review of new HUD, Asset Pack 001, animation, productization and ranking-integrity documents; static-only audit of vault-side AudioController prototype and integration blockers.
 
 
-## Match snapshot publisher and Roblox networking implementation audit — 2026-12-28
+## Agent 2 Threat Runtime / MatchPlace Integration Contract (2026-12-28)
 
-108. [[108 - AFTERLIFE Match Snapshot Publisher Phase Revision Contract and Roblox Networking Re-Audit]] — implements monotonic MatchService phase revisions, explicit match config version, server-created match snapshot/notification remotes, per-recipient role projection, and cross-references current Creator Hub networking/security/persistence guidance. Publisher composition and runtime verification remain open.
-
-
-## Git branch stack reconciliation and MatchPlace composition safety audit — 2026-12-28
-
-109. [[109 - AFTERLIFE Git Branch Stack Reconciliation and MatchPlace Composition Safety Audit]] — compares active client, policy/results, manifest/compiler and gameplay branches; identifies divergence, missing module dependencies, constructor/event-order contracts and the safe canonical integration order. No merges or runtime verification claimed.
+- [[Design/Agent2ThreatRuntimeIntegrationContract]] — source-audited MatchService constructor contract, ownership boundary with Agent 1 PR #69, 38-commit Agent 2 delta, fail-closed policy gates, verification truth, and official Roblox security/simulation references.
 
 
-## Policy/results, reward replay and bounded match admission implementation port — 2026-12-28
+## Disconnect transition replay and grace-expiry recovery — 2026-12-28
 
-110. [[110 - AFTERLIFE Policy Durable Results Reward Replay and Bounded Match Admission Port]] — ports versioned policies, durable result/reward/return modules, ThreatService, bounded retry adapters and PR #51 match admission recovery onto the current client stack; records remaining composition and owner-approval gates.
-
-
-## MatchPlace startup composition gate and admission ordering — 2026-12-28
-
-111. [[111 - AFTERLIFE MatchPlace Startup Composition Gate and Admission Ordering]] — adds a fail-closed lifecycle coordinator and prevents MatchArrivalService from starting before MatchService, MatchRuntimeService, MatchSnapshotPublisher and the complete gameplay/results/return graph exist.
+113. [[113 - AFTERLIFE Disconnect Transition Replay Grace Expiry Recovery and Pause Reconciliation]] — source-aligned stable disconnect IDs/deadlines, bounded per-match retry, pause reconciliation, replayable grace-expiry terminalization, early-timer re-arm, regression coverage and Agent 1 scheduler injection contract.
 
 
-## Per-match gameplay runtime ownership and admission barrier — 2026-12-28
+## Immutable result candidate retry fencing and Roblox persistence reliability — 2026-12-28
 
-112. [[112 - AFTERLIFE Per-Match Gameplay Runtime Ownership and Admission Barrier]] — adds a one-match-per-reserved-server gameplay graph lifecycle owner, authoritative MatchId/MapVersion validation, partial-start unwind and MatchRuntimeService admission gating before StartMatch.
+114. [[114 - AFTERLIFE Immutable Result Candidate Retry Fencing and Roblox Persistence Reliability]] — retains the first validated terminal candidate across reward-policy and persistence retries, binds reward-plan identity to exact result fingerprints, rejects changed retries, and cross-references official Roblox client/server security, network ownership, DataStore UpdateAsync and task-scheduler guidance. Adds a registered deterministic service-double regression suite; runtime execution remains pending.
+
+
+## Reward outbox aggregate integrity and claim lease validation — 2026-12-28
+
+115. [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]] — validates exact Result/RewardPlan/Grant/Ledger identity before any outbox claim or profile mutation; rejects missing/orphan grants, mismatched fingerprints, duplicate identities and malformed leases; aligns the legacy integration fixture to the current bounded retry and claim-release APIs.

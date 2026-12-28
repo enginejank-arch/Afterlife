@@ -469,6 +469,8 @@ function ObjectiveService:GetOutcomeSnapshot(matchId: string)
 	for userId in pairs(match.EscapedUserIds) do table.insert(escapedUserIds, userId) end
 	table.sort(escapedUserIds)
 	return {
+		MatchId = match.MatchId,
+		MapId = match.MapId,
 		ExtractionReady = match.ExtractionReady,
 		SurvivorEscapeComplete = match.FinalEscapeComplete,
 		ActiveSurvivorCount = match.ActiveSurvivorCount,

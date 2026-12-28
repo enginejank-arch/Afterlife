@@ -278,6 +278,30 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		or not nonEmpty(matchSnapshot.ControllerMode) then
 		error("ApprovedResultDefinitionOrMatchIdentityMissing")
 	end
+	if matchSnapshot.MatchId ~= matchRecord.MatchId or matchSnapshot.MapId ~= matchRecord.MapId then
+		error("TerminalMatchSnapshotIdentityMismatch")
+	end
+	if participantSnapshot.MatchId ~= matchRecord.MatchId
+		or participantSnapshot.RosterRevision ~= rosterRevision
+		or participantSnapshot.MapVersion ~= mapVersion then
+		error("TerminalParticipantSnapshotIdentityMismatch")
+	end
+	if participantSnapshot.Phase ~= matchSnapshot.Phase
+		or participantSnapshot.PhaseRevision ~= matchSnapshot.PhaseRevision
+		or participantSnapshot.IsPaused ~= (matchSnapshot.IsPaused == true) then
+		error("TerminalParticipantSnapshotPhaseMismatch")
+	end
+	local objectiveOutcome = objectiveSnapshot.Outcome
+	if typeof(objectiveOutcome) ~= "table"
+		or objectiveOutcome.MatchId ~= matchRecord.MatchId
+		or objectiveOutcome.MapId ~= matchRecord.MapId then
+		error("TerminalObjectiveSnapshotIdentityMismatch")
+	end
+	for _, objective in ipairs(objectiveSnapshot.Objectives or {}) do
+		if typeof(objective) ~= "table" or objective.MapId ~= matchRecord.MapId then
+			error("TerminalObjectiveMapIdentityMismatch")
+		end
+	end
 	local startedAt = matchSnapshot.StartedAt or matchSnapshot.CreatedAt
 	local endedAt = matchSnapshot.EndedAt
 	if not finite(startedAt) or not finite(endedAt) or endedAt < startedAt then
@@ -297,6 +321,14 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		end
 	end
 	if not finite(threatUserId) or threatUserId <= 0 then error("ThreatParticipantMissingFromResultSnapshot") end
+	if threatSnapshot.MatchId ~= matchRecord.MatchId or threatSnapshot.MapId ~= matchRecord.MapId
+		or threatSnapshot.MapVersion ~= mapVersion or threatSnapshot.ThreatUserId ~= threatUserId then
+		error("TerminalThreatSnapshotIdentityMismatch")
+	end
+	if threatSnapshot.PhaseRevision ~= matchSnapshot.PhaseRevision
+		or threatSnapshot.IsPaused ~= (matchSnapshot.IsPaused == true) then
+		error("TerminalThreatSnapshotPhaseMismatch")
+	end
 	local participants = buildResultParticipants(
 		participantSnapshot,
 		matchRecord.RosterUserIds,

@@ -40,6 +40,133 @@ local function findGrant(grants: any, grantId: string): any?
 	return nil
 end
 
+local function denseArrayLength(value: any): number?
+	if typeof(value) ~= "table" then return nil end
+	local count, maximumIndex = 0, 0
+	for key in pairs(value) do
+		if not isPositiveInteger(key) then return nil end
+		count += 1
+		maximumIndex = math.max(maximumIndex, key)
+	end
+	if count ~= maximumIndex then return nil end
+	return count
+end
+
+local function validateRewardAggregate(aggregate: any, matchId: string): (boolean, string?)
+	if typeof(aggregate) ~= "table" or aggregate.MatchId ~= matchId
+		or not isPositiveInteger(aggregate.RecordRevision) then
+		return false, "RewardAggregateIdentityOrRevisionInvalid"
+	end
+
+	local result = aggregate.Result
+	if typeof(result) ~= "table" or result.MatchId ~= matchId
+		or not nonEmpty(result.ResultId) or not nonEmpty(result.ResultFingerprint)
+		or not isPositiveInteger(result.ResultRevision) then
+		return false, "RewardAggregateResultIdentityInvalid"
+	end
+	local participants = result.Participants
+	local participantCount = denseArrayLength(participants)
+	if participantCount == nil or participantCount < 2 or participantCount > 12 then
+		return false, "RewardAggregateParticipantsInvalid"
+	end
+	local participantsById = {}
+	for _, participant in ipairs(participants) do
+		if typeof(participant) ~= "table" or not isPositiveInteger(participant.UserId)
+			or (participant.Role ~= "Threat" and participant.Role ~= "Survivor")
+			or participantsById[participant.UserId] ~= nil then
+			return false, "RewardAggregateParticipantIdentityInvalid"
+		end
+		participantsById[participant.UserId] = participant
+	end
+
+	local plan = aggregate.RewardPlan
+	if typeof(plan) ~= "table" or not nonEmpty(plan.RewardPlanId)
+		or not nonEmpty(plan.RewardDefinitionVersion) or not nonEmpty(plan.Fingerprint)
+		or plan.MatchId ~= matchId or plan.ResultId ~= result.ResultId
+		or plan.ResultRevision ~= result.ResultRevision
+		or plan.ResultFingerprint ~= result.ResultFingerprint then
+		return false, "RewardAggregateResultIdentityMismatch"
+	end
+
+	local grants = plan.Grants
+	local grantCount = denseArrayLength(grants)
+	if grantCount == nil or grantCount > participantCount then
+		return false, "RewardAggregateGrantsInvalid"
+	end
+	local ledger = aggregate.GrantDeliveryLedger
+	if typeof(ledger) ~= "table" then return false, "RewardAggregateLedgerMissing" end
+	local ledgerCount = 0
+	for grantId, entry in pairs(ledger) do
+		if not nonEmpty(grantId) or typeof(entry) ~= "table" then
+			return false, "RewardAggregateLedgerEntryInvalid"
+		end
+		ledgerCount += 1
+	end
+	if ledgerCount ~= grantCount then return false, "RewardLedgerGrantSetMismatch" end
+
+	local seenGrantIds, seenGrantUsers = {}, {}
+	for _, grant in ipairs(grants) do
+		if typeof(grant) ~= "table" or not nonEmpty(grant.GrantId)
+			or not isPositiveInteger(grant.UserId)
+			or not nonEmpty(grant.PayloadFingerprint)
+			or not nonEmpty(grant.RewardDefinitionVersion)
+			or grant.RewardDefinitionVersion ~= plan.RewardDefinitionVersion
+			or grant.ResultId ~= result.ResultId or grant.ResultRevision ~= result.ResultRevision
+			or typeof(grant.Payload) ~= "table" then
+			return false, "RewardAggregateGrantEnvelopeInvalid"
+		end
+		if seenGrantIds[grant.GrantId] or seenGrantUsers[grant.UserId] then
+			return false, "RewardAggregateGrantDuplicate"
+		end
+		seenGrantIds[grant.GrantId] = true
+		seenGrantUsers[grant.UserId] = true
+
+		local participant = participantsById[grant.UserId]
+		local payload = grant.Payload
+		if participant == nil or payload.MatchId ~= matchId
+			or payload.ResultId ~= result.ResultId
+			or payload.ResultRevision ~= result.ResultRevision
+			or payload.ResultFingerprint ~= result.ResultFingerprint
+			or payload.UserId ~= grant.UserId or payload.Role ~= participant.Role then
+			return false, "RewardAggregateGrantResultMismatch"
+		end
+
+		local entry = ledger[grant.GrantId]
+		if typeof(entry) ~= "table" or entry.GrantId ~= grant.GrantId
+			or entry.UserId ~= grant.UserId
+			or entry.PayloadFingerprint ~= grant.PayloadFingerprint
+			or not isPositiveInteger(entry.AttemptCount)
+				and not (entry.State == "Pending" and entry.AttemptCount == 0) then
+			return false, "RewardAggregateLedgerGrantMismatch"
+		end
+		if entry.State == "Pending" then
+			if entry.ClaimIdentity ~= nil or entry.ClaimUntil ~= nil then
+				return false, "RewardPendingLedgerHasClaim"
+			end
+		elseif entry.State == "Claimed" then
+			if not nonEmpty(entry.ClaimIdentity) or not isFinite(entry.ClaimUntil)
+				or entry.AttemptCount < 1 then
+				return false, "RewardClaimLeaseIdentityInvalid"
+			end
+		elseif entry.State == "Applied" then
+			if not isFinite(entry.ProfileRevision) or entry.ProfileRevision < 0
+				or entry.ProfileRevision % 1 ~= 0 or entry.ClaimUntil ~= nil then
+				return false, "RewardAppliedLedgerInvalid"
+			end
+		elseif entry.State == "Conflict" then
+			if not nonEmpty(entry.LastReason) or entry.ClaimUntil ~= nil then
+				return false, "RewardConflictLedgerInvalid"
+			end
+		else
+			return false, "RewardLedgerStateInvalid"
+		end
+	end
+	for grantId in pairs(ledger) do
+		if not seenGrantIds[grantId] then return false, "RewardLedgerGrantSetMismatch" end
+	end
+	return true, nil
+end
+
 function RewardService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Repository ~= nil, "MatchResultsRepositoryRequired")
@@ -258,11 +385,11 @@ function RewardService:DeliverPending(matchId: string)
 		if readStatus ~= "Found" or typeof(aggregate) ~= "table" then
 			return "Pending", nil, readReason or readStatus or "RewardAggregateUnavailable"
 		end
-		local grants = aggregate.RewardPlan and aggregate.RewardPlan.Grants
-		local ledger = aggregate.GrantDeliveryLedger
-		if typeof(grants) ~= "table" or typeof(ledger) ~= "table" then
-			return "Conflict", nil, "RewardAggregateContractInvalid"
+		local aggregateValid, aggregateReason = validateRewardAggregate(aggregate, matchId)
+		if not aggregateValid then
+			return "RecoveryRequired", nil, aggregateReason or "RewardAggregateContractInvalid"
 		end
+		local grants = aggregate.RewardPlan.Grants
 
 		local appliedCount, pendingCount, conflictCount = 0, 0, 0
 		local currentAggregate = aggregate
