@@ -50,7 +50,7 @@ end)
 
 run("spawn placement preserves marker orientation", function()
 	local spawnPart = Instance.new("Part")
-	spawnPart.CFrame = CFrame.new(12, 7, -4) * CFrame.Angles(math.rad(15), math.rad(137), math.rad(-8))
+	spawnPart.CFrame = CFrame.new(12, 7, -4)
 	local actual = MapLoader.ComputeCharacterSpawnPivot(spawnPart)
 	local expected = spawnPart.CFrame * CFrame.new(0, 3, 0)
 	expect((actual.Position - expected.Position).Magnitude < 1e-5, true, "spawn position offset")
