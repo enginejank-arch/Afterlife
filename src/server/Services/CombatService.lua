@@ -481,6 +481,7 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	local valid, allowed, reason = pcall(match.ReviveValidator.Validate, match.ReviveValidator,
 		{ MatchId = matchId, MapVersion = match.MapVersion, PhaseRevision = match.PhaseRevision }, reviver, targetUserId)
 	if not valid then return "Unavailable", nil, "ReviveValidationUnavailable" end
+	if allowed == "Pending" then return "Pending", nil, reason or "ReviveValidationPending" end
 	if allowed ~= true then return "Rejected", nil, reason or "ReviveValidationRejected" end
 	if match.ActiveReviveByTarget[targetUserId] ~= nil then return "Rejected", nil, "TargetAlreadyBeingRevived" end
 	local operationIdOk, operationId = pcall(match.OperationIdFactory, matchId, clientRequestId)
@@ -544,11 +545,20 @@ function Service:CancelRevive(matchId: string, reviveOperationId: string, reason
 	local record = match.Revives[reviveOperationId]
 	if record == nil then return "NotFound", nil, "ReviveOperationNotFound" end
 	if record.State == "Completed" then return "Rejected", freezeDeep(safeCopy(record)), "ReviveAlreadyCompleted" end
-	if record.State == "Cancelled" then return "AlreadyApplied", freezeDeep(safeCopy(record)), nil end
+	local cancelFingerprint = stableEncode({
+		MatchId = matchId,
+		ReviveOperationId = reviveOperationId,
+		ReasonCode = reasonCode,
+	})
+	if record.State == "Cancelled" then
+		if record.CancelFingerprint ~= cancelFingerprint then return "Conflict", freezeDeep(safeCopy(record)), "ReviveCancellationConflict" end
+		return "AlreadyApplied", freezeDeep(safeCopy(record)), nil
+	end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
 	record.State = "Cancelled"
 	record.CancelReasonCode = reasonCode
+	record.CancelFingerprint = cancelFingerprint
 	record.CancelledAt = now
 	match.ActiveReviveByTarget[record.TargetUserId] = nil
 	match.Revision += 1
