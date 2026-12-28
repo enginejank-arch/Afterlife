@@ -74,6 +74,15 @@ function MatchClientSettings:CycleTextScale(): number?
 	return TEXT_SCALES[nextIndex]
 end
 
+function MatchClientSettings:CycleVolume(key: string): number?
+	if self._destroyed or (key ~= "MusicVolume" and key ~= "SFXVolume") then return nil end
+	local current = self._values[key]
+	local rounded = math.floor(current * 10 + 0.5) / 10
+	local nextValue = if rounded >= 1 then 0 else math.min(1, rounded + 0.1)
+	self:Set(key, nextValue)
+	return nextValue
+end
+
 function MatchClientSettings:GetChangedSignal(): RBXScriptSignal
 	return self._changed.Event
 end
