@@ -2,6 +2,8 @@
 -- AFTERLIFE | WaitingRoomServer
 -- Strict client adapter. All lobby state and authorization remain in server services.
 
+local PerformanceDiagnostics = require(script.Parent:WaitForChild("PerformanceDiagnostics"))
+
 local WaitingRoomServer = {}
 WaitingRoomServer.__index = WaitingRoomServer
 
@@ -119,15 +121,18 @@ end
 
 function WaitingRoomServer:_notifyMembers(changeType: string, snapshot: any)
 	if self._destroyed or self._notificationRemote == nil then return end
-	for _, member in ipairs(snapshot.Members) do
-		local player = self._players:GetPlayerByUserId(member.UserId)
-		if player ~= nil then
-			self._notificationRemote:FireClient(player, {
-				Type = changeType,
-				Snapshot = snapshot,
-			})
+	PerformanceDiagnostics.Measure("WaitingRoomServer.NotifyMembers", function()
+		for _, member in ipairs(snapshot.Members) do
+			local player = self._players:GetPlayerByUserId(member.UserId)
+			if player ~= nil then
+				self._notificationRemote:FireClient(player, {
+					Type = changeType,
+					Snapshot = snapshot,
+				})
+				PerformanceDiagnostics.Increment("WaitingRoomServer.NotificationRecipients")
+			end
 		end
-	end
+	end)
 end
 
 function WaitingRoomServer:_handle(player: any, request: any)
