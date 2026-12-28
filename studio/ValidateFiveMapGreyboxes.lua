@@ -140,6 +140,27 @@ for mapId, spec in pairs(expected) do
 			end
 		end
 	end
+	local visiting, visited = {}, {}
+	local function visitObjective(objectiveId: string): boolean
+		if visiting[objectiveId] then return false end
+		if visited[objectiveId] then return true end
+		local definition = definitionsById[objectiveId]
+		if definition == nil then return false end
+		visiting[objectiveId] = true
+		local dependencies = definition:GetAttribute("Dependencies")
+		if typeof(dependencies) == "string" and dependencies ~= "" then
+			for dependencyId in string.gmatch(dependencies, "[^,]+") do
+				local normalized = string.gsub(dependencyId, "^%s*(.-)%s*$", "%1")
+				if not visitObjective(normalized) then return false end
+			end
+		end
+		visiting[objectiveId] = nil
+		visited[objectiveId] = true
+		return true
+	end
+	for objectiveId in pairs(definitionsById) do
+		if not visitObjective(objectiveId) then fail(mapId, "ObjectiveGraphCycleOrInvalidEdge") break end
+	end
 	local extractionCount = 0
 	for _, point in ipairs(extractionPoints:GetChildren()) do
 		if point:IsA("BasePart") then extractionCount += 1 end
