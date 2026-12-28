@@ -135,10 +135,6 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
 		return false, "InvalidPhaseTransition"
 	end
-	if envelope.PhaseRevision > self._phaseRevision
-		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
-		return false, "InvalidPhaseTransition"
-	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
 
@@ -191,6 +187,13 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		return false, "NotificationIdentityMismatch"
 	end
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
+	if envelope.PhaseRevision == self._phaseRevision and self._phase ~= nil and envelope.Phase ~= self._phase then
+		return false, "PhaseRevisionConflict"
+	end
+	if envelope.PhaseRevision > self._phaseRevision
+		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
+		return false, "InvalidPhaseTransition"
+	end
 	if self._seenEvents[envelope.EventId] then return false, "DuplicateEvent" end
 	local previousRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
