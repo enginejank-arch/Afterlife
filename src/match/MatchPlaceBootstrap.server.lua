@@ -187,7 +187,7 @@ local ok, startupError = pcall(function()
 		Clock = os.time,
 	}))
 
-	local matchService = MatchServiceModule.new({
+	local matchService = own(MatchServiceModule.new({
 		Players = Players,
 		Config = Config,
 		RoleService = roleService,
@@ -204,7 +204,7 @@ local ok, startupError = pcall(function()
 			return DisconnectPolicy.Resolve(matchId, userId, phase)
 		end,
 		Clock = os.time,
-	})
+	}))
 
 	local disasterController = own(DisasterControllerServiceModule.new({
 		Players = Players,
@@ -248,6 +248,8 @@ local ok, startupError = pcall(function()
 	assert(matchService:SetMonsterControllerService(monsterController))
 	assert(matchService:SetObjectiveInteractionAdapter(objectiveInteractionAdapter))
 	assert(matchService:SetEscapeCoordinator(escapeCoordinator))
+	local matchServiceIndex = table.find(owned, matchService)
+	if matchServiceIndex ~= nil then table.remove(owned, matchServiceIndex) end
 	own(matchService)
 
 	local matchRuntimeService = own(MatchRuntimeServiceModule.new({
