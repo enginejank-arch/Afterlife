@@ -105,13 +105,15 @@ for mapId, spec in pairs(expected) do
 	if spawnMarker == nil or not spawnMarker:IsA("BasePart") then fail(mapId, "ControllerMarkerMissing") end
 
 	local regionFolder = childFolder(model, "GreyboxRegions")
+	local boundaryFolder = childFolder(model, "GreyboxBoundaries")
+	local openingProtection = childFolder(model, "OpeningProtectionZones")
 	local hazardFolder = childFolder(model, "HazardZones")
 	local objectiveFolder = childFolder(model, "ObjectiveDefinitions")
 	local objectivePoints = childFolder(model, "ObjectivePoints")
 	local extractionPoints = childFolder(model, "ExtractionPoints")
 	local survivorSpawns = childFolder(model, "SurvivorSpawns")
 	local abilityFolder = childFolder(model, "ThreatAbilityDefinitions")
-	if not regionFolder or not hazardFolder or not objectiveFolder or not objectivePoints
+	if not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
 		or not extractionPoints or not survivorSpawns or not abilityFolder then
 		fail(mapId, "RequiredSemanticFolderMissing")
 		continue
@@ -157,6 +159,23 @@ for mapId, spec in pairs(expected) do
 	end
 	for _, regionId in ipairs(spec.regions) do
 		if not reached[regionId] then fail(mapId, "DisconnectedPrototypeRouteGraph:" .. regionId) end
+	end
+	if #boundaryFolder:GetChildren() ~= 4 then fail(mapId, "MapBoundarySetIncomplete") end
+	local protectionKinds = {}
+	for _, volume in ipairs(openingProtection:GetChildren()) do
+		local kind = volume:GetAttribute("ProtectionKind")
+		local regionId = volume:GetAttribute("RegionId")
+		if typeof(kind) ~= "string" or typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then
+			fail(mapId, "InvalidOpeningProtectionVolume")
+		else
+			protectionKinds[kind] = true
+		end
+		if volume:GetAttribute("GameplayProtectionImplemented") ~= false then
+			fail(mapId, "PrototypeProtectionMustNotClaimRuntimeEnforcement")
+		end
+	end
+	if not protectionKinds.SurvivorOpeningPocket or not protectionKinds.FirstObjectiveInteraction then
+		fail(mapId, "OpeningProtectionReviewVolumesMissing")
 	end
 	if #survivorSpawns:GetChildren() < 2 then fail(mapId, "SurvivorSpawnCandidatesMissing") end
 
