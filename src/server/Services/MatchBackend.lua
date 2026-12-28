@@ -77,6 +77,15 @@ local function preparedMatch(record: any): any
 	}
 end
 
+local function hasCurrentLaunchAttempt(record: any, userId: number, launchAttemptId: string): boolean
+	if typeof(record) ~= "table" or typeof(record.PlayerTransferAttemptIds) ~= "table"
+		or typeof(userId) ~= "number" or userId <= 0 or userId % 1 ~= 0
+		or typeof(launchAttemptId) ~= "string" or launchAttemptId == "" then
+		return false
+	end
+	return record.PlayerTransferAttemptIds[tostring(userId)] == launchAttemptId
+end
+
 function MatchBackend.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
@@ -629,8 +638,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		local allowed = previous.State == "LaunchRequested" or previous.State == "Launched"
 			or previous.State == "Pending" or previous.State == "LaunchUnknown"
 		if not allowed then return previous end
-		local attemptIds = previous.PlayerTransferAttemptIds or {}
-		if attemptIds[userKey] ~= launchAttemptId then return previous end
+		if not hasCurrentLaunchAttempt(previous, player.UserId, launchAttemptId) then return previous end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds or {}) do
 			if userId == player.UserId then isRosterMember = true break end
@@ -659,7 +667,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	if updated.MatchId ~= matchId or updated.ReservedServerId ~= privateServerId then
 		return false, "ArrivalRejected"
 	end
-	if not updated.PlayerTransferAttemptIds or updated.PlayerTransferAttemptIds[userKey] ~= launchAttemptId then
+	if not hasCurrentLaunchAttempt(updated, player.UserId, launchAttemptId) then
 		return false, "StaleLaunchAttempt"
 	end
 	if not updated.Arrivals or updated.Arrivals[userKey] ~= true then return false, "ArrivalRejected" end
@@ -906,5 +914,7 @@ function MatchBackend:Destroy()
 	-- Durable transfer records are intentionally preserved for recovery.
 	return true
 end
+
+MatchBackend.IsCurrentLaunchAttempt = hasCurrentLaunchAttempt
 
 return MatchBackend
