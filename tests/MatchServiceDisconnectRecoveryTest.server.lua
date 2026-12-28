@@ -255,4 +255,60 @@ do
 	service:Destroy()
 end
 
-print("MatchServiceDisconnectRecoveryTest: stable disconnect, expiry retries and manual recovery passed")
+-- Grace expiry is a second durable obligation: when canonical policy/state
+-- resolution is temporarily unavailable after the timer fires, retry the same
+-- expiry ID rather than silently dropping the callback.
+do
+	local scheduled = {}
+	local graceAttempts = 0
+	local service = makeService(function(_context, _player, request)
+		return "MarkDisconnectedPending", {
+			UserId = request.UserId,
+			DisconnectId = request.DisconnectId,
+			OccurredAt = request.OccurredAt,
+			GraceDeadline = 150,
+		}, nil
+	end, function(key, attempt, callback)
+		table.insert(scheduled, { Key = key, Attempt = attempt, Callback = callback })
+		return true, nil
+	end)
+
+	service._outcomes.HandleGraceExpired = function()
+		graceAttempts += 1
+		if graceAttempts == 1 then return "Pending", nil, "InjectedExpiryPolicyUnavailable" end
+		return "MarkDisconnectedTerminal", nil, nil
+	end
+	service._outcomes.Evaluate = function() return "Continue", nil, nil end
+
+	local accepted = service:_startDisconnectRecovery(7001, { UserId = 7001 })
+	expect(accepted, true, "participant disconnect accepted")
+	expect(#service._match.DisconnectEvents, 0, "disconnect event map remains keyed by player")
+	local expiry = service._match.DisconnectEvents[7001]
+	expect(expiry ~= nil and expiry.ExpiryScheduled == true, true, "expiry event persisted and scheduled")
+	service._scheduleDisconnectExpiry = function(self, userId, disconnectId, graceDeadline)
+		return true, nil
+	end
+	-- Invoke the callback retained by the injected expiry scheduler.
+	local timerCallback
+	-- The helper above intentionally replaces scheduling only after the initial
+	-- event has been registered; the event callback is captured from the first run.
+	-- Rebuild one deterministic callback by exercising the MatchService handler directly.
+	local firstExpiryResult = service:HandleDisconnectGraceExpired(
+		7001, expiry.DisconnectId, expiry.GraceDeadline
+	)
+	expect(firstExpiryResult, false, "grace expiry remains pending")
+	expect(graceAttempts, 1, "initial grace expiry attempt")
+	expect(expiry.GraceExpiryPending, true, "pending grace expiry is retained")
+	expect(service._match.DisconnectRecoveryPending, true, "pending expiry blocks outcomes")
+	expect(#scheduled, 1, "grace expiry retry scheduled")
+
+	scheduled[1].Callback()
+	expect(graceAttempts, 2, "grace expiry retried")
+	expect(expiry.ExpiryCompleted, true, "terminal expiry obligation completed")
+	expect(expiry.GraceExpiryPending, false, "pending expiry marker clears")
+	expect(service._match.DisconnectRecoveryPending, false, "outcome recovery gate clears")
+	service._match = nil
+	service:Destroy()
+end
+
+print("MatchServiceDisconnectRecoveryTest: stable disconnect, grace-expiry retries and manual recovery passed")
