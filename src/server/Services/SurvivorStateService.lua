@@ -396,6 +396,18 @@ function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity:
 	if typeof(self._rejoinValidator) ~= "function" then return "Unavailable", nil, "ReconnectValidatorUnavailable" end
 	local participant = match.Participants[player.UserId]
 	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorReconnectRequired" end
+	local fingerprintOk, fingerprint = pcall(stableEncode, {
+		MatchId = matchId,
+		UserId = player.UserId,
+		OperationType = "ReconcileRejoin",
+		Payload = transferIdentity,
+	})
+	if not fingerprintOk then return "Rejected", nil, tostring(fingerprint) end
+	local previous = match.Operations[transferIdentity.TransferId]
+	if previous then
+		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationPayloadConflict" end
+		return "AlreadyApplied", previous.Snapshot, previous.Reason
+	end
 	if participant.ParticipationState ~= "Disconnected" and participant.ParticipationState ~= "ReconnectPending" then
 		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantNotDisconnected"
 	end
