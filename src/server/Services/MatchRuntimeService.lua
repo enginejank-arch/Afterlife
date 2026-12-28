@@ -11,6 +11,7 @@ local RETRYABLE = table.freeze({
 	RoleHistoryBusy = true,
 	RoleHistoryCommitFailed = true,
 	PersistencePending = true,
+	GameplayRuntimePending = true,
 })
 
 function MatchRuntimeService.new(dependencies: any)
@@ -19,6 +20,10 @@ function MatchRuntimeService.new(dependencies: any)
 	assert(dependencies.MatchArrivalService ~= nil, "MatchArrivalServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
+	assert(dependencies.GameplayRuntimeService ~= nil
+		and typeof(dependencies.GameplayRuntimeService.InitializeMatch) == "function"
+		and typeof(dependencies.GameplayRuntimeService.DestroyMatch) == "function",
+		"GameplayRuntimeServiceRequired")
 	assert(dependencies.StartRetryScheduler ~= nil
 		and typeof(dependencies.StartRetryScheduler.ScheduleStartRetry) == "function"
 		and typeof(dependencies.StartRetryScheduler.GetStatus) == "function"
@@ -30,11 +35,13 @@ function MatchRuntimeService.new(dependencies: any)
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
+	self._gameplayRuntime = dependencies.GameplayRuntimeService
 	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
 	self._initialized = false
+	self._gameplayInitialized = false
 	self._started = false
 	self._starting = false
 	self._failed = false
@@ -99,6 +106,19 @@ function MatchRuntimeService:_tryStart()
 				reason = initializeReason or "MatchInitializationFailed"
 			else
 				self._initialized = true
+			end
+		end
+
+		if self._initialized and not self._gameplayInitialized then
+			local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
+				return self._gameplayRuntime:InitializeMatch(self._matchRecord, self._matchService)
+			end)
+			if not gameplayOk then
+				reason = "GameplayRuntimeInitializationFailed"
+			elseif gameplayReady ~= true then
+				reason = gameplayReason or "GameplayRuntimeInitializationFailed"
+			else
+				self._gameplayInitialized = true
 			end
 		end
 
@@ -203,15 +223,15 @@ function MatchRuntimeService:Start()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
 		if self._destroyed or player == nil then return end
-		if self._initialized then
+		if self._starting and (not self._initialized or not self._gameplayInitialized) then
+			self._pendingRemovals[player.UserId] = player
+		elseif self._initialized then
 			local ok, handled, reason = pcall(function()
 				return self._matchService:HandlePlayerRemoving(player)
 			end)
 			if not ok or handled ~= true then
 				self:_log("ParticipantRemovalReconciliationFailed", reason or "MatchServiceCallFailed")
 			end
-		elseif self._starting then
-			self._pendingRemovals[player.UserId] = player
 		else
 			self._preStartRemovalUserIds[player.UserId] = true
 			self:_tryStart()
@@ -229,6 +249,9 @@ function MatchRuntimeService:Destroy()
 	table.clear(self._connections)
 	if self._matchRecord ~= nil then
 		pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
+	end
+	if self._matchRecord ~= nil then
+		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId) end)
 	end
 	table.clear(self._pendingRemovals)
 	table.clear(self._preStartRemovalUserIds)
