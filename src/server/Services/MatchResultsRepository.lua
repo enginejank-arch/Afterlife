@@ -224,8 +224,7 @@ function Repository:MarkGrantApplied(matchId: string, grantId: string, claimIden
 		local entry = previous.GrantDeliveryLedger and previous.GrantDeliveryLedger[grantId]
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "Applied" then disposition = "AlreadyApplied"; return previous end
-		if previous.RecordRevision ~= expectedRevision or entry.State ~= "Claimed"
-			or entry.ClaimIdentity ~= claimIdentity then disposition = "Conflict"; return previous end
+		if entry.State ~= "Claimed" or entry.ClaimIdentity ~= claimIdentity then disposition = "Conflict"; return previous end
 		local nextRecord = cloneAggregate(previous)
 		local nextEntry = table.clone(entry)
 		nextEntry.State = "Applied"
@@ -325,12 +324,17 @@ function Repository:ClaimReturn(matchId: string, userId: number, returnAttemptId
 		if entry.State == "Claimed" or entry.State == "TeleportRequested" then
 			if entry.ReturnAttemptId == returnAttemptId and entry.ClaimIdentity == claimIdentity then
 				disposition = "AlreadyClaimed"
-			else
-				disposition = "Pending"
+				return previous
 			end
+			if entry.State == "TeleportRequested" or entry.TeleportRequestedAt ~= nil then
+				disposition = "Pending"
+				return previous
+			end
+		end
+		if entry.State ~= "Pending" and entry.State ~= "RetryEligible" and entry.State ~= "Claimed" then
+			disposition = "Conflict"
 			return previous
 		end
-		if entry.State ~= "Pending" and entry.State ~= "RetryEligible" then disposition = "Conflict"; return previous end
 		local nextRecord = cloneAggregate(previous)
 		local nextEntry = table.clone(entry)
 		nextEntry.State = "Claimed"
@@ -356,8 +360,8 @@ function Repository:MarkReturnTeleportRequested(matchId: string, userId: number,
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "TeleportRequested" and entry.ReturnAttemptId == returnAttemptId
 			and entry.ClaimIdentity == claimIdentity then disposition = "AlreadyRequested"; return previous end
-		if previous.RecordRevision ~= expectedRevision or entry.State ~= "Claimed"
-			or entry.ReturnAttemptId ~= returnAttemptId or entry.ClaimIdentity ~= claimIdentity then
+		if entry.State ~= "Claimed" or entry.ReturnAttemptId ~= returnAttemptId
+			or entry.ClaimIdentity ~= claimIdentity then
 			disposition = "Conflict"; return previous
 		end
 		local nextRecord = cloneAggregate(previous)
@@ -381,10 +385,6 @@ function Repository:RecordReturnArrival(matchId: string, userId: number, returnA
 		local entry = previous.ReturnLedger and previous.ReturnLedger[tostring(userId)]
 		if entry == nil then disposition = "Conflict"; return previous end
 		if entry.State == "Completed" and entry.ReturnAttemptId == returnAttemptId then disposition = "AlreadyCompleted"; return previous end
-		if previous.RecordRevision ~= expectedRevision then
-			disposition = "Pending"
-			return previous
-		end
 		if entry.ReturnAttemptId ~= returnAttemptId
 			or (entry.State ~= "Claimed" and entry.State ~= "TeleportRequested")
 			or typeof(arrivalContext) ~= "table"
@@ -422,7 +422,7 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 		local entry = previous.ReturnLedger and previous.ReturnLedger[tostring(userId)]
 		if entry == nil or entry.ReturnAttemptId ~= returnAttemptId then disposition = "Conflict"; return previous end
 		if entry.State == "Completed" then disposition = "Conflict"; return previous end
-		if previous.RecordRevision ~= expectedRevision then disposition = "Pending"; return previous end
+		if entry.State ~= "Claimed" and entry.State ~= "TeleportRequested" then disposition = "Pending"; return previous end
 		local nextRecord = cloneAggregate(previous)
 		local nextEntry = table.clone(entry)
 		nextEntry.State = if retryable then "RetryEligible" else "Failed"
