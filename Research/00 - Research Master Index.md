@@ -425,3 +425,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Reward outbox aggregate integrity and claim lease validation — 2026-12-28
 
 115. [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]] — validates exact Result/RewardPlan/Grant/Ledger identity before any outbox claim or profile mutation; rejects missing/orphan grants, mismatched fingerprints, duplicate identities and malformed leases; aligns the legacy integration fixture to the current bounded retry and claim-release APIs.
+
+
+## MatchPlace safe publication, shutdown and Junction return cohort — 2026-12-28
+
+116. [[116 - AFTERLIFE MatchPlace Safe Publication Resumable Shutdown and Junction Return Cohort Contracts]] — current Agent 1 implementation of per-match safe client publication, phase and participant event fan-out, resumable service cleanup, durable PartyGroups propagation, return-arrival factory contracts, and the still-unapproved cross-job Junction party continuity problem. Includes current Roblox Creator Hub citations.
