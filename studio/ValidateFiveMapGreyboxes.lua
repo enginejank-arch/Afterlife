@@ -17,7 +17,7 @@ local expected = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "AF", spawnPrefix = "RF", spawnPrefix = "HF",
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "AF", resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"}, spawnPrefix = "RF", resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"}, spawnPrefix = "HF", resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"},
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
@@ -29,7 +29,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
-		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "CR", spawnPrefix = "FV",
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "CR", resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"}, spawnPrefix = "FV", resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"},
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -119,9 +119,11 @@ for mapId, spec in pairs(expected) do
 	local objectivePoints = childFolder(model, "ObjectivePoints")
 	local extractionPoints = childFolder(model, "ExtractionPoints")
 	local survivorSpawns = childFolder(model, "SurvivorSpawns")
+	local resourceSpawns = childFolder(model, "ResourceSpawns")
+	local shelterZones = childFolder(model, "ShelterZones")
 	local abilityFolder = childFolder(model, "ThreatAbilityDefinitions")
 	if not geometryFolder or not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
-		or not extractionPoints or not survivorSpawns or not abilityFolder then
+		or not extractionPoints or not survivorSpawns or not resourceSpawns or not shelterZones or not abilityFolder then
 		fail(mapId, "RequiredSemanticFolderMissing")
 		continue
 	end
@@ -208,6 +210,51 @@ for mapId, spec in pairs(expected) do
 	end
 	for expectedName in pairs(expectedSpawnNames) do
 		if not seenSpawnNames[expectedName] then fail(mapId, "CanonicalSurvivorSpawnMarkerMissing:" .. expectedName) end
+	end
+
+	local expectedResourceIds = {}
+	for _, nodeId in ipairs(spec.resourceNodeIds) do expectedResourceIds[nodeId] = true end
+	local seenResourceIds = {}
+	for _, resource in ipairs(resourceSpawns:GetChildren()) do
+		local nodeId = resource:GetAttribute("ManifestNodeId")
+		local regionId = resource:GetAttribute("RegionId")
+		if not resource:IsA("BasePart") or resource.Name ~= nodeId or not expectedResourceIds[nodeId]
+			or seenResourceIds[nodeId] or resource:GetAttribute("PrototypeOnly") ~= true
+			or typeof(resource:GetAttribute("ItemId")) ~= "string"
+			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then
+			fail(mapId, "InvalidOrNoncanonicalResourceNodeMarker:" .. resource.Name)
+		end
+		if resource:GetAttribute("ResourceId") ~= nil or resource:GetAttribute("NodeInstanceId") ~= nil
+			or resource:GetAttribute("Quantity") ~= nil then
+			fail(mapId, "PrototypeResourceMustNotClaimRuntimeDefinition:" .. resource.Name)
+		end
+		seenResourceIds[nodeId] = true
+	end
+	if #resourceSpawns:GetChildren() ~= #spec.resourceNodeIds then fail(mapId, "ResourceNodeMarkerCountMismatch") end
+	for nodeId in pairs(expectedResourceIds) do
+		if not seenResourceIds[nodeId] then fail(mapId, "CanonicalResourceNodeMarkerMissing:" .. nodeId) end
+	end
+
+	local expectedShelterIds = {}
+	for _, zoneId in ipairs(spec.shelterZoneIds) do expectedShelterIds[zoneId] = true end
+	local seenShelterIds = {}
+	for _, shelter in ipairs(shelterZones:GetChildren()) do
+		local zoneId = shelter:GetAttribute("ZoneId")
+		local regionId = shelter:GetAttribute("RegionId")
+		if not shelter:IsA("BasePart") or shelter.Name ~= zoneId or not expectedShelterIds[zoneId]
+			or seenShelterIds[zoneId] or shelter:GetAttribute("PrototypeOnly") ~= true
+			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId)
+			or typeof(shelter:GetAttribute("AllowedBuildables")) ~= "string"
+			or shelter:GetAttribute("FootprintBoundsStatus") ~= "TBD_MAP_ASSET"
+			or shelter:GetAttribute("StructureLimitStatus") ~= "TBD_POSITIVE_INTEGER"
+			or shelter:GetAttribute("PlacementValidationImplemented") ~= false then
+			fail(mapId, "InvalidOrNoncanonicalShelterZoneMarker:" .. shelter.Name)
+		end
+		seenShelterIds[zoneId] = true
+	end
+	if #shelterZones:GetChildren() ~= #spec.shelterZoneIds then fail(mapId, "ShelterZoneMarkerCountMismatch") end
+	for zoneId in pairs(expectedShelterIds) do
+		if not seenShelterIds[zoneId] then fail(mapId, "CanonicalShelterZoneMarkerMissing:" .. zoneId) end
 	end
 
 	local definitionsById = {}
