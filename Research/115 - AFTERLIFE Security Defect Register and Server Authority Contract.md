@@ -32,12 +32,12 @@ No OnServerEvent handlers or client FireServer / InvokeServer calls were found i
 | SEC-002 | High | The interaction adapter had a permanent 512-operation ceiling and DestroyMatch did not clear operation/cooldown ledgers. | Fixed in this branch: bounded larger ledger, terminal-record expiry, and match teardown cleanup. |
 | SEC-003 | Medium | Interaction match-context validation compared MatchId and MapVersion but omitted MapId. | Fixed in this branch; exploit regression test added. |
 | SEC-004 | Medium | Interaction envelope accepted unrecognized fields. | Fixed in this branch with an exact field allowlist and bounded canonicalization. |
-| SEC-005 | Medium | Agent 4 snapshot publisher sends MatchSnapshot and MatchNotification to every connected player, without requiring the recipient to be on the match roster/admitted. | Open — coordinate with Agent 4; do not silently change the owner's file in this branch. |
+| SEC-005 | High | Agent 4 snapshot publisher sent MatchSnapshot and MatchNotification to every connected player, without requiring roster membership. | Fix proposed in owner-based PR #75; pending Agent 4 review and Studio delivery tests. |
 | SEC-006 | High | MovementValidator exists only on its B3 branch and is not wired into the inspected MatchPlace composition. Objective interaction on the B3 branch requires movement trust; the Agent 2 generic trusted adapter did not. | Partially addressed in SEC-001 branch by fail-closed MovementValidator:IsTrusted dependency. Agent 1 must wire the validator/policy provider before trusted gameplay is production-ready. |
 | SEC-007 | Medium | MovementValidator uses client-owned character root observations as a detection signal. The implementation is a horizontal movement heuristic and intentionally excludes vertical motion; it is not proof of server-authoritative physics. | Open integration/tuning gate — add state-aware policies and staging tests. |
 | SEC-008 | High | MatchPlace bootstrap inspected on Agent 2 branch starts backend/arrival/profile/monetization services but does not yet construct the full gameplay/Threat runtime graph. | Open — Agent 1 owns composition; security review must be repeated on the composed graph. |
 | SEC-009 | Medium | Resource, inventory, and crafting operation ledgers have finite capacities. Their bounds and cleanup/reconciliation behavior need load tests and match-end cleanup verification; never solve capacity by dropping uncertain/pending records. | Open — follow-up load/lifecycle audit. |
-| SEC-010 | Medium | MovementValidator source contains an undeclared matchId identifier in validatePolicy's returned table. With --!strict, treat this as an analyzer/build blocker until corrected and verified. | Open — coordinate with B3 owner; no live analyzer run was available in this pass. |
+| SEC-010 | Medium | MovementValidator source contained an undeclared matchId identifier in validatePolicy's returned table. | Removed in B3 child PR #76; pending owner review and Luau analyzer verification. |
 
 ## Verified positive controls in inspected source
 
@@ -51,6 +51,15 @@ No OnServerEvent handlers or client FireServer / InvokeServer calls were found i
 - Escape checks role, match, phase, extraction readiness, participant state, server-observed range, line of sight and server-generated operation identity.
 
 These are source-level controls; they are not a substitute for executable tests and integrated runtime verification.
+
+## Persistence, matchmaking and transfer review
+
+- Player profiles use the server-only DataStore `AFTERLIFE_PlayerProfiles_v1`, per-user keys, a FIFO per-user mutation queue, and a session lock containing JobId, a server-generated lease token and expiry. Each owned-session mutation rechecks the exact lease token and expiry inside UpdateAsync; renewal and release are token-fenced. Public safeProfile projections do not include SessionLock, lease token, purchase receipts or private reward ledgers.
+- Match transfers use a DataStore-backed MatchRecordRepository. MatchBackend checks the host against the current lobby snapshot, connected roster, selected map readiness, StartToken and prepared record. TeleportOptions carries only MatchId and LobbyId; the private StartToken and reserved-server identity are not placed in TeleportData.
+- MatchArrivalService checks GetJoinData source PlaceId and GameId, resolves the durable transfer by LobbyId/MatchId and the actual PrivateServerId, validates map runtime readiness, and relies on MatchBackend.RecordArrival to verify roster inclusion before admitting. TeleportData is a lookup hint, not admission proof.
+- The global matchmaking queue uses DataStore UpdateAsync as its authoritative ledger, including a fenced WorkerLease, reservation acknowledgements and dispatch/unlock outboxes. MessagingService is documented and used as a wake-up transport rather than queue authority.
+- Match results/rewards use an explicitly configured durable store provider and a per-match serialized repository with immutable result/reward fingerprints and claim leases. Reward and return work keeps uncertain states pending for reconciliation.
+- No MemoryStoreService API use was identified in the inspected Agent 2 source tree. This is a source inventory finding, not a claim that no future or uninspected branch uses MemoryStore.
 
 ## Server-authority contract
 
@@ -66,6 +75,10 @@ These are source-level controls; they are not a substitute for executable tests 
 10. **Persistence:** DataStore/MemoryStore keys, schemas, lease tokens, fencing and transaction decisions are server-only. Treat teleport data as untrusted hints; independently validate durable transfer records, place/server identity, expiry, roster and one-time admission.
 11. **Observability:** log bounded reason codes and operation IDs, never credentials or raw private payloads. Keep audit logs useful without leaking session secrets.
 12. **Release gate:** no system is considered secure because a module exists. Require the full composition, automated Luau analysis, Studio multi-client tests, exploit regression suite, and staging validation.
+
+## Replication and hidden-state review
+
+RoleService stores assignments in server-side match tables and resolves roles through GetPlayerRole/IsThreat/IsSurvivor; the inspected RoleService does not publish role attributes to Player Instances. MatchService maintains the authoritative snapshot server-side. The publisher's per-player projection includes only OwnRole, but prior recipient selection leaked match metadata to non-roster players; PR #75 gates every publisher send path on RosterUserIds. Admission/profile attributes visible to clients are coarse status flags and timestamps/reasons, not transfer tokens or private persistence state. Map template/marker attributes are authored gameplay configuration, not secret credentials.
 
 ## Tests and execution status
 
