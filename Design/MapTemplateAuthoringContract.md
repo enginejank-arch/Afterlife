@@ -170,3 +170,10 @@ The greybox generator also creates four provisional boundary walls per map and t
 
 
 Each greybox model carries the complete version-bundle attribute set from the shared manifest contract. Every value remains `TBD`; the model is `RuntimeReady=false` and `ManifestStatus=DesignOnly`. The generator records only stable map identity/pillar/threat metadata and does not infer catalog versions from prototype geometry.
+
+
+## Agent 3 prototype marker crosswalk (2026-12-28)
+
+The Studio greybox authoring pass now emits prototype-only markers matching every `resources.nodes[].nodeId` and `shelters.zones[].zoneId` in the five YAML manifests. The Studio validator checks the exact ID sets and verifies that each marker references a known map region.
+
+This does not resolve the runtime resource/shelter schema. The ResourceService owner must approve the mapping from YAML `nodeId` to physical `NodeInstanceId` and the manifest `ResourceId`; item quantity and respawn policy remain unapproved. The ShelterService/placement-adapter owner must approve canonical zone IDs, footprint bounds, allowed buildables and structure limits. Until then, prototype resource markers intentionally omit runtime `NodeInstanceId`, `ResourceId` and `Quantity` attributes, and shelter markers are locators only. All generated markers remain prototype-only and must not be copied into production templates.
