@@ -4,10 +4,10 @@
 
 ## Shared gates
 
-- [ ] Validate map boundary, streaming behavior and performance on the minimum supported device.
+- [ ] Validate generated boundary walls against the actual approved playable boundary, streaming behavior and performance on the minimum supported device.
 - [ ] Confirm all mandatory spaces connect as a loop or have an approved alternate route.
 - [ ] Walk every required objective path with one Survivor; no simultaneous interaction or second-player gate.
-- [ ] Confirm Survivor opening pocket, first objective and first warning are protected.
+- [ ] Review the generated opening-pocket and first-objective protection volumes; confirm the final authored volumes protect the Survivor's first orientation and first interaction from prohibited early effects. The generated volumes do not enforce gameplay protection.
 - [ ] Verify spawn candidates have safe ground, readable orientation and no immediate line-of-sight attack lane.
 - [ ] Check all doors, bridges, ladders, stairs, ramps and gaps physically; do not infer traversability from blockout silhouettes.
 - [ ] Confirm every region volume matches its actual gameplay footprint and does not overlap unrelated regions.
