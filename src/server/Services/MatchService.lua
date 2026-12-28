@@ -742,6 +742,13 @@ function MatchService:HandlePlayerRejoined(player: any)
 		return false, "MatchNotInitialized"
 	end
 	local userId = player.UserId
+	if self._match.ResolutionPending or self._match.Outcome ~= nil then
+		if self._match.DisconnectedUserIds[userId] then
+			player:Kick("Your match disconnect grace period expired.")
+			return false, "DisconnectGraceExpired"
+		end
+		return true, "MatchResolutionInProgress"
+	end
 	if self._match.DisconnectedUserIds[userId] then
 		player:Kick("Your match disconnect grace period expired.")
 		return false, "DisconnectGraceExpired"
