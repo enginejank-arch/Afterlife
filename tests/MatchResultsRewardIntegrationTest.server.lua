@@ -87,8 +87,17 @@ run("conflicting result identity is never overwritten", function()
 				Participants = { { UserId = 10, Role = "Survivor" } } }
 		end,
 		ValidateCandidate = function() return true end,
-		RewardPolicy = { BuildRewardPlan = function()
-			return { RewardPlanId = "P2", RewardDefinitionVersion = "injected", Fingerprint = "FP2", Grants = {} }
+		RewardPolicy = { BuildRewardPlan = function(candidate)
+			return {
+				RewardPlanId = "P2",
+				RewardDefinitionVersion = "injected",
+				MatchId = candidate.MatchId,
+				ResultId = candidate.ResultId,
+				ResultRevision = candidate.ResultRevision,
+				ResultFingerprint = candidate.ResultFingerprint,
+				Fingerprint = "FP2",
+				Grants = {},
+			}
 		end },
 		OperationIdFactory = function() return "M1:R2:finalize" end,
 	})
