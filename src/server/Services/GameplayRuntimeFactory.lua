@@ -45,6 +45,10 @@ local function sameRoster(left: any, right: any): boolean
 	return true
 end
 
+local function defaultIsPlayer(player: any, players: any): boolean
+	return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == players
+end
+
 local function acceptedBoolean(ok: any, reason: any, label: string)
 	if ok ~= true then return false, label .. ":" .. tostring(reason or "Rejected") end
 	return true, nil
@@ -87,6 +91,9 @@ function Factory.new(dependencies: any)
 		_modules = dependencies.Modules,
 		_bindingsProvider = dependencies.BindingsProvider,
 		_players = dependencies.Players,
+		_isPlayer = dependencies.IsPlayer or function(player)
+			return defaultIsPlayer(player, dependencies.Players)
+		end,
 		_workspace = dependencies.Workspace,
 		_runService = dependencies.RunService,
 		_mapLoader = dependencies.MapLoader,
@@ -316,7 +323,7 @@ function Runtime:Start()
 	local interactionPolicy = b.TrustedInteractionPolicy
 
 	local function getPlayerMatchContext(player: any)
-		if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		if not self._isPlayer(player) then
 			return nil, "InvalidPlayer"
 		end
 		local ok, snapshot = pcall(function()
