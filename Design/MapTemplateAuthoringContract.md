@@ -216,3 +216,17 @@ Approved per-map profiles, AllowedRegionIds, resource/cooldown policies, telegra
 ## Objective interaction marker contract (2026-12-28)
 
 For every compiled Objective interaction, the generated ObjectivePoints marker must expose MarkerId=TargetStableId, ObjectiveId equal to the compiled ObjectiveId, and RegionId equal to the compiled RegionId. The interaction resolver rejects missing/duplicate/ambiguous marker identities and verifies the active map clone contains the resolved target. The current source crosswalk confirms all 30 map interaction tuples match the generator's objective marker definitions.
+
+
+## Streaming, collision and server-authority authoring contract (2026-12-28)
+
+- Keep immutable templates and server-only definitions in ServerStorage. Clone only the selected active map into Workspace.
+- Configure Workspace.StreamingEnabled in the MatchPlace through Studio; it is not scriptable. Inspect ModelStreamingBehavior and prefer Improved for eligible non-atomic model streaming. Do not mark an entire map Persistent.
+- Decompose production map assets into spatially/logically coherent models. Use Atomic only for discrete assets whose client behavior requires complete initial replication; avoid large persistent containers.
+- Client code must tolerate streamed-out Workspace descendants. Use stable IDs and server-owned snapshots rather than assuming a marker Instance remains present on every client.
+- Treat CanCollide, CanTouch and CanQuery as independent controls. Disable CanTouch on static parts that do not need touch events. Keep CanQuery enabled only where server spatial queries require it.
+- Do not use Touched or ProximityPrompt activation as proof of an eligible interaction. Resolve stable IDs on the server and validate map/version, role, phase, ancestry, range, cooldown and current state.
+- Use OverlapParams with explicit Include/Exclude filters, CollisionGroup and bounded MaxParts for spatial checks. Do not use BruteForceAllSlow in live loops.
+- Keep gameplay-critical environmental mutations server-authoritative. Reversible effects must be keyed by MatchId/MapId/MapVersion and restored during every cleanup path.
+
+Studio-only settings and physical collision/streaming behavior require actual MatchPlace inspection. The current repository source does not prove these settings have been applied.
