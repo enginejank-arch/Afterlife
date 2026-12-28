@@ -20,11 +20,11 @@ local function run(name: string, callback: () -> ())
 end
 
 local sequence = 0
-local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?)
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
-	templates.Name = "RuinedSeasonMaps"
+	templates.Name = "AfterlifeMaps"
 	templates.Parent = storage
 	local world = Instance.new("Folder")
 	local model = Instance.new("Model")
@@ -39,9 +39,12 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	local spawns = Instance.new("Folder")
 	spawns.Name = "SurvivorSpawns"
 	spawns.Parent = model
+	local spawnPrefixes = { HollowForest = "HF", ForgottenValley = "FV", RookeryFairgrounds = "RF", AshglassFoundry = "AF", CinderlineRidge = "CR" }
 	for index = 1, spawnCount or 11 do
 		local spawn = Instance.new("Part")
-		spawn.Name = if duplicateNames then "DUPLICATE" else string.format("SURVIVOR_%02d", index)
+		spawn.Name = if duplicateNames then "DUPLICATE"
+			elseif nonCanonicalNames then string.format("WRONG_SURVIVOR_%02d", index)
+			else string.format("%s_SURVIVOR_SPAWN_%02d", spawnPrefixes[mapId], index)
 		spawn.Anchored = true
 		spawn.Parent = spawns
 	end
@@ -66,38 +69,40 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 		marker.Name = "ControllerAnchor"
 		marker.Parent = model
 	end
+	if invalidProtectedVolumes ~= "MissingFolder" then
+		local protected = Instance.new("Folder")
+		protected.Name = "ProtectedVolumes"
+		protected.Parent = model
+		for index, volumeId in ipairs(MapManifestCatalog.Get(mapId).ProtectedVolumes) do
+			local volume = Instance.new("Part")
+			local actualId = if invalidProtectedVolumes == "DuplicateId" and index == 2
+				then MapManifestCatalog.Get(mapId).ProtectedVolumes[1]
+				elseif invalidProtectedVolumes == "UnexpectedId" and index == 1 then "UNAPPROVED_VOLUME"
+				else volumeId
+			volume.Name = actualId
+			volume.Anchored = true
+			if invalidProtectedVolumes ~= "MissingId" then volume:SetAttribute("VolumeId", actualId) end
+			volume.Parent = protected
+		end
+	end
 	addFolder("ObjectiveDefinitions")
 	addFolder("ObjectivePoints")
 	addFolder("ExtractionPoints")
 	addFolder("ResourceSpawns")
 	addFolder("ShelterZones")
-	local protectedVolumes = Instance.new("Folder")
-	protectedVolumes.Name = "ProtectedVolumes"
-	protectedVolumes.Parent = model
-	for _, volumeId in ipairs(MapManifestCatalog.Get(mapId).ProtectedVolumes) do
-		local volume = Instance.new("Part")
-		volume.Name = volumeId
-		volume:SetAttribute("VolumeId", volumeId)
-		volume.Anchored = true
-		volume.Parent = protectedVolumes
-	end
 	addFolder("HazardZones", true)
 	addFolder("ThreatAbilityDefinitions")
 	return storage, world
 end
 
-local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
-	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch)
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames, invalidProtectedVolumes)
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
-		TemplateFolderName = "RuinedSeasonMaps",
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			local manifest = table.clone(MapManifestCatalog.Get(mapId))
-			manifest.RuntimeReady = true
-			manifest.PrototypeOnly = false
-			return manifest, nil
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes }, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
@@ -111,6 +116,8 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	expect(data.Manifest.MapId, "HollowForest", "compiled manifest identity")
 	expect(data.ControllerMode, "EmbodiedHunter", "controller mode")
 	expect(data.ThreatSpawn:IsA("BasePart"), true, "threat spawn")
+	expect(data.ProtectedVolumes:IsA("Folder"), true, "server-only protected volumes")
+	expect(data.ProtectedVolumes:IsDescendantOf(storage), true, "protected volumes retained in template")
 	expect(data.ControllerAnchor, nil, "controller anchor")
 	loader:Destroy()
 	storage:Destroy()
@@ -165,6 +172,51 @@ run("duplicate Survivor spawn names are rejected", function()
 	world:Destroy()
 end)
 
+run("eleven unique but noncanonical Survivor spawn names are rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, false, false, false, true)
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("missing ProtectedVolumes folder is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, "MissingFolder")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("duplicate ProtectedVolumes VolumeId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, "DuplicateId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("missing ProtectedVolumes VolumeId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, "MissingId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("unexpected ProtectedVolumes VolumeId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, "UnexpectedId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
 run("map version mismatch is rejected", function()
 	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, true)
 	expect(ok, false, "load")
@@ -192,4 +244,4 @@ run("version bundle mismatch is rejected", function()
 	world:Destroy()
 end)
 
-print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/9 passed", passed))
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/14 passed", passed))
