@@ -21,6 +21,16 @@ local function clone(value: any): any
 	for key, child in pairs(value) do result[key] = clone(child) end
 	return result
 end
+local function syncSignal()
+	local signal = {}
+	signal.Event = signal
+	function signal:Connect(_callback) return { Disconnect = function() end } end
+	function signal:Fire() end
+	function signal:Destroy() end
+	function signal:Wait() end
+	return signal
+end
+
 local function fixture()
 	local data = {}
 	local store = { FailRead = false, FailUpdate = false, FailAfterUpdate = false, LastGetOptions = nil }
@@ -42,6 +52,8 @@ local function fixture()
 		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
 		SchemaVersion = "test-schema-v1",
 		GetOptions = { UseCache = false },
+		CreateSignal = syncSignal,
+		Spawn = function(callback) callback() end,
 		ClaimLeaseSeconds = 30,
 		Clock = function() return 1000 end,
 		ReturnFailurePolicy = function(failureClass)
@@ -126,6 +138,8 @@ run("terminal intent survives repository restart and upgrades atomically to resu
 		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
 		SchemaVersion = "test-schema-v1",
 		GetOptions = { UseCache = false },
+		CreateSignal = syncSignal,
+		Spawn = function(callback) callback() end,
 		ClaimLeaseSeconds = 30,
 		Clock = function() return 1001 end,
 		ReturnFailurePolicy = function(failureClass) return failureClass == "Transient" end,
