@@ -78,6 +78,7 @@ function Repository.new(dependencies: any)
 	assert(typeof(dependencies.KeyBuilder) == "function", "KeyBuilderRequired")
 	assert(nonEmpty(dependencies.SchemaVersion), "SchemaVersionRequired")
 	assert(isFinite(dependencies.ClaimLeaseSeconds) and dependencies.ClaimLeaseSeconds > 0, "ClaimLeaseSecondsRequired")
+	-- ReturnFailurePolicy is called inside UpdateAsync and must be pure, deterministic and non-yielding.
 	assert(typeof(dependencies.ReturnFailurePolicy) == "function", "ReturnFailurePolicyRequired")
 	assert(dependencies.Clock == nil or typeof(dependencies.Clock) == "function", "InvalidClock")
 
