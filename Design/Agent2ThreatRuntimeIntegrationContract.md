@@ -1,6 +1,6 @@
 # Agent 2 Threat Runtime and Match Completion Integration Contract
 
-**Status:** Source-audited against Agent 2 PR #66 head `41ff995c841e28a9526c097a34ed00cb337d3d84` (2026-12-28).  
+**Status:** Source-audited against Agent 2 PR #66 head `f286c54d8a604fbd79f3b15316d03e45eaf9fae1` before this contract update; Research/113 records disconnect replay. (2026-12-28).  
 **Scope:** Agent 2-owned services and their boundary with Agent 1's MatchPlace composition.  
 **Authority:** MatchService remains the only match phase/winner owner. This note does not approve gameplay policy or production tuning.
 
@@ -30,9 +30,10 @@ Agent 1's MatchPlace composition root must construct exactly one MatchService an
 - `SurvivorStateService`, `CombatService`, `ThreatService`, `MatchOutcomeCoordinator`
 - `SurvivorStateConfigProvider.GetConfig`, `CombatConfigProvider.GetConfig`
 - `ResultSnapshotBuilder.Build`, `OperationIdFactory`
-- `ScheduleDisconnectExpiry`, `ScheduleCleanupRetry`, `ScheduleResultRetry`
+- `ScheduleDisconnectExpiry`, `ScheduleCleanupRetry`, `ScheduleResultRetry`.
+- `ScheduleDisconnectRecoveryRetry` (optional explicit bounded retry injection; falls back to `ScheduleCleanupRetry` if supplied by the same per-match scheduler owner).
 
-Optional or pre-initialization injected adapters/services include `DisasterControllerService`, `MonsterControllerService`, `ObjectiveInteractionAdapter`, `EscapeCoordinator`, `ScheduleDisconnectRecoveryRetry`, and `Clock`. The setters for DisasterControllerService, MonsterControllerService, ObjectiveInteractionAdapter and EscapeCoordinator reject replacement after match initialization.
+Optional or pre-initialization injected adapters/services include `DisasterControllerService`, `MonsterControllerService`, `ObjectiveInteractionAdapter`, `EscapeCoordinator`, and `Clock`. The setters for DisasterControllerService, MonsterControllerService, ObjectiveInteractionAdapter and EscapeCoordinator reject replacement after match initialization.
 
 The MatchService constructor validates configuration and owns authoritative phase transitions, canonical state subscriptions, outcome evaluation, terminal snapshot handoff and result retry. Do not create a second phase owner or independent outcome coordinator in GameplayRuntimeFactory.
 
@@ -58,7 +59,7 @@ Do not use candidate policies or test fixtures as production defaults. Missing o
 
 ## Test and evidence status
 
-PR #66 registers 50 server suites and reports all registered source paths present. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
+PR #66 currently registers 51 server suites and reports all registered source paths present, including `MatchServiceDisconnectRecoveryTest`. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
 
 Agent 1's PR #69 reports 63 registered suites with all mapped source paths present, also as source-level evidence only. Re-run the combined suite after reconciling the latest Agent 2 delta; record exact commands, exit codes and artifacts.
 
@@ -79,3 +80,22 @@ These sources support the security/timing principles; they do not verify that th
 - **Agent 3 / PR #63:** deliver physical assets and Studio evidence; manifests alone are not production map readiness.
 - **Agent 4:** bind survivor warning/counterplay UI to approved disclosure data and server snapshots; do not expose hidden target identity or unauthorized intel.
 - **Project owner:** approve the exact victory algorithm, disconnect policy/revision/grace, Threat numeric profiles, reward definition and eligibility rules.
+
+## Latest disconnect-recovery and effect-pause reconciliation — 2026-12-28
+
+**Current implementation checkpoint at time of this update:** Agent 2 PR #66 source head `f286c54d8a604fbd79f3b15316d03e45eaf9fae1` before this documentation commit. The current branch subsequently adds this contract update plus Research/113; always fetch the live head when reconciling.
+
+Agent 1's PR #67 review found that the earlier `HandlePlayerRemoving` path could commit a duplicate-disconnect marker before canonical participant persistence. The current PR #66 source addresses that defect:
+
+- Per-user pending requests retain one DisconnectId, OccurredAt, policy revision and grace deadline while canonical participant state is Pending.
+- The duplicate marker is committed only after the policy/participant transition is accepted.
+- `RetryPendingDisconnects()` drains pending per-user transitions, Threat pause propagation, unscheduled expiry timers and pending grace-expiry terminal actions.
+- Grace expiry is replayable after a timer callback has been consumed; an early `StaleOrEarlyGraceExpiry` response re-arms the same deadline instead of completing the event.
+- Retry exhaustion preserves pending state and exposes a manual/supervisor recovery entry point. No retry interval, grace duration or attempt ceiling is invented.
+- Regression suite `MatchServiceDisconnectRecoveryTest` covers stable identity, automatic retry, exhaustion/manual recovery, terminal expiry retry and early timer re-arm.
+
+**Required Agent 1 composition injection:** `ScheduleDisconnectRecoveryRetry(retryKey, attempt, callback)` should be adapted from the existing BoundedRetryScheduler/cleanup retry owner and supplied to `MatchService.new`. The retry key is `disconnect-recovery:<MatchId>`. Do not introduce a private unbounded retry loop or second scheduler. The fallback to `ScheduleCleanupRetry` is for compatibility, not an instruction to create a second retry owner.
+
+The Monster and Disaster effect adapters now export Pause/Resume hooks as well as Apply/Clear. MapHazardService coordinates those hooks with hazard expiry freezing, and the Root Snare adapter unregisters/re-registers touch connections while restoring only the movement state it owns. Catalog coverage now asserts that all five-map effect adapters expose the pause/resume contract and that active map hazard effects can pause and resume.
+
+**Current verification status:** 51 test suites are registered and all mapped file paths exist. No test execution, Luau analysis, Rojo build, Studio, multiplayer, DataStore/Teleport, publish or deployment result is claimed. Candidate policy versions remain rejected by the production provider.
