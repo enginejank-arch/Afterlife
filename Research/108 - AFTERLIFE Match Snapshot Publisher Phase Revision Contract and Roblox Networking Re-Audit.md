@@ -34,6 +34,7 @@ This implementation addresses the missing phase revision and server-publisher mo
 - The version must be bumped when phase semantics or the client-visible match configuration contract changes. It is not a substitute for an approved map content/version bundle.
 
 ### 2.3 MatchSnapshotPublisher
+- Added the publisher to the structural MatchPlace required-module inventory; the gate verifies its presence, not that the publisher has been constructed or started.
 
 Added `src/server/Services/MatchSnapshotPublisher.lua`:
 
@@ -138,6 +139,7 @@ Each completed slice must trigger another source/contract audit. Do not mark a g
 - `src/match/client/MatchClientController.client.lua` — recipient-only role presentation.
 - `tests/MatchClientStateTest.server.lua` — defensive domain payload coverage.
 - `src/server/Services/MatchService.lua` — PhaseRevision initialized, incremented and included in snapshots.
+- `src/server/Services/MatchPlaceReadinessGate.lua` and `tests/MatchPlaceReadinessGateTest.server.lua` — publisher module presence is now a structural requirement.
 - `src/server/Services/MultiplayerConfig.lua` — explicit MatchConfigVersion and validation.
 - `tests/MatchServicePhaseRevisionTest.server.lua` — new regression source.
 - `test.project.json` — test registration.
