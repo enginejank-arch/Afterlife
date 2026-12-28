@@ -269,6 +269,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 		or manifest.ControllerMode ~= definition.ControllerMode then
 		return nil, "MapIdentityMismatch"
 	end
+	if manifest.MapVersion ~= definition.MapVersion then return nil, "MapVersionMismatch" end
 	if manifest.RuntimeReady == true and manifest.ManifestStatus ~= "Approved" then
 		return nil, "ManifestReadinessStateMismatch"
 	end
