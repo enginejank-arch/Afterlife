@@ -21,6 +21,7 @@ function MatchCoordinator.new(dependencies: any)
 	self._lobbies = dependencies.LobbyService
 	self._backend = dependencies.Backend
 	self._players = dependencies.Players
+	self._jobId = dependencies.JobId or game.JobId
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
 	self._accepting = {}
@@ -307,6 +308,31 @@ function MatchCoordinator:RecoverTransfer(lobbyId: string, startToken: string, s
 		return false, reason or status
 	end
 	return self:BeginTransfer(lobbyId, startToken, prepared, snapshot)
+end
+
+function MatchCoordinator:BeginCompositeTransfer(matchId: string, dispatch: any)
+	if not self:_isAvailable() then return false, "CoordinatorUnavailable" end
+	if typeof(matchId) ~= "string" or matchId == "" or typeof(dispatch) ~= "table"
+		or typeof(dispatch.GroupId) ~= "string" or typeof(dispatch.SourceJobId) ~= "string"
+		or typeof(dispatch.SourcePlaceId) ~= "number" then
+		return false, "InvalidCompositeDispatch"
+	end
+	if dispatch.SourceJobId ~= self._jobId or dispatch.SourcePlaceId ~= game.PlaceId then
+		return false, "WrongSourceServer"
+	end
+	local key = matchId .. ":" .. dispatch.GroupId
+	if self._inFlight[key] then return false, "Pending" end
+	self._inFlight[key] = true
+	local ok, launched, reason = pcall(function()
+		return self._backend:LaunchCompositeGroup(matchId, dispatch)
+	end)
+	self._inFlight[key] = nil
+	if not ok then
+		self:_log("CompositeGroupLaunchUncertain", matchId .. ":" .. dispatch.GroupId)
+		return false, "Pending"
+	end
+	if not launched then return false, reason or "Pending" end
+	return true, reason or "Launched"
 end
 
 function MatchCoordinator:Destroy()
