@@ -22,6 +22,7 @@ function Service.new(dependencies: any)
 	return setmetatable({
 		_createRuntime = dependencies.CreateRuntime,
 		_active = nil,
+		_ownedMatchId = nil,
 		_destroyed = false,
 	}, Service)
 end
@@ -33,8 +34,8 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		or typeof(matchService.GetMatchSnapshot) ~= "function" then
 		return false, nil, "InvalidGameplayRuntimeContext"
 	end
-	if self._active ~= nil then
-		if self._active.MatchId == matchRecord.MatchId then
+	if self._ownedMatchId ~= nil then
+		if self._ownedMatchId == matchRecord.MatchId and self._active ~= nil then
 			return true, self._active.Readiness, nil
 		end
 		return false, nil, "ReservedServerGameplayRuntimeAlreadyOwned"
@@ -72,6 +73,7 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		return false, nil, startReason or readiness or "GameplayRuntimeStartFailed"
 	end
 
+	self._ownedMatchId = matchRecord.MatchId
 	self._active = {
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
