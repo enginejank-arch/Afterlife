@@ -226,6 +226,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		_workspace = self._workspace,
 		_roles = self._roles,
 		_hazards = self._hazards,
+		_matchService = matchService,
 		_objectives = self._objectives,
 		_mapData = mapData,
 		_context = context,
@@ -261,42 +262,60 @@ function Runtime:Start()
 	if self._started then return false, nil, "RuntimeAlreadyStarted" end
 	local m, b, c = self._modules, self._bindings, self._context
 
-	local survivorProvider = self:_own("SurvivorStateConfigProvider", m.SurvivorStateConfigProvider.new(b.SurvivorStateConfiguration))
-	local survivorStatus, survivorConfig, survivorReason = survivorProvider:GetConfig(c)
-	if survivorStatus ~= "Found" or typeof(survivorConfig) ~= "table" then return false, nil, survivorReason or "SurvivorStatePolicyUnavailable" end
-
-	local survivorState = self:_own("SurvivorStateService", m.SurvivorStateService.new({
-		Now = b.Now,
-		RejoinValidator = survivorConfig.RejoinValidator,
-	}))
-	local survivorStatus, _, survivorInitReason = survivorState:Initialize(c, self._roster, self._assignments, survivorConfig)
-	local survivorInit, survivorFailure = acceptedStatus(survivorStatus, survivorInitReason, "SurvivorStateInitialization")
-	if not survivorInit then return false, nil, survivorFailure end
-
-	local combatProvider = self:_own("CombatConfigProvider", m.CombatConfigProvider.new(b.CombatConfigurations))
-	local combatStatus, combatConfig, combatReason = combatProvider:GetConfig(c, self._roster, self._assignments, survivorConfig)
-	if combatStatus ~= "Found" or typeof(combatConfig) ~= "table" then return false, nil, combatReason or "CombatConfigurationUnavailable" end
-	combatConfig.SurvivorStateService = survivorState
-	-- CombatConfigProvider exposes the revive validator as a function; the
-	-- CombatService contract consumes a validator object. Adapt at this boundary.
-	if typeof(combatConfig.ReviveValidator) == "function" then
-		local validateRevive = combatConfig.ReviveValidator
-		combatConfig.ReviveValidator = { Validate = validateRevive }
+	-- MatchService.InitializeMatch owns the core role/combat/survivor/threat/
+	-- objective/hazard graph. This factory owns only the remaining survivor
+	-- inventory, resource, crafting, shelter and trusted-interaction graph.
+	local snapshotOk, authoritative = pcall(function()
+		return self._matchService:GetMatchSnapshot()
+	end)
+	if not snapshotOk or typeof(authoritative) ~= "table"
+		or authoritative.MatchId ~= c.MatchId or authoritative.MapId ~= c.MapId
+		or authoritative.MapVersion ~= c.MapVersion
+		or authoritative.RosterRevision ~= c.RosterRevision
+		or authoritative.Phase ~= "Lobby" or authoritative.PhaseRevision ~= c.PhaseRevision
+		or not sameRoster(authoritative.RosterUserIds, c.RosterUserIds) then
+		return false, nil, "AuthoritativeMatchSnapshotChangedBeforeGameplay"
 	end
-	local combat = self:_own("CombatService", m.CombatService.new({ Now = b.Now }))
-	local combatStatus, _, combatInitReason = combat:Initialize(c, self._roster, self._assignments, combatConfig)
-	local combatOk, combatReason2 = acceptedStatus(combatStatus, combatInitReason, "CombatInitialization")
-	if not combatOk then return false, nil, combatReason2 end
+
+	local hazardOk, hazardsReady, hazardReason = pcall(function()
+		return self._hazards:GetReadiness(c.MatchId)
+	end)
+	if not hazardOk or hazardsReady ~= true then
+		return false, nil, "MapHazardRuntimeNotReady:" .. tostring(hazardReason or hazardsReady)
+	end
+	local objectiveOk, objectiveSnapshot = pcall(function()
+		return self._objectives:GetOutcomeSnapshot(c.MatchId)
+	end)
+	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
+		return false, nil, "ObjectiveRuntimeNotReady"
+	end
+
+	local threatCount, survivorCount = 0, 0
+	for _, userId in ipairs(authoritative.RosterUserIds) do
+		local assignment = authoritative.Assignments[userId]
+		if typeof(assignment) ~= "table" or assignment.UserId ~= userId then
+			return false, nil, "RosterRoleAssignmentMismatch"
+		end
+		if assignment.Role == "Threat" then
+			threatCount += 1
+			if userId ~= authoritative.ThreatUserId then return false, nil, "ThreatIdentityMismatch" end
+		elseif assignment.Role == "Survivor" then
+			survivorCount += 1
+		else
+			return false, nil, "InvalidRoleAssignment"
+		end
+	end
+	if threatCount ~= 1 or survivorCount < 1 or survivorCount > 11
+		or #authoritative.RosterUserIds < 2 or #authoritative.RosterUserIds > 12 then
+		return false, nil, "InvalidMatchRoleComposition"
+	end
 
 	local inventory = self:_own("InventoryService", m.InventoryService.new({
 		Players = self._players, Config = b.InventoryConfig,
 		ItemDefinitions = self._itemDefinitions, IsEligible = b.IsInventoryEligible, MatchId = c.MatchId,
 	}))
 	for _, player in ipairs(self._roster) do
-		local assignment = self._assignments[player.UserId]
-		if typeof(assignment) ~= "table" or assignment.UserId ~= player.UserId then
-			return false, nil, "RosterRoleAssignmentMismatch"
-		end
+		local assignment = authoritative.Assignments[player.UserId]
 		if assignment.Role == "Survivor" then
 			local created, _, createReason = inventory:CreateInventory(player)
 			if created ~= true then return false, nil, "InventoryInitialization:" .. tostring(createReason) end
@@ -307,8 +326,10 @@ function Runtime:Start()
 		Players = self._players, InventoryService = inventory,
 		ValidateCollector = b.ValidateResourceCollector, MatchId = c.MatchId, Clock = b.Clock,
 	}))
-	local resourceOk, resourceReason2 = self:_initializeBoolean(resource, "Initialize", "ResourceInitialization", c, self._mapData, self._resourceDefinitions)
-	if not resourceOk then return false, nil, resourceReason2 end
+	local resourceOk, resourceReason = self:_initializeBoolean(
+		resource, "Initialize", "ResourceInitialization", c, self._mapData, self._resourceDefinitions
+	)
+	if not resourceOk then return false, nil, resourceReason end
 
 	local crafting = self:_own("CraftingService", m.CraftingService.new({
 		Players = self._players, InventoryService = inventory, MatchId = c.MatchId,
@@ -316,47 +337,20 @@ function Runtime:Start()
 		GetPhase = function() return self._bindings.GetPhase(self._context.MatchId) end,
 		Clock = b.Clock,
 	}))
-	local craftingOk, craftingReason2 = self:_initializeBoolean(crafting, "Initialize", "CraftingInitialization", c, self._recipeCatalog)
-	if not craftingOk then return false, nil, craftingReason2 end
+	local craftingOk, craftingReason = self:_initializeBoolean(
+		crafting, "Initialize", "CraftingInitialization", c, self._recipeCatalog
+	)
+	if not craftingOk then return false, nil, craftingReason end
 
 	local shelter = self:_own("ShelterService", m.ShelterService.new({
 		Players = self._players, InventoryService = inventory, CraftingService = crafting,
 		ValidatePlayer = b.ValidateShelterPlayer, ValidatePlacement = b.ValidateShelterPlacement,
 		SpawnStructure = b.SpawnStructure, MatchId = c.MatchId, Clock = b.Clock,
 	}))
-	local shelterOk, shelterReason2 = self:_initializeBoolean(shelter, "Initialize", "ShelterInitialization", c, self._mapData, self._buildableDefinitions)
-	if not shelterOk then return false, nil, shelterReason2 end
-
-	local movement = self:_own("ThreatMovementService", m.ThreatMovementService.new({
-		Players = self._players, RoleService = self._roles, Now = b.Now,
-	}))
-	if c.ControllerMode == "EmbodiedHunter" then
-		local movementOk, movementReason = self:_initializeBoolean(movement, "InitializeMatch", "ThreatMovementInitialization", c, self._mapData)
-		if not movementOk then return false, nil, movementReason end
-	elseif c.ControllerMode ~= "EnvironmentController" then
-		return false, nil, "InvalidControllerMode"
-	end
-
-	local abilityConfig = self:_own("ThreatAbilityConfigProvider", m.ThreatAbilityConfigProvider.new({
-		Profiles = b.ThreatAbilityProfiles,
-		ResourcePolicies = b.ThreatResourcePolicies,
-	}))
-	local targetResolver = self:_own("ThreatAbilityTargetResolver", m.ThreatAbilityTargetResolver.new({
-		Players = self._players, Workspace = self._workspace, RoleService = self._roles,
-	}))
-	local abilityRuntime = self:_own("ThreatAbilityRuntime", m.ThreatAbilityRuntime.new({
-		Players = self._players, RoleService = self._roles, MapHazardService = self._hazards,
-		CombatService = combat, MovementService = movement, AbilityConfigProvider = abilityConfig,
-		TargetResolver = targetResolver, Now = b.Now, Clock = b.Clock,
-	}))
-	local threat = self:_own("ThreatService", m.ThreatService.new({
-		Players = self._players, RoleService = self._roles,
-		AbilityCatalog = m.ThreatAbilityCatalog, AbilityRuntime = abilityRuntime,
-		Now = b.Now, OperationIdFactory = b.OperationIdFactory,
-	}))
-	local threatStatus, _, threatReason = threat:Initialize(c, self._mapData, self._assignments, { Purpose = "Production" })
-	local threatOk, threatFailure = acceptedStatus(threatStatus, threatReason, "ThreatInitialization")
-	if not threatOk then return false, nil, threatFailure end
+	local shelterOk, shelterReason = self:_initializeBoolean(
+		shelter, "Initialize", "ShelterInitialization", c, self._mapData, self._buildableDefinitions
+	)
+	if not shelterOk then return false, nil, shelterReason end
 
 	local interactionPolicy = b.TrustedInteractionPolicy
 	local trusted = self:_own("TrustedInteractionAdapter", m.TrustedInteractionAdapter.new({
@@ -372,31 +366,21 @@ function Runtime:Start()
 	if not interactionOk then return false, nil, interactionReason end
 
 	for _, entry in ipairs({
-			{ "SurvivorState", survivorState }, { "Combat", combat },
-			{ "Inventory", inventory }, { "Resource", resource },
-			{ "Crafting", crafting }, { "Shelter", shelter },
-			{ "Threat", threat }, { "TrustedInteraction", trusted },
-		}) do
+		{ "Inventory", inventory }, { "Resource", resource },
+		{ "Crafting", crafting }, { "Shelter", shelter },
+		{ "TrustedInteraction", trusted },
+	}) do
 		local ready, reason = requireReadiness(entry[2], c.MatchId, entry[1])
 		if not ready then return false, nil, reason end
-	end
-	if c.ControllerMode == "EmbodiedHunter" then
-		local movementReady, movementReason = requireReadiness(movement, c.MatchId, "ThreatMovement")
-		if not movementReady then return false, nil, movementReason end
-	end
-	local objectiveOk, objectiveSnapshot = pcall(function()
-		return self._objectives:GetOutcomeSnapshot(c.MatchId)
-	end)
-	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
-		return false, nil, "ObjectiveRuntimeNotReady"
 	end
 
 	local readiness = {
 		MatchId = c.MatchId, MapId = c.MapId, MapVersion = c.MapVersion,
 		RosterRevision = c.RosterRevision, ControllerMode = c.ControllerMode,
 		Domains = {
-			SurvivorState = true, Combat = true, Inventory = true, Resource = true,
-			Crafting = true, Shelter = true, Threat = true, TrustedInteraction = true,
+			CoreMatchService = true, MapHazards = true, Objectives = true,
+			Inventory = true, Resource = true, Crafting = true,
+			Shelter = true, TrustedInteraction = true,
 		},
 	}
 	self._started = true
@@ -406,17 +390,16 @@ end
 function Runtime:Destroy()
 	if self._destroyed then return true, nil end
 	local failures = {}
-	local order = {
-		"TrustedInteractionAdapter", "ThreatService", "ThreatAbilityRuntime",
-		"ThreatAbilityTargetResolver", "ThreatAbilityConfigProvider", "ThreatMovementService",
-		"ShelterService", "CraftingService", "ResourceService", "InventoryService",
-		"CombatService", "SurvivorStateService", "CombatConfigProvider", "SurvivorStateConfigProvider",
-	}
-	for _, name in ipairs(order) do
+	for _, name in ipairs({
+		"TrustedInteractionAdapter", "ShelterService", "CraftingService",
+		"ResourceService", "InventoryService",
+	}) do
 		local service = self._services[name]
 		if service ~= nil and typeof(service.Destroy) == "function" then
 			local ok, destroyed, reason = pcall(function() return service:Destroy() end)
-			if not ok or destroyed == false then table.insert(failures, name .. ":" .. tostring(reason or destroyed)) end
+			if not ok or destroyed == false then
+				table.insert(failures, name .. ":" .. tostring(reason or destroyed))
+			end
 		end
 	end
 	if #failures > 0 then return false, table.concat(failures, ";") end
