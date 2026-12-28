@@ -618,7 +618,9 @@ local function renderSnapshot(mode: string, snapshot: any)
 		abilityScroll.Visible = true
 	end
 	updateResponsiveScale()
-	if mode == "Disaster" then
+	if terminal then
+		restorePlayerCamera()
+	elseif mode == "Disaster" then
 		if typeof(match.ControllerAnchorCFrame) == "CFrame" then
 			if not initializeDisasterCamera(match.ControllerAnchorCFrame) then
 				statusLabel.Text = "Disaster camera is unavailable; controller anchor could not be loaded."
