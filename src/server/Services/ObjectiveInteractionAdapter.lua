@@ -131,6 +131,8 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
+	assert(dependencies.MovementValidator ~= nil, "MovementValidatorRequired")
+	assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustMethodRequired")
 	assert(dependencies.Players == nil or typeof(dependencies.Players) == "Instance", "InvalidPlayersService")
 	assert(dependencies.Workspace == nil or typeof(dependencies.Workspace) == "Instance", "InvalidWorkspace")
 	assert(dependencies.MonotonicClock == nil or typeof(dependencies.MonotonicClock) == "function", "InvalidClock")
@@ -142,6 +144,7 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._http = dependencies.HttpService
+	self._movementValidator = dependencies.MovementValidator
 	self._clock = dependencies.MonotonicClock or os.clock
 	self._matchesById = {}
 	self._tokensByUserId = {}
@@ -206,10 +209,33 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 		return self:_reject(matchId, markerId, player, "RateLimited")
 	end
 
+	-- ProximityPrompt activation is client-triggerable at arbitrary range and
+	-- frequency. Do not trust the character's replicated position without a
+	-- current positive server movement-trust decision.
+	local movementCallOk, movementTrusted, movementReason = pcall(
+		self._movementValidator.IsTrusted, self._movementValidator, player
+	)
+	if not movementCallOk then
+		return self:_reject(matchId, markerId, player, "MovementValidationUnavailable")
+	end
+	if movementTrusted ~= true then
+		return self:_reject(matchId, markerId, player, movementReason or "MovementUntrusted")
+	end
+
 	local currentMatch, matchReason = self._matches:GetMatchSnapshot()
 	if currentMatch == nil or currentMatch.MatchId ~= matchId
-		or (match.MapId ~= nil and currentMatch.MapId ~= match.MapId) then
+		or (match.MapId ~= nil and currentMatch.MapId ~= match.MapId)
+		or currentMatch.MapVersion ~= match.MapVersion then
 		return self:_reject(matchId, markerId, player, matchReason or "MatchUnavailable")
+	end
+	local rosterMember = false
+	if typeof(currentMatch.RosterUserIds) == "table" then
+		for _, userId in ipairs(currentMatch.RosterUserIds) do
+			if userId == player.UserId then rosterMember = true break end
+		end
+	end
+	if not rosterMember then
+		return self:_reject(matchId, markerId, player, "PlayerNotInMatchRoster")
 	end
 	if descriptor.AllowedPhases[currentMatch.Phase] ~= true then
 		return self:_reject(matchId, markerId, player, "InvalidMatchPhase")
@@ -239,6 +265,7 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 		return self:_reject(matchId, markerId, player, "CharacterNotReady")
 	end
 	if descriptor.Part.Parent == nil or not descriptor.Part:IsDescendantOf(match.Model)
+		or descriptor.Part.Anchored ~= true or descriptor.Part.CanQuery ~= true
 		or not descriptor.Prompt.Enabled then
 		return self:_reject(matchId, markerId, player, "InteractionMarkerUnavailable")
 	end
