@@ -41,11 +41,14 @@ function EscapeCoordinator.new(dependencies: any)
 		else DEFAULT_RATE_REFILL_PER_SECOND
 	self._matchContexts = {}
 	self._destroyed = false
-	self._playerRemovingConnection = self._players.PlayerRemoving:Connect(function(player)
-		for _, context in pairs(self._matchContexts) do
-			context.RateLimit[player.UserId] = nil
-		end
-	end)
+	local playerRemoving = self._players.PlayerRemoving
+	if playerRemoving ~= nil and typeof(playerRemoving.Connect) == "function" then
+		self._playerRemovingConnection = playerRemoving:Connect(function(player)
+			for _, context in pairs(self._matchContexts) do
+				context.RateLimit[player.UserId] = nil
+			end
+		end)
+	end
 	self.EscapeChanged = Instance.new("BindableEvent")
 	return self
 end
