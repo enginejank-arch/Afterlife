@@ -183,8 +183,8 @@ expect(afterEscapeEvent ~= nil and afterEscapeEvent.DomainRevision == 2,
 	"do not leak per-player escape identities through the objective board")
 
 local threatBoard = provider:GetSafeSnapshot(threat, context)
-expect(threatBoard ~= nil and threatBoard.Payload.Eligible == false
-	and #threatBoard.Payload.Objectives == 0,
+expect(threatBoard ~= nil and threatBoard.DomainRevision == 0
+	and threatBoard.Payload.Eligible == false and #threatBoard.Payload.Objectives == 0,
 	"return no Survivor objectives to the Threat role")
 
 local wrongMapContext = { MatchId = "match-1", MapId = "ForgottenValley", PhaseRevision = 2 }
