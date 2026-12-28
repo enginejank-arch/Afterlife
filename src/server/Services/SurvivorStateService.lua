@@ -217,6 +217,9 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 		if match.Phase ~= phase then return "Conflict", nil, "PhaseRevisionConflict" end
 		return "AlreadyApplied", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision }, nil
 	end
+	if phaseRevision ~= match.PhaseRevision + 1 then
+		return "Conflict", nil, "PhaseRevisionGap"
+	end
 	match.Phase = phase
 	match.PhaseRevision = phaseRevision
 	for _, participant in pairs(match.Participants) do
