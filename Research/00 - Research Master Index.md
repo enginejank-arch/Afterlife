@@ -425,3 +425,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## MatchPlace startup composition gate and admission ordering — 2026-12-28
 
 111. [[111 - AFTERLIFE MatchPlace Startup Composition Gate and Admission Ordering]] — adds a fail-closed lifecycle coordinator and prevents MatchArrivalService from starting before MatchService, MatchRuntimeService, MatchSnapshotPublisher and the complete gameplay/results/return graph exist.
+
+
+## Per-match gameplay runtime ownership and admission barrier — 2026-12-28
+
+112. [[112 - AFTERLIFE Per-Match Gameplay Runtime Ownership and Admission Barrier]] — adds a one-match-per-reserved-server gameplay graph lifecycle owner, authoritative MatchId/MapVersion validation, partial-start unwind and MatchRuntimeService admission gating before StartMatch.
