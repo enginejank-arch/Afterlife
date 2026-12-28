@@ -61,6 +61,33 @@ local function copyMap(source: any, allowed: {[string]: boolean}, label: string)
 	return result, nil
 end
 
+local function isInstanceOf(value: any, className: string): boolean
+	if typeof(value) == "Instance" then return value:IsA(className) end
+	-- Lune test doubles model Instances as tables. This resolver only receives
+	-- server-authored active-map data; clients never supply these references.
+	if typeof(value) == "table" and typeof(value.IsA) == "function" then
+		local ok, result = pcall(value.IsA, value, className)
+		return ok and result == true
+	end
+	return false
+end
+
+local function isDescendantOf(value: any, ancestor: any): boolean
+	if typeof(value) ~= "Instance" and typeof(value) ~= "table" then return false end
+	if typeof(value.IsDescendantOf) == "function" then
+		local ok, result = pcall(value.IsDescendantOf, value, ancestor)
+		if ok then return result == true end
+	end
+	local current = value.Parent
+	local visited = {}
+	while current ~= nil and not visited[current] do
+		if current == ancestor then return true end
+		visited[current] = true
+		current = current.Parent
+	end
+	return false
+end
+
 local function indexStableMarkers(model: Model)
 	local index = {}
 	for _, descendant in ipairs(model:GetDescendants()) do
@@ -75,7 +102,7 @@ local function indexStableMarkers(model: Model)
 end
 
 local function indexResourceNodes(folder: any)
-	if typeof(folder) ~= "Instance" or not folder:IsA("Folder") then
+	if not isInstanceOf(folder, "Folder") then
 		return nil, "ResourceSpawnsUnavailable"
 	end
 	local index = {}
@@ -154,7 +181,7 @@ function Resolver.Resolve(mapData: any, manifest: any)
 	if typeof(mapData) ~= "table" or typeof(manifest) ~= "table"
 		or not validToken(mapData.MapId, 64) or not validToken(mapData.MapVersion, 64)
 		or mapData.MapId ~= manifest.MapId or mapData.MapVersion ~= manifest.MapVersion
-		or typeof(mapData.Model) ~= "Instance" or not mapData.Model:IsA("Model") then
+		or not isInstanceOf(mapData.Model, "Model") then
 		return nil, "InteractionMapIdentityMismatch"
 	end
 	if typeof(manifest.Interactions) ~= "table" then return nil, "InteractionDefinitionsMissing" end
@@ -184,8 +211,8 @@ function Resolver.Resolve(mapData: any, manifest: any)
 			end
 			if compiled.IntentType == "Objective" then
 				local objectivePoints = mapData.ObjectivePoints
-				if typeof(objectivePoints) ~= "Instance" or not objectivePoints:IsA("Folder")
-					or not instance:IsDescendantOf(objectivePoints) then
+				if not isInstanceOf(objectivePoints, "Folder")
+					or not isDescendantOf(instance, objectivePoints) then
 					return nil, "ObjectiveMarkerOutsideObjectivePoints:" .. targetId
 				end
 			end
