@@ -61,8 +61,16 @@ local function fixture(participantCount: number?)
 	function players:GetPlayerByUserId(userId) return self.Available[userId] end
 	local calls = { Launch = 0, Reconcile = 0, Scheduled = 0 }
 	local backend = {}
-	function backend:LaunchReturn(player, context) calls.Launch += 1; calls.LastContext = context; return "Accepted", nil end
-	function backend:ReconcileReturnAttempt(context) calls.Reconcile += 1; return calls.ReconcileStatus or "Unknown", calls.ReconcileFailureClass end
+	function backend:LaunchReturn(player, returnSnapshot, attemptIdentity)
+		calls.Launch += 1
+		calls.LastContext = returnSnapshot
+		calls.LastAttempt = attemptIdentity
+		return "TeleportRequested", { State = "TeleportRequested" }, nil
+	end
+	function backend:GetAttemptStatus(returnId, attemptId)
+		calls.Reconcile += 1
+		return calls.AttemptStatus or "Found", calls.AttemptSnapshot or { State = "TeleportRequested" }, nil
+	end
 	local http = { nextId = 0 }
 	function http:GenerateGUID(_) self.nextId += 1; return "ID_" .. tostring(self.nextId) end
 	local policy = { Version = "POLICY_1", Deterministic = true }
@@ -153,8 +161,8 @@ end)
 run("asynchronous teleport failure is passed through durable return failure policy", function()
 	local service, aggregate, _, _, calls = fixture()
 	service:BeginReturn({ MatchId = "M1" }, aggregate)
-	calls.ReconcileStatus = "NotLaunched"
-	calls.ReconcileFailureClass = "TRANSIENT_TELEPORT_FAILURE"
+	calls.AttemptStatus = "Found"
+	calls.AttemptSnapshot = { State = "LaunchFailed", FailureClass = "TRANSIENT_TELEPORT_FAILURE" }
 	service:ReconcileReturn("M1")
 	expect(aggregate.ReturnLedger["1"].State, "RetryEligible", "failure policy state")
 	expect(calls.Launch, 1, "no immediate duplicate launch")
