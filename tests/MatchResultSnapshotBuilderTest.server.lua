@@ -32,6 +32,7 @@ local matchSnapshot = {
 		MatchId = "result-builder-01",
 		MapId = "HollowForest",
 		MapVersion = "HF_V1_TEST",
+		RosterRevision = 7,
 		ThreatUserId = 1001,
 		PhaseRevision = 2,
 		IsPaused = true,
@@ -59,6 +60,9 @@ local objectiveSnapshot = {
 	Outcome = {
 		MatchId = "result-builder-01",
 		MapId = "HollowForest",
+		MapVersion = "HF_V1_TEST",
+		RosterRevision = 7,
+		IsPaused = true,
 		ExtractionReady = true,
 	},
 	Objectives = {
@@ -78,6 +82,33 @@ assert(participants[2001].RewardEligible == true and participants[2001].Validate
 assert(participants[2001].ValidatedContribution.SuccessfulEscapes == 1, "Individual escape contribution must be present")
 assert(participants[2002].IndividualOutcome == "Survived" and participants[2002].RewardEligible == false, "No-action Survivor must not receive a fabricated eligibility fact")
 assert(participantSnapshot.Participants[2].RewardEligible == nil, "Builder must not mutate canonical participant state")
+
+local originalObjectiveVersion = objectiveSnapshot.Outcome.MapVersion
+objectiveSnapshot.Outcome.MapVersion = "STALE_MAP_VERSION"
+local objectiveOk, objectiveReason = pcall(
+	Builder.Build, matchRecord, "SurvivorVictory", matchSnapshot, participantSnapshot, objectiveSnapshot
+)
+assert(objectiveOk == false and string.find(tostring(objectiveReason), "TerminalObjectiveSnapshotIdentityMismatch", 1, true) ~= nil,
+	"Builder must reject objective facts from a different map version")
+objectiveSnapshot.Outcome.MapVersion = originalObjectiveVersion
+
+local originalParticipantRosterRevision = participantSnapshot.RosterRevision
+participantSnapshot.RosterRevision = 8
+local participantOk, participantReason = pcall(
+	Builder.Build, matchRecord, "SurvivorVictory", matchSnapshot, participantSnapshot, objectiveSnapshot
+)
+assert(participantOk == false and string.find(tostring(participantReason), "TerminalParticipantSnapshotIdentityMismatch", 1, true) ~= nil,
+	"Builder must reject participant facts from a different roster revision")
+participantSnapshot.RosterRevision = originalParticipantRosterRevision
+
+local originalThreatRosterRevision = matchSnapshot.ThreatSnapshot.RosterRevision
+matchSnapshot.ThreatSnapshot.RosterRevision = 6
+local threatOk, threatReason = pcall(
+	Builder.Build, matchRecord, "SurvivorVictory", matchSnapshot, participantSnapshot, objectiveSnapshot
+)
+assert(threatOk == false and string.find(tostring(threatReason), "TerminalThreatSnapshotIdentityMismatch", 1, true) ~= nil,
+	"Builder must reject Threat facts from a different roster revision")
+matchSnapshot.ThreatSnapshot.RosterRevision = originalThreatRosterRevision
 
 local aborted = Builder.Build(matchRecord, "AbortedNoContest", matchSnapshot, participantSnapshot, objectiveSnapshot, "MatchAbortedBeforeActive")
 for _, participant in ipairs(aborted.Result.Participants) do
