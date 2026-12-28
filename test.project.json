@@ -23,6 +23,9 @@
         },
         "MatchmakingQueueWorkerTest": {
           "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
+        },
+        "MatchRecordRepositoryTest": {
+          "$path": "tests/MatchRecordRepositoryTest.server.lua"
         }
       }
     }
