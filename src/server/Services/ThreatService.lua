@@ -157,6 +157,9 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 
 	local purpose = if typeof(options) == "table" and options.Purpose ~= nil then options.Purpose else "Production"
 	if purpose ~= "Production" and purpose ~= "Authoring" then return "Rejected", nil, "InvalidThreatPurpose" end
+	if purpose == "Production" and (manifest.RuntimeReady ~= true or manifest.PrototypeOnly == true) then
+		return "Unavailable", nil, "MapManifestNotProductionReady"
+	end
 	local productionReady, productionReason = self._catalog.IsProductionReady(matchContext.MapId)
 	if purpose == "Production" and productionReady ~= true then
 		return "Unavailable", nil, productionReason or "ThreatAbilityCatalogNotProductionReady"
@@ -167,6 +170,8 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	local existing = self._matches[matchContext.MatchId]
 	local fingerprint = stableEncode({
 		MatchId = matchContext.MatchId,
+		Context = table.clone(matchContext),
+		Runtime = self._runtime,
 		MapId = matchContext.MapId,
 		MapVersion = matchContext.MapVersion,
 		RosterRevision = matchContext.RosterRevision,
