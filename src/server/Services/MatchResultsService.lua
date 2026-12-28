@@ -151,6 +151,60 @@ function Service:FinalizeMatch(matchSnapshot: any, outcome: string, matchRecord:
 	return status, aggregate, reason
 end
 
+function Service:FinalizeAdmissionFailure(matchRecord: any, reasonCode: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(matchRecord) ~= "table" or typeof(matchRecord.MatchId) ~= "string"
+		or typeof(matchRecord.RosterUserIds) ~= "table" or #matchRecord.RosterUserIds < 2
+		or typeof(reasonCode) ~= "string" or reasonCode == "" then
+		return "Invalid", nil, "InvalidAdmissionFailure"
+	end
+	local userIds = table.clone(matchRecord.RosterUserIds)
+	table.sort(userIds)
+	local participants, seen = {}, {}
+	for _, userId in ipairs(userIds) do
+		if typeof(userId) ~= "number" or userId <= 0 or seen[userId] then
+			return "Invalid", nil, "InvalidAdmissionRoster"
+		end
+		seen[userId] = true
+		table.insert(participants, {
+			UserId = userId, Role = "Unassigned", State = "AdmissionFailed",
+			Escaped = false, Disconnected = false, RewardEligible = false,
+		})
+	end
+	local now = self._clock()
+	local result = {
+		ResultId = matchRecord.MatchId .. "_RESULT_V1",
+		ResultRevision = 1,
+		ResultFingerprint = stableFingerprint({
+			matchRecord.MatchId, matchRecord.TransferId or "", "InvalidMatch",
+			matchRecord.MapId or "", matchRecord.MapVersion or "",
+			matchRecord.MatchConfigVersion or "", safeId(reasonCode),
+		}),
+		MatchId = matchRecord.MatchId,
+		TransferId = matchRecord.TransferId,
+		RosterRevision = matchRecord.RecordRevision,
+		RosterUserIds = userIds,
+		Participants = participants,
+		MapId = matchRecord.MapId,
+		MapVersion = matchRecord.MapVersion,
+		MatchConfigVersion = matchRecord.MatchConfigVersion,
+		StartedAt = now, EndedAt = now, DurationSeconds = 0,
+		Outcome = "InvalidMatch", OutcomePolicyVersion = "RS_ADMISSION_FAILURE_V1",
+		DisconnectPolicyVersion = "RS_THREAT_DISCONNECT_V1",
+		RewardDefinitionVersion = self._rewardPolicy.Version,
+		AdmissionFailureCode = string.sub(reasonCode, 1, 96),
+		FinalizedAt = now,
+	}
+	local rewardPlan = {
+		Version = self._rewardPolicy.Version,
+		Fingerprint = stableFingerprint({ self._rewardPolicy.Version, "INVALID_MATCH_NO_GRANTS" }),
+		Grants = {},
+	}
+	return self._repository:FinalizeResult(
+		result, rewardPlan, matchRecord.MatchId .. "_ADMISSION_FAIL_V1", nil
+	)
+end
+
 function Service:Destroy()
 	self._destroyed = true
 	return true
