@@ -181,11 +181,19 @@ shelters:
       regionId: HF_FOREST_EDGE
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_NOISE_DECOY]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: HF_SHELTER_CLEARING
       regionId: HF_SHELTER_CLEARINGS
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_NOISE_DECOY]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_HF_FACILITY_ACCESS
