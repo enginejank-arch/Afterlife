@@ -20,6 +20,17 @@ local function countBaseParts(folder: Instance): number
 	return count
 end
 
+local function hasElevenDistinctSurvivorSpawns(folder: Instance): boolean
+	local children = folder:GetChildren()
+	if #children ~= 11 then return false end
+	local seen = {}
+	for _, child in ipairs(children) do
+		if not child:IsA("BasePart") or child.Name == "" or seen[child.Name] then return false end
+		seen[child.Name] = true
+	end
+	return true
+end
+
 local function safeMatchSuffix(matchId: string): string?
 	if typeof(matchId) ~= "string" or #matchId < 1 or #matchId > 64 then return nil end
 	if string.match(matchId, "^[%w%-]+$") == nil then return nil end
@@ -58,20 +69,41 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	if template == nil or not template:IsA("Model") then
 		return false, nil, "MapTemplateMissing"
 	end
+	if template:GetAttribute("PrototypeOnly") == true then
+		return false, nil, "PrototypeMapNotLoadable"
+	end
 
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
+	if mapDefinition == nil then return false, nil, "InvalidMap" end
+	local controllerMode = mapDefinition.ControllerMode
 	local mapVersion = template:GetAttribute("MapVersion")
+	if typeof(mapVersion) ~= "string" or mapVersion == "" or mapVersion ~= mapDefinition.MapVersion then
+		return false, nil, "MapVersionMismatch"
+	end
+	local versionBundle = MapCatalog.GetVersionBundle(mapId)
+	if typeof(versionBundle) ~= "table" then return false, nil, "MapVersionBundleMissing" end
+	for key, expectedValue in pairs(versionBundle) do
+		if typeof(expectedValue) ~= "string" or expectedValue == ""
+			or template:GetAttribute(key) ~= expectedValue then
+			return false, nil, "MapVersionBundleMismatch"
+		end
+	end
 	local hazardZones = template:FindFirstChild("HazardZones")
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
+	local controllerAnchor = template:FindFirstChild("ControllerAnchor")
 	local objectiveDefinitions = template:FindFirstChild("ObjectiveDefinitions")
 	local objectivePoints = template:FindFirstChild("ObjectivePoints")
 	local extractionPoints = template:FindFirstChild("ExtractionPoints")
 	local resourceSpawns = template:FindFirstChild("ResourceSpawns")
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
-		or countBaseParts(survivorSpawns) < 1
-		or threatSpawn == nil or not threatSpawn:IsA("BasePart")
+		or not hasElevenDistinctSurvivorSpawns(survivorSpawns)
+		or (controllerMode == "EmbodiedHunter" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
+		or (controllerMode == "EnvironmentController" and (threatSpawn ~= nil or controllerAnchor == nil or not controllerAnchor:IsA("BasePart")))
+		or (controllerMode == "EmbodiedHunter" and controllerAnchor ~= nil)
+		or (controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
 		or objectivePoints == nil or not objectivePoints:IsA("Folder")
 		or extractionPoints == nil or not extractionPoints:IsA("Folder")
@@ -88,6 +120,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
 		"ThreatSpawn",
+		"ControllerAnchor",
 		"ObjectiveDefinitions",
 		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
@@ -102,11 +135,14 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		MatchId = matchId,
 		MapId = mapId,
 		MapVersion = mapVersion,
+		VersionBundle = MapCatalog.GetVersionBundle(mapId),
+		ControllerMode = controllerMode,
 		HazardZones = clone:FindFirstChild("HazardZones"),
 		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
+		ControllerAnchor = controllerAnchor,
 		ObjectiveDefinitions = objectiveDefinitions,
 		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
 		ExtractionPoints = clone:FindFirstChild("ExtractionPoints"),
@@ -177,8 +213,15 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		return true, nil
 	end
 
-	local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
-	if not threatPlaced then return false, threatReason end
+	if mapData.ControllerMode == "EmbodiedHunter" then
+		if mapData.ThreatSpawn == nil or not mapData.ThreatSpawn:IsA("BasePart") then
+			return false, "ThreatSpawnMissing"
+		end
+		local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
+		if not threatPlaced then return false, threatReason end
+	elseif mapData.ControllerMode ~= "EnvironmentController" then
+		return false, "InvalidControllerMode"
+	end
 	for index, player in ipairs(survivors) do
 		local placed, reason = place(player, spawnPoints[index])
 		if not placed then return false, reason end
