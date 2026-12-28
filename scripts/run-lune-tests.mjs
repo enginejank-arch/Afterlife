@@ -64,7 +64,7 @@ function runOne(testPath) {
     child.on('close', (code, signal) => {
       const output = stdout + (stderr ? '\n[stderr]\n' + stderr : '');
       fs.writeFileSync(path.join(logDirectory, path.basename(testPath) + '.log'), output);
-      const explicitBlock = output.match(/LUNE_TEST_BLOCKED:\s*([^\\r\\n]+)/);
+      const explicitBlock = output.match(/LUNE_TEST_BLOCKED:\s*([^\r\n]+)/);
       const classification = explicitBlock
         ? 'blocked:explicit-engine-capability:' + explicitBlock[1]
         : (code === 0 ? 'passed' : classifyFailure(output));
