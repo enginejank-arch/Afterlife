@@ -201,6 +201,10 @@
         },
         "MatchOutcomePolicyProviderTest": {
           "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
+        },
+        "ReturnServiceAdaptersTest": {
+          "$className": "Script",
+          "$path": "tests/ReturnServiceAdaptersTest.server.lua"
         }
       }
     },
