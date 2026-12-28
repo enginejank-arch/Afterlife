@@ -188,20 +188,17 @@ function QueueService:UnqueueGroup(player: any)
 		if membersContain(group.Members, player.UserId) then selected = group break end
 	end
 	if selected == nil then return false, nil, "NotQueued" end
-	local unqueued, result, unqueueReason = self._partyService:UnqueueGroup(player)
-	if not unqueued then return false, nil, unqueueReason end
+	-- Remove the durable ticket first. If this CAS fails, PartyService remains
+	-- queued and the client can retry without creating split-brain state.
 	local removed, removeReason = self._queueRepository:RemoveQueuedGroup(selected.GroupId, selected.LobbyRevision)
-	if not removed then
-		-- Restore a fresh ticket rather than leave PartyService and the durable
-		-- queue disagreeing. The restored ticket receives a new queue timestamp.
-		local restored, ticket, restoreReason = self._partyService:QueueGroup(player)
-		if restored and ticket ~= nil then
-			local persisted = self._queueRepository:EnqueueGroup(ticket)
-			if not persisted then self:_log("UnqueueRestorePersistenceFailed", tostring(restoreReason)) end
-		else
-			self:_log("UnqueueRestoreFailed", tostring(restoreReason))
-		end
-		return false, nil, removeReason or "QueuePersistencePending"
+	if not removed then return false, nil, removeReason or "QueuePersistencePending" end
+	local unqueued, result, unqueueReason = self._partyService:UnqueueGroup(player)
+	if not unqueued then
+		-- Restore the original immutable ticket only if the source group is still
+		-- queued. Active reservations reject this enqueue automatically.
+		local restored, _, restoreReason = self._queueRepository:EnqueueGroup(selected)
+		if not restored then self:_log("UnqueueRestoreFailed", tostring(restoreReason)) end
+		return false, nil, unqueueReason or "UnqueueRejected"
 	end
 	return true, result, nil
 end
