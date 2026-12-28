@@ -58,6 +58,7 @@ local function fixture()
 			},
 		},
 	}
+	local now = 1000
 	local repository = { Aggregate = aggregate, ClaimCalls = 0 }
 	function repository:GetResult(_matchId: string)
 		return "Found", clone(self.Aggregate), nil
@@ -66,11 +67,11 @@ local function fixture()
 		self.ClaimCalls += 1
 		local entry = self.Aggregate.GrantDeliveryLedger[grantId]
 		if entry.State == "Applied" then return "Applied", clone(self.Aggregate), nil end
-		if entry.State == "Claimed" and entry.ClaimUntil > 1000 then return "AlreadyClaimed", clone(self.Aggregate), nil end
+		if entry.State == "Claimed" and entry.ClaimUntil > now then return "AlreadyClaimed", clone(self.Aggregate), nil end
 		if self.Aggregate.RecordRevision ~= expectedRevision then return "Conflict", clone(self.Aggregate), "RevisionMismatch" end
 		entry.State = "Claimed"
 		entry.ClaimIdentity = claimIdentity
-		entry.ClaimUntil = 1030
+		entry.ClaimUntil = now + 30
 		entry.AttemptCount += 1
 		self.Aggregate.RecordRevision += 1
 		return "Claimed", clone(self.Aggregate), nil
@@ -134,10 +135,10 @@ local function fixture()
 		Repository = repository,
 		PlayerDataService = playerData,
 		Players = players,
-		HttpService = { GenerateGUID = function() return "CLAIM_ID_1" end },
+		HttpService = { Next = 0, GenerateGUID = function(self) self.Next += 1; return "CLAIM_ID_" .. tostring(self.Next) end },
 		RewardRetryScheduler = retry,
 		ClaimLeaseSeconds = 30,
-		Clock = function() return 1000 end,
+		Clock = function() return now end,
 	})
 	return {
 		Service = service,
@@ -148,6 +149,7 @@ local function fixture()
 		Retry = retry,
 		Scheduled = scheduled,
 		Grant = grant,
+		SetClock = function(value: number) now = value end,
 	}
 end
 
@@ -226,6 +228,28 @@ run("transient profile failure releases matching claim before scheduling retry",
 	expect(f.PlayerData.Calls, 2, "profile call count")
 end)
 
+run("unclassified profile failure keeps claim until lease expiry before replay", function()
+	local f = fixture()
+	f.PlayerData.Failure = "UnexpectedProfileOutcome"
+	f.Service:SetActiveMatch("MATCH_1")
+	local status, _, reason = f.Service:DeliverPending("MATCH_1")
+	expect(status, "Pending", "status")
+	expect(reason, "UnexpectedProfileOutcome", "reason")
+	local entry = f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId]
+	expect(entry.State, "Claimed", "ambiguous claim retained")
+	expect(entry.ClaimIdentity, "CLAIM_ID_1", "claim identity retained")
+	expect(entry.LastReason, nil, "no false release reason")
+	expect(f.Scheduled[f.Grant.GrantId] ~= nil, true, "reconciliation scheduled")
+	f.SetClock(1031)
+	f.PlayerData.Failure = nil
+	local callback = f.Scheduled[f.Grant.GrantId]
+	f.Scheduled[f.Grant.GrantId] = nil
+	callback()
+	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].State, "Applied", "replayed ledger")
+	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].ClaimIdentity, nil, "completed claim cleared")
+	expect(f.PlayerData.Calls, 2, "profile apply attempts")
+end)
+
 run("profile fingerprint conflict moves durable grant to Conflict", function()
 	local f = fixture()
 	f.PlayerData.Failure = "DurableGrantFingerprintConflict"
@@ -277,4 +301,4 @@ run("claim release refuses a stale or different claim identity", function()
 	expect(entry.State, "Claimed", "claim preserved")
 end)
 
-print(string.format("RewardService self-test: %d/9 passed", passed))
+print(string.format("RewardService self-test: %d/10 passed", passed))
