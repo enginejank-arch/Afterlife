@@ -26,8 +26,6 @@ end
 
 local function isInstanceOf(value: any, className: string): boolean
 	if typeof(value) == "Instance" then return value:IsA(className) end
-	-- Lune's fake Instances are tables with an IsA method; accepting this shape
-	-- is confined to server-authored map contexts, never client request payloads.
 	if typeof(value) == "table" and typeof(value.IsA) == "function" then
 		local ok, result = pcall(value.IsA, value, className)
 		return ok and result == true
