@@ -15,12 +15,14 @@ function MatchCoordinator.new(dependencies: any)
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.Backend ~= nil, "BackendRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.PartyService ~= nil, "PartyServiceRequired")
 	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, MatchCoordinator)
 	self._lobbies = dependencies.LobbyService
 	self._backend = dependencies.Backend
 	self._players = dependencies.Players
+	self._parties = dependencies.PartyService
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
 	self._accepting = {}
@@ -188,9 +190,17 @@ function MatchCoordinator:AcceptStart(player: any, suppliedSnapshot: any, startT
 			return false, nil, "NotHost"
 		end
 		if player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
+		local rosterUserIds = {}
+		for _, member in ipairs(authoritativeSnapshot.Members) do
+			table.insert(rosterUserIds, member.UserId)
+		end
+		local partyGroups, partyReason = self._parties:GetGroupsForRoster(lobbyId, rosterUserIds)
+		if partyGroups == nil then return false, nil, partyReason or "PartyGroupSnapshotUnavailable" end
+		local matchSnapshot = table.clone(authoritativeSnapshot)
+		matchSnapshot.PartyGroups = partyGroups
 		local preparedOk, preparedMatch, backendReason = self._backend:PrepareMatch(
 			player,
-			authoritativeSnapshot,
+			matchSnapshot,
 			startToken
 		)
 		if preparedOk then return true, preparedMatch, nil end
