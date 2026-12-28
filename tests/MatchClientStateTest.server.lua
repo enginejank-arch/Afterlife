@@ -106,4 +106,20 @@ accepted, reason = state:ApplyNotification({
 })
 expect(not accepted and reason == "InvalidNotificationEnvelope", "reject unknown notification phase")
 
+local partialState = MatchClientState.new()
+accepted, reason = partialState:ApplySnapshot(snapshot({ Payload = { OwnRole = "Survivor" } }))
+expect(accepted, "accept match identity while other domains are pending")
+expect(partialState:GetDomainSnapshot("Inventory") == nil, "keep unpublished domains explicitly absent")
+accepted, reason = partialState:ApplySnapshot(snapshot({
+	DomainType = "Inventory", DomainRevision = 0, Payload = { Items = {}, CurrentWeight = 0, MaxWeight = 20 },
+}))
+expect(accepted and partialState:GetDomainSnapshot("Inventory") ~= nil, "accept late independent domain publication")
+
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-results", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Results", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, ServerTimestamp = 105,
+})
+expect(accepted and state:GetView().Phase == "Results", "apply terminal phase notification for immediate render")
+
 print("MatchClientStateTest: passed")
