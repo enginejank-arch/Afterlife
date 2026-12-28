@@ -435,3 +435,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Durable terminal intent process restart recovery and DataStore read consistency — 2026-12-28
 
 117. [[117 - AFTERLIFE Durable Terminal Intent Process Restart Recovery and DataStore Read Consistency]] — persists an immutable terminal candidate + operation ID before reward planning, resumes from the persisted intent after MatchPlace process restart, checks policy/map/roster identity before recovery, and bypasses Roblox's default four-second GetAsync cache for unknown-write reconciliation.
+
+
+## Environmental effect cleanup requires verified authored references — 2026-12-28
+
+118. [[118 - AFTERLIFE Environmental Effect Cleanup Requires Verified Authored References]] — requires a live authored definition/region and successful reversible adapter result before MapHazardService marks an effect cleared or reports match teardown complete; failed cleanup remains recoverable and retryable.
