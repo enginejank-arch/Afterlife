@@ -246,7 +246,7 @@ function Resolver:ResolveTarget(context: any, player: any, definition: any, aimH
 					RegionId = regionId,
 					RegionInstance = region,
 					Position = origin,
-					TargetPlayers = {},
+					TargetPlayers = if profile.TargetRole == "Threat" then { player } else {},
 					TargetingMode = definition.TargetingMode,
 					TargetFingerprint = context.MapId .. ":" .. regionId .. ":self",
 				}, nil
