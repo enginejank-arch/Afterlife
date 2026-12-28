@@ -76,11 +76,12 @@ ok, reason = Policy.CanAppendUnit(partyOnlyMatch, makeParty("party-c", 1, {21}, 
 expect(ok, false, "party cannot consume reserved solo candidate slot")
 expect(reason, "InvalidGroupSize", "single-player party invalid")
 
-local partyAtEleven = makeMatch("forming-b", 100, {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, {})
-ok, reason = Policy.CanAppendUnit(partyAtEleven, makeParty("party-d", 1, {21, 22}, 105))
+local partyAtTen = makeMatch("forming-b", 100, {10, 11, 12, 13, 14, 15, 16, 17, 18, 19}, {})
+ok, reason = Policy.CanAppendUnit(partyAtTen, makeParty("party-d", 1, {21, 22}, 105))
 expect(ok, false, "party cannot consume reserved threat candidate slot")
 expect(reason, "ThreatCandidateSlotReserved", "threat candidate slot remains reserved")
 
+local partyAtEleven = makeMatch("forming-b2", 100, {10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}, {})
 local soloCanFillReservedSlot = makeSolo(23, 106)
 ok, reason = Policy.CanAppendUnit(partyAtEleven, soloCanFillReservedSlot)
 expect(ok, true, "solo can occupy reserved candidate slot")
@@ -110,8 +111,8 @@ expect(fillState, "Waiting", "underfilled match waits before deadline")
 expect(fillReason, nil, "waiting reason")
 
 fillState, fillReason = Policy.EvaluateFill(waiting, 130, 1)
-expect(fillState, "Waiting", "minimum population not met before adding participant")
-expect(fillReason, nil, "still waiting reason at 30 seconds")
+expect(fillState, "Invalid", "one participant cannot launch at fill expiry")
+expect(fillReason, "MinimumPopulationNotMet", "minimum population failure reason")
 
 local minimumValid = makeMatch("minimum-valid", 100, {1, 2}, {1, 2})
 fillState, fillReason = Policy.EvaluateFill(minimumValid, 130, 1)
@@ -131,5 +132,16 @@ expect(fillReason, "NoEligibleThreatCandidate", "party-only reason")
 fillState, fillReason = Policy.EvaluateFill(minimumValid, 130, 2)
 expect(fillState, "Stale", "stale queue generation cannot launch")
 expect(fillReason, "QueueGenerationMismatch", "stale queue reason")
+
+
+local ordered, orderReason = Policy.SortQueueUnits({
+	makeSolo(30, 120),
+	makeSolo(31, 110),
+	makeSolo(32, 110),
+})
+expect(ordered[1].UserIds[1], 31, "oldest queue unit wins tie ordering")
+expect(ordered[2].UserIds[1], 32, "stable unit id breaks equal-age tie")
+expect(ordered[3].UserIds[1], 30, "newer queue unit sorts last")
+expect(orderReason, nil, "queue ordering reason")
 
 print(string.format("MatchmakingPolicy tests passed: %d", passed))
