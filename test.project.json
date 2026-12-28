@@ -211,6 +211,9 @@
         },
         "MatchResultsServiceTest": {
           "$path": "tests/MatchResultsServiceTest.server.lua"
+        },
+        "MapInteractionManifestResolverTest": {
+          "$path": "tests/MapInteractionManifestResolverTest.server.lua"
         }
       }
     },
