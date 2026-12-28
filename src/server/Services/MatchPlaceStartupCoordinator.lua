@@ -30,14 +30,6 @@ function Coordinator.new(dependencies: any)
 	assert(requiredOk, requiredReason)
 	local orderOk, orderReason = validateNameList(order, "StartOrder")
 	assert(orderOk, orderReason)
-	local orderSet = {}
-	for _, name in ipairs(order) do orderSet[name] = true end
-	for _, name in ipairs(required) do
-		if dependencies.Services[name] ~= nil and orderSet[name] == false then
-			-- Non-startable dependencies may be required without a Start step.
-			continue
-		end
-	end
 	return setmetatable({
 		_services = dependencies.Services,
 		_required = table.clone(required),
