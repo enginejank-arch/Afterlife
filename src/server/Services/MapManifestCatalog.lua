@@ -2,8 +2,8 @@
 -- RUINED_SEASON | MapManifestCatalog
 -- Code projection of the five design-only YAML manifests. This is a greybox
 -- authoring input, not a production manifest compiler or RuntimeReady grant.
--- RequiredProgress=1 is a temporary greybox placeholder; every map remains
--- RuntimeReady=false until all TBD values, assets and runtime tests are closed.
+-- RequiredProgress and interaction numeric tuning remain unset until owner approval.
+-- Every map remains RuntimeReady=false until all TBD values, assets and runtime tests are closed.
 
 local function node(id: string, dependencies: {string}, objectiveType: string?)
 	return {
