@@ -2,7 +2,7 @@
 -- RUIN SEASON | MatchSnapshotPublisher contract tests.
 
 local MatchSnapshotPublisher = require(game:GetService("ServerScriptService")
-	:WaitForChild("AfterlifeServices"):WaitForChild("MatchSnapshotPublisher"))
+	:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchSnapshotPublisher"))
 
 local function expect(condition: boolean, message: string)
 	if not condition then error("MatchSnapshotPublisherTest:" .. message) end
