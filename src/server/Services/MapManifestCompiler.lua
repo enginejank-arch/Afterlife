@@ -177,6 +177,11 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 	if purpose == nil then purpose = "Authoring" end
 	if purpose ~= "Authoring" and purpose ~= "Production" then return nil, "InvalidCompilePurpose" end
 	if typeof(manifest) ~= "table" or typeof(definition) ~= "table" then return nil, "ManifestOrDefinitionMissing" end
+	if (manifest.ManifestStatus ~= "DesignOnly" and manifest.ManifestStatus ~= "Approved")
+		or typeof(manifest.RuntimeReady) ~= "boolean"
+		or typeof(manifest.MapVersion) ~= "string" or manifest.MapVersion == "" then
+		return nil, "InvalidManifestStatusOrVersion"
+	end
 	if manifest.MapId ~= definition.MapId or manifest.Pillar ~= definition.Pillar
 		or manifest.SurvivalPillar ~= definition.SurvivalPillar
 		or manifest.ThreatArchetypeId ~= definition.ThreatArchetypeId
