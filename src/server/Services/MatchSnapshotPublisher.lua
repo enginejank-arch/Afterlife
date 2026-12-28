@@ -7,7 +7,7 @@
 local Publisher = {}
 Publisher.__index = Publisher
 
-local REMOTE_FOLDER_NAME = "AfterlifeRemotes"
+local REMOTE_FOLDER_NAME = "RuinedSeasonRemotes"
 local PROTOCOL_VERSION = "1"
 local REMOTE_NAMES = table.freeze({
 	Snapshot = "MatchSnapshot",
