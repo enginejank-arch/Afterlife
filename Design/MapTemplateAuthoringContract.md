@@ -204,3 +204,10 @@ MapLoader validates the exact ResourceNodeIds set. MapResourceDefinitionCompiler
 The HazardZones folder must contain exactly one Folder per compiled manifest RegionId. Each child folder must have Name=RegionId and a RegionVolume BasePart with anchored, positive-size bounds. MapLoader validates the exact set before admitting a template. HazardId/HazardType definitions resolve through the compiled manifest's RegionId; the region volume is the spatial reference, not an implemented hazard effect.
 
 HazardWarnings/HazardEffects instances, per-region wildfire FuelLoad/SpreadDelaySeconds/ConnectedRegions and approved effect-definition versions remain separate requirements. A valid region volume does not make the hazard lifecycle RuntimeReady.
+
+
+## Threat ability identity contract (2026-12-28)
+
+The server-only `ThreatAbilityDefinitions` folder must contain exactly one Configuration per compiled manifest ThreatAbilities entry. Each Configuration must have Name=AbilityId, with no missing, duplicate or unexpected IDs. MapLoader validates this exact set before admitting a template. This is identity parity only; the Configuration's AuthoringStatus remains prototype and does not define target-region eligibility, effect assets, telegraph data or numeric ability tuning.
+
+Approved per-map profiles, AllowedRegionIds, resource/cooldown policies, telegraph effect definition IDs/versions and target/effect eligibility remain Agent 2/catalog-owner requirements.
