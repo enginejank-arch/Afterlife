@@ -46,7 +46,7 @@ MemoryStoreQueue reads are temporarily invisible rather than deleted; items requ
 
 ### 3.2 Cross-server source locks
 
-The durable repository already records each group's SourcePlaceId and SourceJobId and exposes pending lock requests. The missing integration is the worker plus source-server RPC: a worker must deliver a lock request to the exact source JobId, the source server must call PartyService.LockQueueGroup using expected lobby/group revisions and generation, and the acknowledgement must be committed back through the repository. A worker must never mutate another server's in-memory LobbyService/PartyService state directly.
+The durable repository already records each group's SourcePlaceId and SourceJobId and exposes pending lock requests. The source-side RPC adapter is now authored at src/server/Services/MatchmakingQueueMessagingAdapter.lua. It subscribes to per-JobId lock/unlock topics, validates the source PlaceId/JobId, calls PartyService.LockQueueGroup/ReleaseQueueGroup on the owning server, and writes fenced acknowledgements to the durable repository. The repository lock-request payload now includes expected group revision and generation. The adapter is registered in the test project but is not yet composed in WaitingRoomBootstrap or invoked by a worker. The missing integration is the worker/poller that publishes requests to the exact source JobId and replays them after missed messages/restart. A worker must never mutate another server's in-memory LobbyService/PartyService state directly.
 
 MessagingService can be used as a wake-up/transport hint, but it cannot be the sole durable record. The repository must remain the source of truth and the worker must recover pending requests by polling after missed messages or restart.
 
@@ -81,15 +81,19 @@ The shared MapCatalog contains the five approved V1 identities, but all five ent
   - prevents underfilled commit before deadline; full 12 may commit immediately.
 - tests/MatchmakingPolicyTest.server.lua
   - 13 authored deterministic cases.
+- src/server/Services/MatchmakingQueueMessagingAdapter.lua
+  - source JobId-scoped lock/unlock subscriptions, outbound publication, PartyService mutation on the owning server, and repository acknowledgements fenced by worker ID/generation.
 - tests/MatchmakingQueueRepositoryV2Test.server.lua
   - 10 authored deterministic cases, including Forming append and reserved controller slot.
+- tests/MatchmakingQueueMessagingAdapterTest.server.lua
+  - 5 authored source identity, worker fence, lock/unlock and teardown cases.
 - Design/MatchmakingImplementationStatus.md and README.md
   - synchronized with the source implementation boundary.
 
 ## 5. Remaining blockers before public matchmaking
 
 1. Implement and compose a durable MatchmakingQueueWorker that invokes the policy selector and repository lifecycle.
-2. Implement MessagingService wake-up and exact source-JobId lock/unlock RPC with polling/restart recovery.
+2. Compose the source MessagingService adapter, then add worker publication, durable polling, missed-message replay and restart recovery.
 3. Implement a composite MatchId record repository and MatchBackend V2 subset-roster transfer facade while preserving legacy L_<LobbyId> records.
 4. Consume dispatch outbox with per-player transfer attempt IDs, LaunchUnknown recovery, partial-arrival reconciliation and source completion.
 5. Complete production client queue controls/status/recovery UI.
@@ -115,6 +119,7 @@ The shared MapCatalog contains the five approved V1 identities, but all five ent
 - [x] OD-069 policy and repository code authored.
 - [x] Forming-match policy tests authored (13 cases).
 - [x] Forming reservation repository tests authored (10 cases).
+- [x] Source lock/unlock MessagingService adapter and 5 contract tests authored/registered (adapter not yet composed).
 - [x] Source implementation status and README reconciled.
 - [ ] Luau parser/type analysis executed.
 - [ ] Tests executed in Roblox Studio.
