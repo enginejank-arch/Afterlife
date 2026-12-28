@@ -221,7 +221,9 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	match.PhaseRevision = phaseRevision
 	for _, participant in pairs(match.Participants) do
 		participant.PhaseRevision = phaseRevision
+		participant.StateRevision += 1
 	end
+	match.StateRevision += 1
 	return "Succeeded", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision }, nil
 end
 
