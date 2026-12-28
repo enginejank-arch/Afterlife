@@ -36,3 +36,16 @@ The generator creates semantic folders and marker candidates to accelerate autho
 ## Production boundary
 
 These are blockout primitives, not final art, licensed assets, collision-certified routes, balance-approved hazard volumes or accessibility-approved layouts. Review actual traversability and all required solo objective routes in Roblox Studio before promoting any map manifest or setting RuntimeReady.
+
+
+## Visual greybox dressing pass
+
+After generating the five greyboxes, run `studio/BuildFiveMapVisualPass.lua` from the Studio Command Bar.
+
+- Adds deterministic, asset-free themed dressing for all five map prototypes.
+- Adds map-specific foliage, fairground stalls/mirrors, foundry pipes/tanks, flood-response props, ridge rocks/trees, warning signs and local lights.
+- Writes only under each model's `VisualPass_PrototypeOnly` folder and replaces only that folder when rerun.
+- Does not modify the generated gameplay markers, objective graph, runtime folders, ServerStorage, Lighting, or readiness gates.
+- All added parts are non-colliding prototype decoration. The output remains `PrototypeOnly=true` and `RuntimeReady=false`.
+
+This pass improves visual identity and traversal-review context; it is not final art, optimized production geometry, or evidence that any map is ready for match admission.
