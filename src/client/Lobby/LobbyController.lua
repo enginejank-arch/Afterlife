@@ -186,6 +186,30 @@ function LobbyController:_request(action: string, fields: {[string]: any}?)
 
 	if action == "StartMapVote" or action == "CastMapVote" or action == "GetMapVote" then
 		self._voteSnapshot = response.Snapshot
+		-- FinalizeVote commits the winner to LobbyService.MapId. The vote response
+		-- is a separate snapshot, so refresh the authoritative lobby snapshot before
+		-- enabling Start Match; otherwise the UI can keep rendering MapId=nil.
+		if action == "GetMapVote"
+			and typeof(response.Snapshot) == "table"
+			and response.Snapshot.Finalized == true
+			and typeof(response.Snapshot.SelectedMapId) == "string" then
+			local selectedMapReady = false
+			for _, entry in ipairs(self._mapCatalog) do
+				if entry.MapId == response.Snapshot.SelectedMapId and entry.RuntimeReady then
+					selectedMapReady = true
+					break
+				end
+			end
+			local current = self._store:GetState().Current
+			local lobbyId = current and current.Id or nil
+			if selectedMapReady and typeof(lobbyId) == "string" then
+				task.defer(function()
+					if not self._destroyed then
+						self:GetLobbySnapshot(lobbyId)
+					end
+				end)
+			end
+		end
 	end
 	local successStatus = action .. " completed on the server."
 	if typeof(response.Reason) == "string" then
