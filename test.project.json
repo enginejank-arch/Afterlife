@@ -75,6 +75,9 @@
         "MapManifestCompilerTest": {
           "$path": "tests/MapManifestCompilerTest.server.lua"
         },
+        "MapInteractionManifestResolverTest": {
+          "$path": "tests/MapInteractionManifestResolverTest.server.lua"
+        },
         "MapManifestCatalogIdentityTest": {
           "$path": "tests/MapManifestCatalogIdentityTest.server.lua"
         },
