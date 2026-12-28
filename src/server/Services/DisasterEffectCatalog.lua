@@ -327,6 +327,8 @@ function DisasterEffectCatalog.GetForMap(mapId: string)
 			MapId = mapId,
 			HazardType = definition.HazardType,
 			Apply = definition.Apply,
+			Pause = definition.Pause,
+			Resume = definition.Resume,
 			Clear = definition.Clear,
 		})
 	end
