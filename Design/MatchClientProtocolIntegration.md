@@ -1,0 +1,127 @@
+# Match Client Protocol Integration Guide
+
+**Owner:** Agent 4 — Survivor Gameplay and Client Experience  
+**Contract authority:** Obsidian OD-071, Match Client and Remote Protocol API Contract  
+**Status:** Implementation handoff. The modules below are committed in draft PR #62 but are not yet composed by MatchPlaceBootstrap.
+
+## Scope
+
+This guide documents the server-owned seam between the MatchPlace composition root, domain services and the client. It does not define per-domain payload schemas, RequestId limits, reason codes, rate limits or new gameplay behavior.
+
+## Remote provisioning
+
+The server composition root calls `MatchRemoteProvisioner.GetOrCreate(ReplicatedStorage)` once during startup, before admitting players.
+
+The provisioner creates or reuses:
+
+- `ReplicatedStorage/RuinedSeasonRemotes/MatchIntent`
+- `ReplicatedStorage/RuinedSeasonRemotes/MatchSnapshot`
+- `ReplicatedStorage/RuinedSeasonRemotes/MatchNotification`
+- `ReplicatedStorage/RuinedSeasonRemotes/MatchStatusRequest`
+- `ReplicatedStorage/RuinedSeasonRemotes/MatchStatusResponse`
+
+Every entry must be a RemoteEvent. Existing name/class collisions fail closed. The provisioner validates all names/classes before creating missing remotes, so a collision cannot leave a partially provisioned set.
+
+The client only discovers remotes under this exact folder. It never creates them.
+
+**Important:** MatchIntent and MatchStatusRequest are currently provisioned but not handled. Do not treat them as active request paths or expose UI actions that depend on them until the owning server handlers and contracts are implemented.
+
+## Snapshot publisher composition
+
+Construct `MatchSnapshotPublisher` with:
+
+- `ProtocolVersion`: configured protocol version from the server composition/configuration.
+- `MatchSnapshotRemote`: provisioned MatchSnapshot RemoteEvent.
+- `MatchNotificationRemote`: provisioned MatchNotification RemoteEvent.
+- `GetPlayerMatchContext(player)`: server-owned context resolver.
+- `HttpService`: server HttpService for EventId generation.
+- Optional `Clock()`: server timestamp source.
+
+The context resolver must return only authoritative envelope identity fields:
+
+```lua
+{
+    MatchId = "...",
+    MapId = "...",
+    MapVersion = "...",
+    MatchConfigVersion = "...",
+    Phase = "...",
+    PhaseRevision = 1,
+}
+```
+
+It must return nil for players who are not admitted to an active match. It must not use client-supplied identity or phase.
+
+## Domain provider contract
+
+Each service owner registers its own stable DomainType exactly once:
+
+```lua
+publisher:RegisterDomain("Objectives", objectiveSnapshotProvider)
+```
+
+A provider implements:
+
+```lua
+function Provider:GetSafeSnapshot(player, matchContext)
+    return {
+        SnapshotType = "OwnerApprovedSnapshotType",
+        DomainRevision = self:GetRevisionFor(player, matchContext.MatchId),
+        Payload = self:BuildSafePlayerProjection(player, matchContext),
+    }
+end
+```
+
+The payload must be a per-player safe projection. It must omit hidden Survivor positions, private controller information, server-only objective definitions, internal Instances, profile/lease tokens, transfer credentials, and any field not approved by that domain's owner.
+
+The publisher validates the envelope shape and derives all match identity fields from the server context. It does not infer the payload schema or sanitize arbitrary service tables. The provider owns projection safety.
+
+## Notification projection
+
+Notifications must pass through a provider-owned projection. A provider may implement:
+
+```lua
+function Provider:ProjectSafeNotification(player, matchContext, internalEvent)
+    return {
+        EventType = "OwnerApprovedEventType",
+        DomainRevision = self:GetRevisionFor(player, matchContext.MatchId),
+        OperationId = self:GetSafeOperationId(internalEvent),
+        Payload = self:BuildSafeEventProjection(player, matchContext, internalEvent),
+    }
+end
+```
+
+The publisher generates EventId and supplies MatchId, MapVersion and PhaseRevision from server context. The raw event is never copied into the client envelope by the publisher.
+
+## Lifecycle and publication order
+
+1. Validate configuration and the MatchPlace readiness gate.
+2. Provision the remote set.
+3. Construct the publisher with the authoritative context resolver.
+4. Register domain providers only after their owning services are constructed and ready.
+5. Subscribe to player/match lifecycle and domain revision events.
+6. After a player is admitted and match context is initialized, call `PublishAll(player)`.
+7. On an approved domain change, call `PublishDomain(player, domainType)`; send notifications only through `PublishNotification(player, domainType, internalEvent)`.
+8. On reconnect, publish fresh safe snapshots; do not recreate unresolved RequestId/OperationId identities.
+9. Destroy the publisher during the MatchPlace-owned shutdown drain.
+
+The publisher uses per-player `FireClient` delivery. Do not replace this with a broadcast unless every payload is proven identical and safe for every recipient.
+
+## Current domain blockers
+
+No service owner has yet supplied an approved payload projection in this PR. The following remain separate ownership contracts:
+
+- Match phase and lifecycle.
+- Survivor participant state and Combat health/downed/revive status.
+- Objective progress and extraction readiness.
+- Inventory and resource collection.
+- Crafting recipes/station availability/results.
+- Shelter placement, repair and damage.
+- Map hazards and Controller telegraphs.
+- Per-player escape state and results.
+
+Do not fabricate these payloads to make the HUD appear complete. The five maps also have unresolved resource/catalog/manifest parity issues, so the client must not present guessed item names, quantities, recipes, shelter footprints or objective requirements.
+
+## Verification
+
+The PR adds registered contract tests for remote provisioning, safe snapshot projection, notification projection, client revision fencing and local accessibility preference validation. They have not been executed in Roblox Studio or another Luau test runner. This guide is not evidence of runtime composition or live client data flow.
