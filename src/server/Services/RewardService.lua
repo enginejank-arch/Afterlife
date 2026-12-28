@@ -57,7 +57,20 @@ function RewardService:DispatchPendingGrants(matchId: string)
 		local currentStatus, current = self._repository:GetResult(matchId)
 		if currentStatus ~= "Found" or current == nil then pending += 1; continue end
 		local entry = current.GrantDeliveryLedger[grantId]
-		if entry == nil or entry.State == "Applied" or entry.State == "Conflict" then continue end
+		if entry == nil then continue end
+		if entry.State == "Applied" then
+			self._repository:MarkGrantApplied(
+				matchId, grantId, entry.ClaimIdentity or "ALREADY_APPLIED",
+				entry.ProfileRevision or 0, current.RecordRevision
+			)
+			continue
+		end
+		if entry.State == "Conflict" then
+			self._repository:MarkGrantConflict(
+				matchId, grantId, entry.LastReason or "GrantConflict", current.RecordRevision
+			)
+			continue
+		end
 		local player = self._players:GetPlayerByUserId(entry.UserId)
 		if player == nil or player.Parent ~= self._players or not self._profiles:IsLoaded(player) then
 			pending += 1
