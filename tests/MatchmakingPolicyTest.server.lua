@@ -1,5 +1,5 @@
 --!strict
--- Pure matchmaking policy tests for OD-060/065/066/067.
+-- Pure matchmaking policy tests for OD-060/065/066/067/070.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Policy = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchmakingPolicy"))
 
@@ -64,6 +64,16 @@ run("valid underfilled 1v1 roster launches at the 30-second deadline", function(
 	expect(result.LaunchMode, "Underfilled", "launch mode")
 end)
 
+run("a two-player premade party can form a valid 1v1 under OD-070", function()
+	local groups = { group("PARTY_1V1", "HollowForest", 2100, 350, 2) }
+	local ok, result = Policy.BuildRoster(groups, "HollowForest", 2130, Config)
+	expect(ok, true, "policy result")
+	expect(result.RosterSize, 2, "party roster size")
+	expect(result.Launch, true, "party 1v1 launch")
+	expect(result.LaunchMode, "Underfilled", "party launch mode")
+	expect(result.SelectedGroups[1].RoleEligibility, "ControllerOrSurvivor", "party controller eligibility")
+end)
+
 run("underfilled solo roster waits before the fill deadline", function()
 	local groups = { group("SOLO_A", "AshglassFoundry", 3000, 401, 1) }
 	local ok, result = Policy.BuildRoster(groups, "AshglassFoundry", 3029, Config)
@@ -99,7 +109,7 @@ run("best-fit packing maximizes capacity and uses queue-age tie-breaks", functio
 	expect(result.SelectedGroups[5].GroupId, "SOLO_A", "solo Controller candidate retained")
 end)
 
-run("a full Survivor-only party roster cannot launch without an eligible Controller", function()
+run("a full premade-party roster remains eligible for one Threat under OD-070", function()
 	local groups = {
 		group("PARTY_A", "HollowForest", 7000, 1500, 3),
 		group("PARTY_B", "HollowForest", 7001, 1600, 3),
@@ -108,9 +118,12 @@ run("a full Survivor-only party roster cannot launch without an eligible Control
 	}
 	local ok, result = Policy.BuildRoster(groups, "HollowForest", 7030, Config)
 	expect(ok, true, "policy result")
-	expect(result.RosterSize, 0, "no eligible roster")
-	expect(result.Launch, false, "must not launch")
-	expect(result.LaunchMode, "NoEligibleController", "controller eligibility gate")
+	expect(result.RosterSize, 12, "all party members retained")
+	expect(result.Launch, true, "full party roster launches")
+	expect(result.LaunchMode, "Full", "full launch mode")
+	for _, selectedGroup in ipairs(result.SelectedGroups) do
+		expect(selectedGroup.RoleEligibility, "ControllerOrSurvivor", "party role eligibility normalized")
+	end
 end)
 
 run("unknown map identities are rejected", function()
@@ -155,20 +168,18 @@ run("population-first appends to the oldest compatible Forming match", function(
 	expect(reason, nil, "Forming selection reason")
 end)
 
-run("party cannot consume the final reserved solo Threat-candidate slot", function()
+run("a premade party may fill the final slot and remain Threat-eligible under OD-070", function()
 	local partyA = group("PARTY_SLOT_A", "HollowForest", 9100, 6000, 3)
 	local partyB = group("PARTY_SLOT_B", "HollowForest", 9101, 7000, 3)
 	local partyC = group("PARTY_SLOT_C", "HollowForest", 9102, 8000, 3)
 	local forming = formingMatch("MATCH_SLOT", 9100, { partyA, partyB, partyC })
 	local partyCandidate = group("PARTY_SLOT_D", "HollowForest", 9103, 9000, 3)
 	local ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { partyCandidate }, 9105, Config)
-	expect(ok, false, "Survivor-only party cannot consume slot 12")
-	expect(result, nil, "no append plan returned")
-	expect(reason, "NoCompatibleFormingMatch", "reserved slot reason")
-	local soloCandidate = group("SOLO_SLOT", "HollowForest", 9104, 9100, 1)
-	ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { soloCandidate }, 9105, Config)
-	expect(ok, true, "solo may occupy reserved Threat-candidate slot")
-	expect(result.MatchId, "MATCH_SLOT", "reserved slot assigned to existing match")
+	expect(ok, true, "whole party can occupy the final three slots")
+	expect(result.MatchId, "MATCH_SLOT", "party appended to existing match")
+	expect(result.GroupId, "PARTY_SLOT_D", "whole party group selected")
+	expect(result.Mode, "AppendToForming", "append mode")
+	expect(reason, nil, "party append reason")
 end)
 
 run("whole party is deferred when the complete group does not fit", function()
@@ -206,4 +217,4 @@ run("client role-choice fields are rejected in queue group snapshots", function(
 	expect(reason, "InvalidQueueGroup", "role choice rejection reason")
 end)
 
-print(string.format("MatchmakingPolicy self-test: %d/13 passed", passed))
+print(string.format("MatchmakingPolicy self-test: %d/14 passed", passed))
