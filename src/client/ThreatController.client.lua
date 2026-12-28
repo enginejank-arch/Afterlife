@@ -763,7 +763,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	params.FilterDescendantsInstances = if player.Character then { player.Character } else {}
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 2048, params)
 	if result == nil then
-		statusLabel.Text = "No visible map surface at that point. Select another location."
+		targetPrompt.Text = "NO VISIBLE MAP SURFACE. " .. getInputHint() .. " B / ESC / CANCEL BUTTON TO ABORT."
 		return
 	end
 	selectedAim = result.Position
