@@ -122,6 +122,9 @@
         },
         "ThreatFiveMapOrchestrationTest": {
           "$path": "tests/ThreatFiveMapOrchestrationTest.server.lua"
+        },
+        "MatchServicePausePropagationTest": {
+          "$path": "tests/MatchServicePausePropagationTest.server.lua"
         }
       }
     }
