@@ -209,6 +209,17 @@ run("disconnected participant uses the same configured individual outcome rules"
 	expect(plan.Grants[2].Payload.Experience, 10, "disconnected survivor experience")
 end)
 
+run("configuration is deep-copied and frozen exactly once", function()
+	local supplied = config()
+	local service = policy(supplied)
+	local ready = service:GetReadiness()
+	expect(ready, true, "readiness")
+	expect(table.isfrozen(supplied), false, "caller configuration remains mutable")
+	supplied.BaseParticipationByRole.Survivor.Currency = 9999
+	local plan = assert(service:BuildRewardPlan(result()))
+	expect(plan.Grants[2].Payload.Currency, 34, "policy owns an immutable copy")
+end)
+
 run("unknown or excessive contribution metrics fail closed", function()
 	local snapshot = result()
 	snapshot.Participants[2].ValidatedContribution = { UnapprovedMetric = 1 }

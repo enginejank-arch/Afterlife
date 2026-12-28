@@ -83,10 +83,16 @@ end
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Now) == "function", "MonotonicNowRequired")
+	local stateChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
+	assert(stateChanged ~= nil and typeof(stateChanged.Fire) == "function"
+		and typeof(stateChanged.Destroy) == "function", "StateChangedSignalRequired")
 	return setmetatable({
 		_now = dependencies.Now,
 		_rejoinValidator = dependencies.RejoinValidator,
 		_matches = {},
+		StateChanged = stateChanged,
 		_destroyed = false,
 	}, Service)
 end
@@ -497,6 +503,23 @@ function Service:MarkDisconnectedTerminal(matchId: string, userId: number, disco
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
 	local participant = match.Participants[userId]
 	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	local stableOperationId = operationId or (disconnectId .. ":expired")
+	local transitionPayload = {
+		DisconnectId = disconnectId,
+		GraceDeadline = graceDeadline,
+	}
+	local allowedStates = {
+		DisconnectedPending = true,
+		Disconnected = true,
+		ReconnectPending = true,
+	}
+	-- Resolve existing operation IDs before current-state checks. The first
+	-- expiry transitions to DisconnectedTerminal, but exact retries must still
+	-- return AlreadyApplied through the operation ledger.
+	if match.Operations[stableOperationId] ~= nil then
+		return self:_applyTransition(matchId, userId, stableOperationId,
+			"MarkDisconnectedTerminal", transitionPayload, allowedStates, "DisconnectedTerminal")
+	end
 	if participant.ParticipationState ~= "DisconnectedPending"
 		and participant.ParticipationState ~= "Disconnected"
 		and participant.ParticipationState ~= "ReconnectPending" then
@@ -506,15 +529,8 @@ function Service:MarkDisconnectedTerminal(matchId: string, userId: number, disco
 		or participant.DisconnectGraceDeadline ~= graceDeadline then
 		return "Conflict", self:_participantSnapshot(match, participant), "DisconnectIdentityMismatch"
 	end
-	local stableOperationId = operationId or (disconnectId .. ":expired")
-	return self:_applyTransition(matchId, userId, stableOperationId, "MarkDisconnectedTerminal", {
-		DisconnectId = disconnectId,
-		GraceDeadline = graceDeadline,
-	}, {
-		DisconnectedPending = true,
-		Disconnected = true,
-		ReconnectPending = true,
-	}, "DisconnectedTerminal")
+	return self:_applyTransition(matchId, userId, stableOperationId, "MarkDisconnectedTerminal",
+		transitionPayload, allowedStates, "DisconnectedTerminal")
 end
 
 function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity: any)

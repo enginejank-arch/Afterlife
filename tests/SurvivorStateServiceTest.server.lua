@@ -4,12 +4,17 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local SurvivorStateService = require(Services:WaitForChild("SurvivorStateService"))
 
+local function createSignal()
+	return { Fire = function() end, Destroy = function() end }
+end
+
 local now = 100
 local service = SurvivorStateService.new({
 	Now = function()
 		now += 1
 		return now
 	end,
+	CreateSignal = createSignal,
 })
 local context = {
 	MatchId = "match-state-01",
@@ -33,6 +38,11 @@ local config = {
 local status, initial = service:Initialize(context, roster, assignments, config)
 assert(status == "Succeeded" and initial ~= nil, "Valid match initialization failed")
 assert(initial.Counts.ActiveSurvivorCount == 2 and initial.Counts.ThreatControllerUserId == 1001, "Initial outcome counts incorrect")
+assert(table.isfrozen(initial) and table.isfrozen(initial.Participants)
+	and table.isfrozen(initial.Participants[1]), "Outcome and participant snapshots must be immutable")
+local repeatedOutcomeStatus, repeatedOutcome = service:GetOutcomeSnapshot(context.MatchId)
+assert(repeatedOutcomeStatus == "Found" and table.isfrozen(repeatedOutcome)
+	and table.isfrozen(repeatedOutcome.Participants[1]), "Repeated outcome snapshots must remain immutable")
 local repeatedInit = service:Initialize(context, roster, assignments, config)
 assert(repeatedInit == "AlreadyApplied", "Same match initialization must be idempotent")
 local conflictingContext = table.clone(context)
@@ -90,6 +100,7 @@ assert(reconnectRejected == "Rejected", "Reconnect must remain disabled unless e
 local disconnectNow = 300
 local disconnectService = SurvivorStateService.new({
 	Now = function() disconnectNow += 1; return disconnectNow end,
+	CreateSignal = createSignal,
 })
 local disconnectInit = disconnectService:Initialize({
 	MatchId = "match-disconnect-state",
@@ -129,16 +140,24 @@ local duplicateTerminalStatus = disconnectService:MarkDisconnectedTerminal(
 	"match-disconnect-state", 2001, "survivor-disconnect-001", 330
 )
 assert(duplicateTerminalStatus == "AlreadyApplied", "Disconnect expiry must be idempotent")
+local changedExpiryReplay = disconnectService:MarkDisconnectedTerminal(
+	"match-disconnect-state", 2001, "survivor-disconnect-001", 331
+)
+assert(changedExpiryReplay == "Conflict", "Changed expiry payload must conflict under the same operation ID")
 disconnectService:Destroy()
 
 local disabledNow = 200
-local disabledService = SurvivorStateService.new({ Now = function() disabledNow += 1; return disabledNow end })
+local disabledService = SurvivorStateService.new({
+	Now = function() disabledNow += 1; return disabledNow end,
+	CreateSignal = createSignal,
+})
 local disabledConfig = table.clone(config)
 disabledConfig.DownedEnabled = false
 local disabledInit = disabledService:Initialize({
 	MatchId = "match-no-downed",
 	RosterRevision = 1,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 1,
 }, roster, assignments, disabledConfig)
 assert(disabledInit == "Succeeded", "Explicit no-downed configuration should initialize")
