@@ -385,6 +385,14 @@ function Runtime:Start()
 	return true, table.freeze(readiness), nil
 end
 
+function Runtime:GetService(name: string)
+	if self._destroyed or not self._started then return nil, "RuntimeUnavailable" end
+	if typeof(name) ~= "string" or name == "" then return nil, "InvalidServiceName" end
+	local service = self._services[name]
+	if service == nil then return nil, "RuntimeServiceUnavailable:" .. name end
+	return service, nil
+end
+
 function Runtime:Destroy()
 	if self._destroyed then return true, nil end
 	local failures = {}
