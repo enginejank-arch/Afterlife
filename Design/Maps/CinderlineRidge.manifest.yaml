@@ -233,39 +233,39 @@ objectivePoints:
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_FIREBREAK
-    objectiveId: CR_RESTORE_WATER_PUMP
-    regionId: CR_WATER_TANK_CREEK
+    objectiveId: CR_ESTABLISH_FIREBREAK
+    regionId: CR_NORTH_FIREBREAK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_RIDGE_ROUTE
-    objectiveId: CR_RESTORE_WATER_PUMP
-    regionId: CR_WATER_TANK_CREEK
+    objectiveId: CR_CLEAR_RIDGE_ROUTE
+    regionId: CR_RIDGE_ROAD
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_EVAC_SIGNAL
-    objectiveId: CR_RESTORE_WATER_PUMP
-    regionId: CR_WATER_TANK_CREEK
+    objectiveId: CR_SIGNAL_EVACUATION
+    regionId: CR_EVAC_STAGING
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_RESCUE_CAMPERS
-    objectiveId: CR_RESTORE_WATER_PUMP
-    regionId: CR_WATER_TANK_CREEK
+    objectiveId: CR_RESCUE_CAMPERS
+    regionId: CR_CAMPGROUND_SHELTER
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_LOOKOUT_BEACON
-    objectiveId: CR_RESTORE_WATER_PUMP
-    regionId: CR_WATER_TANK_CREEK
+    objectiveId: CR_ACTIVATE_LOOKOUT_BEACON
+    regionId: CR_LOOKOUT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: CR_EXTRACTION_MARKER_01
-      regionId: CR_EVAC_STAGING
+      regionId: CR_LOOKOUT
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: CR_EXTRACTION_READY
       handledBy: EscapeCoordinator
