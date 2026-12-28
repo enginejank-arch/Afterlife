@@ -162,4 +162,20 @@ run("cancelled placement is terminal", function()
 	expect(ShelterService.GetNonReconcileStatus("Cancelled"), "Cancelled", "cancelled status")
 end)
 
-print(string.format("ShelterService schema self-test: %d/16 passed", passed))
+run("successful repair is returned as already applied", function()
+	expect(ShelterService.GetNonReconcileRepairStatus("Succeeded"), "AlreadyApplied", "repair success")
+end)
+
+run("rejected repair remains terminal", function()
+	expect(ShelterService.GetNonReconcileRepairStatus("Rejected"), "Rejected", "repair rejected")
+end)
+
+run("conflicted repair remains terminal", function()
+	expect(ShelterService.GetNonReconcileRepairStatus("Conflict"), "Conflict", "repair conflict")
+end)
+
+run("pending repair remains eligible for reconciliation", function()
+	expect(ShelterService.GetNonReconcileRepairStatus("Pending"), nil, "repair pending")
+end)
+
+print(string.format("ShelterService schema self-test: %d/20 passed", passed))
