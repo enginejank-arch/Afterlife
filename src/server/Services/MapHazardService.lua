@@ -84,8 +84,9 @@ function MapHazardService:Initialize(matchContext: any, mapContext: any, hazardD
 			or typeof(definition) ~= "table"
 			or typeof(definition.HazardType) ~= "string"
 			or typeof(definition.Apply) ~= "function"
-			or typeof(definition.Clear) ~= "function" then
-			return false, nil, "InvalidHazardDefinition"
+			or typeof(definition.Clear) ~= "function"
+			or definition.UndoJournalVersion ~= 1 then
+			return false, nil, "InvalidHazardDefinitionOrUndoJournalContract"
 		end
 		if definition.MapId ~= mapId then return false, nil, "HazardMapMismatch" end
 		definitions[definitionId] = definition
@@ -352,6 +353,27 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		end
 	end
 	local applyOk, undoState = pcall(definition.Apply, region, adapterEnvelope)
+	if not applyOk and pendingRecord.UndoState == nil and definition.UndoJournalVersion == 1 then
+		-- Version 1 adapters are required to journal baseline state before the
+		-- first world mutation. An exception before that callback is therefore
+		-- a proven pre-mutation rejection, not an ambiguous physical side effect.
+		match.PendingEffects[effectId] = nil
+		local reconciledRecord = {
+			EffectId = effectId,
+			MatchId = matchId,
+			MapId = match.MapId,
+			MapVersion = match.MapVersion,
+			EffectDefinitionId = definitionId,
+			RegionId = regionId,
+			PayloadFingerprint = fingerprint,
+			State = "ReconciledNotApplied",
+			ReconciledAt = self._clock(),
+			Reason = "HazardApplyFailedBeforeUndoJournal",
+		}
+		match.ReconciledEffects[effectId] = reconciledRecord
+		self.HazardChanged:Fire("ReconciledNotApplied", matchId, table.clone(reconciledRecord))
+		return "Rejected", table.clone(reconciledRecord), "HazardApplyFailedBeforeMutation"
+	end
 	if not applyOk or (undoState == nil and pendingRecord.UndoState == nil) then
 		return "Pending", copyPendingSnapshot(pendingRecord), if not applyOk
 			then "HazardEffectOutcomeUncertain"
