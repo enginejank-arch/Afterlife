@@ -187,6 +187,8 @@ function MatchService:InitializeMatch(matchRecord: any)
 		or typeof(matchRecord.MapId) ~= "string"
 		or not MapCatalog.IsSupportedMap(matchRecord.MapId)
 		or not MapCatalog.IsRuntimeReady(matchRecord.MapId)
+		or matchRecord.MapVersion ~= MapCatalog.GetDefinition(matchRecord.MapId).MapVersion
+		or matchRecord.MatchConfigVersion ~= self._config.MatchConfigVersion
 		or matchRecord.State ~= "Completed"
 		or typeof(matchRecord.RosterUserIds) ~= "table"
 		or typeof(matchRecord.Roster) ~= "table" then
