@@ -19,6 +19,7 @@ local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
 local MonetizationServiceModule = require(Services:WaitForChild("MonetizationService"))
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
+local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
@@ -54,14 +55,38 @@ local arrivalService = nil
 local profileSessionService = nil
 local monetizationService = nil
 
-local function cleanup()
-	if monetizationService then pcall(function() monetizationService:Destroy() end) end
-	if profileSessionService then pcall(function() profileSessionService:Destroy() end) end
-	if arrivalService then pcall(function() arrivalService:Destroy() end) end
-	if playerDataService then pcall(function() playerDataService:Destroy() end) end
-	if backend then pcall(function() backend:Destroy() end) end
-	if runtimeLock.Parent ~= nil then runtimeLock:Destroy() end
+local function cleanup(): (boolean, string?)
+	local failures = {}
+	local function destroyOwned(service: any, name: string)
+		if service == nil then return end
+		local ok, result = pcall(function() return service:Destroy() end)
+		if not ok then
+			table.insert(failures, name .. ":" .. tostring(result))
+		elseif result == false then
+			table.insert(failures, name .. ":DestroyUnconfirmed")
+		end
+	end
+	destroyOwned(monetizationService, "MonetizationService")
+	destroyOwned(profileSessionService, "ProfileSessionService")
+	destroyOwned(arrivalService, "MatchArrivalService")
+	destroyOwned(playerDataService, "PlayerDataService")
+	destroyOwned(backend, "MatchBackend")
+	if runtimeLock.Parent ~= nil then
+		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
+		if not lockOk then table.insert(failures, "RuntimeLock:" .. tostring(lockResult)) end
+	end
+	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
 end
+
+local shutdownCoordinator = ShutdownCoordinatorModule.new({
+	BindToClose = function(callback) game:BindToClose(callback) end,
+	DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
+	Clock = os.clock,
+})
+local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(_remainingSeconds)
+	return cleanup()
+end)
+if not drainRegistered then error("MatchPlace shutdown drain registration failed: " .. tostring(drainReason)) end
 
 local ok, startupError = pcall(function()
 	backend = MatchBackendModule.new({
@@ -113,11 +138,12 @@ local ok, startupError = pcall(function()
 
 	local started, startReason = arrivalService:Start()
 	if not started then error("Match arrival service failed: " .. tostring(startReason)) end
+	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
+	if not shutdownStarted then error("MatchPlace shutdown coordinator failed: " .. tostring(shutdownReason)) end
 end)
 
 if not ok then
-	cleanup()
+	local cleanupOk, cleanupReason = cleanup()
+	if not cleanupOk then warn("MatchPlace startup cleanup incomplete: " .. tostring(cleanupReason)) end
 	error(startupError)
 end
-
-game:BindToClose(cleanup)
