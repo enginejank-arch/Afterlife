@@ -149,6 +149,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		MapVersion = matchContext.MapVersion,
+		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
 		RosterUserIds = rosterIds,
 		Roles = normalizedRoles,
@@ -165,6 +166,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		MapVersion = matchContext.MapVersion,
+		Phase = if nonEmpty(matchContext.Phase) then matchContext.Phase else nil,
 		PhaseRevision = matchContext.PhaseRevision,
 		PolicyVersion = stateConfig.PolicyVersion,
 		DownedEnabled = stateConfig.DownedEnabled,
@@ -197,6 +199,35 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	end
 	self._matches[matchContext.MatchId] = match
 	return "Succeeded", self:_outcomeSnapshot(match), nil
+end
+
+function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or not nonEmpty(phase) or not isPositiveInteger(phaseRevision) then
+		return "Rejected", nil, "InvalidPhaseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	if phaseRevision < match.PhaseRevision then return "Conflict", nil, "StalePhaseRevision" end
+	if phaseRevision == match.PhaseRevision then
+		if match.Phase == nil then
+			match.Phase = phase
+			return "Succeeded", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision }, nil
+		end
+		if match.Phase ~= phase then return "Conflict", nil, "PhaseRevisionConflict" end
+		return "AlreadyApplied", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision }, nil
+	end
+	if phaseRevision ~= match.PhaseRevision + 1 then
+		return "Conflict", nil, "PhaseRevisionGap"
+	end
+	match.Phase = phase
+	match.PhaseRevision = phaseRevision
+	for _, participant in pairs(match.Participants) do
+		participant.PhaseRevision = phaseRevision
+		participant.StateRevision += 1
+	end
+	match.StateRevision += 1
+	return "Succeeded", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision }, nil
 end
 
 function Service:_participantSnapshot(match: any, participant: any): any
@@ -251,6 +282,7 @@ function Service:_outcomeSnapshot(match: any): any
 		MatchId = match.MatchId,
 		RosterRevision = match.RosterRevision,
 		MapVersion = match.MapVersion,
+		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		PolicyVersion = match.PolicyVersion,
 		SnapshotRevision = maxRevision,

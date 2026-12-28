@@ -86,7 +86,40 @@
         },
         "CombatServiceTest": {
           "$path": "tests/CombatServiceTest.server.lua"
+        },
+        "MatchClientStateTest": {
+          "$path": "tests/MatchClientStateTest.server.lua"
+        },
+        "MatchSnapshotPublisherTest": {
+          "$path": "tests/MatchSnapshotPublisherTest.server.lua"
+        },
+        "MatchRemoteProvisionerTest": {
+          "$path": "tests/MatchRemoteProvisionerTest.server.lua"
+        },
+        "MatchClientSettingsTest": {
+          "$path": "tests/MatchClientSettingsTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "SurvivorObjectiveSnapshotProviderTest": {
+          "$path": "tests/SurvivorObjectiveSnapshotProviderTest.server.lua"
+        },
+        "SurvivorClientPublicationBridgeTest": {
+          "$path": "tests/SurvivorClientPublicationBridgeTest.server.lua"
+        },
+        "SurvivorShelterSnapshotProviderTest": {
+          "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
         }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "MatchClientState": {
+        "$path": "src/match/client/MatchClientState.lua"
+      },
+      "MatchClientSettings": {
+        "$path": "src/match/client/MatchClientSettings.lua"
       }
     }
   }

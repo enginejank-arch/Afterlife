@@ -12,6 +12,7 @@ local context = {
 	MatchId = "match-combat-01",
 	RosterRevision = 5,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 2,
 }
 local roster = { 1001, 2001, 2002 }
@@ -95,6 +96,46 @@ local combatConfig = {
 	end,
 }
 assert(combat:Initialize(context, roster, roles, combatConfig) == "Succeeded", "Combat initialization failed")
+local selfCombatStatus, selfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(selfCombatStatus == "Found" and selfCombat.Health == 100 and selfCombat.MaxHealth == 100,
+	"Self-only combat snapshot failed")
+assert(selfCombat.ParticipationState == "Active" and selfCombat.PhaseRevision == 2
+	and selfCombat.ParticipantPhaseRevision == 2,
+	"Self-only combat snapshot must include safe participant/phase state")
+assert(selfCombat.UserId == nil and selfCombat.PolicyVersion == nil,
+	"Self-only combat snapshot must omit internal identity/policy fields")
+local invalidSelfStatus = combat:GetParticipantCombatSnapshot(context.MatchId, nil)
+assert(invalidSelfStatus == "Rejected", "Invalid self snapshot caller must be rejected")
+local samePhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Active", 2)
+assert(samePhaseStatus == "AlreadyApplied", "Same phase revision/value must be idempotent")
+local conflictPhaseStatus, _, conflictPhaseReason = combat:ApplyMatchPhase(context.MatchId, "Results", 2)
+assert(conflictPhaseStatus == "Conflict" and conflictPhaseReason == "PhaseRevisionConflict",
+	"Same phase revision with a different phase must conflict")
+local stalePhaseStatus, _, stalePhaseReason = combat:ApplyMatchPhase(context.MatchId, "Preparation", 1)
+assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision",
+	"Stale phase revision must conflict")
+
+local driftPhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(driftPhaseStatus == "Succeeded", "Combat phase should advance before Survivor phase fan-out")
+local driftEffectEnvelope = {
+	EffectId = "phase-drift-effect",
+	EffectDefinitionId = "LIGHT",
+	EffectDefinitionVersion = 1,
+	SourceContext = { SourceType = "ThreatAbility", SourceUserId = 1001 },
+	MapVersion = context.MapVersion,
+	PhaseRevision = 3,
+}
+local driftEffectStatus, _, driftEffectReason =
+	combat:ApplyEffect(context.MatchId, { UserId = 2001 }, driftEffectEnvelope)
+assert(driftEffectStatus == "Unavailable" and driftEffectReason == "ParticipantPhaseRevisionMismatch",
+	"Effects must fail closed while Survivor phase fan-out is incomplete")
+local driftReviveStatus, _, driftReviveReason =
+	combat:BeginRevive(context.MatchId, { UserId = 2002 }, 2001, "phase-drift-revive")
+assert(driftReviveStatus == "Unavailable" and driftReviveReason == "ParticipantPhaseRevisionMismatch",
+	"Revives must fail closed while Survivor phase fan-out is incomplete")
+local stateDriftPhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(stateDriftPhaseStatus == "Succeeded", "Survivor phase fan-out should catch up")
+context.PhaseRevision = 3
 
 local function envelope(effectId, definitionId, sourceUserId)
 	return {
@@ -117,6 +158,12 @@ assert(conflictStatus == "Conflict", "Changed effect payload must conflict")
 
 local statusStatus, statusSnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-slow-1", "SLOW"))
 assert(statusStatus == "Succeeded" and #statusSnapshot.StatusEffects == 1, "Status effect application failed")
+local activeSelfStatus, activeSelfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(activeSelfStatus == "Found" and #activeSelfCombat.StatusEffects == 1,
+	"Self-only snapshot must include active status")
+assert(activeSelfCombat.StatusEffects[1].SourceEffectId == nil
+	and activeSelfCombat.StatusEffects[1].RemainingSeconds > 0,
+	"Self-only status projection must omit internal effect identity")
 
 local heavyStatus, heavySnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-heavy-1", "HEAVY"))
 assert(heavyStatus == "Succeeded" and heavySnapshot.Health == 0, "Lethal damage did not reach zero health")
@@ -158,6 +205,73 @@ assert(clientDamageStatus == "Rejected", "Client-supplied damage magnitude must 
 
 local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effect-heavy-1")
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
+local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
+assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
+local stateEscalationStatus = stateService:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(stateEscalationStatus == "Succeeded", "Survivor phase fan-out should advance first")
+local driftEffectStatus, _, driftEffectReason = combat:ApplyEffect(
+	context.MatchId, { UserId = 2002 }, envelope("phase-drift-effect", "LIGHT")
+)
+assert(driftEffectStatus == "Unavailable" and driftEffectReason == "ParticipantPhaseRevisionMismatch",
+	"Effect application must fail closed during Survivor-first phase fan-out")
+local driftBeginStatus, _, driftBeginReason = combat:BeginRevive(
+	context.MatchId, { UserId = 2001 }, 2002, "client-revive-drift"
+)
+assert(driftBeginStatus == "Unavailable" and driftBeginReason == "ParticipantPhaseRevisionMismatch",
+	"New revive requests must fail closed during Survivor-first phase fan-out")
+local driftCommitStatus, _, driftCommitReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(driftCommitStatus == "Unavailable" and driftCommitReason == "ParticipantPhaseRevisionMismatch",
+	"Revive commit must fail closed during Survivor-first phase fan-out")
+local unsynchronizedSnapshotStatus, _, unsynchronizedReason =
+	combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(unsynchronizedSnapshotStatus == "Unavailable"
+	and unsynchronizedReason == "ParticipantPhaseRevisionMismatch",
+	"Combat snapshot must fail closed before Combat phase fan-out")
+local phaseGapStatus, _, phaseGapReason = combat:ApplyMatchPhase(context.MatchId, "Escalation", 4)
+assert(phaseGapStatus == "Conflict" and phaseGapReason == "PhaseRevisionGap",
+	"Combat service must reject skipped phase revisions")
+local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Escalation"
+	and phaseSnapshot.PhaseRevision == 3, "Combat phase fan-out failed")
+local stateResultsStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(stateResultsStatus == "Succeeded", "Survivor Results phase fan-out should advance first")
+local secondDriftCommitStatus, _, secondDriftReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(secondDriftCommitStatus == "Unavailable" and secondDriftReason == "ParticipantPhaseRevisionMismatch",
+	"Revive commit must fail closed during terminal phase fan-out")
+local phaseResultsStatus, phaseResultsSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseResultsStatus == "Succeeded" and phaseResultsSnapshot.Phase == "Results"
+	and phaseResultsSnapshot.PhaseRevision == 4, "Terminal phase transition failed")
+local phaseReplayStatus = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseReplayStatus == "AlreadyApplied", "Combat phase replay must be idempotent")
+local phaseReviveCommit, _, phaseReviveReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(phaseReviveCommit == "Rejected" and phaseReviveReason == "ReviveCancelled",
+	"Phase transition must cancel in-progress revive")
+local oldPhaseEffect = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, envelope("old-phase-effect", "LIGHT"))
+assert(oldPhaseEffect == "Rejected", "Old phase effect must be rejected after phase advance")
+local resultsPhaseEnvelope = envelope("results-phase-effect", "LIGHT")
+resultsPhaseEnvelope.PhaseRevision = 4
+local resultsPhaseEffect, _, resultsPhaseReason = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, resultsPhaseEnvelope)
+assert(resultsPhaseEffect == "Rejected" and resultsPhaseReason == "CombatPhaseNotActive",
+	"Effects must be rejected in Results phase")
+local duplicateAfterResults = combat:ApplyEffect(context.MatchId, { UserId = 2001 },
+	envelope("effect-light-1", "LIGHT"))
+assert(duplicateAfterResults == "AlreadyApplied",
+	"Committed effect retry must remain idempotent after phase transition")
+local conflictingAfterResults = combat:ApplyEffect(context.MatchId, { UserId = 2001 },
+	envelope("effect-light-1", "HEAVY"))
+assert(conflictingAfterResults == "Conflict",
+	"Reusing a committed effect ID with changed payload must conflict after phase transition")
+local cancelledReviveReplay, cancelledReviveRecord = combat:BeginRevive(
+	context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase"
+)
+assert(cancelledReviveReplay == "AlreadyApplied" and cancelledReviveRecord.State == "Cancelled",
+	"Revive retry must preserve the original cancelled operation after phase transition")
+local resultsRevive = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-after-results")
+assert(resultsRevive == "Rejected", "New revive requests must be rejected outside active combat phases")
+local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
+assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 4
+	and updatedCombat.ParticipantPhaseRevision == 4 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
+	"Combat snapshot must advance with phase revision")
 assert(combat:DestroyMatch(context.MatchId, "TestComplete") == true, "Combat match cleanup failed")
 combat:Destroy()
 stateService:Destroy()

@@ -15,6 +15,7 @@ local context = {
 	MatchId = "match-state-01",
 	RosterRevision = 8,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 2,
 }
 local roster = { 1001, 2001, 2002 }
@@ -32,8 +33,32 @@ local config = {
 local status, initial = service:Initialize(context, roster, assignments, config)
 assert(status == "Succeeded" and initial ~= nil, "Valid match initialization failed")
 assert(initial.Counts.ActiveSurvivorCount == 2 and initial.Counts.ThreatControllerUserId == 1001, "Initial outcome counts incorrect")
+assert(initial.Phase == "Active" and initial.PhaseRevision == 2, "Initial phase identity missing from outcome snapshot")
 local repeatedInit = service:Initialize(context, roster, assignments, config)
 assert(repeatedInit == "AlreadyApplied", "Same match initialization must be idempotent")
+local samePhaseStatus = service:ApplyMatchPhase(context.MatchId, "Active", 2)
+assert(samePhaseStatus == "AlreadyApplied", "Same phase revision/value must be idempotent")
+local conflictingPhaseStatus, _, conflictingPhaseReason = service:ApplyMatchPhase(context.MatchId, "Results", 2)
+assert(conflictingPhaseStatus == "Conflict" and conflictingPhaseReason == "PhaseRevisionConflict",
+	"Same phase revision with a different phase must conflict")
+local stalePhaseStatus, _, stalePhaseReason = service:ApplyMatchPhase(context.MatchId, "Preparation", 1)
+assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision", "Stale phase revision must conflict")
+local phaseGapStatus, _, phaseGapReason = service:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseGapStatus == "Conflict" and phaseGapReason == "PhaseRevisionGap",
+	"Skipped phase revisions must conflict")
+local invalidPhaseStatus, _, invalidPhaseReason = service:ApplyMatchPhase(context.MatchId, "Results", 0)
+assert(invalidPhaseStatus == "Rejected" and invalidPhaseReason == "InvalidPhaseContext",
+	"Invalid phase revision must be rejected")
+local advancedPhaseStatus = service:ApplyMatchPhase(context.MatchId, "Active", 3)
+assert(advancedPhaseStatus == "Succeeded", "Higher phase revision must apply")
+local _, phaseParticipant = service:GetParticipantSnapshot(context.MatchId, 2001)
+assert(phaseParticipant.PhaseRevision == 3 and phaseParticipant.StateRevision == 2,
+	"Phase revision and participant state revision must advance together")
+local phaseReplay = service:ApplyMatchPhase(context.MatchId, "Active", 3)
+assert(phaseReplay == "AlreadyApplied", "Phase transition replay must be idempotent")
+local _, phaseParticipantAfterReplay = service:GetParticipantSnapshot(context.MatchId, 2001)
+assert(phaseParticipantAfterReplay.StateRevision == phaseParticipant.StateRevision,
+	"Idempotent phase replay must not advance participant revision")
 local conflictingContext = table.clone(context)
 conflictingContext.RosterRevision = 9
 local conflictingInit = service:Initialize(conflictingContext, roster, assignments, config)
@@ -118,4 +143,6 @@ assert(destroyed == true, "DestroyMatch failed")
 local afterDestroy = service:GetOutcomeSnapshot(context.MatchId)
 assert(afterDestroy == "NotFound", "Destroyed match state must not remain readable")
 service:Destroy()
+local phaseAfterDestroy = service:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseAfterDestroy == "Unavailable", "Destroyed service must reject phase updates")
 print("SurvivorStateService self-test: passed")
