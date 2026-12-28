@@ -45,6 +45,14 @@ local manifests = {
 			node("HF_RECOVER_RESEARCH", {}),
 			node("HF_ESTABLISH_SAFE_ROUTE", { "HF_DISCOVER_ACCESS" }),
 		},
+		Interactions = {
+			{ InteractionId = "INT_HF_FACILITY_ACCESS", TargetStableId = "INT_HF_FACILITY_ACCESS", IntentType = "Objective", ObjectiveId = "HF_DISCOVER_ACCESS", RegionId = "HF_FOREST_EDGE", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_HF_FACILITY_SYSTEM", TargetStableId = "INT_HF_FACILITY_SYSTEM", IntentType = "Objective", ObjectiveId = "HF_RESTORE_FACILITY", RegionId = "HF_FACILITY_INTERIOR", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_HF_EXTRACTION_PREP", TargetStableId = "INT_HF_EXTRACTION_PREP", IntentType = "Objective", ObjectiveId = "HF_PREPARE_EXTRACTION", RegionId = "HF_FACILITY_EXTERIOR", ActionType = "Deliver", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_HF_EXTRACTION_ACTIVATE", TargetStableId = "INT_HF_EXTRACTION_ACTIVATE", IntentType = "Objective", ObjectiveId = "HF_ACTIVATE_EXTRACTION", RegionId = "HF_EXTRACTION_CORRIDOR", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_HF_RESEARCH_CACHE", TargetStableId = "INT_HF_RESEARCH_CACHE", IntentType = "Objective", ObjectiveId = "HF_RECOVER_RESEARCH", RegionId = "HF_UNDERGROUND_FACILITY", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_HF_SAFE_ROUTE", TargetStableId = "INT_HF_SAFE_ROUTE", IntentType = "Objective", ObjectiveId = "HF_ESTABLISH_SAFE_ROUTE", RegionId = "HF_SHELTER_CLEARINGS", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+		},
 		ThreatAbilities = { "HF_SCENT_TRACE", "HF_POUNCE", "HF_ROOT_SNARE", "HF_ECHO_HOWL", "HF_SHADOW_STEP" },
 		HazardZones = {
 			{ HazardId = "HF_WARDEN_TERRITORY", RegionId = "HF_DEEP_WOODLAND", HazardType = "MonsterTerritory" },
@@ -88,6 +96,14 @@ local manifests = {
 			node("RF_RECOVER_INCIDENT_LEDGER", {}),
 			node("RF_RESTORE_PUBLIC_LIGHTS", { "RF_RESTORE_FAIR_POWER" }),
 		},
+		Interactions = {
+			{ InteractionId = "INT_RF_MAINTENANCE_ACCESS", TargetStableId = "INT_RF_MAINTENANCE_ACCESS", IntentType = "Objective", ObjectiveId = "RF_FIND_MAINTENANCE_ACCESS", RegionId = "RF_MAINTENANCE_TUNNEL", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_RF_POWER_CONTROL", TargetStableId = "INT_RF_POWER_CONTROL", IntentType = "Objective", ObjectiveId = "RF_RESTORE_FAIR_POWER", RegionId = "RF_SERVICE_YARD", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_RF_PERIMETER_RELEASE", TargetStableId = "INT_RF_PERIMETER_RELEASE", IntentType = "Objective", ObjectiveId = "RF_RELEASE_PERIMETER_GATE", RegionId = "RF_PERIMETER_GATE", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_RF_RESCUE_SIGNAL", TargetStableId = "INT_RF_RESCUE_SIGNAL", IntentType = "Objective", ObjectiveId = "RF_ACTIVATE_RESCUE_SIGNAL", RegionId = "RF_PERIMETER_GATE", ActionType = "Deliver", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_RF_INCIDENT_LEDGER", TargetStableId = "INT_RF_INCIDENT_LEDGER", IntentType = "Objective", ObjectiveId = "RF_RECOVER_INCIDENT_LEDGER", RegionId = "RF_FIRST_AID_PAVILION", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_RF_PUBLIC_LIGHTS", TargetStableId = "INT_RF_PUBLIC_LIGHTS", IntentType = "Objective", ObjectiveId = "RF_RESTORE_PUBLIC_LIGHTS", RegionId = "RF_MIDWAY", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+		},
 		ThreatAbilities = { "RF_TOLLING_BELL", "RF_MIRROR_LURE", "RF_RIDE_REVERSAL", "RF_SHOWTIME" },
 		HazardZones = {
 			{ HazardId = "RF_RESONANCE_MIDWAY", RegionId = "RF_MIDWAY", HazardType = "SoundField" },
@@ -127,6 +143,14 @@ local manifests = {
 			node("AF_RESTORE_SAFETY_LIGHTS", { "AF_LOCATE_CONTROL_STATION" }),
 			node("AF_RECOVER_SHIFT_RECORDS", {}),
 		},
+		Interactions = {
+			{ InteractionId = "INT_AF_CONTROL_STATION", TargetStableId = "INT_AF_CONTROL_STATION", IntentType = "Objective", ObjectiveId = "AF_LOCATE_CONTROL_STATION", RegionId = "AF_CONTROL_LOFT", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_AF_FURNACE_STABILIZE", TargetStableId = "INT_AF_FURNACE_STABILIZE", IntentType = "Objective", ObjectiveId = "AF_STABILIZE_FURNACE", RegionId = "AF_FURNACE_HALL", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_AF_CLEAR_SHIPPING", TargetStableId = "INT_AF_CLEAR_SHIPPING", IntentType = "Objective", ObjectiveId = "AF_CLEAR_SHIPPING_ROUTE", RegionId = "AF_SHIPPING_BAY", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_AF_SHIPPING_GATE", TargetStableId = "INT_AF_SHIPPING_GATE", IntentType = "Objective", ObjectiveId = "AF_RELEASE_SHIPPING_GATE", RegionId = "AF_SHIPPING_BAY", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_AF_SAFETY_LIGHTS", TargetStableId = "INT_AF_SAFETY_LIGHTS", IntentType = "Objective", ObjectiveId = "AF_RESTORE_SAFETY_LIGHTS", RegionId = "AF_CASTING_FLOOR", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_AF_SHIFT_RECORDS", TargetStableId = "INT_AF_SHIFT_RECORDS", IntentType = "Objective", ObjectiveId = "AF_RECOVER_SHIFT_RECORDS", RegionId = "AF_BREAK_ROOM_SHELTER", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+		},
 		ThreatAbilities = { "AF_GROUNDING_BLOW", "AF_RIPPER_CHARGE", "AF_FORGE_LOCK", "AF_TEMPERED_HIDE" },
 		HazardZones = {
 			{ HazardId = "AF_FURNACE_PERIMETER", RegionId = "AF_FURNACE_HALL", HazardType = "IndustrialHazard" },
@@ -165,6 +189,14 @@ local manifests = {
 		OptionalObjectives = {
 			node("FV_RESCUE_SURVIVORS", {}),
 			node("FV_RESTORE_BEACONS", { "FV_RESTORE_POWER" }),
+		},
+		Interactions = {
+			{ InteractionId = "INT_FV_POWER_PANEL", TargetStableId = "INT_FV_POWER_PANEL", IntentType = "Objective", ObjectiveId = "FV_RESTORE_POWER", RegionId = "FV_UTILITY_DISTRICT", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_FV_COMMS_CONSOLE", TargetStableId = "INT_FV_COMMS_CONSOLE", IntentType = "Objective", ObjectiveId = "FV_RESTORE_COMMS", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_FV_ROUTE_DEBRIS", TargetStableId = "INT_FV_ROUTE_DEBRIS", IntentType = "Objective", ObjectiveId = "FV_CLEAR_EVAC_ROUTE", RegionId = "FV_MOUNTAIN_EVAC_ROUTE", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_FV_EVAC_STAGING", TargetStableId = "INT_FV_EVAC_STAGING", IntentType = "Objective", ObjectiveId = "FV_STAGE_EVACUATION", RegionId = "FV_MOUNTAIN_EVAC_ROUTE", ActionType = "Deliver", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_FV_RESCUE", TargetStableId = "INT_FV_RESCUE", IntentType = "Objective", ObjectiveId = "FV_RESCUE_SURVIVORS", RegionId = "FV_RESIDENTIAL_DISTRICT", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_FV_BEACON", TargetStableId = "INT_FV_BEACON", IntentType = "Objective", ObjectiveId = "FV_RESTORE_BEACONS", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
 		},
 		ThreatAbilities = { "FV_PRESSURE_FRONT", "FV_FLASH_FLOOD", "FV_GRID_BLACKOUT", "FV_STRUCTURAL_SHOCK" },
 		HazardZones = {
@@ -209,6 +241,14 @@ local manifests = {
 		OptionalObjectives = {
 			node("CR_RESCUE_CAMPERS", {}),
 			node("CR_ACTIVATE_LOOKOUT_BEACON", {}),
+		},
+		Interactions = {
+			{ InteractionId = "INT_CR_WATER_PUMP", TargetStableId = "INT_CR_WATER_PUMP", IntentType = "Objective", ObjectiveId = "CR_RESTORE_WATER_PUMP", RegionId = "CR_WATER_TANK_CREEK", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_CR_FIREBREAK", TargetStableId = "INT_CR_FIREBREAK", IntentType = "Objective", ObjectiveId = "CR_ESTABLISH_FIREBREAK", RegionId = "CR_NORTH_FIREBREAK", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_CR_RIDGE_ROUTE", TargetStableId = "INT_CR_RIDGE_ROUTE", IntentType = "Objective", ObjectiveId = "CR_CLEAR_RIDGE_ROUTE", RegionId = "CR_RIDGE_ROAD", ActionType = "Repair", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_CR_EVAC_SIGNAL", TargetStableId = "INT_CR_EVAC_SIGNAL", IntentType = "Objective", ObjectiveId = "CR_SIGNAL_EVACUATION", RegionId = "CR_EVAC_STAGING", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "FinalObjective" } },
+			{ InteractionId = "INT_CR_RESCUE_CAMPERS", TargetStableId = "INT_CR_RESCUE_CAMPERS", IntentType = "Objective", ObjectiveId = "CR_RESCUE_CAMPERS", RegionId = "CR_CAMPGROUND_SHELTER", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
+			{ InteractionId = "INT_CR_LOOKOUT_BEACON", TargetStableId = "INT_CR_LOOKOUT_BEACON", IntentType = "Objective", ObjectiveId = "CR_ACTIVATE_LOOKOUT_BEACON", RegionId = "CR_LOOKOUT", ActionType = "Interact", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" } },
 		},
 		ThreatAbilities = { "CR_WIND_SHIFT", "CR_SPOT_FIRE", "CR_SMOKE_SURGE", "CR_FALLING_TIMBER" },
 		HazardZones = {
