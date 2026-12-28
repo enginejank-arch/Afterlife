@@ -425,7 +425,14 @@ function ShelterService:_authorizePlacement(
 		return nil, "CharacterUnavailable"
 	end
 
-	local itemStatus, hasKit, itemReason = self._inventory:HasItem(player, definition.BuildableTokenItemId, 1)
+	local hasItemCallOk, itemStatus, hasKit, itemReason = pcall(
+		self._inventory.HasItem,
+		self._inventory,
+		player,
+		definition.BuildableTokenItemId,
+		1
+	)
+	if not hasItemCallOk then return nil, "InventoryHasItemCallFailed" end
 	if itemStatus ~= "Succeeded" or hasKit ~= true then
 		return nil, if itemStatus == "Succeeded" then "BuildableKitUnavailable"
 			else tostring(itemReason or "InventoryUnavailable")
@@ -494,6 +501,9 @@ function ShelterService:_snapshotReservation(reservation: any)
 		BuildableId = reservation.BuildableId,
 		DefinitionVersion = reservation.DefinitionVersion,
 		BuildableTokenItemId = reservation.BuildableTokenItemId,
+		RepairTokenItemId = reservation.RepairTokenItemId,
+		MaximumHealth = reservation.MaximumHealth,
+		RepairAmount = reservation.RepairAmount,
 		BuildableKitOperationId = reservation.BuildableKitOperationId,
 		PlacementOperationId = reservation.PlacementOperationId,
 		StructureId = reservation.StructureId,
@@ -537,6 +547,28 @@ function ShelterService:ReservePlacement(player: any, buildableId: string, place
 	if not isValidString(buildableId)
 		or not isValidString(clientRequestId, self._policy.MaxClientRequestIdLength) then
 		return "Rejected", nil, "InvalidPlacementRequest"
+	end
+	-- The client request ID is an immutable idempotency key. Return its original
+	-- reservation before rerunning geometry or HasItem checks: a reserved slot
+	-- would otherwise make an identical replay appear unavailable.
+	local priorRequests = self._requestsByPlayer[player.UserId]
+	local prior = if priorRequests ~= nil then priorRequests[clientRequestId] else nil
+	if prior ~= nil then
+		if prior.BuildableId ~= buildableId then return "Conflict", nil, "ClientRequestPayloadConflict" end
+		local existing = self._reservationsById[prior.ReservationId]
+		if existing == nil then return "Unavailable", nil, "PlacementReservationMissing" end
+		self:_expireReservation(existing, self._clock())
+		if existing.Status == "Succeeded" then
+			return "AlreadyApplied", self:_structureSnapshot(existing.StructureId), nil
+		end
+		if existing.Status == "Pending" or existing.Status == "Committing"
+			or existing.Status == "CompensationRequired" then
+			return self:_reconcile(existing)
+		end
+		if existing.Status == "Reserved" then
+			return "AlreadyReserved", self:_snapshotReservation(existing), nil
+		end
+		return existing.Status, self:_snapshotReservation(existing), existing.Reason
 	end
 	local context, contextReason = self:_getContext(player)
 	if context == nil then return "Rejected", nil, contextReason end
@@ -604,6 +636,9 @@ function ShelterService:ReservePlacement(player: any, buildableId: string, place
 		BuildableId = definition.BuildableId,
 		DefinitionVersion = definition.DefinitionVersion,
 		BuildableTokenItemId = definition.BuildableTokenItemId,
+		RepairTokenItemId = definition.RepairTokenItemId,
+		MaximumHealth = definition.MaximumHealth,
+		RepairAmount = definition.RepairAmount,
 		BuildableKitOperationId = nil,
 		PlacementOperationId = "placement-consume:" .. guid,
 		CompensationOperationId = "placement-refund:" .. guid,
@@ -626,6 +661,7 @@ function ShelterService:ReservePlacement(player: any, buildableId: string, place
 	end
 	requests[clientRequestId] = {
 		Fingerprint = fingerprint,
+		BuildableId = buildableId,
 		ReservationId = reservation.ReservationId,
 	}
 	self._requestCounts[player.UserId] = currentCount + 1
@@ -647,7 +683,8 @@ function ShelterService:_validCraftKit(player: Player, reservation: any, craftOp
 			then "BuildableKitCraftPending" else tostring(reason or "BuildableKitCraftNotCommitted")
 	end
 	if typeof(snapshot) ~= "table" or snapshot.CraftOperationId ~= craftOperationId
-		or snapshot.UserId ~= player.UserId or snapshot.MatchId ~= reservation.MatchId then
+		or snapshot.UserId ~= player.UserId or snapshot.MatchId ~= reservation.MatchId
+		or snapshot.MapId ~= reservation.MapId or snapshot.MapVersion ~= reservation.MapVersion then
 		return false, "BuildableKitCraftIdentityMismatch"
 	end
 	local matchingQuantity = 0
@@ -691,23 +728,68 @@ function ShelterService:_createCompensationObligation(reservation: any, reason: 
 end
 
 function ShelterService:_applyCompensation(reservation: any): (string, any?, string?)
+	local player = self._players:GetPlayerByUserId(reservation.UserId)
+	if player == nil then
+		reservation.Status = "CompensationRequired"
+		reservation.CompensationStatus = "Pending"
+		reservation.Reason = "PlayerUnavailableForCompensation"
+		return "Pending", self:_operationSnapshot(reservation), reservation.Reason
+	end
+
+	local ledgerOk, ledgerStatus, ledgerSnapshot, ledgerReason = pcall(
+		self._inventory.GetTransactionStatus,
+		self._inventory,
+		player,
+		reservation.CompensationOperationId
+	)
+	if not ledgerOk then
+		reservation.Status = "CompensationRequired"
+		reservation.CompensationStatus = "Pending"
+		reservation.Reason = "CompensationStatusCallFailed"
+		return "Pending", self:_operationSnapshot(reservation), reservation.Reason
+	end
+	if ledgerStatus == "Succeeded" or ledgerStatus == "AlreadyApplied" then
+		reservation.Status = "Compensated"
+		reservation.CompensationStatus = "Succeeded"
+		reservation.CompensationInventoryRevision = if typeof(ledgerSnapshot) == "table"
+			then ledgerSnapshot.Revision else nil
+		reservation.Reason = "StructureCreationFailedKitReturned"
+		self:_releaseReservationSlot(reservation)
+		self:_releaseKitClaim(reservation)
+		return "Compensated", self:_operationSnapshot(reservation), reservation.Reason
+	end
+	if ledgerStatus == "Rejected" and ledgerReason ~= "NotFound" then
+		reservation.Status = "CompensationRequired"
+		reservation.CompensationStatus = "Rejected"
+		reservation.Reason = tostring(ledgerReason or "CompensationRejected")
+		self:_log("PlacementCompensationRejected", reservation.Reason)
+		return "Pending", self:_operationSnapshot(reservation), "PlacementCompensationRejected"
+	end
+	if ledgerStatus ~= "Rejected" or ledgerReason ~= "NotFound" then
+		reservation.Status = "CompensationRequired"
+		reservation.CompensationStatus = "Pending"
+		reservation.Reason = tostring(ledgerReason or ledgerStatus or "CompensationOutcomeUnknown")
+		return "Pending", self:_operationSnapshot(reservation), reservation.Reason
+	end
+
 	for attempt = 0, self._policy.MaxRevisionRetries do
-		local ok, status, snapshot, reason = pcall(
+		local snapshotOk, status, snapshot, reason = pcall(
 			self._inventory.GetInventorySnapshot,
 			self._inventory,
-			self._players:GetPlayerByUserId(reservation.UserId)
+			player
 		)
-		if not ok or status ~= "Succeeded" or typeof(snapshot) ~= "table" then
+		if not snapshotOk or status ~= "Succeeded"
+			or typeof(snapshot) ~= "table" or not isInteger(snapshot.Revision) then
 			reservation.Status = "CompensationRequired"
 			reservation.CompensationStatus = "Pending"
-			reservation.Reason = if ok then tostring(reason or "CompensationInventoryUnavailable")
+			reservation.Reason = if snapshotOk then tostring(reason or "CompensationInventoryUnavailable")
 				else "CompensationInventoryCallFailed"
 			return "Pending", self:_operationSnapshot(reservation), reservation.Reason
 		end
 		local applyOk, applyStatus, updated, applyReason = pcall(
 			self._inventory.ApplyInventoryTransaction,
 			self._inventory,
-			self._players:GetPlayerByUserId(reservation.UserId),
+			player,
 			reservation.CompensationOperationId,
 			snapshot.Revision,
 			{},
@@ -732,7 +814,7 @@ function ShelterService:_applyCompensation(reservation: any): (string, any?, str
 			reservation.Reason = "StructureCreationFailedKitReturned"
 			self:_releaseReservationSlot(reservation)
 			self:_releaseKitClaim(reservation)
-			return "Compensated", self:_operationSnapshot(reservation), reservation.Reason
+			return "Compensated", self:_operationSnapshot(reservation), nil
 		end
 		if applyStatus == "Conflict" and applyReason == "InventoryRevisionConflict" then
 			if attempt < self._policy.MaxRevisionRetries then continue end
@@ -741,14 +823,8 @@ function ShelterService:_applyCompensation(reservation: any): (string, any?, str
 			reservation.Reason = "CompensationRevisionRetryBudgetExhausted"
 			return "Pending", self:_operationSnapshot(reservation), reservation.Reason
 		end
-		if applyStatus == "Rejected" then
-			reservation.Status = "CompensationRequired"
-			reservation.CompensationStatus = "Rejected"
-			reservation.Reason = tostring(applyReason or "CompensationRejected")
-			return "Unavailable", self:_operationSnapshot(reservation), reservation.Reason
-		end
 		reservation.Status = "CompensationRequired"
-		reservation.CompensationStatus = "Pending"
+		reservation.CompensationStatus = if applyStatus == "Rejected" then "Rejected" else "Pending"
 		reservation.Reason = tostring(applyReason or applyStatus or "CompensationOutcomeUnknown")
 		return "Pending", self:_operationSnapshot(reservation), reservation.Reason
 	end
@@ -778,8 +854,12 @@ function ShelterService:_completeStructure(reservation: any, structureModel: any
 			PlacementSlotKey = reservation.Plan.PlacementSlotKey,
 			Model = structureModel,
 			MaximumHealth = reservation.MaximumHealth,
+			RepairAmount = reservation.RepairAmount,
+			RepairTokenItemId = reservation.RepairTokenItemId,
 			Health = reservation.MaximumHealth,
 			Revision = 1,
+			DamageEffectCount = 0,
+			MutationInProgress = nil,
 			State = "Active",
 			DamageEffects = {},
 		}
@@ -947,6 +1027,7 @@ function ShelterService:_applyConsumption(reservation: any, player: Player): (st
 end
 
 function ShelterService:_reconcile(reservation: any): (string, any?, string?)
+	self:_expireReservation(reservation, self._clock())
 	local nonReconcileStatus = ShelterService.GetNonReconcileStatus(reservation.Status)
 	if nonReconcileStatus ~= nil then
 		local result = if nonReconcileStatus == "AlreadyApplied" and reservation.Status == "Succeeded"
@@ -1054,6 +1135,8 @@ function ShelterService:CancelPlacement(player: any, reservationId: string, reas
 	local reservation = self._reservationsById[reservationId]
 	if reservation == nil then return "Rejected", nil, "PlacementReservationNotFound" end
 	if reservation.UserId ~= player.UserId then return "Rejected", nil, "PlacementReservationOwnerMismatch" end
+	self:_expireReservation(reservation, self._clock())
+	if reservation.Status == "Expired" then return "Expired", self:_operationSnapshot(reservation), reservation.Reason end
 	if reservation.Status == "Cancelled" then return "AlreadyCancelled", self:_operationSnapshot(reservation), nil end
 	if reservation.Status == "Succeeded" or reservation.InventoryStatus == "Succeeded" then
 		return "Conflict", self:_operationSnapshot(reservation), "PlacementAlreadyCommitted"
@@ -1126,66 +1209,102 @@ end
 function ShelterService:ApplyDamage(structureId: string, effectId: string, amount: number, damageType: string, context: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if not isValidString(structureId, 128) or not isValidString(effectId, 128)
-		or not isFinite(amount) or amount <= 0 or not isValidString(damageType) then
+		or not isFinite(amount) or amount <= 0 or not isValidString(damageType)
+		or typeof(context) ~= "table"
+		or not isValidString(context.SourceService) or not isValidString(context.SourceOperationId, 128) then
 		return "Rejected", nil, "InvalidDamageRequest"
 	end
 	local record = self._structuresById[structureId]
 	if record == nil then return "Rejected", nil, "StructureNotFound" end
-	local sourceOk, allowed, sourceReason = pcall(
-		self._validateDamageSource,
-		effectId,
-		amount,
-		damageType,
-		context,
-		record
-	)
-	if not sourceOk or allowed ~= true then
-		return "Rejected", self:_structureSnapshot(structureId),
-			if sourceOk then tostring(sourceReason or "DamageSourceNotAuthorized") else "DamageSourceValidationError"
-	end
+	if record.State == "Destroyed" then return "Rejected", self:_structureSnapshot(structureId), "StructureDestroyed" end
+
 	local fingerprint = table.concat({
 		structureId, string.format("%.17g", amount), damageType,
-		tostring(context.SourceService), tostring(context.SourceOperationId),
+		context.SourceService, context.SourceOperationId,
 	}, "|")
 	local previous = self._damageByEffectId[effectId]
 	if previous ~= nil then
 		if previous.Fingerprint ~= fingerprint then
 			return "Conflict", self:_structureSnapshot(structureId), "DamageEffectPayloadConflict"
 		end
-		return "AlreadyApplied", self:_structureSnapshot(structureId), nil
+		if previous.Status == "Succeeded" then
+			return "AlreadyApplied", self:_structureSnapshot(structureId), nil
+		end
+		if previous.StructureId ~= structureId then
+			return "Conflict", self:_structureSnapshot(structureId), "DamageEffectStructureConflict"
+		end
+		if record.MutationInProgress ~= nil and record.MutationInProgress ~= effectId then
+			return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+		end
+	else
+		if record.DamageEffectCount >= MAX_DAMAGE_EFFECTS_PER_STRUCTURE then
+			return "Unavailable", self:_structureSnapshot(structureId), "DamageEffectLedgerFull"
+		end
+		local sourceOk, allowed, sourceReason = pcall(
+			self._validateDamageSource,
+			effectId,
+			amount,
+			damageType,
+			context,
+			record
+		)
+		if not sourceOk or allowed ~= true then
+			return "Rejected", self:_structureSnapshot(structureId),
+				if sourceOk then tostring(sourceReason or "DamageSourceNotAuthorized") else "DamageSourceValidationError"
+		end
+		local newHealth = math.max(0, record.Health - amount)
+		previous = {
+			StructureId = structureId,
+			MatchId = record.MatchId,
+			Fingerprint = fingerprint,
+			Status = "Pending",
+			NewHealth = newHealth,
+			NewState = if newHealth <= 0 then "Destroyed" else "Active",
+			NewRevision = record.Revision + 1,
+			DamageType = damageType,
+		}
+		self._damageByEffectId[effectId] = previous
 	end
-	local effectCount = 0
-	for _ in pairs(self._damageByEffectId) do effectCount += 1 end
-	if effectCount >= MAX_DAMAGE_EFFECTS_PER_STRUCTURE * math.max(1, #self._structuresById) then
-		return "Unavailable", self:_structureSnapshot(structureId), "DamageEffectLedgerFull"
+
+	if record.MutationInProgress ~= nil and record.MutationInProgress ~= effectId then
+		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 	end
-	local newHealth = math.max(0, record.Health - amount)
-	local newState = if newHealth <= 0 then "Destroyed" else "Active"
+	if record.Revision + 1 ~= previous.NewRevision then
+		return "Conflict", self:_structureSnapshot(structureId), "StructureRevisionChanged"
+	end
+	record.MutationInProgress = effectId
 	local applyOk, applied, applyReason = pcall(
 		self._applyStructureState,
 		record.Model,
 		{
 			StructureId = record.StructureId,
-			Health = newHealth,
+			Health = previous.NewHealth,
 			MaximumHealth = record.MaximumHealth,
-			Revision = record.Revision + 1,
-			State = newState,
+			Revision = previous.NewRevision,
+			State = previous.NewState,
 			LastDamageEffectId = effectId,
-			DamageType = damageType,
+			DamageType = previous.DamageType,
+			SourceService = context.SourceService,
+			SourceOperationId = context.SourceOperationId,
 		}
 	)
+	record.MutationInProgress = nil
 	if not applyOk or applied ~= true then
-		return "Pending", self:_structureSnapshot(structureId),
-			if applyOk then tostring(applyReason or "StructureDamageApplyPending") else "StructureDamageApplyError"
+		previous.Status = "Pending"
+		previous.Reason = if applyOk then tostring(applyReason or "StructureDamageApplyPending")
+			else "StructureDamageApplyError"
+		return "Pending", self:_structureSnapshot(structureId), previous.Reason
 	end
-	record.Health = newHealth
-	record.Revision += 1
-	record.State = newState
+	record.Health = previous.NewHealth
+	record.Revision = previous.NewRevision
+	record.State = previous.NewState
 	record.DamageEffects[effectId] = fingerprint
-	self._damageByEffectId[effectId] = {
-		StructureId = structureId,
-		Fingerprint = fingerprint,
-	}
+	record.DamageEffectCount += 1
+	previous.Status = "Succeeded"
+	previous.Reason = nil
+	if record.State == "Destroyed" and self._structureBySlot[record.PlacementSlotKey] == record.StructureId then
+		self._structureBySlot[record.PlacementSlotKey] = nil
+	end
 	return "Succeeded", self:_structureSnapshot(structureId), nil
 end
 
@@ -1204,8 +1323,13 @@ function ShelterService:DestroyMatch(matchId: string, reason: string)
 			pending += 1
 		end
 	end
+	for _, effect in pairs(self._damageByEffectId) do
+		if effect.MatchId == matchId and effect.Status == "Pending" then
+			pending += 1
+		end
+	end
 	if pending > 0 then
-		return "Pending", table.freeze({ PendingPlacements = pending }), "PlacementReconciliationRequired"
+		return "Pending", table.freeze({ PendingPlacementsAndDamage = pending }), "ShelterReconciliationRequired"
 	end
 	for _, reservation in pairs(self._reservationsById) do
 		if reservation.MatchId == matchId and reservation.Status == "Reserved" then
