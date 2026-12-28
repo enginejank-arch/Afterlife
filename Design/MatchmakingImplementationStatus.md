@@ -14,12 +14,13 @@
 - `PartyService` and `MatchmakingQueueAdmissionService` (PR #15): explicit party/solo group identity, 2–3 member atomic parties, queue admission/cancellation, durable queue ticket reconciliation and invalidation/enqueue-race fencing. Social lobby membership remains separate from match queue groups.
 - `MatchmakingPolicy`: deterministic best-fit whole-group packing plus OD-069 `SelectExistingFormingMatch`, which selects the oldest compatible Forming reservation before new-roster construction, respects whole-party fit and queue-age ordering, rejects player role-choice fields and preserves a solo Threat-candidate slot.
 - `MatchmakingQueueRepository`: one durable global queue ledger, idempotent group enqueue, duplicate-user prevention, worker lease fencing and reservation re-fencing after takeover, two-phase source-group lock acknowledgements, exact roster freeze, abort/unlock outboxes for every selected group (including unacknowledged/in-flight locks), per-group dispatch outboxes and bounded terminal-record compaction. OD-069 adds a one-player-capable initial reservation, `OpenFormingReservation`, atomic `AppendReservationGroups`, stable QueueGeneration, Forming-state lock replay and a commit gate that permits full 12 immediately or a valid 2–11 roster only at the 30-second deadline.
-- `MatchmakingQueueRepositoryV2Test` and `test.project.json`: Studio-run contract test harness. Current authored cases: 13 policy cases, 10 repository cases and 11 queue-admission cases; none are claimed as executed.
+- `MatchmakingQueueMessagingAdapter`: source-side MessagingService lock/unlock adapter with exact JobId/PlaceId validation, PartyService lock/release calls and fenced durable acknowledgements. It is authored but not yet composed into WaitingRoomBootstrap or invoked by a worker.
+- `MatchmakingQueueRepositoryV2Test`, `MatchmakingQueueMessagingAdapterTest` and `test.project.json`: Studio-run contract test harness. Current authored cases: 13 policy cases, 10 repository cases, 5 messaging-adapter cases and 11 queue-admission cases; none are claimed as executed.
 
 ## Shop compatibility\n\nThis branch is stacked on the latest Junction shop-area integration branch and preserves ShopService, CosmeticCatalog, CatalogPublicationValidator, MonetizationService, PurchaseFingerprint, PlayerDataService, ShopController and JunctionShopAreaService. The WaitingRoomBootstrap keeps the existing shop startup order and adds source PlaceId/JobId injection. Commerce remains disabled and there are no approved live IDs or grants.\n\n## Explicitly not implemented yet
 
 1. Party/solo queue admission is wired through WaitingRoomServer, but the production client queue controls and full user-facing queue status/recovery UI remain incomplete.
-2. MessagingService wake-up subscription, source-server lock RPC, durable polling worker and restart recovery are not implemented.
+2. The source-side MessagingService lock/unlock adapter is authored but not composed. MessagingService worker/poller, publication/retry orchestration, durable polling worker and restart recovery are not implemented.
 3. OD-069's existing-Forming selection and repository append lifecycle are implemented as policy/repository APIs, but no worker invokes them yet.
 4. Composite `M_<MatchId>` record repository and MatchBackend V2 subset-roster facade are not implemented.
 5. Dispatch outbox is persisted but not consumed by a source-server transfer adapter.
@@ -39,8 +40,8 @@
 
 ## Next source milestones
 
-A. Implement the cross-server worker that invokes existing-Forming selection, opens Forming reservations, appends complete groups and commits at the full/30-second gates.  
-B. Implement MessagingService source-server lock/unlock RPC and durable polling/restart recovery.  
+A. Compose the source-side MessagingService adapter and implement the cross-server worker that invokes existing-Forming selection, opens Forming reservations, appends complete groups and commits at the full/30-second gates.  
+B. Add durable polling, missed-message replay, worker restart recovery and source-side unlock handling.  
 C. Implement composite match record writer and MatchBackend V2 subset-roster transfer facade, preserving legacy `L_<LobbyId>` records.  
 D. Consume dispatch outbox with per-player attempt identity, LaunchUnknown and arrival reconciliation.  
 E. Complete production client queue controls/status/recovery UI and MatchPlace runtime composition.  
