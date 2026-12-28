@@ -21,7 +21,7 @@ local notificationRemote = {
 	end,
 }
 local http = { GenerateGUID = function() return "event-guid-1" end }
-local player = { Name = "Survivor" }
+local player: any = { Name = "Survivor" }
 local context = {
 	MatchId = "match-1", MapId = "HollowForest", MapVersion = "map-v1",
 	MatchConfigVersion = "config-v1", Phase = "Active", PhaseRevision = 4,
