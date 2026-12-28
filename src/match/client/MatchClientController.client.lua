@@ -119,6 +119,7 @@ healthBar.Size = UDim2.new(1, -28, 0, 8)
 healthBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
 healthBar.BorderSizePixel = 0
 healthBar.ClipsDescendants = true
+healthBar.Visible = false
 healthBar.Parent = panel
 local healthBarCorner = Instance.new("UICorner")
 healthBarCorner.CornerRadius = UDim.new(1, 0)
@@ -144,6 +145,7 @@ statusLabel.TextSize = 10
 statusLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 statusLabel.Text = "STATUS · WAITING"
+statusLabel.Visible = false
 statusLabel.Parent = panel
 
 local inventoryLabel = Instance.new("TextButton")
@@ -160,6 +162,7 @@ inventoryLabel.TextXAlignment = Enum.TextXAlignment.Left
 inventoryLabel.TextYAlignment = Enum.TextYAlignment.Top
 inventoryLabel.TextWrapped = true
 inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
+inventoryLabel.Visible = false
 inventoryLabel.Parent = panel
 
 local settingsButton = Instance.new("TextButton")
@@ -558,6 +561,10 @@ local function render()
 	local participantRole = if typeof(survivorPayload) == "table"
 		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
 	local isSurvivor = participantRole == "Survivor"
+	if not isSurvivor and inventoryPanel.Visible then
+		inventoryPanel.Visible = false
+		panel.Visible = true
+	end
 	conditionLabel.Visible = participantRole == nil
 		or (isSurvivor and typeof(survivorPayload.ParticipationState) == "string")
 	healthLabel.Visible = isSurvivor
