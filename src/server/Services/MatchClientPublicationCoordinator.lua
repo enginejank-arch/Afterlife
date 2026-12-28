@@ -398,6 +398,11 @@ function Coordinator:_createSession(matchRecord: any, matchService: any, gamepla
 	session.Bridge = bridge
 
 	local phaseChanged = matchService.PhaseChanged
+	-- MatchService owns a BindableEvent in production. Test doubles may provide
+	-- its Event signal directly; normalize both at the composition boundary.
+	if typeof(phaseChanged) == "table" and phaseChanged.Event ~= nil then
+		phaseChanged = phaseChanged.Event
+	end
 	if phaseChanged == nil or typeof(phaseChanged.Connect) ~= "function" then
 		return abort(session, "MatchPhaseSignalRequired")
 	end
