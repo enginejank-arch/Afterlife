@@ -134,4 +134,98 @@ run("repository uncertainty remains Pending rather than inventing failure", func
 	expect(recordByLobby.LOBBY_A.FailedUserIds["501"], nil, "failed write leaves confirmed state unchanged")
 end)
 
-print(string.format("MatchBackend transfer attempt self-test: %d/6 passed", passed))
+run("LaunchUnknown with no definitive per-player failure never relaunches the full roster", function()
+	local record = baseRecord()
+	record.State = "LaunchUnknown"
+	record.FailedUserIds = {}
+	recordByLobby.LOBBY_A = record
+	local ok, outcome = backend:RetryFailedPlayers("LOBBY_A", "SECRET_START_TOKEN", {
+		MatchId = "MATCH_A",
+		ReservedServerId = "RESERVED_A",
+		PlaceId = 200,
+	})
+	expect(ok, false, "unknown launch is not retried")
+	expect(outcome, "Pending", "unknown launch remains pending")
+	expect(recordByLobby.LOBBY_A.State, "LaunchUnknown", "unknown state preserved")
+end)
+
+run("confirmed failed players retry individually to the same reserved server", function()
+	local retryRecord = baseRecord()
+	retryRecord.State = "LaunchUnknown"
+	retryRecord.FailedUserIds = { ["501"] = true, ["502"] = true }
+	local retryStore = { Record = retryRecord }
+	local retryRepository = {}
+	function retryRepository:Read(_lobbyId: string)
+		return retryStore.Record, nil
+	end
+	function retryRepository:Update(_lobbyId: string, transform: (any) -> any)
+		retryStore.Record = transform(retryStore.Record)
+		return retryStore.Record, nil
+	end
+	local retryPlayers = {}
+	local retryPlayerA = { UserId = 501, Parent = retryPlayers }
+	local retryPlayerB = { UserId = 502, Parent = retryPlayers }
+	function retryPlayers:GetPlayerByUserId(userId: number)
+		if userId == 501 then return retryPlayerA end
+		if userId == 502 then return retryPlayerB end
+		return nil
+	end
+	local calls = {}
+	local retryTeleportEvent = {
+		Connect = function(_self, _callback)
+			return { Disconnect = function() end }
+		end,
+	}
+	local retryTeleport = { TeleportInitFailed = retryTeleportEvent }
+	function retryTeleport:TeleportAsync(placeId: number, players: {any}, options: any)
+		table.insert(calls, {
+			PlaceId = placeId,
+			Count = #players,
+			UserId = players[1].UserId,
+			ReservedServerId = options.ReservedServerId,
+			Data = options:GetTeleportData(),
+		})
+	end
+	local sequence = 0
+	local retryBackend = MatchBackendModule.new({
+		TeleportService = retryTeleport,
+		Players = retryPlayers,
+		HttpService = {
+			GenerateGUID = function()
+				sequence += 1
+				return "RETRY_" .. tostring(sequence)
+			end,
+		},
+		MatchRecordRepository = retryRepository,
+		Config = {
+			MatchPlaceId = 200,
+			Validate = function() return true, nil end,
+			MinimumPlayers = 2,
+			MaximumPlayers = 12,
+			TransferRecovery = {
+				MaxPlayerTransferRetries = 3,
+				RetryLeaseSeconds = 90,
+				MaxFullLaunchAttempts = 2,
+			},
+		},
+		Clock = function() return 1001 end,
+	})
+	local ok, outcome = retryBackend:RetryFailedPlayers("LOBBY_A", "SECRET_START_TOKEN", {
+		MatchId = "MATCH_A",
+		ReservedServerId = "RESERVED_A",
+		PlaceId = 200,
+	})
+	expect(ok, true, "failed-player retries initiated")
+	expect(outcome, "Launched", "retry result")
+	expect(#calls, 2, "two individual teleport calls")
+	expect(calls[1].Count, 1, "first retry has one player")
+	expect(calls[2].Count, 1, "second retry has one player")
+	expect(calls[1].ReservedServerId, "RESERVED_A", "first retry preserves destination")
+	expect(calls[2].ReservedServerId, "RESERVED_A", "second retry preserves destination")
+	expect(calls[1].Data.LaunchAttemptId ~= calls[2].Data.LaunchAttemptId, true, "attempt identities are distinct")
+	expect(retryStore.Record.PlayerTransferAttemptIds["501"], calls[1].Data.LaunchAttemptId, "user 501 attempt persisted")
+	expect(retryStore.Record.PlayerTransferAttemptIds["502"], calls[2].Data.LaunchAttemptId, "user 502 attempt persisted")
+	retryBackend:Destroy()
+end)
+
+print(string.format("MatchBackend transfer attempt self-test: %d/8 passed", passed))
