@@ -82,6 +82,8 @@ local ok, startupError = pcall(function()
 		return cleanup()
 	end)
 	if not drainRegistered then error("Shutdown drain registration failed: " .. tostring(drainReason)) end
+	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
+	if not shutdownStarted then error("Shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 	if game.PlaceId ~= Config.LobbyPlaceId then
 		error("WaitingRoomBootstrap is running in the wrong PlaceId")
 	end
@@ -231,8 +233,6 @@ local ok, startupError = pcall(function()
 	if not started then
 		error("WaitingRoomServer failed to start: " .. tostring(startReason))
 	end
-	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
-	if not shutdownStarted then error("Shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 end)
 
 if not ok then
