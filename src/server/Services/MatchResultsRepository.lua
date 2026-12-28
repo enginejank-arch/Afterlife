@@ -47,6 +47,7 @@ function Repository.new(dependencies: any)
 	self._indexStore = dependencies.DataStoreService:GetDataStore(USER_INDEX_STORE)
 	self._queues = {}
 	self._clock = dependencies.Clock or os.time
+	self._allowedReturnPlaceId = dependencies.AllowedReturnPlaceId
 	self._destroyed = false
 	return self
 end
@@ -120,10 +121,17 @@ function Repository:FinalizeResult(resultCandidate: any, rewardPlan: any, operat
 		return "Invalid", nil, "InvalidResultCandidate"
 	end
 	local matchId = resultCandidate.MatchId
+	local participantUsers = {}
+	for _, participant in ipairs(resultCandidate.Participants) do
+		if typeof(participant) ~= "table" or not positiveInteger(participant.UserId)
+			or participantUsers[participant.UserId] then return "Invalid", nil, "InvalidResultParticipant" end
+		participantUsers[participant.UserId] = true
+	end
 	local grantLedger, seenUsers, seenGrants = {}, {}, {}
 	for _, grant in ipairs(rewardPlan.Grants) do
 		if typeof(grant) ~= "table" or not validId(grant.GrantId) or not positiveInteger(grant.UserId)
 			or not validId(grant.PayloadFingerprint, 512) or typeof(grant.Payload) ~= "table"
+			or not participantUsers[grant.UserId]
 			or seenUsers[grant.UserId] or seenGrants[grant.GrantId] then
 			return "Invalid", nil, "InvalidRewardPlan"
 		end
@@ -266,6 +274,10 @@ function Repository:MarkGrantConflict(matchId: string, grantId: string, reasonCo
 		return nextRecord
 	end)
 	if saved == nil then return "Pending", nil, reason end
+	if disposition == "Conflict" or disposition == "AlreadyConflict" then
+		local entry = saved.GrantDeliveryLedger and saved.GrantDeliveryLedger[grantId]
+		if entry ~= nil then self:_updateUserIndex(entry.UserId, "Grants", matchId, false) end
+	end
 	return disposition, saved.GrantDeliveryLedger and saved.GrantDeliveryLedger[grantId], nil
 end
 
@@ -438,12 +450,14 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 		return nextRecord
 	end)
 	if saved == nil then return "Pending", nil, reason end
+	if disposition == "Failed" then self:_updateUserIndex(userId, "Returns", matchId, false) end
 	return disposition, saved.ReturnLedger and saved.ReturnLedger[tostring(userId)], nil
 end
 
 function Repository:CompleteReturnAtDestination(matchId: string, userId: number, destinationPlaceId: number, destinationJobId: string)
 	if not validId(matchId, MAX_KEY_MATCH_ID) or not positiveInteger(userId)
-		or not positiveInteger(destinationPlaceId) or not validId(destinationJobId) then
+		or not positiveInteger(destinationPlaceId) or not validId(destinationJobId)
+		or (self._allowedReturnPlaceId ~= nil and destinationPlaceId ~= self._allowedReturnPlaceId) then
 		return "Invalid", nil, "InvalidDestinationRecovery"
 	end
 	local disposition = "Pending"
