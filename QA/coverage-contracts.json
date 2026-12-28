@@ -13,7 +13,8 @@
         "MatchSnapshotPublisherTest.server.lua",
         "OwnedServiceCleanupTest.server.lua",
         "MatchSnapshotPublisherLifecycleAdapterTest.server.lua",
-        "MatchRuntimePublicationPreparationTest.server.lua"
+        "MatchRuntimePublicationPreparationTest.server.lua",
+        "MatchRemoteProvisionerTest.server.lua"
       ]
     },
     "admission-and-transfer": {
@@ -90,7 +91,8 @@
         "ReturnArrivalServiceTest.server.lua",
         "ReturnDestinationPolicyTest.server.lua",
         "ReturnServiceAdaptersTest.server.lua",
-        "RequeueCoordinatorTest.server.lua"
+        "RequeueCoordinatorTest.server.lua",
+        "ReturnArrivalServiceFactoryTest.server.lua"
       ]
     },
     "client-state": {
@@ -126,6 +128,12 @@
         "PartyContinuityPolicyTest.server.lua",
         "ResultBuilderValidatorTest.server.lua"
       ]
+    },
+    "qa-runner-compatibility": {
+      "owner": "Agent 5",
+      "required": [
+        "QaLuneRuntimeCompatibilityTest.server.lua"
+      ]
     }
   },
   "crossAgentContracts": {
@@ -138,7 +146,9 @@
         "MatchBackendTransferAttemptTest.server.lua",
         "MatchResultsServiceTest.server.lua",
         "OwnedServiceCleanupTest.server.lua",
-        "MatchRuntimePublicationPreparationTest.server.lua"
+        "MatchRuntimePublicationPreparationTest.server.lua",
+        "MatchRemoteProvisionerTest.server.lua",
+        "ReturnArrivalServiceFactoryTest.server.lua"
       ]
     },
     "2-threat-outcome-recovery": {

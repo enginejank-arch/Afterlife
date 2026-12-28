@@ -53,12 +53,11 @@ download_zip "luau-0.751" \
 candidate="$(find "$TMP_DIR/luau-0.751" -type f -name "luau-analyze" -print -quit || true)"
 if [[ -n "$candidate" ]]; then install -m 0755 "$candidate" "$BIN_DIR/luau-analyze"; fi
 
-curl --fail --location --retry 3 --retry-all-errors \
-  "https://github.com/pigxity-games/lune-test/releases/download/0.3.2/lune-test.luau" \
-  --output "$BIN_DIR/lune-test.luau"
-printf '%s  %s\n' \
-  "4f5fc186d63dffe749cf59f8cc15c790c6ab102f47fe264d2c027cd509105b45" \
-  "$BIN_DIR/lune-test.luau" | sha256sum --check -
+# lune-test 0.3.2 source is vendored under QA/vendor/lune-test.
+if [[ ! -f "$ROOT/QA/vendor/lune-test/src/main.lua" || ! -f "$ROOT/QA/vendor/lune-test/LICENSE" ]]; then
+  echo "Vendored AFTERLIFE Lune runner or Apache-2.0 license is missing" >&2
+  exit 1
+fi
 
 if [[ -v GITHUB_PATH ]]; then echo "$BIN_DIR" >> "$GITHUB_PATH"; fi
 

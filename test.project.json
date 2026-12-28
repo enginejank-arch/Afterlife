@@ -257,6 +257,9 @@
         },
         "MatchServiceInitialRoleEligibilityTest": {
           "$path": "tests/MatchServiceInitialRoleEligibilityTest.server.lua"
+        },
+        "QaLuneRuntimeCompatibilityTest": {
+          "$path": "tests/QaLuneRuntimeCompatibilityTest.server.lua"
         }
       }
     },
