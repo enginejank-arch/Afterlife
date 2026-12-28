@@ -650,10 +650,13 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if escapedUserId == userId then return true, nil end
 	end
 	if self._match.DisconnectedUserIds[userId] then return true, nil end
-	self._match.DisconnectedUserIds[userId] = true
 
 	local assignment = self._match.Assignments[userId]
 	if assignment.Role == "Threat" then
+		-- Do not commit the idempotency marker until the policy has produced a
+		-- valid decision. Otherwise a transient policy failure makes every later
+		-- PlayerRemoving delivery look successfully handled and permanently
+		-- suppresses threat-disconnect resolution.
 		local ok, policyOutcome = pcall(
 			self._disconnectPolicy,
 			self._match.MatchId,
