@@ -66,3 +66,10 @@ These are review locators, not production resource nodes or shelter placement vo
 The greybox generator now creates the six canonical objective interaction markers per map from the manifest interaction/point records. Each marker carries MarkerId, InteractionId, ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases, plus a disabled prototype ProximityPrompt.
 
 ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds remain absent until the ObjectiveInteractionAdapter/catalog owner approves numeric values. Prompts remain disabled. These markers are not playable or runtime-bindable; do not enable prompts or promote templates.
+
+
+## Extraction and controller identity pass
+
+The generator places each extraction marker in the explicit `extractionRegion` from its YAML manifest and records the required final objective ID. The validator checks the extraction ID, region, objective, map ThreatId, SurvivalPillar and the exact Warden/Bellman/Breaker Threat start or Tempest/Wildfire EnvironmentController anchor identity.
+
+The validator also reports explicit remaining production blockers for imported production assets, approved objective/resource/shelter/hazard runtime bindings, Threat/EnvironmentController execution, solo critical-path execution, eleven-Survivor/full-roster validation, Studio/human multiplayer evidence and the complete version bundle. A validator pass cannot clear these production blockers.
