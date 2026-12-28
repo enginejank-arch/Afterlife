@@ -1192,6 +1192,10 @@ function MatchService:Destroy()
 	if self._destroyed then return true end
 	self._shutdownRetryScheduled = false
 	self:_stopTimer()
+	if self._match ~= nil and self._match.Phase == "Closed" and not self._cleaned then
+		local cleaned = self:_cleanupMatch()
+		if not cleaned then return false end
+	end
 	if self._match ~= nil and not self._cleaned then
 		local matchId = self._match.MatchId
 		local coreSteps = {
