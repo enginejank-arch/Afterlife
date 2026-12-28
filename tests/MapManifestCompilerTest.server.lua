@@ -47,6 +47,11 @@ identityMismatch.Pillar = "Disaster"
 local identityResult, identityReason = Compiler.CompileManifest(identityMismatch, definition, { Purpose = "Authoring" })
 assert(identityResult == nil and identityReason == "MapIdentityMismatch", "Manifest/runtime identity mismatch must fail")
 
+local staleVersion = deepClone(base)
+staleVersion.MapVersion = "STALE-MAP-VERSION"
+local staleVersionResult, staleVersionReason = Compiler.CompileManifest(staleVersion, definition, { Purpose = "Authoring" })
+assert(staleVersionResult == nil and staleVersionReason == "MapVersionMismatch", "Manifest/template map version mismatch must fail")
+
 local invalidStatus = deepClone(base)
 invalidStatus.ManifestStatus = "Draft"
 local statusResult, statusReason = Compiler.CompileManifest(invalidStatus, definition, { Purpose = "Authoring" })
