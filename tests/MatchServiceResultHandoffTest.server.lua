@@ -9,7 +9,24 @@ local function expect(actual: any, expected: any, label: string)
 end
 
 local function eventSignal()
-	return { Connect = function() return { Disconnect = function() end } end }
+	local listeners = {}
+	return {
+		Connect = function(_, callback)
+			table.insert(listeners, callback)
+			local connected = true
+			return { Disconnect = function()
+				if not connected then return end
+				connected = false
+				for i, candidate in ipairs(listeners) do
+					if candidate == callback then table.remove(listeners, i) break end
+				end
+			end }
+		end,
+		Fire = function(_, ...)
+			for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+		end,
+		Destroy = function() table.clear(listeners) end,
+	}
 end
 local function fakeDomain()
 	return {
@@ -57,6 +74,7 @@ local service = MatchService.new({
 	ScheduleCleanupRetry = function() return true end,
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	CreateSignal = eventSignal,
 	Clock = os.clock,
 })
 
@@ -195,6 +213,7 @@ local recoveryService = MatchService.new({
 	ScheduleCleanupRetry = function() return true end,
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	CreateSignal = eventSignal,
 	Clock = os.clock,
 })
 recoveryService._match = {
@@ -316,6 +335,7 @@ local noIntentService = MatchService.new({
 	ScheduleCleanupRetry = function() return true end,
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	CreateSignal = eventSignal,
 	Clock = os.clock,
 })
 noIntentService._match = {
