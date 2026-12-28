@@ -32,6 +32,15 @@ local function fixture(readyMapIds: {string}?)
 	return folder, catalog, modules
 end
 
+run("durable result recovery provider worker and scheduler are required modules", function()
+	local required = Gate.GetRequiredModuleNames()
+	local seen = {}
+	for _, name in ipairs(required) do seen[name] = true end
+	expect(seen.MatchResultsStoreProvider, true, "store provider module")
+	expect(seen.MatchResultsRecoveryWorker, true, "recovery worker module")
+	expect(seen.MatchResultsRecoveryScheduler, true, "recovery scheduler module")
+end)
+
 run("complete dependency inventory and one ready map pass", function()
 	local folder, catalog = fixture({ "HollowForest" })
 	local ready, report, reason = Gate.Validate(folder, catalog)
@@ -74,4 +83,4 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+print(string.format("MatchPlaceReadinessGate self-test: %d/6 passed", passed))

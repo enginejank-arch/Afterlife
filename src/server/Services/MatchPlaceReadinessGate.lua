@@ -39,6 +39,8 @@ local REQUIRED_MODULES = table.freeze({
 	"MatchService",
 	"MatchResultsRepository",
 	"MatchResultsStoreProvider",
+	"MatchResultsRecoveryWorker",
+	"MatchResultsRecoveryScheduler",
 	"MatchResultsService",
 	"ReturnTransferBackend",
 	"ReturnArrivalService",

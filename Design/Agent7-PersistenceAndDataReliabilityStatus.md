@@ -1,10 +1,10 @@
 # Agent 7 — Persistence and Data Reliability Status
 
 **Repository:** `enginejank-arch/Afterlife`  
-**Work branch:** `codex/agent7-transfer-attempt-hardening-2026-12-28`  
-**Stacked base:** `codex/rs-matchplace-results-return-port` (the open MatchPlace port PR #26)  
+**Work branch:** `codex/agent7-durable-result-discovery-20261228`  
+**Stacked parent:** Agent 7 PR #80 (`codex/agent7-transfer-attempt-hardening-2026-12-28`), itself stacked on the open MatchPlace port PR #26  
 **Scope:** persistence mechanics, transaction identity, attempt correlation, durable recovery, and failure-injection coverage.  
-**Status:** implementation and source audit in progress; not a production sign-off.
+**Status:** implementation is committed to the child branch; not merged, Studio-tested or production-signed-off.
 
 ## 1. Ownership boundaries
 
@@ -68,6 +68,33 @@ The older `GrantRewardTransaction` API is also hardened. It stores the normalize
 `ReturnTransferBackend:OnTeleportInitFailed` now obtains `ReturnId`, `ReturnAttemptId`, `MatchId`, `ResultId`, and `UserId` from the exact event `TeleportOptions` payload, then checks the matching local attempt snapshot. It no longer chooses an attempt from a mutable current-attempt-by-UserId pointer. The backend exposes the declared `ReconcileReturnAttempt` adapter method, and `ReturnToHubCoordinator` uses that contract to inspect the exact attempt.
 
 When the coordinator sees `NotFound` for a still-claimed attempt, it asks the repository to mark that exact attempt `RecoveryRequired` after the durable claim lease has expired. A missing or malformed claim lease is separately recorded as `ReturnClaimLeaseInvalid`, not treated as proof of expiry. The state change is guarded by MatchId, UserId, ReturnAttemptId, and aggregate revision. It does not retry or relaunch. The recovery reason and attempt ID remain durable for an operator/owner-approved recovery procedure.
+
+### 2.5 Restart-safe discovery of terminal result aggregates
+
+Added `MatchResultsStoreProvider.lua`, `MatchResultsRecoveryWorker.lua`, and `MatchResultsRecoveryScheduler.lua`.
+
+The discovery path does not add a second DataStore index or alter the existing result key/schema contract. It enumerates the same configured result store that owns the immutable result aggregate:
+
+- `ListKeysAsync(ResultKeyPrefix, pageSize, cursor, true)` excludes deleted keys.
+- Every returned `DataStoreKey.KeyName` is decoded through the injected `MatchIdFromResultKey` parser and round-tripped through the canonical `KeyBuilder`. Prefix, parser or key mismatches fail closed as `RecoveryRequired`.
+- Pages and cursors are bounded. Empty pages with a continuation cursor are valid; the worker continues instead of treating an empty page as end-of-scan.
+- The worker reads each aggregate fresh, validates it through `ReconcileAggregate`, and calls the existing idempotent `RewardService:DeliverPending`. Grant claims, profile-side fingerprints and aggregate acknowledgements remain the source of duplicate protection.
+- The worker and RewardService/ReturnToHubCoordinator must share the exact same repository instance. Constructor assertions reject competing repository objects.
+- Return recovery inspects only existing `Claimed` entries. It can record exact failed attempts or expired ambiguous claims as `RecoveryRequired`; it does not create a new return attempt by default. A new attempt can only be considered when an explicitly injected `BuildReturnContext` reconstructs an authoritative match context and the already-approved return policy accepts it.
+- The worker is sequential and bounded by injected `PageSize` and `MaxPagesPerPass`. It preserves the current page cursor when the read/write/list budget is exhausted, then resumes that page.
+- `MatchResultsRecoveryScheduler` uses separate injected delays for page continuation, pending/budget recovery, and complete-store sweeps. It does not reuse a finite retry counter for periodic discovery and does not invent cadence values.
+- Repository listing, fresh reads, aggregate reconciliation and return reconciliation are protected against adapter exceptions; a failed dependency leaves the worker pending rather than stuck in `_running`. Worker destruction returns an incomplete result while a pass is still yielding. It stops before beginning further reward or return work once shutdown is requested.
+
+`MatchResultsStoreProvider` preserves Agent 1's lifecycle API (`Open`, `GetReadiness`, `GetRepositoryDependencies`, `GetStoreIdentity`, `Destroy`) and requires the explicit `StoreName`, `Scope`, `KeyPrefix`, `SchemaVersion` and `ClaimLeaseSeconds` values. Recovery additionally requires `MatchIdFromKey` and the deterministic `ReturnFailurePolicy`. The provider must be opened before repository dependencies are retrieved. It derives the canonical key as `KeyPrefix .. MatchId` and injects Roblox's modern `StandardRead`, `StandardWrite` and `StandardList` request-budget queries. No store name, scope, schema, key prefix/parser, claim duration or policy is defaulted.
+
+`MatchResultsRepository` now checks:
+- `StandardRead` before `GetAsync`/fresh reads;
+- both `StandardRead` and `StandardWrite` before `UpdateAsync`;
+- `StandardList` before `ListKeysAsync`.
+
+These are preflight checks, not atomic budget reservations. Other concurrent work can consume budget after a check, and Roblox throttling can still occur. The repository preserves Pending/Unavailable semantics and never reports a deferred write as committed.
+
+The readiness gate now requires `MatchResultsStoreProvider`, `MatchResultsRecoveryWorker`, and `MatchResultsRecoveryScheduler`. The child branch contains the modules and tests, but Agent 1's separate MatchPlace composition branch still needs to construct and start them after the shared result/reward/return services exist and before MatchArrivalService can publish final admission.
 
 ## 3. Persisted record contracts found in the port
 
@@ -157,7 +184,11 @@ Registered in `test.project.json`:
 - `PlayerDataServiceRewardIdempotencyTest.server.lua`: first application, exact replay, changed-payload reuse of a transaction ID, legacy tombstone without payload evidence, and injected bounded UpdateAsync retry.
 - `MatchRecordRepositoryTest.server.lua`: pre-commit failure, commit-then-lost-response, no blind second write, and cache-bypassing reconciliation.
 - `MatchResultsRepositoryTest.server.lua`: commit-then-lost-response, fresh read, idempotent re-finalization, no duplicate revision, expired return claim, and malformed claim-lease recovery.
-- `MatchResultsRewardIntegrationTest.server.lua`: invalid aggregate blocks profile mutation before grant delivery.
+- `MatchResultsRewardIntegrationTest.server.lua`: invalid aggregate blocks profile mutation before grant delivery; reward dispatcher uses fresh aggregate reads.
+- `MatchResultsKeyDiscoveryTest.server.lua`: multi-page canonical key discovery, deleted-key exclusion, and StandardList/Read/Write budget gates.
+- `MatchResultsStoreProviderTest.server.lua`: provider lifecycle compatibility, explicit store identity, parser/policy requirements, and modern request-budget adapters.
+- `MatchResultsRecoverySchedulerTest.server.lua`: separately injected full-sweep/page/pending cadence, single callback, cancellation, synchronous callback and unknown-reason behavior.
+- `MatchResultsRecoveryWorkerTest.server.lua`: bounded paging, pending return visibility, shared repository assertions, budget cursor preservation, shutdown draining, and throwing adapter containment.
 - `ReturnTransferBackendTest.server.lua`: mismatched return attempt data is ignored; existing stale-event test remains.
 
 Existing repository, return, queue, matchmaking, and readiness-gate suites are retained. These tests are authored and registered; they have **not** been executed in Roblox Studio or against live Roblox DataStores/TeleportService in this work session. A registered Rojo project is not proof of an executed test run.
@@ -166,15 +197,15 @@ Existing repository, return, queue, matchmaking, and readiness-gate suites are r
 
 The work order is not complete until these are resolved:
 
-1. **Durable discovery of outstanding results/rewards/returns.** The result aggregate is durable by MatchId, but the runtime does not yet have a durable global work index that can discover all unfinished MatchIds after the originating server has shut down. The current RewardService's active match and retry scheduling are process-local. A server restart therefore needs an owner-approved index/worker design before claiming automatic cross-server outbox replay is complete.
+1. **Runtime integration of durable result discovery.** The child branch now enumerates the existing result store through `ListKeysAsync`, with canonical key parsing, cursor paging, request-budget gates, an explicit store provider, recovery worker and injected sweep scheduler. No second index DataStore or schema migration is introduced. Agent 1 must wire one provider/repository instance into MatchResultsService, RewardService, ReturnToHubCoordinator and the worker; add the worker/scheduler to bootstrap ownership and shutdown order; and supply the owner-approved store/key/schema/claim/retry configuration. Until that composition is complete, no automatic cross-server replay is running. Per-grant and per-return claims preserve correctness if multiple servers scan simultaneously, but duplicate scan cost is not coordinated by a global worker lease.
 2. **Return attempt recovery after process loss.** The ReturnLedger persists the return attempt and claim lease, while ReturnTransferBackend's detailed launch/failure snapshot is process-local. After a restart, `GetAttemptStatus` can return `NotFound`; this branch now persists `RecoveryRequired` once that exact attempt's claim lease expires, and separately flags a missing/invalid lease as `ReturnClaimLeaseInvalid`. An owner-approved policy is still required to decide whether/when to issue another attempt and how to reconcile possible late arrival. Do not change this into automatic relaunch without approval.
 3. **Profile schema rollout.** Schema version 2 is present in the stacked port but not released on `main`. Approve the migration plan, mixed-version compatibility window, old-server drain, and rollback behavior before production rollout.
 4. **Match record history.** The transfer store remains one record per LobbyId. Approve a versioned MatchId-keyed history/index and retention policy before changing the existing key contract.
 5. **Legacy reward records.** Old `RewardTransactions` entries without payload evidence are now treated as ambiguous by the legacy grant API. Decide whether/how to reconcile known historical records; do not infer their original payloads.
-6. **Retry policy and DataStore budget controls.** `PlayerDataService` currently has three UpdateAsync attempts with jittered waits bounded by the existing one- and two-second backoff slots, a 32-waiter per-user queue, a 120-second profile lease, and an eight-pass profile acquisition loop. `MatchRecordRepository` and `MatchResultsRepository` return unknown writes as pending rather than blind-retrying. Result/return claim durations and schedulers are injected. Approve bounded retry counts, exponential backoff/jitter, queue limits, request-budget admission, and per-key ordering consistently before changing these constants.
+6. **Retry policy and cross-repository DataStore budget controls.** `PlayerDataService` currently has three UpdateAsync attempts with jittered waits bounded by the existing one- and two-second backoff slots, a 32-waiter per-user queue, a 120-second profile lease, and an eight-pass profile acquisition loop. The new results provider supplies `StandardRead`, `StandardWrite` and `StandardList` budget callbacks; `MatchResultsRepository` preflights read, write and key-list requests and returns Pending when the corresponding budget is empty. Those checks are not reservations and do not replace pcall/retry/error handling. `MatchRecordRepository`, queue storage and all profile operations still need a consistent measured budget-admission review. Approve retry counts, backoff/jitter, queue limits, and per-key ordering consistently before changing their constants.
 7. **Queue retention and schema changes.** The matchmaking queue is already version 2 and uses a durable outbox/worker fence; confirm its existing retention and capacity constants, schema compatibility, and recovery worker behavior before changing these persistent contracts.
 8. **Shutdown orchestration.** The port's PlayerDataService waits for a bounded drain but its return value does not prove every queued persistence operation was drained. PlayerProfileSessionService also has its own release lifecycle. Agent 1 owns the single shutdown coordinator and integration with the separate profile-shutdown work; Agent 7 should not create a competing lifecycle owner.
-9. **DataStore queue behavior under production load.** Roblox DataStore request queues are finite; UpdateAsync consumes read and write request budget. The repositories currently do not perform explicit budget-based admission. Add this only with measured budgets and owner-approved behavior; do not convert throttling into successful acknowledgements.
+9. **DataStore queue behavior under production load.** Roblox DataStore request queues are finite; UpdateAsync consumes read and write request budget. The result repository now performs budget preflight for standard reads, writes and key listing, but the checks are snapshots rather than reservations. Extend measured admission/observability to the other repositories without turning throttling into successful acknowledgements.
 10. **Transfer failure callback durability after exhausted retries.** The source-side `TeleportInitFailed` handler retries its attempt-fenced failure write three times with jitter. If every attempt fails before commit and the source process exits, the callback itself has no separate durable event outbox and may not be replayed. Similarly, an ambiguous synchronous `TeleportAsync` exception can leave the transfer state pending without a durable per-player failure receipt. An owner-approved attempt-expiry/reconciliation policy or durable failure-event receipt is still required; never infer full-match failure or automatically relaunch from an absent callback.
 11. **Studio and live-service verification.** Run the registered suites in the actual Rojo/Studio test environment, then run staged DataStore and TeleportService integration tests. No live-service or Studio pass is claimed here.
 
@@ -193,6 +224,8 @@ The work order is not complete until these are resolved:
 - PR #19 is the result/reward/return integration source; its durable RewardService is restored into this branch.
 - PR #26 is the MatchPlace results/return port and the base of this stacked change.
 - PR #29 is a separate profile shutdown/failure-propagation effort. It needs Agent 1's lifecycle coordination before integration.
-- `Research/114 - AFTERLIFE Persistence Reliability Implementation Transaction Recovery and Failure Injection Update.md` is the numbered vault/research record for this implementation and its remaining reliability gates.
+- `Research/114 - AFTERLIFE Persistence Reliability Implementation Transaction Recovery and Failure Injection Update.md` records the initial transfer/profile hardening phase.
+- [PR #85](https://github.com/enginejank-arch/Afterlife/pull/85) contains the durable result discovery/recovery worker continuation, stacked on Agent 7 PR #80.
+- `Research/115 - AFTERLIFE Durable Result Discovery Restart Recovery Worker DataStore Budget and Composition Contract.md` records the global result discovery implementation and its remaining runtime composition gates.
 
 This branch does not merge or rewrite those PRs. The next merge target is the MatchPlace port branch; production/main integration remains dependent on the open approval and verification gates above.

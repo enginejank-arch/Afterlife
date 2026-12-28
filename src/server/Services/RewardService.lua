@@ -3,6 +3,13 @@
 -- Delivers only immutable grants already committed to MatchResultsRepository.
 local RewardService = {}
 RewardService.__index = RewardService
+
+function RewardService:_readResult(matchId: string)
+	if typeof(self._repository.GetResultFresh) == "function" then
+		return self._repository:GetResultFresh(matchId)
+	end
+	return self._repository:GetResult(matchId)
+end
 function RewardService.new(d: any)
 	assert(typeof(d) == "table", "DependenciesRequired")
 	assert(d.Repository ~= nil, "MatchResultsRepositoryRequired")
@@ -32,7 +39,7 @@ end
 function RewardService:DeliverPending(matchId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if typeof(matchId) ~= "string" or matchId == "" then return "Invalid", nil, "InvalidMatchId" end
-	local readStatus, aggregate, readReason = self._repository:GetResult(matchId)
+	local readStatus, aggregate, readReason = self:_readResult(matchId)
 	if readStatus ~= "Found" or aggregate == nil then return readStatus, nil, readReason end
 
 	-- Validate the immutable plan against every durable delivery/return ledger
@@ -53,7 +60,7 @@ function RewardService:DeliverPending(matchId: string)
 
 	local summary = { MatchId = matchId, Applied = 0, Pending = 0, Conflict = 0, SkippedOffline = 0 }
 	for _, grant in ipairs(aggregate.RewardPlan.Grants or {}) do
-		local latestStatus, latest = self._repository:GetResult(matchId)
+		local latestStatus, latest = self:_readResult(matchId)
 		if latestStatus ~= "Found" or latest == nil then summary.Pending += 1; continue end
 		local entry = latest.GrantDeliveryLedger and latest.GrantDeliveryLedger[grant.GrantId]
 		if entry == nil then summary.Conflict += 1; continue end
@@ -72,7 +79,7 @@ function RewardService:DeliverPending(matchId: string)
 		local applied, profileRevision, applyReason = self._playerData:ApplyDurableRewardGrant(player, grant)
 		if not applied then
 			if applyReason == "DurableGrantFingerprintConflict" then
-				local status, current = self._repository:GetResult(matchId)
+				local status, current = self:_readResult(matchId)
 				if status == "Found" and current ~= nil then self._repository:MarkGrantConflict(matchId, grant.GrantId, applyReason, current.RecordRevision) end
 				summary.Conflict += 1
 			else summary.Pending += 1 end

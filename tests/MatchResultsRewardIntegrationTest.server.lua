@@ -97,8 +97,13 @@ local function rewardFixture()
 		RewardPlan = { Grants = { { GrantId = "G1", UserId = 10, PayloadFingerprint = "FP1", Payload = { Currency = 5 } } } },
 		GrantDeliveryLedger = { G1 = { State = "Pending", PayloadFingerprint = "FP1" } },
 	}
+	local freshReadCalls = 0
 	local repository = {}
 	function repository:GetResult(_) return "Found", aggregate, nil end
+	function repository:GetResultFresh(_)
+		freshReadCalls += 1
+		return "Found", aggregate, nil
+	end
 	function repository:ClaimGrant(_, grantId, claimIdentity, expectedRevision)
 		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
 		local entry = aggregate.GrantDeliveryLedger[grantId]
@@ -127,8 +132,18 @@ local function rewardFixture()
 	local http = { GenerateGUID = function() return "CLAIM1" end }
 	local service = RewardService.new({ Repository = repository, PlayerDataService = playerData, Players = players,
 		ProfileSessionService = profiles, HttpService = http, ScheduleRetry = function() return true end })
-	return service, aggregate, players, profiles, playerData, function() return applyCalls end
+	return service, aggregate, players, profiles, playerData,
+		function() return applyCalls end,
+		function() return freshReadCalls end
 end
+run("reward delivery uses fresh aggregate reads rather than cached result snapshots", function()
+	local service, _, _, _, _, _, getFreshReadCalls = rewardFixture()
+	local status = service:DeliverPending("M1")
+	expect(status, "Complete", "status")
+	expect(getFreshReadCalls() >= 2, true, "fresh aggregate read count")
+	service:Destroy()
+end)
+
 run("reward delivery claims then applies durable profile grant", function()
 	local service, aggregate = rewardFixture()
 	local status, summary = service:DeliverPending("M1")
@@ -185,4 +200,4 @@ run("pending grant schedules retry through injected policy", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchResultsRewardIntegration self-test: %d/10 passed", passed))
+print(string.format("MatchResultsRewardIntegration self-test: %d/11 passed", passed))

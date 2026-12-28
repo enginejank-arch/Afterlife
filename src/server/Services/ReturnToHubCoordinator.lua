@@ -48,7 +48,12 @@ function Coordinator.new(dependencies: any)
 end
 
 function Coordinator:_read(matchId: string)
-	local status, aggregate, reason = self._repository:GetResult(matchId)
+	local status, aggregate, reason
+	if typeof(self._repository.GetResultFresh) == "function" then
+		status, aggregate, reason = self._repository:GetResultFresh(matchId)
+	else
+		status, aggregate, reason = self._repository:GetResult(matchId)
+	end
 	if status ~= "Found" or aggregate == nil then return nil, status, reason end
 	if aggregate.Result == nil or aggregate.Result.MatchId ~= matchId
 		or typeof(aggregate.Result.Participants) ~= "table" then
@@ -74,7 +79,7 @@ function Coordinator:_recordFailure(matchId: string, userId: number, attemptId: 
 	local status = self._repository:RecordReturnFailure(matchId, userId, attemptId, failureClass, expectedRevision)
 	if status == "Failed" then return "RecoveryRequired", failureClass end
 	if status == "RetryEligible" then return "Pending", failureClass end
-	local readStatus, current = self._repository:GetResult(matchId)
+	local current, readStatus = self:_read(matchId)
 	local entry = if readStatus == "Found" and current ~= nil then current.ReturnLedger[tostring(userId)] else nil
 	if entry ~= nil and entry.State == "Failed" then return "RecoveryRequired", failureClass end
 	return "Pending", "ReturnFailurePersistencePending"
@@ -298,6 +303,97 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 	end
 	if pending > 0 and retryNeeded then self:_schedule(matchId) end
 	return if failed > 0 or policyBlocked then "RecoveryRequired" else "Pending", summary, nil
+end
+
+-- Reconciles only already-claimed return attempts discovered after a restart.
+-- It never creates a new attempt or resolves a new destination. Pending return
+-- obligations remain untouched until an authoritative match context is supplied.
+function Coordinator:RecoverClaimedAttempts(matchId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local aggregate, status, reason = self:_read(matchId)
+	if aggregate == nil then return status, nil, reason end
+	if aggregate.ReturnObligationsCreatedAt == nil
+		or aggregate.ReturnPolicyVersion ~= self._policy.Version then
+		return "RecoveryRequired", nil, "ReturnObligationsNotReady"
+	end
+
+	local summary = { MatchId = matchId, Total = 0, Failed = 0, Pending = 0, Completed = 0 }
+	local pendingReason = nil
+	for _, participant in ipairs(aggregate.Result.Participants) do
+		local latest, latestStatus, latestReason = self:_read(matchId)
+		if latest == nil then
+			summary.Pending += 1
+			pendingReason = latestReason or latestStatus
+			continue
+		end
+		local userId = participant.UserId
+		local entry = latest.ReturnLedger[tostring(userId)]
+		if entry == nil then
+			return "RecoveryRequired", summary, "ReturnObligationMissing"
+		end
+		if entry.State == "Completed" then
+			summary.Completed += 1
+			continue
+		end
+		if entry.State == "Failed" or entry.State == "RecoveryRequired" then
+			summary.Failed += 1
+			continue
+		end
+		if entry.State ~= "Claimed" then
+			continue
+		end
+		summary.Total += 1
+
+		local statusOk, attemptStatus, attemptSnapshot = pcall(function()
+			return self._backend:ReconcileReturnAttempt(entry.ReturnId, entry.ReturnAttemptId)
+		end)
+		if not statusOk or attemptStatus == "Unavailable" or attemptStatus == "Pending" then
+			summary.Pending += 1
+			continue
+		end
+		if attemptStatus == "Found" and attemptSnapshot ~= nil
+			and attemptSnapshot.State == "LaunchFailed" and nonEmpty(attemptSnapshot.FailureClass) then
+			local failureStatus, _, failureReason = self._repository:RecordReturnFailure(
+				matchId, userId, entry.ReturnAttemptId, attemptSnapshot.FailureClass, latest.RecordRevision
+			)
+			if failureStatus == "Failed" then
+				summary.Failed += 1
+			elseif failureStatus == "RetryEligible" then
+				summary.Pending += 1
+			else
+				summary.Pending += 1
+				pendingReason = failureReason or failureStatus
+			end
+		elseif attemptStatus == "NotFound" then
+			local recoveryStatus, _, recoveryReason = self._repository:MarkReturnRecoveryRequired(
+				matchId,
+				userId,
+				entry.ReturnAttemptId,
+				"ReturnAttemptSnapshotUnavailableAfterClaimExpiry",
+				latest.RecordRevision
+			)
+			if recoveryStatus == "RecoveryRequired" or recoveryStatus == "AlreadyRecoveryRequired" then
+				summary.Failed += 1
+			elseif recoveryStatus == "Conflict" then
+				-- Re-read on the next pass. A concurrent arrival/completion wins.
+				summary.Pending += 1
+			elseif recoveryStatus == "Pending" then
+				summary.Pending += 1
+				pendingReason = recoveryReason or recoveryStatus
+			else
+				summary.Pending += 1
+				pendingReason = recoveryReason or recoveryStatus
+			end
+		else
+			-- A request accepted by TeleportAsync, or an unclassified in-process
+			-- attempt, is not evidence of failure or arrival.
+			summary.Pending += 1
+		end
+	end
+
+	if summary.Failed > 0 then return "RecoveryRequired", summary, nil end
+	if summary.Pending > 0 then return "Pending", summary, pendingReason end
+	return "Reconciled", summary, nil
 end
 
 function Coordinator:DestroyMatch(matchId: string, _reason: string?)
