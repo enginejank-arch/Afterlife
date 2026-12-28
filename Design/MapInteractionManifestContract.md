@@ -66,6 +66,7 @@ Rules:
 - A malformed approved list, placement flag, bounds object or structure limit fails compilation.
 - Production requires a separately approved AllowedBuildables list, PlacementValidationImplemented=true, positive finite PlacementBounds CFrame/Size and positive integer StructureLimit.
 - Current maps contain only CandidateAllowedBuildables. No footprint bounds, limits or placement validation are approved.
+- When Production bounds are approved, the physical ShelterZones BasePart must have CFrame and Size exactly matching PlacementBounds.CFrame/Size, and its StructureLimit attribute must equal the compiled StructureLimit. MapLoader and MapInteractionManifestResolver both reject physical/manifest mismatch.
 
 ## 4. ShelterPlace interaction schema
 
