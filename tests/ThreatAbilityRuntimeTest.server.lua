@@ -289,6 +289,23 @@ expect(afterPauseReservationStatus, "Succeeded", "cooldown becomes ready after p
 local afterPauseReleased = runtime:ReleaseReservation(context, afterPauseReservation, "PauseClockTestComplete")
 expect(afterPauseReleased, true, "after-pause reservation refund")
 
+-- Corrupt a saved cooldown while paused. Resume must fail before movement is
+-- unfrozen, retain pause ownership, then succeed when the ledger is repaired.
+local secondPause, secondPauseReason = runtime:SetMatchPaused(context.MatchId, true)
+expect(secondPause, true, "second runtime pause")
+expect(secondPauseReason, nil, "second runtime pause reason")
+runtime._matches[context.MatchId].Cooldowns.INJECTED_INVALID = math.huge
+local invalidResume, invalidResumeReason = runtime:SetMatchPaused(context.MatchId, false)
+expect(invalidResume, false, "invalid cooldown ledger must block resume")
+expect(invalidResumeReason, "ThreatCooldownClockInvalid", "invalid cooldown resume reason")
+expect(runtime._movement.Paused, true, "movement remains paused after invalid cooldown")
+expect(runtime._matches[context.MatchId].IsPaused, true, "runtime remains paused after invalid cooldown")
+runtime._matches[context.MatchId].Cooldowns.INJECTED_INVALID = nil
+local repairedResume, repairedResumeReason = runtime:SetMatchPaused(context.MatchId, false)
+expect(repairedResume, true, "repaired cooldown ledger resumes")
+expect(repairedResumeReason, nil, "repaired cooldown resume reason")
+expect(runtime._movement.Paused, false, "movement resumes after ledger repair")
+
 local destroyed, destroyReason = runtime:DestroyMatch(context.MatchId, "TestComplete")
 expect(destroyed, true, "runtime destroy")
 expect(destroyReason, nil, "runtime destroy reason")
