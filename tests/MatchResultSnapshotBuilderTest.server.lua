@@ -12,9 +12,15 @@ local matchRecord = {
 	PartyGroups = {},
 }
 local matchSnapshot = {
+	MatchId = "result-builder-01",
+	MapId = "HollowForest",
 	MapVersion = "HF_V1_TEST",
+	ThreatUserId = 1001,
 	ThreatArchetypeId = "WARDEN",
 	ControllerMode = "EmbodiedHunter",
+	Phase = "Active",
+	PhaseRevision = 2,
+	IsPaused = true,
 	StartedAt = 100,
 	EndedAt = 220,
 	ReachedActive = true,
@@ -23,6 +29,12 @@ local matchSnapshot = {
 	SurvivorVictoryPolicyVersion = "RS_SVP_AT_LEAST_ONE_ESCAPED_CANDIDATE_V1",
 	DisconnectPolicyVersion = "RS_DISCONNECT_V1_TEST",
 	ThreatSnapshot = {
+		MatchId = "result-builder-01",
+		MapId = "HollowForest",
+		MapVersion = "HF_V1_TEST",
+		ThreatUserId = 1001,
+		PhaseRevision = 2,
+		IsPaused = true,
 		Requests = {
 			{ UserId = 1001, AbilityRequestId = "threat-op-1", State = "Applied" },
 			{ UserId = 1001, AbilityRequestId = "threat-op-1", State = "Applied" }, -- duplicate snapshot identity
@@ -31,6 +43,12 @@ local matchSnapshot = {
 	},
 }
 local participantSnapshot = {
+	MatchId = "result-builder-01",
+	RosterRevision = 7,
+	MapVersion = "HF_V1_TEST",
+	Phase = "Active",
+	PhaseRevision = 2,
+	IsPaused = true,
 	Participants = {
 		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
 		{ UserId = 2001, Role = "Survivor", ParticipationState = "Escaped" },
@@ -38,7 +56,11 @@ local participantSnapshot = {
 	},
 }
 local objectiveSnapshot = {
-	Outcome = { ExtractionReady = true },
+	Outcome = {
+		MatchId = "result-builder-01",
+		MapId = "HollowForest",
+		ExtractionReady = true,
+	},
 	Objectives = {
 		{ ObjectiveId = "S_01", ObjectiveType = "Primary", ContributorUserIds = { 2001, 2001 } },
 		{ ObjectiveId = "T_01", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
