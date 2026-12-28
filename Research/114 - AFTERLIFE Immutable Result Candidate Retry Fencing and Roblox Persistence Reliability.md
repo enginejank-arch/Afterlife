@@ -39,7 +39,7 @@ New registered suite `MatchResultsServiceTest.server.lua` covers:
 
 The existing `MatchResultsRewardIntegrationTest` conflicting-result fixture was updated to return a fully candidate-bound reward plan, matching the production RewardPolicy envelope.
 
-Current source registration check: `test.project.json` contains 51 suites and all 51 registered source paths are present in the Agent 2 branch tree. This is not evidence that the TestEZ scripts have executed.
+Current source registration check: `test.project.json` contains 52 suites and all 52 registered source paths are present in the Agent 2 branch tree. This is not evidence that the TestEZ scripts have executed.
 
 ## Roblox Creator Hub cross-reference
 
@@ -63,6 +63,6 @@ These are platform design references, not runtime verification of this game.
 ## Verification status
 
 - Static source: changed source and test registration are committed.
-- GitHub Actions: pinned Luau CLI/Rojo validation workflow added to PR #66; record the actual run conclusion separately.
+- GitHub Actions: pinned Luau CLI/Rojo validation workflow passed on source head `3ad48fd9dccfc9e99867a709488d562201ab1022` in [GitHub Actions run #52269965975](https://github.com/enginejank-arch/Afterlife/actions/runs/52269965975). The job compiled every Luau source/test file, built all three Rojo projects and validated the 52 unique registered test paths.
 - Not claimed unless independently evidenced: TestEZ execution, Roblox Studio execution, multiplayer test, DataStore/TeleportService live test, publish or deployment.
 - Obsidian vault: repository research index is the synchronized source available in this workflow. A live Obsidian connector is not exposed in this session, so do not report direct vault synchronization.
