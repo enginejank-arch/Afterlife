@@ -230,7 +230,7 @@ inventoryTitle.Font = Enum.Font.GothamSemibold
 inventoryTitle.TextSize = 14
 inventoryTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 inventoryTitle.TextXAlignment = Enum.TextXAlignment.Left
-inventoryTitle.Text = "INVENTORY · READ ONLY"
+inventoryTitle.Text = "INVENTORY"
 inventoryTitle.Parent = inventoryHeader
 
 local inventoryCloseButton = Instance.new("TextButton")
