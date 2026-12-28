@@ -645,11 +645,12 @@ local function renderSnapshot(mode: string, snapshot: any)
 	screenGui.Enabled = true
 	local match = snapshot.Match or {}
 	local terminal = isTerminalPhase(match.Phase or snapshot.Phase)
-	panel.Visible = true
+	panel.Visible = not selectingTarget
 	if terminal then
 		if selectingTarget then
 			selectingTarget = false
 			setSurvivorHudSuppressed(false)
+			panel.Visible = true
 		end
 		targetPrompt.Visible = false
 		cancelTargetButton.Visible = false
