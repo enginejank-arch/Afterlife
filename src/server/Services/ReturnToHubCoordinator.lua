@@ -69,6 +69,17 @@ function Coordinator:_resolveDestination(matchRecord: any, participant: any, agg
 	return destination, nil
 end
 
+
+function Coordinator:_recordFailure(matchId: string, userId: number, attemptId: string, failureClass: string, expectedRevision: number)
+	local status = self._repository:RecordReturnFailure(matchId, userId, attemptId, failureClass, expectedRevision)
+	if status == "Failed" then return "RecoveryRequired", failureClass end
+	if status == "RetryEligible" then return "Pending", failureClass end
+	local readStatus, current = self._repository:GetResult(matchId)
+	local entry = if readStatus == "Found" and current ~= nil then current.ReturnLedger[tostring(userId)] else nil
+	if entry ~= nil and entry.State == "Failed" then return "RecoveryRequired", failureClass end
+	return "Pending", "ReturnFailurePersistencePending"
+end
+
 function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: any)
 	local userId = participant.UserId
 	local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
@@ -76,29 +87,16 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 	if entry.State == "Completed" then return "Completed", nil end
 	if entry.State == "Failed" or entry.State == "RecoveryRequired" then return entry.State, entry.LastFailureClass end
 	if entry.State == "Claimed" then
-		local reconcileOk, reconcileStatus, failureClass = pcall(function()
-			return self._backend:ReconcileReturnAttempt({
-				MatchId = aggregate.Result.MatchId,
-				ResultId = aggregate.Result.ResultId,
-				ReturnId = entry.ReturnId,
-				UserId = userId,
-				ReturnAttemptId = entry.ReturnAttemptId,
-				ClaimIdentity = entry.ClaimIdentity,
-			})
+		local statusOk, attemptStatus, attemptSnapshot = pcall(function()
+			return self._backend:GetAttemptStatus(entry.ReturnId, entry.ReturnAttemptId)
 		end)
-		if reconcileOk and reconcileStatus == "NotLaunched" and nonEmpty(failureClass) then
-			local failureStatus = self._repository:RecordReturnFailure(
-				aggregate.Result.MatchId, userId, entry.ReturnAttemptId, failureClass, aggregate.RecordRevision
-			)
-			if failureStatus == "Failed" then return "RecoveryRequired", failureClass end
-			if failureStatus == "RetryEligible" then return "Pending", failureClass end
-			local readStatus, current = self._repository:GetResult(aggregate.Result.MatchId)
-			local currentEntry = if readStatus == "Found" and current ~= nil
-				then current.ReturnLedger[tostring(userId)] else nil
-			if currentEntry ~= nil and currentEntry.State == "Failed" then return "RecoveryRequired", failureClass end
-			return "Pending", "ReturnFailurePersistencePending"
+		if statusOk and attemptStatus == "Found" and attemptSnapshot ~= nil
+			and attemptSnapshot.State == "LaunchFailed" and nonEmpty(attemptSnapshot.FailureClass) then
+			return self:_recordFailure(aggregate.Result.MatchId, userId, entry.ReturnAttemptId,
+				attemptSnapshot.FailureClass, aggregate.RecordRevision)
 		end
-		-- Launched/unknown remains claimed. Never issue a second teleport on ambiguity.
+		-- TeleportRequested, LaunchUnknown, NotFound after process restart, and
+		-- unavailable status all remain claimed. Never relaunch on ambiguity.
 		return "Pending", "ReturnLaunchUncertain"
 	end
 
@@ -123,31 +121,27 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 		return "Pending", "ReturnClaimIdentityMismatch"
 	end
 
-	local launchOk, launchStatus, launchReason = pcall(function()
+	local launchOk, launchStatus, launchSnapshot, launchReason = pcall(function()
 		return self._backend:LaunchReturn(player, {
 			MatchId = aggregate.Result.MatchId,
 			ResultId = aggregate.Result.ResultId,
 			ReturnId = claimedEntry.ReturnId,
 			UserId = userId,
+			Destination = destination,
+		}, {
 			ReturnAttemptId = attemptId,
 			ClaimIdentity = claimIdentity,
-			Destination = destination,
 		})
 	end)
 	if not launchOk then return "Pending", "ReturnLaunchOutcomeUnknown" end
-	if launchStatus == "Accepted" or launchStatus == "Pending" then return "Pending", launchReason end
-	if launchStatus == "Failed" and nonEmpty(launchReason) then
-		local failureStatus = self._repository:RecordReturnFailure(
-			aggregate.Result.MatchId, userId, attemptId, launchReason, claimed.RecordRevision
-		)
-		if failureStatus == "RetryEligible" then return "Pending", launchReason end
-		if failureStatus == "Failed" then return "RecoveryRequired", launchReason end
-		local readStatus, current = self._repository:GetResult(aggregate.Result.MatchId)
-		local currentEntry = if readStatus == "Found" and current ~= nil
-			then current.ReturnLedger[tostring(userId)] else nil
-		if currentEntry ~= nil and currentEntry.State == "RetryEligible" then return "Pending", launchReason end
-		if currentEntry ~= nil and currentEntry.State == "Failed" then return "RecoveryRequired", launchReason end
-		return "Pending", "ReturnFailurePersistencePending"
+	if launchStatus == "Rejected" and typeof(launchSnapshot) == "table"
+		and nonEmpty(launchSnapshot.FailureClass) then
+		return self:_recordFailure(aggregate.Result.MatchId, userId, attemptId,
+			launchSnapshot.FailureClass, claimed.RecordRevision)
+	end
+	if launchStatus == "Rejected" then return "RecoveryRequired", launchReason or "ReturnTransportRejected" end
+	if launchStatus == "TeleportRequested" or launchStatus == "LaunchUnknown" then
+		return "Pending", launchReason or launchStatus
 	end
 	return "Pending", "ReturnLaunchOutcomeUnknown"
 end
