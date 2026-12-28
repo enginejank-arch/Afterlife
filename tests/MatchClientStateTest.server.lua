@@ -40,6 +40,8 @@ expect(state:GetDomainSnapshot("Missing") == nil, "missing domain returns nil")
 
 accepted, reason = state:ApplySnapshot(snapshot({ PhaseRevision = 1 }))
 expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
+accepted, reason = state:ApplySnapshot(snapshot({ Phase = "InventedPhase", PhaseRevision = 3 }))
+expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject unknown authoritative phase")
 
 accepted, reason = state:ApplySnapshot(snapshot({ MapVersion = "map-v2", PhaseRevision = 3 }))
 expect(not accepted and reason == "MapIdentityMismatch", "reject map identity drift")
@@ -96,5 +98,12 @@ expect(accepted and reason == nil, "accept initial empty inventory at revision z
 expect(emptyInventoryState:GetDomainSnapshot("Inventory").DomainRevision == 0, "retain zero domain revision")
 accepted, reason = emptyInventoryState:ApplySnapshot(snapshot({ DomainType = "Inventory", DomainRevision = -1 }))
 expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject negative snapshot domain revision")
+
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-invalid-phase", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Unknown", PhaseRevision = 3, DomainType = "Match", DomainRevision = 3, ServerTimestamp = 104,
+})
+expect(not accepted and reason == "InvalidNotificationEnvelope", "reject unknown notification phase")
 
 print("MatchClientStateTest: passed")
