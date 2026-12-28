@@ -159,6 +159,10 @@
         "GameplayRuntimeFactoryTest": {
           "$className": "Script",
           "$path": "tests/GameplayRuntimeFactoryTest.server.lua"
+        },
+        "MatchBackendTransferAttemptTest": {
+          "$className": "Script",
+          "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
         }
       }
     },
