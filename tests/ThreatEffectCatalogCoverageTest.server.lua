@@ -63,7 +63,8 @@ for _, spec in ipairs(mapSpecs) do
 
 	local abilities = ThreatAbilityCatalog.GetMapAbilities(spec.Id)
 	for _, ability in ipairs(abilities) do
-		local valid, validationReason = service:ValidateEffectDefinition(matchId, ability.EffectDefinitionId)
+		local requiresActiveMapEffect = ability.EffectRoute == "MapHazard" or ability.EffectRoute == "Movement"
+		local valid, validationReason = service:ValidateEffectDefinition(matchId, ability.EffectDefinitionId, requiresActiveMapEffect)
 		expect(valid, true, spec.Id .. " " .. ability.AbilityId .. " telegraph definition")
 		expect(validationReason, nil, spec.Id .. " " .. ability.AbilityId .. " effect validation reason")
 		local effectId = "TELEGRAPH_" .. spec.Id .. "_" .. ability.AbilityId
