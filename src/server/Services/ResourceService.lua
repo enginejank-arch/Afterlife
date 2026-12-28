@@ -250,6 +250,13 @@ function ResourceService.new(dependencies: any)
 	assert(typeof(dependencies.ConsumeRateLimit) == "function", "ConsumeRateLimitRequired")
 	assert(typeof(dependencies.ResolveNodePart) == "function", "ResolveNodePartRequired")
 	assert(typeof(dependencies.EmitResourceCollected) == "function", "EmitResourceCollectedRequired")
+	assert(typeof(dependencies.MapLoader.GetLoadedMap) == "function", "MapLoaderInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.GetInventorySnapshot) == "function", "InventorySnapshotInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.ApplyInventoryTransaction) == "function", "InventoryTransactionInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.GetTransactionStatus) == "function", "InventoryStatusInterfaceRequired")
+	assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustInterfaceRequired")
+	assert(typeof(dependencies.Players.GetPlayerByUserId) == "function", "PlayerLookupInterfaceRequired")
+	assert(typeof(dependencies.Workspace.Raycast) == "function", "WorldRaycastInterfaceRequired")
 
 	local policy = dependencies.Policy
 	assert(typeof(policy) == "table", "ResourcePolicyRequired")
@@ -798,6 +805,18 @@ function ResourceService:CollectResource(player: any, nodeInstanceId: string, cl
 
 	local allowed, authorizationReason = self:_authorize(player, context, node)
 	if not allowed then return "Rejected", self:_snapshotNode(node), authorizationReason end
+	-- Authorization callbacks are injected. Recheck the claimable state after
+	-- them so a yielding policy cannot allow two callers to overwrite a claim.
+	if node.State == "Depleted" then
+		return "Rejected", self:_snapshotNode(node), "ResourceNodeDepleted"
+	end
+	if node.State == "Claimed" then
+		return "Pending", self:_snapshotNode(node), "ResourceNodeClaimed"
+	end
+	local markerStillValid, markerReason = self:_validateNodePart(node)
+	if not markerStillValid then
+		return "Unavailable", self:_snapshotNode(node), markerReason
+	end
 
 	local guidOk, guid = pcall(self._http.GenerateGUID, self._http, false)
 	if not guidOk or typeof(guid) ~= "string" or #guid == 0 then
