@@ -209,7 +209,7 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				else "DraftOnly"
 			local candidateSet = {}
 			for _, buildableId in ipairs(candidateBuildables) do candidateSet[buildableId] = true end
-			local allowedBuildables = copyStringArray(record.AllowedBuildables)
+			local allowedBuildables = copyStringArray(record.AllowedBuildables, true)
 			if record.AllowedBuildables ~= nil and allowedBuildables == nil then
 				return nil, "InvalidApprovedShelterBuildables:" .. record[idKey]
 			end
