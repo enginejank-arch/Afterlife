@@ -642,12 +642,8 @@ function MatchService:ResolveMatch(outcome: string)
 	return true, nil
 end
 
-function MatchService:HandlePlayerRemoving(player: any)
-	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
-		return true, nil
-	end
-	local userId = player.UserId
-	if self._match.Assignments[userId] == nil then return true, nil end
+function MatchService:_handlePlayerRemovingUserId(userId: number)
+	if self._match == nil or self._match.Assignments[userId] == nil then return true, nil end
 	local outcomeSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
 	for _, escapedUserId in ipairs(outcomeSnapshot and outcomeSnapshot.EscapedUserIds or {}) do
 		if escapedUserId == userId then return true, nil end
@@ -665,6 +661,8 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if not ok or not VALID_OUTCOMES[policyOutcome] then
 			return false, "ThreatDisconnectPolicyFailed"
 		end
+		-- Commit the disconnect only after policy evaluation succeeds. A transient
+		-- policy failure must remain retryable rather than permanently suppressing it.
 		self._match.DisconnectedUserIds[userId] = true
 		return self:ResolveMatch(policyOutcome)
 	end
@@ -672,6 +670,11 @@ function MatchService:HandlePlayerRemoving(player: any)
 	self._match.DisconnectedUserIds[userId] = true
 	self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
 	return self:EvaluateMatchOutcome()
+end
+
+function MatchService:HandlePlayerRemoving(player: any)
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return true, nil end
+	return self:_handlePlayerRemovingUserId(player.UserId)
 end
 
 function MatchService:GetPhase()
