@@ -188,14 +188,21 @@ function Coordinator:HandleDisconnect(matchContext: any, player: any, disconnect
 
 	local policies, policyReason = self:_policies(matchContext)
 	if policies == nil then return "Pending", request, policyReason end
+	if request.PolicyRevision == nil then
+		request.PolicyRevision = policies.PolicyRevision
+	elseif request.PolicyRevision ~= policies.PolicyRevision then
+		return "Pending", request, "DisconnectPolicyRevisionChanged"
+	end
+	local configuredDeadline = request.OccurredAt + policies.DisconnectGraceSeconds
+	if not finite(configuredDeadline) or configuredDeadline < request.OccurredAt then
+		return "Pending", request, "DisconnectGraceDeadlineInvalid"
+	end
 	if request.GraceDeadline == nil then
-		local graceDeadline = request.OccurredAt + policies.DisconnectGraceSeconds
-		if not finite(graceDeadline) or graceDeadline < request.OccurredAt then
-			return "Pending", request, "DisconnectGraceDeadlineInvalid"
-		end
-		request.GraceDeadline = graceDeadline
+		request.GraceDeadline = configuredDeadline
 	elseif not finite(request.GraceDeadline) or request.GraceDeadline < request.OccurredAt then
 		return "Rejected", request, "DisconnectGraceDeadlineInvalid"
+	elseif request.GraceDeadline ~= configuredDeadline then
+		return "Pending", request, "DisconnectGraceDeadlineChanged"
 	end
 
 	local snapshotStatus, snapshot, snapshotReason = self:GetCanonicalSnapshot(matchContext)
@@ -250,6 +257,7 @@ function Coordinator:HandleDisconnect(matchContext: any, player: any, disconnect
 		DisconnectId = request.DisconnectId,
 		OccurredAt = request.OccurredAt,
 		GraceDeadline = request.GraceDeadline,
+		PolicyRevision = request.PolicyRevision,
 		ParticipantState = participantState,
 		MatchState = matchState,
 		ParticipantSnapshot = pendingSnapshot,
