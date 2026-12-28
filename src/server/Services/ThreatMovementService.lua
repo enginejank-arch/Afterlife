@@ -60,10 +60,14 @@ function Service.new(dependencies: any)
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(typeof(dependencies.Now) == "function", "MonotonicClockRequired")
+	local isPlayer = dependencies.IsPlayer or function(candidate)
+		return typeof(candidate) == "Instance" and candidate:IsA("Player")
+	end
 	return setmetatable({
 		_players = dependencies.Players,
 		_roles = dependencies.RoleService,
 		_now = dependencies.Now,
+		_isPlayer = isPlayer,
 		_matches = {},
 		_destroyed = false,
 	}, Service)
