@@ -20,7 +20,7 @@ local function run(name: string, callback: () -> ())
 end
 
 local sequence = 0
-local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?, invalidHazardRegions: string?, invalidThreatAbilities: string?)
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?, invalidHazardRegions: string?, invalidThreatAbilities: string?, invalidShelterZones: string?)
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
@@ -106,7 +106,30 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 			node.Parent = resourceSpawns
 		end
 	end
-	addFolder("ShelterZones")
+	if invalidShelterZones ~= "MissingFolder" then
+		local shelterFolder = Instance.new("Folder")
+		shelterFolder.Name = "ShelterZones"
+		shelterFolder.Parent = model
+		local zoneDefinitions = MapManifestCatalog.Get(mapId).ShelterZones
+		for index, zone in ipairs(zoneDefinitions) do
+			if not (invalidShelterZones == "MissingZone" and index == 1) then
+				local zoneId = if invalidShelterZones == "DuplicateZone" and index == 2
+					then zoneDefinitions[1].ZoneId
+					elseif invalidShelterZones == "UnexpectedZone" and index == 1 then "UNAPPROVED_ZONE"
+					else zone.ZoneId
+				local regionId = if invalidShelterZones == "RegionMismatch" and index == 1 then "UNAPPROVED_REGION" else zone.RegionId
+				local candidateBuildables = if invalidShelterZones == "CandidateMismatch" and index == 1
+					then "KIT_UNAPPROVED" else table.concat(zone.CandidateAllowedBuildables, ",")
+				local marker = Instance.new("Part")
+				marker.Name = zoneId
+				marker.Anchored = true
+				marker:SetAttribute("ZoneId", zoneId)
+				marker:SetAttribute("RegionId", regionId)
+				marker:SetAttribute("CandidateAllowedBuildables", candidateBuildables)
+				marker.Parent = shelterFolder
+			end
+		end
+	end
 	if invalidHazardRegions ~= "MissingFolder" then
 		local hazardZones = Instance.new("Folder")
 		hazardZones.Name = "HazardZones"
@@ -149,14 +172,14 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	return storage, world
 end
 
-local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?, invalidHazardRegions: string?, invalidThreatAbilities: string?)
-	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames, invalidProtectedVolumes, invalidResourceNodes, invalidHazardRegions, invalidThreatAbilities)
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?, invalidHazardRegions: string?, invalidThreatAbilities: string?, invalidShelterZones: string?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames, invalidProtectedVolumes, invalidResourceNodes, invalidHazardRegions, invalidThreatAbilities, invalidShelterZones)
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes, ResourceNodeIds = MapManifestCatalog.Get(mapId).ResourceNodeIds, Regions = MapManifestCatalog.Get(mapId).Regions, ThreatAbilities = MapManifestCatalog.Get(mapId).ThreatAbilities }, nil
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes, ResourceNodeIds = MapManifestCatalog.Get(mapId).ResourceNodeIds, Regions = MapManifestCatalog.Get(mapId).Regions, ThreatAbilities = MapManifestCatalog.Get(mapId).ThreatAbilities, ShelterZones = MapManifestCatalog.Get(mapId).ShelterZones }, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
@@ -177,6 +200,7 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	expect(#data.ResourceSpawns:GetChildren(), #MapManifestCatalog.Get("HollowForest").ResourceNodeIds, "canonical resource node count")
 	expect(#data.HazardZones:GetChildren(), #MapManifestCatalog.Get("HollowForest").Regions, "canonical hazard region volume count")
 	expect(#data.ThreatAbilityDefinitions:GetChildren(), #MapManifestCatalog.Get("HollowForest").ThreatAbilities, "canonical Threat ability definition count")
+	expect(#data.ShelterZones:GetChildren(), #MapManifestCatalog.Get("HollowForest").ShelterZones, "canonical shelter zone marker count")
 	expect(data.ControllerAnchor, nil, "controller anchor")
 	loader:Destroy()
 	storage:Destroy()
@@ -393,6 +417,60 @@ run("unexpected Threat AbilityId is rejected", function()
 	world:Destroy()
 end)
 
+run("missing ShelterZones folder is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "MissingFolder")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("missing shelter zone identity is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "MissingZone")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("duplicate shelter zone identity is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "DuplicateZone")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("unexpected shelter zone identity is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "UnexpectedZone")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("shelter zone region mismatch is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "RegionMismatch")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("shelter candidate buildable mismatch is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, nil, nil, nil, "CandidateMismatch")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
 run("map version mismatch is rejected", function()
 	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, true)
 	expect(ok, false, "load")
@@ -420,4 +498,4 @@ run("version bundle mismatch is rejected", function()
 	world:Destroy()
 end)
 
-print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/27 passed", passed))
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/33 passed", passed))
