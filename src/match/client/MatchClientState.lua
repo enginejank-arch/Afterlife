@@ -74,6 +74,9 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	end
 
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
+	if envelope.PhaseRevision == self._phaseRevision and self._phase ~= nil and envelope.Phase ~= self._phase then
+		return false, "PhaseRevisionConflict"
+	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
 
