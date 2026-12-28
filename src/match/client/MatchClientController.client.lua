@@ -1412,6 +1412,15 @@ local function render()
 		then survivorPayload.Role else nil
 	screenGui:SetAttribute("OwnRole", participantRole)
 	local isSurvivor = participantRole == "Survivor"
+	if participantRole == "Threat" then
+		panel.Size = UDim2.new(1, -36, 0, 90)
+		panel.CanvasSize = UDim2.new(0, 0, 0, 90)
+		sizeConstraint.MinSize = Vector2.new(200, 90)
+	else
+		panel.Size = UDim2.new(1, -36, 0, 340)
+		panel.CanvasSize = UDim2.new(0, 0, 0, 340)
+		sizeConstraint.MinSize = Vector2.new(200, 180)
+	end
 	local participationState = if typeof(survivorPayload) == "table"
 		then survivorPayload.ParticipationState else nil
 	local isObjectivePhase = view.Phase == "Preparation" or view.Phase == "Active"
