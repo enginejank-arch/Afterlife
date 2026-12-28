@@ -331,7 +331,8 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		or threatSnapshot.ThreatUserId ~= threatUserId then
 		error("TerminalThreatSnapshotIdentityMismatch")
 	end
-	if threatSnapshot.PhaseRevision ~= matchSnapshot.PhaseRevision
+	if threatSnapshot.Phase ~= matchSnapshot.Phase
+		or threatSnapshot.PhaseRevision ~= matchSnapshot.PhaseRevision
 		or threatSnapshot.IsPaused ~= (matchSnapshot.IsPaused == true) then
 		error("TerminalThreatSnapshotPhaseMismatch")
 	end
