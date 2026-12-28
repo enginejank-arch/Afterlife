@@ -1185,6 +1185,7 @@ end
 
 function MatchService:Destroy()
 	if self._destroyed then return true end
+	self._shutdownRetryScheduled = false
 	self:_stopTimer()
 	if self._match ~= nil and not self._cleaned then
 		local matchId = self._match.MatchId
