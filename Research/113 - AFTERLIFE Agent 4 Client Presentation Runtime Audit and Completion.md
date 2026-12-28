@@ -188,7 +188,7 @@ The publisher no longer creates its own remote folder. MatchRemoteProvisioner.Ge
 Remaining PR #69 blockers confirmed against source:
 - MatchPlaceBootstrap still declares `matchSnapshotPublisher = nil` and never assigns it; other required runtime service locals are also unassigned. MatchPlaceStartupCoordinator:Start rejects nil RequiredServiceNames, so this graph fails before admission.
 - No SurvivorClientSnapshotProviders/SurvivorClientPublicationBridge construction or RegisterDomain calls exist. PublishAll returns NoDomainsRegistered until providers are registered.
-- No self-only Match domain provider exists. The client role reveal requires Match.Payload.OwnRole for the invoking player; MatchService:GetMatchSnapshot is not a per-player safe provider.
+- PR #71 now adds MatchClientRoleSnapshotProvider. It validates the invoking player against the pinned match roster and RoleService, then projects only OwnRole at RosterRevision. PR #69 must register it as the Match domain; until then the role-reveal provider remains uncomposed. A global MatchService snapshot is not a safe substitute.
 - MatchService still calls ObjectiveService:SetRoster with three arguments, while Agent 2's current PR #66 requires the fourth pinned baseContext argument.
 - PR #69 match.project.json still lacks the explicit ThreatController mapping now present in PR #71.
 
