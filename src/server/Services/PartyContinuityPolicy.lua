@@ -65,8 +65,9 @@ function Policy.ValidateRequeue(player: any, result: any, partySnapshot: any, ag
 			or not isPositiveInteger(partySnapshot.Generation) then
 			return false, "InvalidCurrentPartySnapshot"
 		end
+		if typeof(partySnapshot.Members) ~= "table" then return false, "InvalidCurrentPartyMembers" end
 		local currentIds = {}
-		for _, member in ipairs(partySnapshot.Members or {}) do
+		for _, member in ipairs(partySnapshot.Members) do
 			if typeof(member) ~= "table" or not isPositiveInteger(member.UserId) then
 				return false, "InvalidCurrentPartyMember"
 			end
