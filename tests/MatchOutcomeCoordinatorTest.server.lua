@@ -36,7 +36,7 @@ local policyProvider = {
 		return "Found", {
 			PolicyRevision = "OWNER-APPROVED-TEST-1",
 			SurvivorVictoryPolicyVersion = SurvivorVictoryPolicy.Version,
-			DisconnectPolicyVersion = "OWNER-APPROVED-DISCONNECT-TEST-1",
+			DisconnectPolicyVersion = DisconnectPolicy.Version,
 			DisconnectGraceSeconds = 15,
 			ResultDefinitionVersion = "OWNER-APPROVED-RESULT-TEST-1",
 		}, nil
@@ -65,7 +65,18 @@ local context = {
 local initialized, _, initializeReason = coordinator:Initialize(context)
 expect(initialized, "Succeeded", "outcome initialization")
 expect(initializeReason, nil, "outcome initialization reason")
-expect(coordinator:GetReadiness(context), true, "outcome readiness")
+expect(coordinator:GetReadiness(context), true, "candidate algorithm test readiness")
+
+local originalGetPolicies = policyProvider.GetPolicies
+policyProvider.GetPolicies = function()
+	local status, policies, policyReason = originalGetPolicies()
+	policies.DisconnectPolicyVersion = "RS_DISCONNECT_FUTURE_OWNER_VERSION"
+	return status, policies, policyReason
+end
+local unsupportedReady, unsupportedReason = coordinator:GetReadiness(context)
+expect(unsupportedReady, false, "unimplemented policy version readiness")
+expect(unsupportedReason, "DisconnectPolicyImplementationMismatch", "unimplemented policy reason")
+policyProvider.GetPolicies = originalGetPolicies
 
 local decision, snapshot, reason = coordinator:Evaluate(context, {})
 expect(decision, "SurvivorVictory", "individual escape victory")
