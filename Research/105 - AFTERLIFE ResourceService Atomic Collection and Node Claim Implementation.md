@@ -63,7 +63,7 @@ Current project blockers:
 5. MatchPlaceBootstrap still lacks the complete MatchRuntime/gameplay composition graph.
 6. ResourceService is not integrated into ObjectiveService or domain-event ingestion; only the injected event contract is provided.
 7. Respawn scheduling/eligibility is not implemented because no approved respawn policy/timing exists.
-8. Thirteen schema cases are authored but not registered in an automated test runner or executed.
+8. Fourteen schema cases are authored but not registered in an automated test runner or executed.
 
 ## 4. Verification status
 
