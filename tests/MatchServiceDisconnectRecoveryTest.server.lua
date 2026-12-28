@@ -225,11 +225,14 @@ do
 	local scheduled = {}
 	local graceAttempts = 0
 	local service, expiryCalls = makeService(function(_context, _player, request)
+		request.GraceDeadline = 150
+		request.PolicyRevision = "OWNER_POLICY_TEST_V1"
 		return "MarkDisconnectedPending", {
 			UserId = request.UserId,
 			DisconnectId = request.DisconnectId,
 			OccurredAt = request.OccurredAt,
-			GraceDeadline = 150,
+			GraceDeadline = request.GraceDeadline,
+			PolicyRevision = request.PolicyRevision,
 		}, nil
 	end, function(key, attempt, callback)
 		table.insert(scheduled, { Key = key, Attempt = attempt, Callback = callback })
@@ -266,11 +269,14 @@ end
 do
 	local expiryAttempts = 0
 	local service, expiryCalls = makeService(function(_context, _player, request)
+		request.GraceDeadline = 150
+		request.PolicyRevision = "OWNER_POLICY_TEST_V1"
 		return "MarkDisconnectedPending", {
 			UserId = request.UserId,
 			DisconnectId = request.DisconnectId,
 			OccurredAt = request.OccurredAt,
-			GraceDeadline = 150,
+			GraceDeadline = request.GraceDeadline,
+			PolicyRevision = request.PolicyRevision,
 		}, nil
 	end, function() return true, nil end)
 	service._outcomes.HandleGraceExpired = function()
