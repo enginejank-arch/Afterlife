@@ -8,6 +8,10 @@ local Policy = {}
 Policy.Version = "RS_RETURN_DESTINATION_V1"
 Policy.Deterministic = true
 
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
 local function isPositiveInteger(value: any): boolean
 	return typeof(value) == "number" and value == value and value > 0
 		and value ~= math.huge and value ~= -math.huge and value % 1 == 0
