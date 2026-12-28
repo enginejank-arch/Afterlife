@@ -26,14 +26,14 @@ local function fixture(readyMapIds: {string}?)
 	local ready = {}
 	for _, mapId in ipairs(readyMapIds or {}) do ready[mapId] = true end
 	local catalog = {
-		GetIds = function() return { "HollowForest", "ForgottenValley" } end,
+		GetIds = function() return Gate.GetRequiredMapIds() end,
 		IsRuntimeReady = function(mapId) return ready[mapId] == true end,
 	}
 	return folder, catalog, modules
 end
 
-run("complete dependency inventory and one ready map pass", function()
-	local folder, catalog = fixture({ "HollowForest" })
+run("complete dependency inventory and all five V1 maps pass", function()
+	local folder, catalog = fixture(Gate.GetRequiredMapIds())
 	local ready, report, reason = Gate.Validate(folder, catalog)
 	expect(ready, true, "readiness")
 	expect(#report.MissingModules, 0, "missing modules")
@@ -65,7 +65,7 @@ run("complete dependency inventory and one ready map pass", function()
 			if moduleName == "GameplayRuntimeService" then gameplayRuntimeRequired = true end
 		end
 		expect(gameplayRuntimeRequired, true, "per-match gameplay runtime owner is a required module")
-	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
+	expect(#report.RuntimeReadyMapIds, 5, "all five runtime-ready maps")
 	expect(reason, nil, "reason")
 end)
 
@@ -84,12 +84,31 @@ run("no runtime-ready map blocks admission", function()
 	local folder, catalog = fixture({})
 	local ready, report = Gate.Validate(folder, catalog)
 	expect(ready, false, "readiness")
-	expect(report.Blockers[1], "NoRuntimeReadyMaps", "map blocker")
-	expect(#report.NotRuntimeReadyMapIds, 2, "not-ready map inventory")
+	expect(report.Blockers[1], "V1MapRuntimeReadinessIncomplete", "map blocker")
+	expect(#report.NotRuntimeReadyMapIds, 5, "not-ready map inventory")
+end)
+
+run("one ready map is insufficient for five-map launch", function()
+	local folder, catalog = fixture({ "HollowForest" })
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "V1MapRuntimeReadinessIncomplete", "five-map blocker")
+	expect(#report.RuntimeReadyMapIds, 1, "only one ready map")
+	expect(#report.NotRuntimeReadyMapIds, 4, "four maps remain blocked")
+end)
+
+run("map catalog must expose the exact canonical five-map scope", function()
+	local folder, catalog = fixture(Gate.GetRequiredMapIds())
+	catalog.GetIds = function() return { "HollowForest", "ForgottenValley" } end
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	local found = false
+	for _, blocker in ipairs(report.Blockers) do if blocker == "MapCatalogScopeMismatch" then found = true end end
+	expect(found, true, "map catalog scope blocker")
 end)
 
 run("wrong instance class does not satisfy a required module", function()
-	local folder, catalog, modules = fixture({ "HollowForest" })
+	local folder, catalog, modules = fixture(Gate.GetRequiredMapIds())
 	modules.RoleService = { IsA = function() return false end }
 	local ready, report = Gate.Validate(folder, catalog)
 	expect(ready, false, "readiness")
@@ -102,4 +121,4 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+print(string.format("MatchPlaceReadinessGate self-test: %d/7 passed", passed))
