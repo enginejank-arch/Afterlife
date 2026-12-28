@@ -58,6 +58,7 @@ local manifests = {
 			{ HazardId = "HF_WARDEN_TERRITORY", RegionId = "HF_DEEP_WOODLAND", HazardType = "MonsterTerritory" },
 			{ HazardId = "HF_ROOT_SNARE_FIELD", RegionId = "HF_FOREST_EDGE", HazardType = "TrapField" },
 		},
+		ResourceNodeIds = { "HF_NODE_WOOD_01", "HF_NODE_SCRAP_01", "HF_NODE_METAL_01", "HF_NODE_CLOTH_01", "HF_NODE_MEDICAL_01", "HF_NODE_ELECTRICAL_01", "HF_NODE_RESEARCH_01" },
 		Resources = {
 			{ ResourceId = "HF_WOOD_CACHE", RegionId = "HF_FOREST_EDGE", ItemIds = { "ITEM_WOOD" } },
 			{ ResourceId = "HF_DECOY_MATERIAL_CACHE", RegionId = "HF_DEEP_WOODLAND", ItemIds = { "ITEM_SCRAP" } },
@@ -109,6 +110,7 @@ local manifests = {
 			{ HazardId = "RF_RESONANCE_MIDWAY", RegionId = "RF_MIDWAY", HazardType = "SoundField" },
 			{ HazardId = "RF_MIRROR_LURE_FIELD", RegionId = "RF_MIRROR_PAVILION", HazardType = "DecoyField" },
 		},
+		ResourceNodeIds = { "RF_NODE_WOOD_01", "RF_NODE_SCRAP_01", "RF_NODE_METAL_01", "RF_NODE_CLOTH_01", "RF_NODE_MEDICAL_01", "RF_NODE_ELECTRICAL_01", "RF_NODE_LEDGER_01" },
 		Resources = {
 			{ ResourceId = "RF_MIDWAY_SALVAGE", RegionId = "RF_MIDWAY", ItemIds = { "ITEM_SCRAP", "ITEM_CLOTH" } },
 			{ ResourceId = "RF_MEDICAL_CACHE", RegionId = "RF_FIRST_AID_PAVILION", ItemIds = { "ITEM_MEDICAL_SUPPLY" } },
@@ -156,6 +158,7 @@ local manifests = {
 			{ HazardId = "AF_FURNACE_PERIMETER", RegionId = "AF_FURNACE_HALL", HazardType = "IndustrialHazard" },
 			{ HazardId = "AF_SHIPPING_BREACH_FIELD", RegionId = "AF_SHIPPING_BAY", HazardType = "DestructibleRoute" },
 		},
+		ResourceNodeIds = { "AF_NODE_WOOD_01", "AF_NODE_SCRAP_01", "AF_NODE_METAL_01", "AF_NODE_CLOTH_01", "AF_NODE_MEDICAL_01", "AF_NODE_ELECTRICAL_01", "AF_NODE_FUEL_01" },
 		Resources = {
 			{ ResourceId = "AF_RECEIVING_SALVAGE", RegionId = "AF_RECEIVING_YARD", ItemIds = { "ITEM_SCRAP", "ITEM_METAL" } },
 			{ ResourceId = "AF_FURNACE_COMPONENT_CACHE", RegionId = "AF_FURNACE_HALL", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_FUEL_CELL" } },
@@ -204,6 +207,7 @@ local manifests = {
 			{ HazardId = "FV_CIVIC_STORM_FRONT", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", HazardType = "StormZone", FloodEligible = false },
 			{ HazardId = "FV_UTILITY_GRID_ZONE", RegionId = "FV_UTILITY_DISTRICT", HazardType = "PowerGridZone", FloodEligible = false },
 		},
+		ResourceNodeIds = { "FV_NODE_WOOD_01", "FV_NODE_SCRAP_01", "FV_NODE_METAL_01", "FV_NODE_CLOTH_01", "FV_NODE_FOOD_01", "FV_NODE_MEDICAL_01", "FV_NODE_ELECTRICAL_01", "FV_NODE_FUEL_01" },
 		Resources = {
 			{ ResourceId = "FV_RESIDENTIAL_SUPPLIES", RegionId = "FV_RESIDENTIAL_DISTRICT", ItemIds = { "ITEM_WOOD", "ITEM_CLOTH", "ITEM_FOOD" } },
 			{ ResourceId = "FV_CIVIC_MEDICAL_CACHE", RegionId = "FV_CIVIC_EMERGENCY_DISTRICT", ItemIds = { "ITEM_MEDICAL_SUPPLY" } },
@@ -256,6 +260,7 @@ local manifests = {
 			{ HazardId = "CR_QUARRY_FUEL_ZONE", RegionId = "CR_QUARRY", HazardType = "FuelRegion", FuelLoad = 0.8 },
 			{ HazardId = "CR_RIDGE_FIREBREAK", RegionId = "CR_NORTH_FIREBREAK", HazardType = "Firebreak", FuelLoad = 0, FirebreakActive = true },
 		},
+		ResourceNodeIds = { "CR_NODE_WOOD_01", "CR_NODE_SCRAP_01", "CR_NODE_METAL_01", "CR_NODE_CLOTH_01", "CR_NODE_FOOD_01", "CR_NODE_MEDICAL_01", "CR_NODE_FUEL_01", "CR_NODE_ELECTRICAL_01" },
 		Resources = {
 			{ ResourceId = "CR_RANGER_SUPPLY_CACHE", RegionId = "CR_RANGER_STATION", ItemIds = { "ITEM_FOOD", "ITEM_CLOTH", "ITEM_REPAIR_KIT" } },
 			{ ResourceId = "CR_WATER_PUMP_COMPONENTS", RegionId = "CR_WATER_TANK_CREEK", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL" } },
