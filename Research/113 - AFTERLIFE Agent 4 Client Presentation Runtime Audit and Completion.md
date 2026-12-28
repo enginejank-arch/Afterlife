@@ -145,3 +145,10 @@ GitHub Actions run [#53](https://github.com/enginejank-arch/Afterlife/actions/ru
 ## Regression-test validation update — 2026-12-28
 
 After restoring the six omitted PR #62 tests and adding partial-domain/terminal-notification cases, GitHub Actions run [#72](https://github.com/enginejank-arch/Afterlife/actions/runs/52270561985) passed on the updated source/test head. It built all three Rojo projects, compiled 106 Luau files, and validated all 35 registered test paths. These tests are compiled and registered, not executed by this workflow.
+
+
+## Threat client packaging continuation — 2026-12-28
+
+Imported the current Agent 2 `src/client/ThreatController.client.lua` source byte-for-byte (source SHA `c1b6c11c53b75e7b764385e3eda526f29ac1e0ce`) and added an explicit `RuinSeasonThreatController` mapping in `match.project.json` under MatchPlace StarterPlayerScripts. The current MonsterControllerService and DisasterControllerService snapshot handlers gate the invoking Player, match context, ThreatUserId and RoleService:IsThreat before returning Threat-only ability snapshots; those services provision the corresponding top-level ReplicatedStorage remotes.
+
+This closes the Rojo source-mapping omission on PR #71, not runtime composition verification. Agent 1's PR #69 branch still needs to port the script and mapping. The Survivor domain bridge/provider publisher API mismatch and lack of bridge composition in MatchPlaceBootstrap remain open.
