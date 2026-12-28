@@ -19,6 +19,10 @@ function MatchRuntimeService.new(dependencies: any)
 	assert(dependencies.MatchArrivalService ~= nil, "MatchArrivalServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
+	assert(dependencies.GameplayRuntimeCoordinator ~= nil
+		and typeof(dependencies.GameplayRuntimeCoordinator.Initialize) == "function"
+		and typeof(dependencies.GameplayRuntimeCoordinator.DestroyMatch) == "function",
+		"GameplayRuntimeCoordinatorRequired")
 	assert(dependencies.StartRetryScheduler ~= nil
 		and typeof(dependencies.StartRetryScheduler.ScheduleStartRetry) == "function"
 		and typeof(dependencies.StartRetryScheduler.GetStatus) == "function"
@@ -30,6 +34,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
+	self._gameplayRuntime = dependencies.GameplayRuntimeCoordinator
 	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
 	self._logger = dependencies.Logger
@@ -103,6 +108,15 @@ function MatchRuntimeService:_tryStart()
 		end
 
 		if self._initialized then
+			local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
+				return self._gameplayRuntime:Initialize(self._matchRecord)
+			end)
+			if not gameplayOk or not gameplayReady then
+				reason = "GameplayRuntimeInitializationFailed:" .. tostring(if gameplayOk then gameplayReason else gameplayReady)
+				pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "GameplayInitializationFailed") end)
+				pcall(function() self._matchService:Destroy() end)
+			end
+			if reason == nil then
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
 			-- those departures before StartMatch so no admitted participant is
 			-- silently omitted from the authoritative match lifecycle.
@@ -140,6 +154,7 @@ function MatchRuntimeService:_tryStart()
 				else
 					reason = "UnexpectedMatchPhaseAfterAdmission:" .. phase
 				end
+			end
 			end
 		end
 
@@ -223,6 +238,9 @@ end
 function MatchRuntimeService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	if self._matchRecord ~= nil then
+		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchRuntimeDestroyed") end)
+	end
 	for _, connection in ipairs(self._connections) do
 		connection:Disconnect()
 	end
