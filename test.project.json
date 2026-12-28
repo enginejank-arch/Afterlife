@@ -26,6 +26,21 @@
         },
         "MatchResultsRepositoryTest": {
           "$path": "tests/MatchResultsRepositoryTest.server.lua"
+        },
+        "MatchResultsRewardIntegrationTest": {
+          "$path": "tests/MatchResultsRewardIntegrationTest.server.lua"
+        },
+        "ReturnToHubCoordinatorTest": {
+          "$path": "tests/ReturnToHubCoordinatorTest.server.lua"
+        },
+        "ReturnArrivalServiceTest": {
+          "$path": "tests/ReturnArrivalServiceTest.server.lua"
+        },
+        "RequeueCoordinatorTest": {
+          "$path": "tests/RequeueCoordinatorTest.server.lua"
+        },
+        "ReturnTransferBackendTest": {
+          "$path": "tests/ReturnTransferBackendTest.server.lua"
         }
       }
     }
