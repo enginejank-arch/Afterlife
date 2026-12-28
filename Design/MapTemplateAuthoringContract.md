@@ -230,3 +230,10 @@ For every compiled Objective interaction, the generated ObjectivePoints marker m
 - Keep gameplay-critical environmental mutations server-authoritative. Reversible effects must be keyed by MatchId/MapId/MapVersion and restored during every cleanup path.
 
 Studio-only settings and physical collision/streaming behavior require actual MatchPlace inspection. The current repository source does not prove these settings have been applied.
+
+
+## Shelter zone physical identity contract (2026-12-28)
+
+The ShelterZones folder must contain exactly one BasePart per compiled ShelterZones entry. Name and ZoneId must match; RegionId and CandidateAllowedBuildables must match the compiled record. An approved AllowedBuildables attribute may appear only when the manifest carries the corresponding approved list. Candidate lists are design candidates, not runtime permission.
+
+MapManifestCompiler requires ShelterPlace.TargetStableId to be a registered ZoneId and BuildableId to belong to that zone's candidate list in Authoring. Production uses the approved AllowedBuildables list and requires PlacementValidationImplemented=true. MapLoader and MapInteractionManifestResolver independently validate the physical zone reference before use.
