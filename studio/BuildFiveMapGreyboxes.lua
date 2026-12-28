@@ -157,7 +157,7 @@ end
 
 local maps = {
 	{
-		id = "HollowForest", display = "The Hollow Forest", threat = "Warden", mode = "EmbodiedMonster",
+		id = "HollowForest", display = "The Hollow Forest", threat = "Warden", mode = "EmbodiedHunter",
 		regions = {
 			{"HF_FOREST_EDGE", "ForestGrove", -170, 0, "Forest edge / arrival"},
 			{"HF_DEEP_WOODLAND", "ForestGrove", -65, -105, "Deep woodland"},
@@ -196,7 +196,7 @@ local maps = {
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 	},
 	{
-		id = "ForgottenValley", display = "The Forgotten Valley", threat = "Tempest", mode = "EnvironmentController",
+		id = "ForgottenValley", display = "The Forgotten Valley", threat = "Tempest", mode = "EnvironmentalSystem",
 		regions = {
 			{"FV_RESIDENTIAL_DISTRICT","TownBlock",-165,0,"Residential district"},
 			{"FV_CIVIC_EMERGENCY_DISTRICT","CivicHall",-55,-105,"Civic / emergency district"},
@@ -235,7 +235,7 @@ local maps = {
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 	},
 	{
-		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedMonster",
+		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedHunter",
 		regions = {
 			{"RF_MAIN_GATE","FairgroundMidway",-170,0,"Main gate"},
 			{"RF_MIDWAY","FairgroundMidway",-65,-105,"Midway"},
@@ -275,7 +275,7 @@ local maps = {
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 	},
 	{
-		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedMonster",
+		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedHunter",
 		regions = {
 			{"AF_RECEIVING_YARD","TownBlock",-170,0,"Receiving yard"},
 			{"AF_FURNACE_HALL","FoundryFurnace",-65,-105,"Furnace hall"},
@@ -316,7 +316,7 @@ local maps = {
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 	},
 	{
-		id = "CinderlineRidge", display = "Cinderline Ridge", threat = "Wildfire", mode = "EnvironmentController",
+		id = "CinderlineRidge", display = "Cinderline Ridge", threat = "Wildfire", mode = "EnvironmentalSystem",
 		regions = {
 			{"CR_RANGER_STATION","RangerStation",-170,0,"Ranger station"},
 			{"CR_WATER_TANK_CREEK","WaterTank",-65,-105,"Water tank / creek"},
@@ -475,7 +475,7 @@ local function buildMap(root: Folder, map)
 		spawn.Name = "ThreatSpawn"
 		addLabel(spawn, map.threatSpawn .. " / PROVISIONAL")
 	else
-		local anchor = marker(model, "ControllerAnchor", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true})
+		local anchor = marker(model, "ControllerAnchor", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentalSystem", PrototypeOnly = true})
 		anchor.Name = "ControllerAnchor"
 		addLabel(anchor, map.controllerAnchor .. " / COMMAND ONLY")
 	end
