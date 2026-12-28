@@ -30,6 +30,24 @@ local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
 	return true
 end
 
+local function hasStableThreatAbilityIds(folder: Instance, expectedIds: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
+	local expected, found = {}, {}
+	for _, id in ipairs(expectedIds) do
+		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
+		expected[id] = true
+	end
+	for _, definition in ipairs(folder:GetChildren()) do
+		if not definition:IsA("Configuration") then return false end
+		local id = definition:GetAttribute("AbilityId")
+		if typeof(id) ~= "string" or id == "" or definition.Name ~= id
+			or not expected[id] or found[id] then return false end
+		found[id] = true
+	end
+	for id in pairs(expected) do if not found[id] then return false end end
+	return #folder:GetChildren() == #expectedIds
+end
+
 local function hasStableHazardRegionVolumes(folder: Instance, expectedRegionIds: any): boolean
 	if not folder:IsA("Folder") or typeof(expectedRegionIds) ~= "table" or #expectedRegionIds == 0 then return false end
 	local expected, found = {}, {}
@@ -189,7 +207,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or not hasStableHazardRegionVolumes(hazardZones, compiledManifest.Regions) or #hazardZones:GetChildren() == 0
 		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
 		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
-		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder") then
+		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder")
+		or not hasStableThreatAbilityIds(threatAbilityDefinitions, compiledManifest.ThreatAbilities) then
 		return false, nil, "InvalidMapTemplate"
 	end
 
