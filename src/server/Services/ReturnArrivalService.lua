@@ -69,7 +69,8 @@ function Service:HandleTransfer(userId: number, joinData: any)
 	local transfer = joinData.TeleportData
 	if transfer.UserId ~= userId or not nonEmpty(transfer.MatchId)
 		or not nonEmpty(transfer.ResultId) or not nonEmpty(transfer.ReturnId)
-		or not nonEmpty(transfer.ReturnAttemptId) or not nonEmpty(transfer.ClaimIdentity) then
+		or not nonEmpty(transfer.ReturnAttemptId) or not nonEmpty(transfer.ClaimIdentity)
+		or transfer.DestinationPolicyVersion ~= self._destinationPolicy.Version then
 		return false, "InvalidReturnTransferData"
 	end
 	local player = self._players:GetPlayerByUserId(userId)
