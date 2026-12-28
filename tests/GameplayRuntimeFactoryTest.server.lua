@@ -44,6 +44,7 @@ local function fixture()
 		BindingsProvider = function() return "Ready", {} end,
 		Players = { GetPlayerByUserId = function() return nil end },
 		Workspace = {},
+		RunService = { IsServer = function() return true end },
 		MapLoader = mapLoader,
 		RoleService = {},
 		MapHazardService = {},
@@ -177,7 +178,10 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 			[200] = { UserId = 200, Role = "Survivor" },
 		},
 	}
-	local matchService = { GetMatchSnapshot = function() return table.clone(snapshot) end }
+	local matchService = {
+		GetMatchSnapshot = function() return table.clone(snapshot) end,
+		BindMovementValidator = function() return true, nil end,
+	}
 	local template = Instance.new("Model")
 	local mapData = {
 		MatchId = "MATCH_READY", MapId = "HollowForest", MapVersion = "MAP_V1",
@@ -222,6 +226,13 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 		CraftingService = auxiliaryModule("CraftingService"),
 		ShelterService = auxiliaryModule("ShelterService"),
 		TrustedInteractionAdapter = auxiliaryModule("TrustedInteractionAdapter"),
+		MovementValidator = { new = function()
+			return {
+				Start = function() return true, nil end,
+				GetReadiness = function() return true, nil end,
+				Destroy = function() table.insert(destroyed, "MovementValidator") return true end,
+			}
+		end },
 		SurvivorStateService = { new = function() constructedCore += 1 error("DuplicateSurvivorStateService") end },
 		CombatService = { new = function() constructedCore += 1 error("DuplicateCombatService") end },
 		ThreatService = { new = function() constructedCore += 1 error("DuplicateThreatService") end },
@@ -230,7 +241,13 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	}
 	local bindings = {
 		InventoryConfig = {}, GameplayCatalogApproval = {},
-		TrustedInteractionPolicy = { AllowRequest = function() return true end, RateConfig = {} },
+		TrustedInteractionPolicy = {
+			AllowRequest = function() return true end,
+			RateConfig = {},
+			MovementConfig = { SampleIntervalSeconds = 0.1, MaxSampleGapSeconds = 1, MaxExemptionSeconds = 2 },
+			GetMovementPolicy = function() return { MaxHorizontalSpeed = 0, BurstAllowanceStuds = 0, BurstRefillStudsPerSecond = 0 } end,
+			OnMovementViolation = function() return true end,
+		},
 		IsInventoryEligible = function() return true end,
 		ValidateResourceCollector = function() return true end,
 		ValidateCraftingPlayer = function() return true end,
@@ -261,7 +278,7 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	assert(constructedCore == 0, "Factory must not duplicate MatchService-owned core services")
 	local destroyedOk = runtime:Destroy()
 	assert(destroyedOk == true, "Auxiliary runtime cleanup failed")
-	assert(#destroyed == 5, "All five auxiliary services must be destroyed")
+	assert(#destroyed == 6, "All five gameplay services and MovementValidator must be destroyed")
 	template:Destroy()
 	factory:Destroy()
 end)
