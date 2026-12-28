@@ -302,6 +302,34 @@ threat:
     telegraphAndCounterplayRequired: true
     noVoiceRequiredCounterplay: true
     noPermanentExactLocationReveal: true
+hazardZones:
+  - hazardId: AF_FURNACE_PERIMETER
+    regionId: AF_FURNACE_HALL
+    hazardType: IndustrialHazard
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: AF_SHIPPING_BREACH_FIELD
+    regionId: AF_SHIPPING_BAY
+    hazardType: DestructibleRoute
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+threatAbilities:
+  - abilityId: AF_GROUNDING_BLOW
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: AF_RIPPER_CHARGE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: AF_FORGE_LOCK
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: AF_TEMPERED_HIDE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
 accessibility:
   criticalCuesHaveVisualEquivalent: true
   criticalCuesHaveAudioEquivalent: true
