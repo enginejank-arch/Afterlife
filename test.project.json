@@ -113,6 +113,9 @@
         },
         "SurvivorShelterSnapshotProviderTest": {
           "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
+        },
+        "MatchClientRoleSnapshotProviderTest": {
+          "$path": "tests/MatchClientRoleSnapshotProviderTest.server.lua"
         }
       }
     },
