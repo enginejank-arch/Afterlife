@@ -79,7 +79,7 @@ function Coordinator:_recordFailure(matchId: string, userId: number, attemptId: 
 	local status = self._repository:RecordReturnFailure(matchId, userId, attemptId, failureClass, expectedRevision)
 	if status == "Failed" then return "RecoveryRequired", failureClass end
 	if status == "RetryEligible" then return "Pending", failureClass end
-	local readStatus, current = self._repository:GetResult(matchId)
+	local current, readStatus = self:_read(matchId)
 	local entry = if readStatus == "Found" and current ~= nil then current.ReturnLedger[tostring(userId)] else nil
 	if entry ~= nil and entry.State == "Failed" then return "RecoveryRequired", failureClass end
 	return "Pending", "ReturnFailurePersistencePending"
