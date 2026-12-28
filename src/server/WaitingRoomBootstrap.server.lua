@@ -135,6 +135,10 @@ local ok, startupError = pcall(function()
 		LobbyService = lobbyService,
 		PartyService = partyService,
 		Repository = queueRepository,
+		-- Durable reservations are implemented, but the outbox consumer that creates
+		-- a validated cross-lobby transfer is not. Never admit tickets that cannot
+		-- progress to a real match; direct lobby start remains separate.
+		DispatchConsumerReady = function() return false, "MatchmakingDispatchConsumerUnavailable" end,
 	})
 	table.insert(owned, queueAdmissionService)
 
