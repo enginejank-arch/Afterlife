@@ -229,6 +229,10 @@
         },
         "SurvivorShelterSnapshotProviderTest": {
           "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
+        },
+        "MatchSnapshotPublisherLifecycleAdapterTest": {
+          "$className": "Script",
+          "$path": "tests/MatchSnapshotPublisherLifecycleAdapterTest.server.lua"
         }
       }
     },
