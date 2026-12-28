@@ -492,6 +492,12 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
 	if reservation.State == "Released" then return "Rejected", nil, "ThreatReservationReleased" end
+	local telegraphStatus, _, telegraphReason = self._hazards:ClearHazard(
+		context.MatchId, reservation.TelegraphEffectId, "TelegraphCommitted"
+	)
+	if telegraphStatus ~= "Succeeded" and telegraphStatus ~= "AlreadyApplied" and telegraphStatus ~= "Rejected" then
+		return telegraphStatus, nil, telegraphReason or "ThreatTelegraphCleanupPending"
+	end
 	local profile = reservation.Profile
 	local status, snapshot, reason
 	if definition.EffectRoute == "MapHazard" or definition.EffectRoute == "Movement"
