@@ -164,6 +164,13 @@ function Backend:GetAttemptStatus(returnId: string, returnAttemptId: string)
 	return "Found", table.clone(active.Snapshot), nil
 end
 
+-- Contract name used by ReturnToHubCoordinator. Status is intentionally
+-- sourced from this server's exact attempt snapshot; a process restart returns
+-- NotFound and is reconciled against the durable ReturnLedger claim lease.
+function Backend:ReconcileReturnAttempt(returnId: string, returnAttemptId: string)
+	return self:GetAttemptStatus(returnId, returnAttemptId)
+end
+
 function Backend:OnTeleportInitFailed(player: any, teleportOptions: any, errorMessage: string, placeId: number, teleportResult: any?)
 	if player == nil or not positiveInteger(player.UserId) or teleportOptions == nil then
 		return "StaleEvent", "InvalidPlayerOrOptions"
