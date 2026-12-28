@@ -20,7 +20,7 @@ Added `src/server/Services/GameplayRuntimeService.lua`:
 - Creates exactly one per-match runtime per reserved server.
 - Starts the returned runtime before reporting readiness.
 - Treats duplicate initialization for the same MatchId as idempotent.
-- Rejects a second MatchId in the same reserved server.
+- Rejects a second MatchId in the same reserved server, including after the first graph has been destroyed.
 - Unwinds partially created runtimes when Start fails.
 - Retains the runtime if Destroy fails, allowing cleanup retry.
 - Exposes GetReadiness and DestroyMatch.
@@ -43,7 +43,7 @@ This prevents the match from entering its active phase before the per-match game
 
 - Added GameplayRuntimeService to MatchPlaceReadinessGate's required module inventory.
 - Registered GameplayRuntimeServiceTest for authoritative context validation, one-match ownership, idempotent initialization, readiness, cleanup and partial-start unwind.
-- Updated MatchRuntimeServiceTest fixtures to provide the required gameplay runtime dependency.
+- Updated MatchRuntimeServiceTest fixtures to provide the required gameplay runtime dependency, including a departure during a yielding gameplay graph initialization.
 - Updated readiness tests to require the new module.
 
 ## 5. Remaining factory/composition work
