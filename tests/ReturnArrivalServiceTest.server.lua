@@ -18,7 +18,7 @@ local function fixture()
 		Result = { MatchId = "M1", ResultId = "R1", Participants = { { UserId = 10, Role = "Survivor" } } },
 		ReturnLedger = { ["10"] = {
 			ReturnId = "M1:return:10", MatchId = "M1", ResultId = "R1", UserId = 10,
-			ReturnAttemptId = "ATTEMPT_1", TargetDestinationPolicyVersion = "POLICY_1", State = "Claimed",
+			ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1", TargetDestinationPolicyVersion = "POLICY_1", State = "TeleportRequested",
 		} },
 	}
 	local repository = {}
@@ -26,7 +26,9 @@ local function fixture()
 	function repository:RecordReturnArrival(matchId, userId, attemptId, context, expectedRevision)
 		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
 		local entry = aggregate.ReturnLedger[tostring(userId)]
-		if entry.ReturnAttemptId ~= attemptId or entry.ReturnId ~= context.ReturnId then return "Conflict", nil, "ReturnAttemptIdentityMismatch" end
+		if entry.ReturnAttemptId ~= attemptId or entry.ReturnId ~= context.ReturnId
+			or entry.ClaimIdentity ~= context.ClaimIdentity
+			or context.DestinationPolicyVersion ~= entry.TargetDestinationPolicyVersion then return "Conflict", nil, "ReturnAttemptIdentityMismatch" end
 		entry.State = "Completed"; entry.DestinationPlaceId = context.DestinationPlaceId
 		entry.DestinationJobId = context.DestinationJobId; aggregate.RecordRevision += 1
 		return "Completed", aggregate, nil
@@ -47,7 +49,7 @@ local function fixture()
 		ScheduleRetry = function() calls.Scheduled += 1; return true end,
 	})
 	local joinData = { SourcePlaceId = 1000, SourceGameId = 77, TeleportData = {
-		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:10", UserId = 10, ReturnAttemptId = "ATTEMPT_1",
+		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:10", UserId = 10, ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1",
 	} }
 	return service, aggregate, repository, players, policy, continuity, joinData, calls
 end
