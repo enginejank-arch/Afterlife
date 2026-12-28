@@ -253,6 +253,10 @@
         "MovementValidatorTest": {
           "$className": "Script",
           "$path": "tests/MovementValidatorTest.server.lua"
+        },
+        "ProximityPromptMovementSecurityTest": {
+          "$className": "Script",
+          "$path": "tests/ProximityPromptMovementSecurityTest.server.lua"
         }
       }
     },
