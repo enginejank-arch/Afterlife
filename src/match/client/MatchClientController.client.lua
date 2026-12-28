@@ -1425,6 +1425,38 @@ SoundService.ChildRemoved:Connect(function(child)
 end)
 refreshSettings()
 
+local NOTIFICATION_DOMAIN_LABELS = {
+	Match = "MATCH STATUS UPDATED",
+	SurvivorState = "SURVIVOR STATUS UPDATED",
+	Combat = "COMBAT STATUS UPDATED",
+	Objectives = "OBJECTIVE STATUS UPDATED",
+	Inventory = "INVENTORY STATUS UPDATED",
+	Shelter = "SHELTER STATUS UPDATED",
+	Threat = "THREAT STATUS UPDATED",
+}
+
+local function formatNotificationDomain(domainType: any): string
+	if typeof(domainType) == "string" then
+		return NOTIFICATION_DOMAIN_LABELS[domainType] or "MATCH STATUS UPDATED"
+	end
+	return "MATCH STATUS UPDATED"
+end
+
+local function formatMatchResponseStatus(response: any): string
+	local status = response.Status
+	local message = if status == "Accepted" or status == "Succeeded" or status == "AlreadyApplied"
+		then "MATCH STATUS RECEIVED"
+		elseif status == "Pending" then "MATCH STATUS PENDING · WAITING FOR SERVER"
+		elseif status == "Rejected" then "MATCH RECOVERY REQUEST NOT ACCEPTED"
+		elseif status == "Conflict" then "MATCH STATE CHANGED · WAIT FOR UPDATE"
+		elseif status == "Unavailable" then "MATCH RECOVERY TEMPORARILY UNAVAILABLE"
+		else "MATCH STATUS UNKNOWN"
+	if response.RetryHint == true and status ~= "Accepted" and status ~= "Succeeded" and status ~= "AlreadyApplied" then
+		message ..= " · REJOIN IF STUCK"
+	end
+	return message
+end
+
 local function inputLabel(): string
 	local preferred = UserInputService.PreferredInput
 	if preferred == Enum.PreferredInput.Touch then return "TOUCH" end
@@ -1773,7 +1805,7 @@ local function bindRemote(remote: Instance)
 			if accepted then
 				render()
 				local view = state:GetView()
-				remoteStatus = string.format("%s DOMAIN UPDATED", tostring(view.LastNotification.DomainType))
+				remoteStatus = formatNotificationDomain(view.LastNotification.DomainType)
 				detail.Text = string.format("%s  |  %s · REV %d",
 					inputLabel(), remoteStatus, view.LastNotification.DomainRevision)
 			end
@@ -1784,10 +1816,7 @@ local function bindRemote(remote: Instance)
 			if accepted then
 				local response = state:GetView().LastResponse
 				if response ~= nil then
-					remoteStatus = "SERVER RESPONSE · " .. tostring(response.Status)
-					if typeof(response.ReasonCode) == "string" then
-						remoteStatus ..= " · " .. response.ReasonCode
-					end
+					remoteStatus = formatMatchResponseStatus(response)
 					detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
 				end
 			end
