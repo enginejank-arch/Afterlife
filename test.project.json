@@ -157,19 +157,15 @@
           "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
         },
         "GameplayRuntimeFactoryTest": {
-          "$className": "Script",
           "$path": "tests/GameplayRuntimeFactoryTest.server.lua"
         },
         "MatchBackendTransferAttemptTest": {
-          "$className": "Script",
           "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
         },
         "MatchmakingQueueMessagingAdapterTest": {
-          "$className": "Script",
           "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
         },
         "MatchmakingQueueWorkerTest": {
-          "$className": "Script",
           "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
         },
         "SurvivorStateConfigProviderTest": {
@@ -203,7 +199,6 @@
           "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
         },
         "ReturnServiceAdaptersTest": {
-          "$className": "Script",
           "$path": "tests/ReturnServiceAdaptersTest.server.lua"
         },
         "MatchServiceDisconnectRecoveryTest": {
@@ -231,23 +226,18 @@
           "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
         },
         "MatchSnapshotPublisherLifecycleAdapterTest": {
-          "$className": "Script",
           "$path": "tests/MatchSnapshotPublisherLifecycleAdapterTest.server.lua"
         },
         "MatchRuntimePublicationPreparationTest": {
-          "$className": "Script",
           "$path": "tests/MatchRuntimePublicationPreparationTest.server.lua"
         },
         "MatchPhaseSnapshotProviderTest": {
-          "$className": "Script",
           "$path": "tests/MatchPhaseSnapshotProviderTest.server.lua"
         },
         "MatchClientPublicationCoordinatorTest": {
-          "$className": "Script",
           "$path": "tests/MatchClientPublicationCoordinatorTest.server.lua"
         },
         "OwnedServiceCleanupTest": {
-          "$className": "Script",
           "$path": "tests/OwnedServiceCleanupTest.server.lua"
         }
       }
