@@ -72,7 +72,7 @@ end
 combat.FailResume = true
 local rejectedResume = service:_setGameplayPaused(false)
 assert(rejectedResume == false, "Injected resume failure must fail closed")
-for _, domain in ipairs({ threat, objectives, escape, combat, hazards, wildfire }) do
+for _, domain in ipairs({ threat, objectives, escape, combat, participants, hazards, wildfire }) do
 	assert(domain.IsPaused == true, domain.Name .. " was left partially resumed")
 end
 assert(service._match.PausePropagationPending == true, "Pause propagation failure must remain visible")
