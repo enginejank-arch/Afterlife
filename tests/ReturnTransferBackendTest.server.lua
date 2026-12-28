@@ -21,12 +21,16 @@ local function fixture()
 		self.Calls += 1; self.LastPlaceId = placeId; self.LastRoster = roster; self.LastOptions = options
 		if self.ShouldFail then error("simulated teleport failure") end
 	end
-	local options = { TeleportData = nil }
-	function options:SetTeleportData(data) self.TeleportData = data end
-	function options:GetTeleportData() return self.TeleportData end
+	local optionsList = {}
 	local backend = Backend.new({
 		TeleportService = teleport, Players = players,
-		BuildTeleportOptions = function(destination, context) return options end,
+		BuildTeleportOptions = function(destination, context)
+			local options = { TeleportData = nil }
+			function options:SetTeleportData(data) self.TeleportData = data end
+			function options:GetTeleportData() return self.TeleportData end
+			table.insert(optionsList, options)
+			return options
+		end,
 		ClassifyFailure = function(teleportResult, errorMessage, context) return "TRANSIENT_TELEPORT_FAILURE" end,
 	})
 	local context = {
@@ -34,16 +38,16 @@ local function fixture()
 		ReturnAttemptId = "ATTEMPT1", ClaimIdentity = "CLAIM1",
 		Destination = { Approved = true, PolicyVersion = "POLICY1", DestinationPlaceId = 2000 },
 	}
-	return backend, teleport, teleportFailed, player, options, context
+	return backend, teleport, teleportFailed, player, optionsList, context
 end
 run("approved destination builds exact attempt data and invokes TeleportAsync", function()
-	local backend, teleport, _, player, options, context = fixture()
+	local backend, teleport, _, player, optionsList, context = fixture()
 	local status = backend:LaunchReturn(player, context)
 	expect(status, "Accepted", "launch")
 	expect(teleport.Calls, 1, "teleport calls")
 	expect(teleport.LastPlaceId, 2000, "destination")
-	expect(options.TeleportData.ReturnAttemptId, "ATTEMPT1", "attempt data")
-	expect(options.TeleportData.ReturnId, "RET1", "return id")
+	expect(optionsList[1].TeleportData.ReturnAttemptId, "ATTEMPT1", "attempt data")
+	expect(optionsList[1].TeleportData.ReturnId, "RET1", "return id")
 	local reconcile = backend:ReconcileReturnAttempt(context)
 	expect(reconcile, "Launched", "reconciliation")
 	backend:Destroy()
@@ -69,10 +73,10 @@ run("immediate teleport exception is classified for repository failure policy", 
 	backend:Destroy()
 end)
 run("asynchronous TeleportInitFailed is correlated to exact active attempt", function()
-	local backend, _, failedEvent, player, options, context = fixture()
+	local backend, _, failedEvent, player, optionsList, context = fixture()
 	local status = backend:LaunchReturn(player, context)
 	expect(status, "Accepted", "launch")
-	failedEvent:Fire(player, "Failure", "simulated init failure", 2000, options)
+	failedEvent:Fire(player, "Failure", "simulated init failure", 2000, optionsList[1])
 	local reconcile, failureClass = backend:ReconcileReturnAttempt(context)
 	expect(reconcile, "NotLaunched", "reconciliation")
 	expect(failureClass, "TRANSIENT_TELEPORT_FAILURE", "failure class")
@@ -93,4 +97,19 @@ run("unavailable teleport options do not fall back to public destination", funct
 	expect(teleport.Calls, 0, "teleport calls")
 	backend:Destroy()
 end)
-print(string.format("ReturnTransferBackend self-test: %d/6 passed", passed))
+
+run("stale TeleportInitFailed event cannot poison a newer return attempt", function()
+	local backend, _, failedEvent, player, optionsList, context = fixture()
+	backend:LaunchReturn(player, context)
+	local staleOptions = optionsList[1]
+	local nextContext = table.clone(context)
+	nextContext.ReturnAttemptId = "ATTEMPT2"
+	nextContext.ClaimIdentity = "CLAIM2"
+	backend:LaunchReturn(player, nextContext)
+	failedEvent:Fire(player, "Failure", "old attempt failed", 2000, staleOptions)
+	local status = backend:ReconcileReturnAttempt(nextContext)
+	expect(status, "Launched", "new attempt remains launched")
+	backend:Destroy()
+end)
+
+print(string.format("ReturnTransferBackend self-test: %d/7 passed", passed))
