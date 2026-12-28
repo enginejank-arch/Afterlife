@@ -1,9 +1,9 @@
 --!strict
--- RUINED SEASON | Atomic party/solo continuity policy for verified requeue.
--- Group identity and membership are preserved; role is intentionally irrelevant.
+-- RUINED SEASON | Survivor-party / solo continuity policy for verified requeue.
+-- Premade parties remain Survivor-only under OD-067; solo players may requeue independently.
 
 local Policy = {
-	Version = "RS_PARTY_CONTINUITY_V1",
+	Version = "RS_PARTY_CONTINUITY_V2",
 	Deterministic = true,
 }
 
@@ -111,14 +111,16 @@ function Policy.ValidateRequeue(player: any, result: any, partySnapshot: any, ag
 		end
 	end
 	for _, userId in ipairs(requestedIds) do
-		if participants[userId] == nil then return false, "PartyRosterDoesNotMatchResult" end
+		local participant = participants[userId]
+		if participant == nil then return false, "PartyRosterDoesNotMatchResult" end
+		if expectedKind == "Party" and participant.Role ~= "Survivor" then
+			return false, "PartyContinuitySurvivorsOnly"
+		end
 		local returnEntry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
 		if returnEntry == nil or returnEntry.State ~= "Completed" then
 			return false, "PartyReturnNotComplete"
 		end
 	end
-	-- Do not inspect Role here. OD-070 permits one party member to be the Threat
-	-- Controller while the remaining members are Survivors in the same match.
 	return true, nil
 end
 
