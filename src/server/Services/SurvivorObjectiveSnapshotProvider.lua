@@ -118,6 +118,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 				Objectives = {},
 				ActiveCount = 0,
 				CompletedCount = 0,
+				FailedCount = 0,
 			},
 		}
 	end
@@ -134,6 +135,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	local projected = {}
 	local activeCount = 0
 	local completedCount = 0
+	local failedCount = 0
 
 	for _, objective in ipairs(rawObjectives) do
 		if typeof(objective) ~= "table" then return nil end
@@ -170,6 +172,8 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 				})
 				if state == "Completed" then
 					completedCount += 1
+				elseif state == "Failed" then
+					failedCount += 1
 				elseif state == "Available" or state == "InProgress" then
 					activeCount += 1
 				end
@@ -177,6 +181,9 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 		end
 	end
 
+	table.sort(projected, function(left, right)
+		return left.ObjectiveId < right.ObjectiveId
+	end)
 	self._visibleObjectiveIds[matchId] = nextVisible
 	return {
 		SnapshotType = "SurvivorObjectiveBoard",
@@ -186,6 +193,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 			Objectives = projected,
 			ActiveCount = activeCount,
 			CompletedCount = completedCount,
+			FailedCount = failedCount,
 		},
 	}
 end
