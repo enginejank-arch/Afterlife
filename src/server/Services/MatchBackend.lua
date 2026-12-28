@@ -763,7 +763,8 @@ function MatchBackend:PrepareCompositeMatch(matchId: string, request: any)
 			table.insert(members, { UserId = member.UserId, JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt })
 			table.insert(roster, {
 				UserId = member.UserId, GroupId = source.GroupId, GroupKind = source.GroupKind,
-				GroupGeneration = source.GroupGeneration, RoleEligibility = source.RoleEligibility,
+					GroupGeneration = source.GroupGeneration, GroupRevision = source.LockedGroupRevision,
+				RoleEligibility = source.RoleEligibility,
 				JoinOrder = member.JoinOrder, JoinedAt = member.JoinedAt,
 			})
 			total += 1
