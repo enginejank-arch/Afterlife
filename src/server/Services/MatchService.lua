@@ -232,6 +232,7 @@ function MatchService:_snapshot()
 		EndedAt = match.EndedAt,
 		IsPaused = match.IsPaused == true,
 		PausePropagationPending = match.PausePropagationPending == true,
+		ReachedActive = match.ReachedActive == true,
 		PausedFromPhase = match.PausedFromPhase,
 		PausedRemainingSeconds = match.PausedRemainingSeconds,
 		RosterUserIds = table.clone(match.RosterUserIds),
@@ -592,6 +593,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		MapData = mapData,
 		MatchRecord = matchRecord,
 		StartedAt = nil,
+		ReachedActive = false,
 		CreatedAt = initializedAt,
 		EndedAt = nil,
 		ResultAggregate = nil,
@@ -640,6 +642,7 @@ function MatchService:_setPhase(nextPhase: string)
 	local now = self:_now()
 	match.Phase = nextPhase
 	match.PhaseRevision = nextRevision
+	if nextPhase == "Active" then match.ReachedActive = true end
 	match.RuntimeContext.Phase = nextPhase
 	match.RuntimeContext.PhaseRevision = nextRevision
 	match.PhaseStartedAt = now
@@ -781,11 +784,13 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	local context = table.clone(self._match.RuntimeContext)
 	context.Phase = self._match.Phase
 	context.PhaseRevision = self._match.PhaseRevision
+	context.IsPaused = self._match.IsPaused == true
 	local flags = {
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
 		PreStartAborted = self._match.PreStartAborted == true,
-		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true
+			or self._match.PausePropagationPending == true,
 		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
 		DownedEnabled = self._match.DownedEnabled == true,
 	}
