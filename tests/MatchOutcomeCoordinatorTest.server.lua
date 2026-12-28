@@ -35,6 +35,9 @@ local objectives = {
 		return {
 			MatchId = matchId,
 			MapId = "HollowForest",
+			MapVersion = "HF_MAP_TEST_1",
+			RosterRevision = 1,
+			IsPaused = participantSnapshot.IsPaused,
 			ExtractionReady = true,
 			Objectives = {},
 		}
