@@ -177,7 +177,10 @@ local function rewardFixture()
 		ResultId = "R1",
 		ResultRevision = 1,
 		ResultFingerprint = "RESULT_FP_1",
-		Participants = { { UserId = 10, Role = "Survivor" } },
+		Participants = {
+			{ UserId = 10, Role = "Survivor" },
+			{ UserId = 20, Role = "Threat" },
+		},
 	}
 	local grant = {
 		GrantId = "M1:10:TEST_REWARD_V1",
@@ -210,6 +213,7 @@ local function rewardFixture()
 			Fingerprint = "PLAN_FP_1",
 			Grants = { grant },
 		},
+		ReturnLedger = {},
 		GrantDeliveryLedger = {
 			[grant.GrantId] = {
 				GrantId = grant.GrantId,
