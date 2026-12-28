@@ -202,6 +202,11 @@ function Coordinator:BeginReturn(matchRecord: any, resultAggregate: any?)
 			return false, nil, reason or readReason or "ReturnObligationsPending"
 		end
 		updated = current
+		if status == "Pending" then
+			self:_schedule(matchId, function()
+				if not self._destroyed then self:BeginReturn(matchRecord) end
+			end)
+		end
 	end
 	local reconcileStatus, summary = self:ReconcileReturn(matchId, matchRecord)
 	return true, { Status = reconcileStatus, Summary = summary, RecordRevision = updated and updated.RecordRevision }, nil
