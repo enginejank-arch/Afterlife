@@ -208,7 +208,7 @@ local function rootSnare()
 						local character = player.Character
 						local root = character and character:FindFirstChild("HumanoidRootPart")
 						if player:GetAttribute("RuinedSeasonRole") == "Survivor"
-							and root ~= nil and root:IsA("BasePart") and pointInsidePart(root.Position, part) then
+							and character ~= nil and root ~= nil and root:IsA("BasePart") and pointInsidePart(root.Position, part) then
 							applyToCharacter(snapshot, character)
 						end
 					end
