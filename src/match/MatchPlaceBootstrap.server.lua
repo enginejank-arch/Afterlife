@@ -78,17 +78,20 @@ local function cleanup(): (boolean, string?)
 	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
 end
 
-local shutdownCoordinator = ShutdownCoordinatorModule.new({
-	BindToClose = function(callback) game:BindToClose(callback) end,
-	DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
-	Clock = os.clock,
-})
-local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(_remainingSeconds)
-	return cleanup()
-end)
-if not drainRegistered then error("MatchPlace shutdown drain registration failed: " .. tostring(drainReason)) end
-
+local shutdownCoordinator = nil
 local ok, startupError = pcall(function()
+	shutdownCoordinator = ShutdownCoordinatorModule.new({
+		BindToClose = function(callback) game:BindToClose(callback) end,
+		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
+		Clock = os.clock,
+	})
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(_remainingSeconds)
+		return cleanup()
+	end)
+	if not drainRegistered then error("MatchPlace shutdown drain registration failed: " .. tostring(drainReason)) end
+	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
+	if not shutdownStarted then error("MatchPlace shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
+
 	backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
