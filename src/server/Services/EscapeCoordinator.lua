@@ -88,6 +88,7 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	end
 	local match = self._matches:GetMatchSnapshot()
 	if match == nil or match.MatchId ~= matchId
+		or match.ResolutionPending == true
 		or (match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective") then
 		return "Rejected", nil, "InvalidMatchPhase"
 	end
