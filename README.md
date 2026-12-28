@@ -324,7 +324,7 @@ Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototype
 
 ## Server-observed movement validation — 2026-12-27
 
-`src/server/Services/MovementValidator.lua` adds a server-only horizontal movement validator with a server-owned policy provider, configurable leaky-bucket tolerance, bounded authorized movement exemptions, trust snapshots and an explicit recovery hook. It does not trust `Humanoid.WalkSpeed`, invent movement tuning, or kick/ban players. The service is not yet wired into MatchPlaceBootstrap or ObjectiveInteractionAdapter; vertical movement policy and staging latency calibration remain open. Seven deterministic policy cases are authored but no automated test runner, Luau analysis or Studio execution is yet connected. See [Research/104](Research/104%20-%20AFTERLIFE%20Server-Observed%20Movement%20Validation%20and%20B3%20Security%20Work.md).
+`src/server/Services/MovementValidator.lua` adds a server-only horizontal movement validator with a server-owned policy provider, configurable leaky-bucket tolerance, bounded authorized movement exemptions, trust snapshots and an explicit recovery hook. It does not trust `Humanoid.WalkSpeed`, invent movement tuning, or kick/ban players. The service is not yet wired into MatchPlaceBootstrap or ObjectiveInteractionAdapter; vertical movement policy and staging latency calibration remain open. Eight deterministic policy cases are authored but no automated test runner, Luau analysis or Studio execution is yet connected. See [Research/104](Research/104%20-%20AFTERLIFE%20Server-Observed%20Movement%20Validation%20and%20B3%20Security%20Work.md).
 
 
 ### Movement trust integration — 2026-12-27
