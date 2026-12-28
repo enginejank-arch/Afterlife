@@ -96,6 +96,7 @@ function MatchBackend.new(dependencies: any)
 
 	local self = setmetatable({}, MatchBackend)
 	self._teleport = dependencies.TeleportService
+	self._createTeleportOptions = dependencies.CreateTeleportOptions or function() return Instance.new("TeleportOptions") end
 	self._players = dependencies.Players
 	self._http = dependencies.HttpService
 	self._clock = dependencies.Clock or os.time
@@ -507,7 +508,7 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 			return false, "Pending"
 		end
 		if #playersToMove == 0 then return true, "Completed" end
-		local options = Instance.new("TeleportOptions")
+		local options = self._createTeleportOptions()
 		options.ReservedServerId = record.ReservedServerId
 		options:SetTeleportData({
 			MatchId = record.MatchId,
@@ -819,7 +820,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 				end)
 			else
 				local attemptId = retryAttemptIds[userIdString]
-				local options = Instance.new("TeleportOptions")
+				local options = self._createTeleportOptions()
 				options.ReservedServerId = prepared.ReservedServerId
 				options:SetTeleportData({
 					MatchId = prepared.MatchId,
