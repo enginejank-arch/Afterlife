@@ -41,12 +41,11 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 36 are present on this branch; these 6 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 37 are present on this branch; these 5 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnFailurePolicy`
-- `MatchResultsStoreProvider`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
 
@@ -66,7 +65,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the ThreatService facade branch, 6 required modules remain missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the results-store-provider branch, 5 required modules remain missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -155,3 +154,14 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - Adds 14 deterministic facade test cases across controller routing, all five pairings, readiness/version/roster guards, role gating, sanitized client intent, phase revision and retryable cleanup.
 
 The facade closes one structural readiness requirement. The MatchPlace runtime composition still does not construct and start the required gameplay graph, and the remaining six source modules are not placeholders. The five map catalogs remain RuntimeReady=false, so this source addition does not make any map or MatchPlace launch-ready. Tests are authored and registered, not executed in Roblox Studio.
+
+
+## MatchResultsStoreProvider implementation
+
+- Adds an explicitly configured MatchResultsStoreProvider that opens exactly the configured DataStore name and scope.
+- Requires an explicit key prefix, schema version and positive claim-lease duration; none are defaulted or taken from unapproved constants.
+- Exposes a repository dependency bundle containing the configured DataStore handle, collision-namespaced MatchId key builder, schema version and claim lease duration expected by MatchResultsRepository.
+- Rejects missing configuration before calling DataStoreService and rejects a returned store without GetAsync/UpdateAsync.
+- Caches a successful store handle; acquisition failures remain retryable; Destroy is idempotent and does not pretend to destroy the platform DataStore.
+- Adds 7 deterministic tests using an injected fake DataStoreService. They test missing/partial config, acquisition failures, caching, repository dependency construction, key validation, diagnostics and cleanup.
+- Production MatchResultsStoreName, scope, key prefix, schema version and claim-lease values remain unset in current MultiplayerConfig; the module therefore remains unready until those approved settings are supplied. The module does not select or invent a production store.
