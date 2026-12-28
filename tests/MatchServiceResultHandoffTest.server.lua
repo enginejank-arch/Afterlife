@@ -239,6 +239,48 @@ expect(recoveryService._match.Phase, "Results", "recovered match enters Results"
 expect(recoveryRewards.ActivationCalls, 1, "recovered reward activation")
 task.wait()
 expect(recoveryRewards.DeliveryCalls, 1, "recovered rewards delivered")
+
+-- A result aggregate already committed under an earlier approved policy version
+-- remains immutable and must still be delivered after the live policy register
+-- advances. Recovery must not re-evaluate its historical winner.
+recoveryResults.GetFinalizationIntent = function()
+	return "AlreadyFinalized", recoveryAggregate, nil
+end
+recoveryOutcome.ValidateStoredCandidate = function()
+	error("FinalizedHistoricalOutcomeMustNotBeReevaluated")
+end
+recoveryService._match = {
+	MatchId = recoveryCandidate.MatchId,
+	MapId = "HollowForest",
+	MapVersion = "HF_RECOVERY_TEST_1",
+	RosterRevision = 9,
+	Phase = "Lobby",
+	PhaseRevision = 1,
+	RuntimeContext = {
+		MatchId = recoveryCandidate.MatchId,
+		MapId = "HollowForest",
+		MapVersion = "HF_RECOVERY_TEST_1",
+		RosterRevision = 9,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	},
+	MatchRecord = {
+		MatchId = recoveryCandidate.MatchId,
+		MapId = "HollowForest",
+		MapVersion = "HF_RECOVERY_TEST_1",
+		RosterRevision = 9,
+	},
+	IsPaused = false,
+	FinalizationIntentPending = true,
+}
+local finalizedRecoveryOk, finalizedRecoveryReason = recoveryService:ResumePendingFinalization()
+expect(finalizedRecoveryOk, true, "already-finalized result recovery")
+expect(finalizedRecoveryReason, nil, "already-finalized result recovery reason")
+expect(recoveryService._match.Phase, "Results", "already-finalized result enters Results")
+expect(recoveryRewards.ActivationCalls, 2, "finalized result reward handoff reactivated")
+task.wait()
+expect(recoveryRewards.DeliveryCalls, 2, "finalized result pending rewards delivered")
+
 recoveryService._match.Phase = "Closed"
 recoveryService:Destroy()
 
