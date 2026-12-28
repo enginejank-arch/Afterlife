@@ -79,10 +79,10 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
 		or countBaseParts(survivorSpawns) < 1
-		or (controllerMode == "EmbodiedMonster" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
+		or (controllerMode == "EmbodiedHunter" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
 		or (controllerMode == "EnvironmentController" and (threatSpawn ~= nil or controllerAnchor == nil or not controllerAnchor:IsA("BasePart")))
-		or (controllerMode == "EmbodiedMonster" and controllerAnchor ~= nil)
-		or (controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController")
+		or (controllerMode == "EmbodiedHunter" and controllerAnchor ~= nil)
+		or (controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
 		or objectivePoints == nil or not objectivePoints:IsA("Folder")
 		or extractionPoints == nil or not extractionPoints:IsA("Folder")
@@ -192,7 +192,7 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		return true, nil
 	end
 
-	if mapData.ControllerMode == "EmbodiedMonster" then
+	if mapData.ControllerMode == "EmbodiedHunter" then
 		if mapData.ThreatSpawn == nil or not mapData.ThreatSpawn:IsA("BasePart") then
 			return false, "ThreatSpawnMissing"
 		end
