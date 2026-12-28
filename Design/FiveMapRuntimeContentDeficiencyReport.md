@@ -252,7 +252,7 @@ All five vault manifests continue to state MapVersion=TBD and RuntimeReady=false
 
 ## GameplayCatalog shelter candidate crosswalk — 2026-12-28
 
-A direct cross-reference against `GameplayCatalog.GetBuildableIds(MapId)` found that several shelter candidate IDs are not currently registered for their intended maps. MapManifestCompiler now retains authoring diagnostics per shelter zone (`CandidateBuildableCatalogComplete`, `CandidateBuildableCatalogStatus`, `UnresolvedCandidateBuildables`, `GameplayCatalogStatus`) rather than silently treating the candidates as valid. Production requires GameplayCatalog.Status=Approved, RuntimeReady=true, NumericTuningApproved=true, all candidate identities resolved for the map, approved AllowedBuildables, physical bounds and a positive StructureLimit.
+A direct cross-reference against `GameplayCatalog.GetBuildableIds(MapId)` in the consolidated runtime branch found that several shelter candidate IDs are not currently registered for their intended maps. The map-content-only PR #63 base does not yet contain the shared GameplayCatalog module; the compiler dependency is optional there and reports CatalogUnavailable while blocking Production. MapManifestCompiler in PR #79 retains authoring diagnostics per shelter zone (`CandidateBuildableCatalogComplete`, `CandidateBuildableCatalogStatus`, `UnresolvedCandidateBuildables`, `GameplayCatalogStatus`) rather than silently treating the candidates as valid. Production requires GameplayCatalog.Status=Approved, RuntimeReady=true, NumericTuningApproved=true, all candidate identities resolved for the map, approved AllowedBuildables, physical bounds and a positive StructureLimit.
 
 | Map | Candidate crosswalk result |
 |---|---|
