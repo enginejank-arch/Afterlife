@@ -34,6 +34,12 @@ function ResultRetryScheduler:ScheduleResultRetry(matchId: string, outcome: stri
 	return scheduled, reason
 end
 
+function ResultRetryScheduler:GetCallback()
+	return function(...)
+		return self:ScheduleResultRetry(...)
+	end
+end
+
 function ResultRetryScheduler:GetAttemptCount(matchId: string): number
 	local record = self._records[matchId]
 	return if record == nil then 0 else record.Attempts
