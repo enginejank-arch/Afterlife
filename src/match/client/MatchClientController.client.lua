@@ -110,6 +110,7 @@ healthLabel.TextSize = 10
 healthLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
 healthLabel.TextXAlignment = Enum.TextXAlignment.Left
 healthLabel.Text = "CONDITION · WAITING"
+healthLabel.Visible = false
 healthLabel.Parent = panel
 
 local healthBar = Instance.new("Frame")
