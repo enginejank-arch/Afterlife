@@ -458,7 +458,7 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if participant.PhaseRevision ~= match.PhaseRevision then
 		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
 	end
-	local definitionOk, definition = pcall(function(){
+	local definitionOk, definition = pcall(function()
 		return match.EffectCatalog:Get(effectEnvelope.EffectDefinitionId, effectEnvelope.EffectDefinitionVersion)
 	end)
 	if not definitionOk or definition == nil then return "Unavailable", nil, "EffectDefinitionUnavailable" end
