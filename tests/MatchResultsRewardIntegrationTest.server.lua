@@ -257,7 +257,7 @@ run("offline participant remains pending without user-id-only mutation", functio
 	local service, aggregate, players = rewardFixture()
 	function players:GetPlayerByUserId(_) return nil end
 	local status, summary = service:DeliverPending("M1")
-	expect(status, "Pending", "status"); expect(summary.SkippedOffline, 1, "offline count")
+	expect(status, "Pending", "status"); expect(summary.Pending, 1, "pending count")
 	expect(aggregate.GrantDeliveryLedger["M1:10:TEST_REWARD_V1"].State, "Pending", "ledger"); service:Destroy()
 end)
 run("unavailable profile preserves the durable grant and releases its claim", function()
