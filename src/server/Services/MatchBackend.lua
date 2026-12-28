@@ -472,6 +472,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		local allowed = previous.State == "LaunchRequested"
 			or previous.State == "Launched"
 			or previous.State == "Pending"
+			or previous.State == "NotLaunched"
 		if not allowed then return previous end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds) do
@@ -491,8 +492,10 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		end
 		if allArrived then
 			nextRecord.State = "Completed"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
-			-- Any verified arrival proves that the reserved-server launch occurred.
+		elseif previous.State == "LaunchRequested" or previous.State == "Pending"
+			or previous.State == "NotLaunched" then
+			-- A verified arrival is monotonic, including legacy records whose
+			-- aggregate state was previously marked NotLaunched.
 			nextRecord.State = "Launched"
 		end
 		nextRecord.UpdatedAt = self:_now()
