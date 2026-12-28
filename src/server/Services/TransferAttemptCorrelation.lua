@@ -55,6 +55,50 @@ function TransferAttemptCorrelation.BuildTeleportData(record: any, transferKind:
 	}
 end
 
+function TransferAttemptCorrelation.MatchesArrival(record: any, teleportData: any, userId: number): boolean
+	if typeof(record) ~= "table" or typeof(teleportData) ~= "table"
+		or not isInteger(userId) or userId <= 0
+		or teleportData.MatchId ~= record.MatchId
+		or teleportData.LobbyId ~= record.LobbyId
+		or teleportData.StartToken ~= record.StartToken
+		or teleportData.PlaceId ~= record.PlaceId
+		or teleportData.LaunchAttemptNumber ~= record.LaunchAttempts
+		or typeof(teleportData.PlayerAttemptNumbers) ~= "table" then
+		return false
+	end
+
+	local isRosterMember = false
+	for _, rosterUserId in ipairs(record.RosterUserIds or {}) do
+		if rosterUserId == userId then
+			isRosterMember = true
+			break
+		end
+	end
+	if not isRosterMember then return false end
+
+	local key = userKey(userId)
+	local expectedAttempt = teleportData.PlayerAttemptNumbers[key]
+	local currentAttempts = if typeof(record.RetryAttempts) == "table" then record.RetryAttempts[key] or 0 else 0
+	if not isInteger(expectedAttempt) or expectedAttempt < 0
+		or not isInteger(currentAttempts) or currentAttempts < 0
+		or expectedAttempt ~= currentAttempts then
+		return false
+	end
+
+	if teleportData.TransferKind == "Retry" then
+		local retryLease = if typeof(record.RetryingUserIds) == "table"
+			then record.RetryingUserIds[key]
+			else nil
+		if typeof(retryLease) ~= "table" or retryLease.Attempt ~= expectedAttempt then
+			return false
+		end
+	elseif teleportData.TransferKind ~= "Launch" then
+		return false
+	end
+
+	return true
+end
+
 function TransferAttemptCorrelation.MatchesFailure(record: any, teleportData: any, userId: number): boolean
 	if typeof(record) ~= "table" or typeof(teleportData) ~= "table"
 		or not isInteger(userId) or userId <= 0
