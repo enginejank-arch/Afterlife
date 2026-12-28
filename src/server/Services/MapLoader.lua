@@ -5,6 +5,14 @@
 local MapLoader = {}
 MapLoader.__index = MapLoader
 
+-- Keep the authored spawn marker's full orientation while applying the
+-- standard root clearance. Exposed as a pure helper so the exact production
+-- transform is regression-tested independently of character readiness waits.
+function MapLoader.ComputeCharacterSpawnPivot(spawnPart: BasePart): CFrame
+	assert(spawnPart ~= nil and spawnPart:IsA("BasePart"), "SpawnPartRequired")
+	return spawnPart.CFrame * CFrame.new(0, 3, 0)
+end
+
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 local MapManifestCompiler = require(script.Parent:WaitForChild("MapManifestCompiler"))
 
@@ -338,7 +346,7 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
 			return false, "CharacterNotReady"
 		end
-		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
+		character:PivotTo(MapLoader.ComputeCharacterSpawnPivot(spawnPart))
 		return true, nil
 	end
 
