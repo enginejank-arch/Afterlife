@@ -58,7 +58,7 @@ local function fixture()
 		self.EnqueueCalls += 1
 		if self.EnqueueResult ~= nil then
 			if self.EnqueueResult[1] then table.insert(self.Groups, group) end
-			return table.unpack(self.EnqueueResult)
+			return table.unpack(self.EnqueueResult, 1, self.EnqueueResult.n)
 		end
 		table.insert(self.Groups, group)
 		return true, group, nil
@@ -98,7 +98,7 @@ end)
 
 run("unknown durable write remains pending and retries the same ticket", function()
 	local service, player, ticket, parties, repository = fixture()
-	repository.EnqueueResult = { false, nil, "Pending" }
+	repository.EnqueueResult = { n = 3, [1] = false, [3] = "Pending" }
 	local firstOk, firstTicket, firstReason = service:Enqueue(player)
 	expect(firstOk, true, "first enqueue")
 	expect(firstTicket.GroupId, ticket.GroupId, "first ticket")
@@ -114,7 +114,7 @@ end)
 
 run("definitively rejected ticket rolls back source queue state", function()
 	local service, player, _, parties, repository = fixture()
-	repository.EnqueueResult = { false, nil, "GroupAlreadyQueuedOrReservedOrCapacityReached" }
+	repository.EnqueueResult = { n = 3, [1] = false, [3] = "GroupAlreadyQueuedOrReservedOrCapacityReached" }
 	local ok, _, reason = service:Enqueue(player)
 	expect(ok, false, "enqueue")
 	expect(reason, "QueueCapacityReached", "capacity rejection")
@@ -182,4 +182,4 @@ run("repository read uncertainty preserves source state", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchmakingQueueAdmissionService self-test: %d/7 passed", passed))
+print(string.format("MatchmakingQueueAdmissionService self-test: %d/8 passed", passed))
