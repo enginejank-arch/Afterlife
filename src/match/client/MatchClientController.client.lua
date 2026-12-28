@@ -1493,8 +1493,7 @@ local function render()
 	end
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
-	detail.Text = string.format("%s  |  %s · REV %d  |  MAP %s",
-		inputLabel(), remoteStatus, view.PhaseRevision, tostring(view.MapVersion or "—"))
+	detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
 
 	local matchSnapshot = state:GetDomainSnapshot("Match")
 	local matchPayload = matchSnapshot and matchSnapshot.Payload
