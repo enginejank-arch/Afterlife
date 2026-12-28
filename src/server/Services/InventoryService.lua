@@ -316,13 +316,13 @@ end
 
 function InventoryService:GetInventorySnapshot(player: any)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return "Rejected", nil, reason end
+	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
 	return "Succeeded", self:_snapshot(userId), nil
 end
 
 function InventoryService:HasItem(player: any, itemId: string, quantity: number)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return "Rejected", nil, reason end
+	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
 	if typeof(itemId) ~= "string" or not isInteger(quantity) or quantity <= 0 then
 		return "Rejected", nil, "InvalidItemQuery"
 	end
@@ -333,7 +333,7 @@ end
 
 function InventoryService:ApplyInventoryTransaction(player: any, operationId: string, expectedRevision: number, inputs: any, outputs: any, sourceService: string, relatedContext: any)
 	local userId, playerReason = self:_validatePlayer(player)
-	if userId == nil then return "Rejected", nil, playerReason end
+	if userId == nil then return if playerReason == "Unavailable" then "Unavailable" else "Rejected", nil, playerReason
 	if not self._acceptingMutations then return "Unavailable", self:_snapshot(userId), "MutationsClosed" end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH
 		or not isInteger(expectedRevision) or expectedRevision < 0
@@ -390,7 +390,7 @@ end
 
 function InventoryService:GetTransactionStatus(player: any, operationId: string)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return "Rejected", nil, reason end
+	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH then
 		return "Rejected", self:_snapshot(userId), "InvalidOperationId"
 	end
@@ -402,7 +402,7 @@ end
 function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, operationId: string, sourceExpectedRevision: number, targetExpectedRevision: number, inputs: any, sourceService: string, relatedContext: any)
 	local sourceUserId, sourceReason = self:_validatePlayer(sourcePlayer)
 	local targetUserId, targetReason = self:_validatePlayer(targetPlayer)
-	if sourceUserId == nil or targetUserId == nil then return "Rejected", nil, sourceReason or targetReason end
+	if sourceUserId == nil or targetUserId == nil then\n\t\tlocal reason = sourceReason or targetReason\n\t\treturn if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason\n\tend
 	if sourceUserId == targetUserId then return "Rejected", nil, "SameTransferParticipant" end
 	if not self._acceptingMutations then return "Unavailable", nil, "MutationsClosed" end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH
@@ -444,10 +444,16 @@ function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, op
 		}, "InventoryRevisionConflict"
 	end
 
+	local function recordTransferRejection(reason: string)
+		local result = { OperationId = operationId, Reason = reason }
+		self._transferLedger[operationId] = { Fingerprint = fingerprint, Status = "Rejected", Result = result }
+		self._transferLedgerCount += 1
+		return "Rejected", nil, safeCopyResult(result)
+	end
 	local sourceCandidate, removeReason = self:_buildCandidate(sourceState.Items, normalizedInputs, {})
-	if sourceCandidate == nil then return "Rejected", nil, removeReason end
+	if sourceCandidate == nil then return recordTransferRejection(removeReason or "TransferRejected") end
 	local targetCandidate, addReason = self:_buildCandidate(targetState.Items, {}, normalizedInputs)
-	if targetCandidate == nil then return "Rejected", nil, addReason end
+	if targetCandidate == nil then return recordTransferRejection(addReason or "TransferRejected") end
 
 	-- Both inventories are committed in one non-yielding critical section.
 	local sourceRevision = sourceState.Revision + 1
@@ -470,6 +476,24 @@ function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, op
 	return "Succeeded", {
 		Source = self:_snapshot(sourceUserId),
 		Target = self:_snapshot(targetUserId),
+	}, safeCopyResult(result)
+end
+
+function InventoryService:GetTransferStatus(player: any, operationId: string)
+	local userId, reason = self:_validatePlayer(player)
+	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason end
+	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH then
+		return "Rejected", nil, "InvalidOperationId"
+	end
+	local entry = self._transferLedger[operationId]
+	if entry == nil then return "Rejected", nil, "NotFound" end
+	local result = entry.Result
+	if result.SourceUserId ~= userId and result.TargetUserId ~= userId then
+		return "Rejected", nil, "NotTransferParticipant"
+	end
+	return entry.Status, {
+		Source = self:_snapshot(result.SourceUserId),
+		Target = self:_snapshot(result.TargetUserId),
 	}, safeCopyResult(result)
 end
 
