@@ -370,6 +370,7 @@ function QueueService:_processReadyReservations()
 			reservation.MatchId, {
 				ReservationId = reservation.ReservationId,
 				MapId = reservation.MapId,
+				MatchConfigVersion = self._config.MatchConfigVersion,
 				Groups = groups,
 			}
 		)
