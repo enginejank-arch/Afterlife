@@ -486,6 +486,8 @@ function Runtime:_applyCombatEffect(context: any, player: any, definition: any, 
 						table.insert(results, { UserId = userId, Snapshot = snapshot })
 					elseif status == "Pending" or status == "Unavailable" then
 						return status, { TargetResults = results }, reason or "ThreatCombatEffectPending"
+					elseif status == "Conflict" then
+						return "Conflict", { TargetResults = results }, reason or "ThreatCombatEffectIdentityConflict"
 					else
 						-- One target may become ineligible while other child effects have
 						-- committed. Preserve the parent operation and reconcile all IDs.
@@ -571,6 +573,9 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 		or reservation.Profile.EffectRoute == "Shelter" then
 		local status, snapshot, reason = self._hazards:GetHazardStatus(matchId, effectId)
 		if status == "Succeeded" or status == "AlreadyApplied" then
+			local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
+			if not finalized then return "Unavailable", nil, finalizeReason end
+			match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
 			return "Found", { Status = "Succeeded", Snapshot = snapshot }, nil
 		end
 		if status == "Rejected" then return "NotFound", nil, reason end
