@@ -69,6 +69,7 @@ local function fixture()
 			Fingerprint = "reward-plan-fingerprint-1",
 			Grants = { grant },
 		},
+		ReturnLedger = {},
 		GrantDeliveryLedger = {
 			[grant.GrantId] = {
 				GrantId = grant.GrantId,
