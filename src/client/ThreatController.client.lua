@@ -354,6 +354,17 @@ local function renderSnapshot(mode: string, snapshot: any)
 	if #objectiveLines == 1 then table.insert(objectiveLines, "No objective telemetry available.") end
 	objectiveLabel.Text = table.concat(objectiveLines, "\n")
 
+	local hazardLines = { if mode == "Disaster" then "ENVIRONMENT FORECAST" else "MAP HAZARDS" }
+	for _, hazard in ipairs(match.Hazards or {}) do
+		local remainingText = if typeof(hazard.RemainingSeconds) == "number"
+			then string.format(" %.0fs", hazard.RemainingSeconds) else ""
+		table.insert(hazardLines, tostring(hazard.RegionId) .. "  "
+			.. tostring(hazard.HazardType or hazard.EffectDefinitionId or "HAZARD")
+			.. "  " .. tostring(hazard.State) .. remainingText)
+	end
+	if #hazardLines == 1 then table.insert(hazardLines, "No active warnings or hazards.") end
+	hazardLabel.Text = table.concat(hazardLines, "\n")
+
 	local resource = snapshot.Runtime and snapshot.Runtime.Resource
 	if resource ~= nil then
 		resourceLabel.Text = string.format("RESOURCE: %.1f / %.1f", resource.Balance or 0, resource.MaximumBalance or 0)
@@ -406,7 +417,12 @@ local function refresh()
 		resultConnection = activeRemote.Result.OnClientEvent:Connect(function(result)
 			if typeof(result) ~= "table" then return end
 			if result.RequestId ~= nil and lastRequestId ~= nil and result.RequestId ~= lastRequestId then return end
-			statusLabel.Text = tostring(result.Status or "UNKNOWN") .. ": " .. tostring(result.Reason or "No additional detail")
+			local requestSnapshot = result.Snapshot
+			local detail = if typeof(requestSnapshot) == "table"
+				then tostring(requestSnapshot.State or requestSnapshot.Stage or requestSnapshot.Status or "") else ""
+			statusLabel.Text = tostring(result.Status or "UNKNOWN")
+				.. (detail ~= "" and (" / " .. detail) or "")
+				.. ": " .. tostring(result.Reason or "No additional detail")
 			task.defer(refresh)
 		end)
 	end
