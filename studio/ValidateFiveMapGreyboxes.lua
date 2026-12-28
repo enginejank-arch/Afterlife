@@ -110,6 +110,7 @@ for mapId, spec in pairs(expected) do
 	local spawnMarker = model:FindFirstChild(spec.spawn)
 	if spawnMarker == nil or not spawnMarker:IsA("BasePart") then fail(mapId, "ControllerMarkerMissing") end
 
+	local geometryFolder = childFolder(model, "GreyboxGeometry")
 	local regionFolder = childFolder(model, "GreyboxRegions")
 	local boundaryFolder = childFolder(model, "GreyboxBoundaries")
 	local openingProtection = childFolder(model, "OpeningProtectionZones")
@@ -119,7 +120,7 @@ for mapId, spec in pairs(expected) do
 	local extractionPoints = childFolder(model, "ExtractionPoints")
 	local survivorSpawns = childFolder(model, "SurvivorSpawns")
 	local abilityFolder = childFolder(model, "ThreatAbilityDefinitions")
-	if not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
+	if not geometryFolder or not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
 		or not extractionPoints or not survivorSpawns or not abilityFolder then
 		fail(mapId, "RequiredSemanticFolderMissing")
 		continue
@@ -127,10 +128,13 @@ for mapId, spec in pairs(expected) do
 
 	for _, regionId in ipairs(spec.regions) do
 		local region = regionFolder:FindFirstChild(regionId)
+		local floor = geometryFolder:FindFirstChild(regionId .. "_GreyboxFloor")
+		local landmarkBase = geometryFolder:FindFirstChild(regionId .. "_LandmarkBase")
 		local hazard = hazardFolder:FindFirstChild(regionId)
 		local volume = hazard and hazard:FindFirstChild("RegionVolume", true)
-		if region == nil or hazard == nil or volume == nil or not volume:IsA("BasePart") then
-			fail(mapId, "RegionOrHazardVolumeMissing:" .. regionId)
+		if region == nil or floor == nil or not floor:IsA("BasePart") or landmarkBase == nil or not landmarkBase:IsA("BasePart")
+			or hazard == nil or volume == nil or not volume:IsA("BasePart") then
+			fail(mapId, "RegionLandmarkOrHazardVolumeMissing:" .. regionId)
 		end
 	end
 	local adjacency = {}
