@@ -1,0 +1,81 @@
+# Five-Map Production Content — Agent 3 Validation Report
+
+**Date:** 2026-12-28  
+**Owner:** Agent 3 — Five-Map Production Content  
+**Branch:** `agent3/five-map-production-content`  
+**Integration base:** PR #53 head `4859bfeec80ea7dc915451d33913e00634fceddc`  
+**Status:** Initial source-contract reconciliation committed; physical production authoring and Studio validation outstanding.
+
+## 1. Scope and inherited work
+
+All five V1 maps remain mandatory:
+- Hollow Forest — Warden / Monster / EmbodiedHunter.
+- Forgotten Valley — Tempest / Disaster / EnvironmentController.
+- Rookery Fairgrounds — Bellman / Monster / EmbodiedHunter.
+- Ashglass Foundry — Breaker / Monster / EmbodiedHunter.
+- Cinderline Ridge — Wildfire / Disaster / EnvironmentController.
+
+Inherited PRs #16, #21, #33 and #34 are a separate authoring/compiler chain. PRs #35 and #53 are the active MatchPlace runtime integration chain. Agent 3 uses #53 as the runtime integration base and carries forward the non-runtime authoring artifacts; shared runtime services and readiness gates are not replaced.
+
+## 2. Changes committed
+
+- `145518797f7b71a46c73dbb78abbbf4e869c3ae5`: `MapManifestCatalog.lua` now exposes the eleven canonical Survivor spawn IDs for every map.
+- `9d18156480419657855e4a623bc1962ff8089826`: MapLoader default template folder is `AfterlifeMaps`, matching the authoring contract.
+- `51d764c0fbd070800eedf8bc64a0d25d90b6ce47`: template-contract test now uses the default `AfterlifeMaps` path rather than injecting a path override.
+- `39d3b0e53a4ef82e406ddf196996e6085351fbec`: identity test asserts all eleven canonical spawn names and order for all five maps.
+- `d5ab44d18e00b1e4902d092ae9c784bc29c1836a`: Studio greybox validator now rejects noncanonical or missing Survivor spawn IDs.
+- The five design-only YAML manifests, authoring contract, greybox checklist, and existing Studio greybox/visual-pass/validator scripts were carried forward from PR #21's authoring branch. The five manifests each define eleven canonical spawn IDs.
+
+## 3. Discrepancies
+
+### Survivor spawn identity
+
+**Before:** Runtime MapManifestCatalog contained only two provisional spawn candidates per map. MapLoader required exactly eleven unique Survivor spawn BaseParts. The later authoring manifests and generator defined eleven canonical IDs.
+
+**Now:** Runtime catalog, manifests, generator, automated identity assertions, and Studio validator use the canonical `<MAP_PREFIX>_SURVIVOR_SPAWN_01` through `_11` identifiers.
+
+### Template folder
+
+**Before:** MapLoader defaulted to `RuinedSeasonMaps`, while the authoring contract specified `ServerStorage/AfterlifeMaps`.
+
+**Now:** MapLoader defaults to `AfterlifeMaps`; the contract test exercises this default. Production Studio templates must be authored under `ServerStorage/AfterlifeMaps`.
+
+## 4. Verification classification
+
+| Evidence type | Current state |
+|---|---|
+| Source edits committed | Yes |
+| Five canonical YAML manifests present on Agent 3 branch | Yes |
+| Runtime catalog has eleven canonical IDs per map | Authored; source inspected |
+| Identity test updated | Yes; not executed |
+| MapLoader folder default changed | Yes; test updated, not executed |
+| Studio validator checks canonical spawn names | Authored; not executed |
+| Static source checks | Manual source inspection only |
+| Roblox Studio generator execution | Not verified |
+| Physical production environments in ServerStorage | None verified |
+| Studio traversal/collision/streaming tests | Not run |
+| Solo 1v1 completion | Not tested |
+| Eleven-Survivor spawn and full-roster match | Not tested |
+| Human multiplayer playtest | None |
+| Any map RuntimeReady | No; all remain fail-closed |
+
+## 5. Asset inventory
+
+The Afterlife source repository contains no committed Roblox model packages, meshes, textures, image/audio binaries, or imported map assets. The Obsidian generated-asset-pack records inspected for landmark models, Hollow Forest underground structure, Forgotten Valley emergency infrastructure, floodwater transitions, and hazard/threat effects are written specifications only. Their status statements explicitly say that no binary models, textures, Roblox instances, imports, tests, or published assets were created.
+
+The current Studio scripts produce provisional geometry in `Workspace.AfterlifeGreyboxMaps`. They are greybox and visual-dressing tools, not production templates. The source contract explicitly prohibits copying them into `ServerStorage/AfterlifeMaps` or promoting them to runtime readiness before design, traversal, tuning, asset and version approvals.
+
+## 6. Remaining production blockers
+
+1. Complete Studio execution of the inherited greybox generator and validator; record build commit and evidence.
+2. Review and correct physical scale, collision, traversal, route connectivity, landmarks, vertical accessibility, spawn safety and map boundaries.
+3. Author production-quality environment models and approved asset imports for all five maps; the available generated packs are specifications, not model files.
+4. Bind actual objective world instances, extraction markers, resource nodes, shelter zones, hazard zones and Threat/Controller anchors to canonical manifest IDs.
+5. Resolve all required TBD values and version bundles with the respective objective, resource/item/recipe, shelter, Threat, disaster, combat and runtime owners.
+6. Verify deterministic solo completion, required-resource fallback paths, counterplay, route preservation, opening protection, accessibility and mobile/streaming performance.
+7. Run Studio server tests and authorized 1v1/full-roster multiplayer tests; attach evidence per map.
+8. Keep `RuntimeReady=false` for all maps and preserve the five-map MatchPlace readiness gate until every required gate passes.
+
+## 7. Launch gate
+
+No map is deferred. A map is not complete because a manifest compiles, a generator exists, a greybox validates semantically, or a folder exists. Production readiness requires reviewed physical content, authoritative bindings, executed tests, and recorded Studio/multiplayer evidence for each of the five maps.
