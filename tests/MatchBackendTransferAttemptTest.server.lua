@@ -189,6 +189,12 @@ run("confirmed failed players retry individually to the same reserved server", f
 	local sequence = 0
 	local retryBackend = MatchBackendModule.new({
 		TeleportService = retryTeleport,
+		CreateTeleportOptions = function()
+			local options = {}
+			function options:SetTeleportData(data) self._data = data end
+			function options:GetTeleportData() return self._data end
+			return options
+		end,
 		Players = retryPlayers,
 		HttpService = {
 			GenerateGUID = function()
