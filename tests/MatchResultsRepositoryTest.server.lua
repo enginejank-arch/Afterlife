@@ -306,7 +306,30 @@ run("reconciliation rejects unknown ledger states", function()
 	data["RESULT:MATCH_001"].GrantDeliveryLedger.GRANT_101.State = "UnknownState"
 	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
 	expect(status, "RecoveryRequired", "reconcile")
-	expect(reason, "GrantLedgerMismatch", "reason")
+	expect(reason, "GrantLedgerStateInvalid", "reason")
+	repository:Destroy()
+end)
+
+run("reads and mutations reject mismatched durable grant identities", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].GrantDeliveryLedger.GRANT_101.PayloadFingerprint = "WRONG_FINGERPRINT"
+	local readStatus, _, readReason = repository:GetResult(candidate.MatchId)
+	expect(readStatus, "RecoveryRequired", "read status")
+	expect(readReason, "GrantLedgerMismatch", "read reason")
+	local claimStatus, _, claimReason = repository:ClaimGrant(candidate.MatchId, "GRANT_101", "WORKER_A", 1)
+	expect(claimStatus, "RecoveryRequired", "claim status")
+	expect(claimReason, "GrantLedgerMismatch", "claim reason")
+	repository:Destroy()
+end)
+
+run("reads reject a reward plan bound to a different result", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].RewardPlan.ResultFingerprint = "WRONG_RESULT_FINGERPRINT"
+	local status, _, reason = repository:GetResult(candidate.MatchId)
+	expect(status, "RecoveryRequired", "read status")
+	expect(reason, "RewardPlanResultIdentityMismatch", "read reason")
 	repository:Destroy()
 end)
 
