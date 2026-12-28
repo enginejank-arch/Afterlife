@@ -126,3 +126,22 @@ The new test project registers 52 server suites; every registered test source pa
 The workflow does not execute TestEZ, Roblox Studio, multiplayer, live DataStore/TeleportService, publish or deployment. No such execution is claimed.
 
 Related research: [[114 - AFTERLIFE Immutable Result Candidate Retry Fencing and Roblox Persistence Reliability]].
+
+
+## Reward outbox aggregate validation — 2026-12-28
+
+Backward audit of the durable reward dispatcher found that `RewardService:DeliverPending` checked only for the presence of Grant and Ledger tables before iterating the plan. It now calls a fail-closed aggregate validator before any claim or profile mutation. The validator cross-checks:
+- Aggregate MatchId and RecordRevision.
+- Immutable Result identity and bounded dense participant roster.
+- RewardPlan MatchId/ResultId/ResultRevision/ResultFingerprint.
+- Dense unique grant identities and their participant/role/result/reward-version/payload identities.
+- Exact equality of grant IDs and delivery-ledger keys (no missing or orphan ledger rows).
+- Pending, Claimed, Applied and Conflict ledger fields, including claim lease identity/deadline.
+
+Malformed aggregates return RecoveryRequired before any grant claim. The dispatcher does not repair corrupted ledgers or recalculate reward values.
+
+`RewardServiceTest` adds regressions for mismatched result-plan identity, orphan/missing ledger entries and incomplete claimed lease identity. `MatchResultsRewardIntegrationTest` was updated to the current bounded `RewardRetryScheduler` / `ClaimLeaseSeconds` constructor and repository claim/release API; its offline assertion now uses the canonical Pending summary.
+
+**Current branch evidence:** 51 registered server suites, all 51 source paths present. GitHub Actions pinned Luau 0.751 compilation, Rojo 7.8.1 builds for default/match/test projects, and test-path validation passed on head `c3889c3b08164961a5211654dba20b1a91ae7d16`: https://github.com/enginejank-arch/Afterlife/actions/runs/52270395374. TestEZ, Roblox Studio and live service execution remain unclaimed.
+
+Related research: [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]].
