@@ -52,6 +52,13 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 			or marker:GetAttribute("CandidateAllowedBuildables") ~= definition.CandidateAllowedBuildables then
 			return false
 		end
+		local approvedBuildables = zone.AllowedBuildables
+		local physicalApprovedBuildables = marker:GetAttribute("AllowedBuildables")
+		if approvedBuildables == nil then
+			if physicalApprovedBuildables ~= nil then return false end
+		elseif typeof(approvedBuildables) ~= "table" or physicalApprovedBuildables ~= table.concat(approvedBuildables, ",") then
+			return false
+		end
 		found[zoneId] = true
 	end
 	for zoneId in pairs(expected) do if not found[zoneId] then return false end end
