@@ -15,7 +15,9 @@ local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
+local currentParticipantRole: string? = nil
 
 local function isGamepadPreferredInput(): boolean
 	local preferred = UserInputService.PreferredInput
@@ -97,6 +99,8 @@ detail.Font = Enum.Font.Gotham
 detail.TextSize = 11
 detail.TextColor3 = Color3.fromRGB(159, 176, 192)
 detail.TextXAlignment = Enum.TextXAlignment.Left
+detail.TextYAlignment = Enum.TextYAlignment.Top
+detail.TextWrapped = true
 detail.Text = "Waiting for authoritative server snapshot"
 detail.Parent = panel
 
@@ -109,6 +113,8 @@ conditionLabel.Font = Enum.Font.GothamSemibold
 conditionLabel.TextSize = 11
 conditionLabel.TextColor3 = Color3.fromRGB(220, 228, 235)
 conditionLabel.TextXAlignment = Enum.TextXAlignment.Left
+conditionLabel.TextYAlignment = Enum.TextYAlignment.Top
+conditionLabel.TextWrapped = true
 conditionLabel.Text = "ROLE · WAITING FOR SERVER STATE"
 conditionLabel.Parent = panel
 
@@ -121,6 +127,8 @@ healthLabel.Font = Enum.Font.Gotham
 healthLabel.TextSize = 10
 healthLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
 healthLabel.TextXAlignment = Enum.TextXAlignment.Left
+healthLabel.TextYAlignment = Enum.TextYAlignment.Top
+healthLabel.TextWrapped = true
 healthLabel.Text = "CONDITION · WAITING"
 healthLabel.Visible = false
 healthLabel.Parent = panel
@@ -157,6 +165,8 @@ statusLabel.Font = Enum.Font.Gotham
 statusLabel.TextSize = 10
 statusLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextYAlignment = Enum.TextYAlignment.Top
+statusLabel.TextWrapped = true
 statusLabel.Text = "STATUS · WAITING"
 statusLabel.Visible = false
 statusLabel.Parent = panel
@@ -1205,6 +1215,49 @@ local function addInventoryRow(textValue: string, order: number)
 	table.insert(inventoryRows, row)
 end
 
+local function layoutSummaryLabels()
+	local width = math.max(1, panel.AbsoluteSize.X - 28)
+	local y = 62
+	local function place(label: GuiObject, minHeight: number, maxHeight: number, gap: number)
+		if not label.Visible then return end
+		local text = if label:IsA("TextLabel") or label:IsA("TextButton") then label.Text else ""
+		local textSize = if label:IsA("TextLabel") or label:IsA("TextButton") then label.TextSize else 10
+		local font = if label:IsA("TextLabel") or label:IsA("TextButton") then label.Font else Enum.Font.Gotham
+		local bounds = TextService:GetTextSize(text, textSize, font, Vector2.new(width, math.huge))
+		local height = math.clamp(math.ceil(bounds.Y) + 4, minHeight, maxHeight)
+		label.Position = UDim2.fromOffset(14, y)
+		label.Size = UDim2.new(1, -28, 0, height)
+		y += height + gap
+	end
+
+	place(detail, 16, 52, 4)
+	place(conditionLabel, 16, 36, 4)
+	place(healthLabel, 16, 36, 3)
+	if healthBar.Visible then
+		healthBar.Position = UDim2.fromOffset(14, y)
+		y += 12
+	end
+	place(statusLabel, 16, 44, 4)
+	place(objectiveLabel, 44, 84, 4)
+	place(shelterLabel, 44, 84, 4)
+	place(inventoryLabel, 58, 104, 4)
+
+	local contentHeight = math.max(90, y + 8)
+	panel.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
+	if currentParticipantRole == "Threat" then
+		local compactHeight = math.clamp(contentHeight, 90, 180)
+		panel.Size = UDim2.new(1, -36, 0, compactHeight)
+		sizeConstraint.MinSize = Vector2.new(200, 90)
+	else
+		local camera = Workspace.CurrentCamera
+		local availableHeight = if camera ~= nil then math.max(180, camera.ViewportSize.Y - 36) else 304
+		panel.Size = UDim2.new(1, -36, 0, math.min(340, availableHeight))
+		sizeConstraint.MinSize = Vector2.new(200, 180)
+	end
+	local maxCanvasPosition = math.max(0, contentHeight - panel.AbsoluteSize.Y)
+	panel.CanvasPosition = Vector2.new(panel.CanvasPosition.X, math.clamp(panel.CanvasPosition.Y, 0, maxCanvasPosition))
+end
+
 local function updateResponsiveLayout()
 	local camera = Workspace.CurrentCamera
 	if camera == nil then return end
@@ -1214,6 +1267,7 @@ local function updateResponsiveLayout()
 	inventoryPanel.Size = UDim2.new(1, -36, 0, math.min(400, availableHeight))
 	objectivePanel.Size = UDim2.new(1, -36, 0, math.min(420, availableHeight))
 	shelterPanel.Size = UDim2.new(1, -36, 0, math.min(420, availableHeight))
+	layoutSummaryLabels()
 end
 
 local function bindViewport(camera: Camera?)
@@ -1348,6 +1402,7 @@ local function refreshSettings()
 		item.Button.AutoButtonColor = available
 	end
 	applyAudioSettings()
+	layoutSummaryLabels()
 end
 settings:GetChangedSignal():Connect(refreshSettings)
 GuiService:GetPropertyChangedSignal("PreferredTextSize"):Connect(refreshSettings)
@@ -1415,6 +1470,7 @@ local function render()
 	local participantRole = if typeof(projectedRole) == "string" then projectedRole
 		elseif typeof(survivorPayload) == "table" and typeof(survivorPayload.Role) == "string"
 		then survivorPayload.Role else nil
+	currentParticipantRole = participantRole
 	screenGui:SetAttribute("OwnRole", participantRole)
 	local isSurvivor = participantRole == "Survivor"
 	if participantRole == "Threat" then
@@ -1675,6 +1731,7 @@ local function render()
 			lastInventoryRevision = nil
 		end
 	end
+	layoutSummaryLabels()
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
