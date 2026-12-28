@@ -31,6 +31,7 @@ assert(same == coordinator, "Coordinator must be process-wide singleton")
 local order = {}
 assert(coordinator:RegisterDrain("ProfileDrain", 10, function(_remaining)
 	table.insert(order, "ProfileDrain")
+	now += 1
 	return true
 end) == true, "Profile drain registration failed")
 local duplicate, duplicateReason = coordinator:RegisterDrain("ProfileDrain", 11, function() return true end)
