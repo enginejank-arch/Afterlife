@@ -25,6 +25,13 @@ local function isRevision(value: any): boolean
 		and value > 0 and value % 1 == 0 and value < math.huge
 end
 
+-- Initial read-only domains can legitimately begin at revision zero (empty inventory).
+-- Notifications describe committed changes and remain positive-revision only.
+local function isDomainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value >= 0 and value % 1 == 0 and value < math.huge
+end
+
 function MatchClientState.new()
 	return setmetatable({
 		_protocolVersion = nil,
@@ -54,7 +61,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.Phase)
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
-		or not isRevision(envelope.DomainRevision)
+		or not isDomainRevision(envelope.DomainRevision)
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
 		or envelope.ServerTimestamp == math.huge
