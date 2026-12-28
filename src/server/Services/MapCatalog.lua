@@ -1,22 +1,13 @@
 --!strict
--- RUINED_SEASON | MapCatalog
--- Canonical V1 identity and runtime-readiness registry. Five entries are in
--- scope; every entry remains unready until authored template/manifest evidence
--- and runtime validation are approved.
+-- RUINED SEASON | V1 Map Catalog
+-- Canonical map-to-pillar and map-to-controller identity registry.
+-- This catalog contains scope/identity only; it does not imply authored map assets exist.
 
 local definitions = {
-	HollowForest = {
+	HollowForest = table.freeze({
 		MapId = "HollowForest",
-		DisplayName = "The Hollow Forest",
 		TemplateName = "HollowForest",
 		MapVersion = "TBD",
-		Pillar = "Monster",
-		SurvivalPillar = "MonsterSurvival",
-		ThreatArchetypeId = "WARDEN",
-		ThreatRole = "Warden",
-		ControllerMode = "EmbodiedHunter",
-		RuntimeReady = false,
-		ManifestStatus = "DesignOnly",
 		ContentRevision = "TBD",
 		ObjectiveGraphVersion = "TBD",
 		ItemCatalogVersion = "TBD",
@@ -25,56 +16,104 @@ local definitions = {
 		ShelterRegionSetVersion = "TBD",
 		ThreatAbilityCatalogVersion = "TBD",
 		AccessibilityProfileVersion = "TBD",
-	},
-	RookeryFairgrounds = {
-		MapId = "RookeryFairgrounds",
-		DisplayName = "Rookery Fairgrounds",
-		TemplateName = "RookeryFairgrounds",
-		MapVersion = "TBD",
-		Pillar = "MonsterSurvival",
-		ThreatArchetypeId = "BELLMAN",
-		ThreatRole = "Bellman",
-		ControllerMode = "EmbodiedHunter",
+		ThreatArchetypeId = "WARDEN",
+		SurvivalPillar = "MonsterSurvival",
 		RuntimeReady = false,
 		ManifestStatus = "DesignOnly",
-	},
-	AshglassFoundry = {
-		MapId = "AshglassFoundry",
-		DisplayName = "Ashglass Foundry",
-		TemplateName = "AshglassFoundry",
-		MapVersion = "TBD",
-		Pillar = "MonsterSurvival",
-		ThreatArchetypeId = "BREAKER",
-		ThreatRole = "Breaker",
+		DisplayName = "The Hollow Forest",
+		Pillar = "Monster",
 		ControllerMode = "EmbodiedHunter",
-		RuntimeReady = false,
-		ManifestStatus = "DesignOnly",
-	},
-	ForgottenValley = {
+		ThreatId = "Warden",
+		ThreatRole = "Warden",
+	}),
+	ForgottenValley = table.freeze({
 		MapId = "ForgottenValley",
-		DisplayName = "The Forgotten Valley",
 		TemplateName = "ForgottenValley",
 		MapVersion = "TBD",
-		Pillar = "Disaster",
-		SurvivalPillar = "DisasterSurvival",
+		ContentRevision = "TBD",
+		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
 		ThreatArchetypeId = "TEMPEST",
-		ThreatRole = "Tempest",
-		ControllerMode = "EnvironmentalSystem",
+		SurvivalPillar = "DisasterSurvival",
 		RuntimeReady = false,
 		ManifestStatus = "DesignOnly",
-	},
-	CinderlineRidge = {
+		DisplayName = "The Forgotten Valley",
+		Pillar = "Disaster",
+		ControllerMode = "EnvironmentController",
+		ThreatId = "Tempest",
+		ThreatRole = "Tempest",
+	}),
+	RookeryFairgrounds = table.freeze({
+		MapId = "RookeryFairgrounds",
+		TemplateName = "RookeryFairgrounds",
+		MapVersion = "TBD",
+		ContentRevision = "TBD",
+		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
+		ThreatArchetypeId = "BELLMAN",
+		SurvivalPillar = "MonsterSurvival",
+		RuntimeReady = false,
+		ManifestStatus = "DesignOnly",
+		DisplayName = "Rookery Fairgrounds",
+		Pillar = "Monster",
+		ControllerMode = "EmbodiedHunter",
+		ThreatId = "Bellman",
+		ThreatRole = "Bellman",
+	}),
+	AshglassFoundry = table.freeze({
+		MapId = "AshglassFoundry",
+		TemplateName = "AshglassFoundry",
+		MapVersion = "TBD",
+		ContentRevision = "TBD",
+		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
+		ThreatArchetypeId = "BREAKER",
+		SurvivalPillar = "MonsterSurvival",
+		RuntimeReady = false,
+		ManifestStatus = "DesignOnly",
+		DisplayName = "Ashglass Foundry",
+		Pillar = "Monster",
+		ControllerMode = "EmbodiedHunter",
+		ThreatId = "Breaker",
+		ThreatRole = "Breaker",
+	}),
+	CinderlineRidge = table.freeze({
 		MapId = "CinderlineRidge",
-		DisplayName = "Cinderline Ridge",
 		TemplateName = "CinderlineRidge",
 		MapVersion = "TBD",
-		Pillar = "DisasterSurvival",
+		ContentRevision = "TBD",
+		ObjectiveGraphVersion = "TBD",
+		ItemCatalogVersion = "TBD",
+		ResourceNodeSetVersion = "TBD",
+		RecipeCatalogVersion = "TBD",
+		ShelterRegionSetVersion = "TBD",
+		ThreatAbilityCatalogVersion = "TBD",
+		AccessibilityProfileVersion = "TBD",
 		ThreatArchetypeId = "WILDFIRE",
-		ThreatRole = "Wildfire",
-		ControllerMode = "EnvironmentalSystem",
+		SurvivalPillar = "DisasterSurvival",
 		RuntimeReady = false,
 		ManifestStatus = "DesignOnly",
-	},
+		DisplayName = "Cinderline Ridge",
+		Pillar = "Disaster",
+		ControllerMode = "EnvironmentController",
+		ThreatId = "Wildfire",
+		ThreatRole = "Wildfire",
+	}),
 }
 
 local ids = {
@@ -91,25 +130,8 @@ function MapCatalog.Get(mapId: string)
 	return definitions[mapId]
 end
 
-function MapCatalog.GetDefinition(mapId: string)
-	return definitions[mapId]
-end
-
 function MapCatalog.IsKnown(mapId: string): boolean
 	return definitions[mapId] ~= nil
-end
-
-function MapCatalog.IsSupportedMap(mapId: string): boolean
-	return definitions[mapId] ~= nil
-end
-
-function MapCatalog.IsRuntimeReady(mapId: string): boolean
-	return MapCatalog.IsVersionBundleReady(mapId)
-end
-
-function MapCatalog.GetThreatRole(mapId: string): string?
-	local definition = definitions[mapId]
-	return if definition ~= nil then definition.ThreatRole else nil
 end
 
 function MapCatalog.IsVersionBundleReady(mapId: string): boolean
@@ -124,6 +146,10 @@ function MapCatalog.IsVersionBundleReady(mapId: string): boolean
 		if typeof(value) ~= "string" or value == "" or value == "TBD" then return false end
 	end
 	return true
+end
+
+function MapCatalog.IsRuntimeReady(mapId: string): boolean
+	return MapCatalog.IsVersionBundleReady(mapId)
 end
 
 function MapCatalog.GetVersionBundle(mapId: string)
@@ -148,6 +174,19 @@ end
 
 function MapCatalog.GetIds(): {string}
 	return table.clone(ids)
+end
+
+function MapCatalog.GetDefinition(mapId: string)
+	return definitions[mapId]
+end
+
+function MapCatalog.IsSupportedMap(mapId: string): boolean
+	return typeof(mapId) == "string" and definitions[mapId] ~= nil
+end
+
+function MapCatalog.GetThreatRole(mapId: string): string?
+	local definition = definitions[mapId]
+	return definition and definition.ThreatRole or nil
 end
 
 function MapCatalog.GetAllMapIds(): {string}
