@@ -47,6 +47,9 @@
         },
         "ReturnTransferBackendTest": {
           "$path": "tests/ReturnTransferBackendTest.server.lua"
+        },
+        "MatchRecordRepositoryTest": {
+          "$path": "tests/MatchRecordRepositoryTest.server.lua"
         }
       }
     }
