@@ -23,6 +23,9 @@
         },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
+        },
+        "MapLoaderFiveMapTemplateContractTest": {
+          "$path": "tests/MapLoaderFiveMapTemplateContractTest.server.lua"
         }
       }
     }
