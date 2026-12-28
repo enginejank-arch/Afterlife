@@ -169,3 +169,69 @@ The current Agent 2 source now makes all terminal facts agree on one MatchId / M
 **Agent 1 port requirement:** the current PR #69 `MatchService.lua` still calls ObjectiveService.SetRoster without the new `baseContext` argument. Port the current PR #66 `ObjectiveService.lua` + callsite together; otherwise ObjectiveService fails closed with `ObjectiveRosterContextRequired` and the canonical outcome readiness gate cannot pass. Also port the current Coordinator/Builder/ThreatService identity checks and their matching test fixtures. Do not weaken the new validators to accommodate the old callsite.
 
 Current PR #66 registers 52 server suites with all 52 source paths present. GitHub Actions pinned Luau/Rojo validation passed on head `aba224c64002afcabdd27273b715f2c52b894907`: https://github.com/enginejank-arch/Afterlife/actions/runs/52271719544. This is static compilation/build/registration evidence only; it does not execute TestEZ or Roblox Studio.
+
+
+## Durable terminal intent and MatchPlace restart recovery — 2026-12-28
+
+The result pipeline now has a durable pre-finalization state. The complete latest source APIs are:
+
+### MatchResultsRepository
+- `StoreFinalizationIntent(candidate, operationId)`: idempotently writes the validated immutable terminal candidate + stable operation ID before reward-plan construction.
+- `GetFinalizationIntent(matchId)`: returns `Found` for a pending intent, `AlreadyFinalized` for a committed result aggregate, `NotFound`, or a fail-closed uncertainty/recovery status.
+- `FinalizeResult(candidate, rewardPlan, operationId, 0)`: atomically upgrades the matching intent into Result + RewardPlan + grant ledger, clearing the intent in the same UpdateAsync write.
+- `GetResult`: returns Pending while an intent exists without a finalized reward plan.
+
+### MatchResultsService
+- Constructor now requires Repository.StoreFinalizationIntent and Repository.GetFinalizationIntent.
+- `FinalizeMatch` stores the candidate/operation identity durably before asking RewardPolicy to calculate the immutable plan.
+- `ResumeFinalization(matchRecord)` loads the candidate and original operation ID from storage, validates the candidate against the reconstructed match record, and continues without calling BuildCandidate.
+- `GetFinalizationIntent(matchId)` exposes the repository recovery status to MatchService.
+
+### MatchOutcomeCoordinator
+- `ValidateStoredCandidate(matchContext, candidate)` checks exact MatchId/MapId/MapVersion/RosterRevision and current approved PolicyRevision/SurvivorVictoryPolicyVersion/DisconnectPolicyVersion/ResultDefinitionVersion.
+- This strict approval check applies to an unfinalized intent only. A fully finalized Result + RewardPlan aggregate is immutable and must still be delivered if the canonical policy register advances after commit; MatchService validates exact runtime map/roster identity but does not discard the already committed aggregate.
+
+### MatchService
+- `ResumePendingFinalization()` is the Agent 1 integration hook. Call it only after MatchService's core match runtime is initialized with the exact durable match record and the corresponding map/participant/objective/Threat services, and **before normal gameplay StartMatch / MatchRuntimeService startup**.
+- `true, "NotFound"`: no pending/finalized result is present; proceed with ordinary startup.
+- `true, nil`: the prior durable result was resumed and MatchService has moved into its existing Results phase. Do not launch Preparation/Active gameplay.
+- `false, <pending/uncertainty>`: keep gameplay start disabled, leave the runtime and persistence obligations alive, and retry via the configured bounded result recovery scheduler.
+- `false, <RecoveryRequired/identity/policy>`: remain fail-closed and surface the reason for explicit recovery/owner decision.
+- The method pauses Threat, Objective, Escape, Combat/revive, SurvivorState, map hazard and Wildfire systems through the existing pause fan-out before finishing a pending intent.
+- It preserves the one MatchService lifecycle/phase owner and the existing reward-outbox/Results handoff.
+
+### Direct phase recovery contract
+
+`MatchService` permits Lobby → Results. SurvivorStateService and CombatService accept the next monotonically increasing PhaseRevision; ThreatService applies the same phase revision and cancels incompatible in-flight operations. This allows a recovered committed result to enter Results directly without replaying Preparation or Active. The core services remain the only consumers of the phase fan-out; no second match phase owner is introduced.
+
+### Agent 1 / PR #69 mandatory port list
+
+The current PR #69 branch (last source refresh) is older than the Agent 2 code on these interfaces. Port the latest PR #66 sources/tests as a coherent set:
+
+- `MatchResultsRepository.lua`, `MatchResultsService.lua`, `MatchOutcomeCoordinator.lua`, `MatchService.lua`
+- `ObjectiveService.lua` plus the fourth `baseContext` argument at `ObjectiveService:SetRoster(matchId, rosterUserIds, survivorUserIds, baseContext)`
+- `ThreatService.lua`, `MatchResultSnapshotBuilder.lua`, `ResultValidator.lua`
+- `MatchResultsServiceTest`, `MatchResultsRepositoryTest`, `MatchServiceResultHandoffTest`, `MatchOutcomeCoordinatorTest`, `ObjectiveServiceOutcomeIdentityTest`, `ThreatServiceTest`, `ResultBuilderValidatorTest`, `test.project.json`
+
+The current PR #69 MatchService callsite still omits ObjectiveService's required context argument and its result/MatchService modules do not yet expose durable intent recovery. Do not weaken the new interfaces to keep the older factory compiling.
+
+The correct startup ordering is:
+1. Reconstruct/validate the exact MatchRecord and pinned map template/version bundle.
+2. Construct and initialize core MatchService-owned services (Role, SurvivorState, Combat, Threat, Objective, Hazard, Wildfire, controllers, Escape and Outcome).
+3. Invoke `MatchService:ResumePendingFinalization()`.
+4. If `true, "NotFound"`, proceed with the normal runtime start/readiness gates.
+5. If it commits/resumes a result and enters Results, do not start gameplay.
+6. If Pending/Unavailable/false, do not start gameplay; schedule bounded reconciliation.
+7. If RecoveryRequired, keep closed and report the decision or identity blocker.
+
+Do not build a fresh terminal candidate, re-evaluate the winner, or issue a second result/reward plan during recovery. The first durable FinalizationIntent is the recovery source.
+
+## Latest CI evidence — 2026-12-28
+
+Agent 2 head `f5a5d1fd4f389f0e8c092b32c0cf7265a4d949e0` passed the pinned workflow twice:
+- https://github.com/enginejank-arch/Afterlife/actions/runs/52273971038
+- https://github.com/enginejank-arch/Afterlife/actions/runs/52273961745
+
+The workflow compiles Luau sources and tests, builds all three Rojo projects, and validates unique registered test paths. `test.project.json` has 52 registered suites and all 52 mapped test source paths exist. It does not execute TestEZ or Roblox Studio. The direct phase recovery behavior is source-reviewed and service-double tested; no live Roblox phase/runtime claim is made.
+
+Related research: [[117 - AFTERLIFE Durable Terminal Intent Process Restart Recovery and DataStore Read Consistency]].
