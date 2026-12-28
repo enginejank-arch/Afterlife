@@ -47,7 +47,7 @@ local panel = make("Frame", {
 	Name = "Panel",
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 16, 0.5, 0),
-	Size = UDim2.new(0, 350, 0, 410),
+	Size = UDim2.new(0, 350, 0, 520),
 	BackgroundColor3 = Color3.fromRGB(12, 17, 24),
 	BackgroundTransparency = 0.06,
 	BorderSizePixel = 0,
@@ -124,9 +124,27 @@ make("UIPadding", {
 	PaddingRight = UDim.new(0, 8),
 }, objectiveLabel)
 
+local hazardLabel = make("TextLabel", {
+	Name = "HazardForecast",
+	Position = UDim2.new(0, 0, 0, 181),
+	Size = UDim2.new(1, 0, 0, 58),
+	BackgroundColor3 = Color3.fromRGB(18, 25, 34),
+	BackgroundTransparency = 0.08,
+	BorderSizePixel = 0,
+	Text = "HAZARD FORECAST\\nNo active warnings or hazards.",
+	TextColor3 = Color3.fromRGB(207, 190, 154),
+	Font = Enum.Font.Gotham,
+	TextSize = 10,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	TextWrapped = true,
+}, panel) :: TextLabel
+make("UICorner", { CornerRadius = UDim.new(0, 5) }, hazardLabel)
+make("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, hazardLabel)
+
 local resourceLabel = make("TextLabel", {
 	Name = "Resources",
-	Position = UDim2.new(0, 0, 0, 181),
+	Position = UDim2.new(0, 0, 0, 245),
 	Size = UDim2.new(1, 0, 0, 22),
 	BackgroundTransparency = 1,
 	Text = "RESOURCE: —",
@@ -138,7 +156,7 @@ local resourceLabel = make("TextLabel", {
 
 local selectTargetButton = make("TextButton", {
 	Name = "SelectTarget",
-	Position = UDim2.new(0, 0, 0, 207),
+	Position = UDim2.new(0, 0, 0, 271),
 	Size = UDim2.new(1, 0, 0, 30),
 	BackgroundColor3 = Color3.fromRGB(40, 65, 83),
 	BorderSizePixel = 0,
@@ -152,7 +170,7 @@ make("UICorner", { CornerRadius = UDim.new(0, 5) }, selectTargetButton)
 
 local instructions = make("TextLabel", {
 	Name = "Instructions",
-	Position = UDim2.new(0, 0, 0, 241),
+	Position = UDim2.new(0, 0, 0, 305),
 	Size = UDim2.new(1, 0, 0, 26),
 	BackgroundTransparency = 1,
 	Text = "Select a visible map point; the server validates the target.",
@@ -165,8 +183,8 @@ local instructions = make("TextLabel", {
 
 local abilityScroll = make("ScrollingFrame", {
 	Name = "Abilities",
-	Position = UDim2.new(0, 0, 0, 270),
-	Size = UDim2.new(1, 0, 1, -326),
+	Position = UDim2.new(0, 0, 0, 334),
+	Size = UDim2.new(1, 0, 1, -390),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 4,
