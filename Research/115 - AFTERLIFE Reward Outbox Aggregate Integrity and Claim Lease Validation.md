@@ -53,3 +53,7 @@ The branch has a pinned Luau/Rojo GitHub Actions workflow. Its completed runs ve
 No reward amounts, eligibility thresholds, contribution weights, claim lease durations or retry values are introduced by this change. Those remain injected, versioned and approval-gated. The implementation's single-grant-per-user contract is the current RewardPolicy shape, not an owner-approved economy value.
 
 No Roblox Studio, multiplayer, live DataStore/ProfileSession, TeleportService, publish or deployment evidence is claimed.
+
+## Verification checkpoint — 28 December 2026
+
+This reward outbox hardening is present on Agent 2 source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`. GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds for all three projects, and registration/path validation for 52 unique server test suites. The workflow is static compilation/build validation; it does not execute TestEZ or Roblox Studio, and it is not production DataStore verification.
