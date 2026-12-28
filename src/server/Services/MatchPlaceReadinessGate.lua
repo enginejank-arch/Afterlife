@@ -45,6 +45,7 @@ local REQUIRED_MODULES = table.freeze({
 	"DisasterControllerService",
 	"ObjectiveInteractionAdapter",
 	"TrustedInteractionAdapter",
+	"MovementValidator",
 	"EscapeCoordinator",
 	"RewardPolicy",
 	"MatchOutcomeCoordinator",
