@@ -555,7 +555,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 	table.sort(survivorUserIds)
 	local rosterSet, rosterReason = self._objectives:SetRoster(
-		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds
+		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds, baseContext
 	)
 	if not rosterSet then
 		cleanupRuntime("ObjectiveRosterFailed")
