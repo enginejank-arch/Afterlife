@@ -40,7 +40,7 @@ local participantSnapshot = {
 local objectiveSnapshot = {
 	Outcome = { ExtractionReady = true },
 	Objectives = {
-		{ ObjectiveId = "S_01", ObjectiveType = "Survivor", ContributorUserIds = { 2001, 2001 } },
+		{ ObjectiveId = "S_01", ObjectiveType = "Primary", ContributorUserIds = { 2001, 2001 } },
 		{ ObjectiveId = "T_01", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
 	},
 }
