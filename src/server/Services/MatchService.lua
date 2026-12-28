@@ -127,6 +127,11 @@ function MatchService.new(dependencies: any)
 	end)
 	self._escapeConnection = nil
 	if self._escapeCoordinator ~= nil then self:_bindEscapeCoordinator(self._escapeCoordinator) end
+	self._participantConnection = self._participants.StateChanged.Event:Connect(function(matchId)
+		task.defer(function()
+			if self._match ~= nil and self._match.MatchId == matchId then self:EvaluateMatchOutcome() end
+		end)
+	end)
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	local validConfig, reason = self._config.Validate(self._config)
 	assert(validConfig, reason or "InvalidConfig")
@@ -620,6 +625,8 @@ function MatchService:_setPhase(nextPhase: string)
 	local now = self:_now()
 	match.Phase = nextPhase
 	match.PhaseRevision = nextRevision
+	match.RuntimeContext.Phase = nextPhase
+	match.RuntimeContext.PhaseRevision = nextRevision
 	match.PhaseStartedAt = now
 	match.PhaseDeadline = nil
 	table.insert(match.PhaseHistory, { Phase = nextPhase, PhaseRevision = nextRevision, At = now })
