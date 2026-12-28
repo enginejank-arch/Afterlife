@@ -35,6 +35,14 @@ function runtime:ReleaseReservation(_context, _reservation, _reason) return true
 function runtime:CancelTelegraph(_context, _requestId, _reason) return true end
 function runtime:SetMatchPaused(_matchId, _paused) return true, nil end
 function runtime:DestroyMatch(_matchId, _reason) return true, nil end
+function runtime:ValidateMapReadiness(context, definitions)
+	return true, {
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		AbilityProfileCount = #definitions,
+	}, nil
+end
 
 local total = 0
 for index, entry in ipairs(expected) do
