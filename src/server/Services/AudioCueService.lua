@@ -126,6 +126,7 @@ end
 function AudioCueService:PublishToPlayer(player: Player, cueId: string, eventId: string, options: any?): (boolean, string?)
 	if self._destroyed or not self._started or self._remote == nil then return false, "ServiceUnavailable" end
 	if player == nil or player.Parent ~= self._players then return false, "InvalidRecipient" end
+	if not validString(eventId, MAX_EVENT_ID_LENGTH) then return false, "InvalidEventId" end
 	local valid, validationReason, definition, intensity, threatBand = AudioCueService.ValidateCueRequest(self._mapId, cueId, options)
 	if not valid or definition == nil or intensity == nil then return false, validationReason or "InvalidCueRequest" end
 
