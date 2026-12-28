@@ -998,6 +998,7 @@ end
 function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId: string, graceDeadline: number)
 	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
 	local match = self._match
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return true, "ResolutionPending" end
 	local event = match.DisconnectEvents[userId]
 	if event == nil or event.DisconnectId ~= disconnectId or event.GraceDeadline ~= graceDeadline then
 		return false, "StaleDisconnectExpiry"
@@ -1043,6 +1044,7 @@ function MatchService:HandleVerifiedRejoin(player: any, transferIdentity: any)
 	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") then return false, "InvalidPlayer" end
 	local match = self._match
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return false, "MatchResolutionPending" end
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
@@ -1066,6 +1068,7 @@ function MatchService:HandlePlayerRemoving(player: any)
 	end
 	local match = self._match
 	local userId = player.UserId
+	if match.PendingOutcome ~= nil or match.Outcome ~= nil then return true, nil end
 	if match.Assignments[userId] == nil then return true, nil end
 	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
 		return true, nil
