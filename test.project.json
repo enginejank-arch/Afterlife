@@ -155,6 +155,10 @@
         },
         "MapResourceDefinitionCompilerTest": {
           "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
+        },
+        "GameplayRuntimeFactoryTest": {
+          "$className": "Script",
+          "$path": "tests/GameplayRuntimeFactoryTest.server.lua"
         }
       }
     },
