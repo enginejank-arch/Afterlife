@@ -25,7 +25,7 @@ local function group(id: string, mapId: string, queuedAt: number, firstUserId: n
 		GroupKind = kind,
 		GroupGeneration = 1,
 		GroupRevision = 2,
-		RoleEligibility = if kind == "Solo" then "ControllerOrSurvivor" else "SurvivorOnly",
+		RoleEligibility = "ControllerOrSurvivor",
 		LobbyId = "LOBBY_SHARED",
 		LobbyRevision = 8,
 		MapId = mapId,
@@ -36,7 +36,7 @@ local function group(id: string, mapId: string, queuedAt: number, firstUserId: n
 	}
 end
 
-run("full 12-player roster launches immediately with intact parties and a solo Controller candidate", function()
+run("full 12-player roster launches immediately with intact parties and party Threat eligibility", function()
 	local groups = {
 		group("PARTY_A", "HollowForest", 1000, 100, 3),
 		group("PARTY_B", "HollowForest", 1001, 200, 3),
@@ -99,7 +99,7 @@ run("best-fit packing maximizes capacity and uses queue-age tie-breaks", functio
 	expect(result.SelectedGroups[5].GroupId, "SOLO_A", "solo Controller candidate retained")
 end)
 
-run("a full Survivor-only party roster cannot launch without an eligible Controller", function()
+run("four intact parties can form a full roster with a party Threat candidate", function()
 	local groups = {
 		group("PARTY_A", "HollowForest", 7000, 1500, 3),
 		group("PARTY_B", "HollowForest", 7001, 1600, 3),
@@ -108,9 +108,25 @@ run("a full Survivor-only party roster cannot launch without an eligible Control
 	}
 	local ok, result = Policy.BuildRoster(groups, "HollowForest", 7030, Config)
 	expect(ok, true, "policy result")
-	expect(result.RosterSize, 0, "no eligible roster")
-	expect(result.Launch, false, "must not launch")
-	expect(result.LaunchMode, "NoEligibleController", "controller eligibility gate")
+	expect(result.RosterSize, 12, "all intact party members admitted")
+	expect(result.Launch, true, "full party-only roster launches")
+	expect(result.LaunchMode, "Full", "full launch mode")
+	for _, selected in ipairs(result.SelectedGroups) do
+		expect(selected.RoleEligibility, "ControllerOrSurvivor", "party may provide the sole Threat")
+	end
+end)
+
+run("legacy SurvivorOnly party queue tickets normalize to Threat-eligible", function()
+	local legacyParty = group("PARTY_LEGACY", "ForgottenValley", 7500, 1850, 2)
+	legacyParty.RoleEligibility = "SurvivorOnly"
+	local ok, result = Policy.BuildRoster({ legacyParty }, "ForgottenValley", 7530, Config)
+	expect(ok, true, "legacy queue snapshot accepted")
+	expect(result.RosterSize, 2, "whole party admitted")
+	expect(result.Launch, true, "valid 1v1 roster can launch")
+	expect(result.SelectedGroups[1].RoleEligibility, "ControllerOrSurvivor", "group metadata normalized")
+	for _, member in ipairs(result.Roster) do
+		expect(member.RoleEligibility, "ControllerOrSurvivor", "all party members receive initial Threat eligibility")
+	end
 end)
 
 run("unknown map identities are rejected", function()
@@ -155,20 +171,19 @@ run("population-first appends to the oldest compatible Forming match", function(
 	expect(reason, nil, "Forming selection reason")
 end)
 
-run("party cannot consume the final reserved solo Threat-candidate slot", function()
+run("an intact party may fill the final reserved Threat-candidate slots", function()
 	local partyA = group("PARTY_SLOT_A", "HollowForest", 9100, 6000, 3)
 	local partyB = group("PARTY_SLOT_B", "HollowForest", 9101, 7000, 3)
 	local partyC = group("PARTY_SLOT_C", "HollowForest", 9102, 8000, 3)
 	local forming = formingMatch("MATCH_SLOT", 9100, { partyA, partyB, partyC })
 	local partyCandidate = group("PARTY_SLOT_D", "HollowForest", 9103, 9000, 3)
+	partyCandidate.RoleEligibility = "SurvivorOnly"
 	local ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { partyCandidate }, 9105, Config)
-	expect(ok, false, "Survivor-only party cannot consume slot 12")
-	expect(result, nil, "no append plan returned")
-	expect(reason, "NoCompatibleFormingMatch", "reserved slot reason")
-	local soloCandidate = group("SOLO_SLOT", "HollowForest", 9104, 9100, 1)
-	ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { soloCandidate }, 9105, Config)
-	expect(ok, true, "solo may occupy reserved Threat-candidate slot")
-	expect(result.MatchId, "MATCH_SLOT", "reserved slot assigned to existing match")
+	expect(ok, true, "legacy party may fill the final slots and supply the initial Threat")
+	expect(result.MatchId, "MATCH_SLOT", "oldest compatible Forming match selected")
+	expect(result.GroupId, "PARTY_SLOT_D", "entire party selected atomically")
+	expect(result.RoleEligibility, "ControllerOrSurvivor", "legacy party metadata normalized")
+	expect(reason, nil, "append succeeds without splitting the party")
 end)
 
 run("whole party is deferred when the complete group does not fit", function()
