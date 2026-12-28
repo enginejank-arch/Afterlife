@@ -2,7 +2,7 @@
 -- RUIN SEASON | MatchClientState contract tests.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local MatchClientState = require(ReplicatedStorage:WaitForChild("MatchClientModules"):WaitForChild("MatchClientState"))
+local MatchClientState = require(ReplicatedStorage:WaitForChild("MatchClientState"))
 
 local function expect(condition: boolean, message: string)
 	if not condition then error("MatchClientStateTest:" .. message) end
