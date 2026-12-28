@@ -226,10 +226,29 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 		CreatedAt = now,
 		Revision = 1,
 	}
+	local abilityDefinitions = {}
 	for _, abilityId in ipairs(manifest.ThreatAbilities) do
 		local definition = self._catalog.Get(match.MapId, abilityId)
-		if definition == nil then return "Rejected", nil, "ThreatAbilityDefinitionMissing:" .. abilityId end
+		if definition == nil then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "AbilityDefinitionMissing") end)
+			return "Rejected", nil, "ThreatAbilityDefinitionMissing:" .. abilityId
+		end
 		match.Abilities[abilityId] = definition
+		table.insert(abilityDefinitions, definition)
+	end
+	if purpose == "Production" then
+		if typeof(self._runtime.ValidateMapReadiness) ~= "function" then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "RuntimeReadinessMissing") end)
+			return "Unavailable", nil, "ThreatRuntimeMapReadinessValidationMissing"
+		end
+		local runtimeReady, readinessSnapshot, readinessReason = self._runtime:ValidateMapReadiness(
+			runtimeContext, abilityDefinitions
+		)
+		if runtimeReady ~= true then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "RuntimeNotReady") end)
+			return "Unavailable", nil, readinessReason or "ThreatRuntimeNotReady"
+		end
+		match.RuntimeReadiness = readinessSnapshot
 	end
 	self._matches[match.MatchId] = match
 	return "Succeeded", self:GetThreatSnapshot(match.MatchId), nil
