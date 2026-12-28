@@ -42,6 +42,8 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 			RegionId = zone.RegionId,
 			CandidateAllowedBuildables = table.concat(zone.CandidateAllowedBuildables, ","),
 			AllowedBuildables = zone.AllowedBuildables,
+			PlacementBounds = zone.PlacementBounds,
+			StructureLimit = zone.StructureLimit,
 		}
 	end
 	for _, marker in ipairs(folder:GetChildren()) do
@@ -58,6 +60,18 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 		if approvedBuildables == nil then
 			if physicalApprovedBuildables ~= nil then return false end
 		elseif typeof(approvedBuildables) ~= "table" or physicalApprovedBuildables ~= table.concat(approvedBuildables, ",") then
+			return false
+		end
+		local placementBounds = definition.PlacementBounds
+		if placementBounds ~= nil and (typeof(placementBounds) ~= "table"
+			or typeof(placementBounds.CFrame) ~= "CFrame" or typeof(placementBounds.Size) ~= "Vector3"
+			or marker.CFrame ~= placementBounds.CFrame or marker.Size ~= placementBounds.Size) then
+			return false
+		end
+		local physicalStructureLimit = marker:GetAttribute("StructureLimit")
+		if definition.StructureLimit == nil then
+			if physicalStructureLimit ~= nil then return false end
+		elseif physicalStructureLimit ~= definition.StructureLimit then
 			return false
 		end
 		found[zoneId] = true
