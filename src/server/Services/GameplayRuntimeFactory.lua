@@ -42,8 +42,10 @@ local function sameRoster(left: any, right: any): boolean
 		if not positiveInteger(userId) or leftSet[userId] then return false end
 		leftSet[userId] = true
 	end
+	local rightSet = {}
 	for _, userId in ipairs(right) do
-		if not positiveInteger(userId) or not leftSet[userId] then return false end
+		if not positiveInteger(userId) or not leftSet[userId] or rightSet[userId] then return false end
+		rightSet[userId] = true
 	end
 	return true
 end
@@ -136,7 +138,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local requiredFunctions = {
 		"IsInventoryEligible", "ValidateResourceCollector", "ValidateCraftingPlayer",
 		"ValidateCraftingStation", "ValidateShelterPlayer", "ValidateShelterPlacement",
-		"SpawnStructure", "OperationIdFactory", "Now", "Clock",
+		"SpawnStructure", "OperationIdFactory", "Now", "Clock", "GetPhase", "ResolveInteractionManifest",
 	}
 	for _, key in ipairs(requiredFunctions) do
 		if not requiredFunction(bindings, key) then return nil, "RuntimeBindingMissing:" .. key end
@@ -164,13 +166,30 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	if recipeCatalog == nil then return nil, recipeReason or "ApprovedRecipeCatalogUnavailable" end
 	local buildableDefinitions, buildableReason = modules.GameplayCatalog.CompileBuildableDefinitions(bindings.GameplayCatalogApproval, matchRecord.MapId)
 	if buildableDefinitions == nil then return nil, buildableReason or "ApprovedBuildableDefinitionsUnavailable" end
+	local template, templateReason = self._mapLoader:GetTemplate(matchRecord.MapId)
+	if typeof(template) ~= "Instance" or not template:IsA("Model") then
+		return nil, templateReason or "MapTemplateUnavailableForResourceCompilation"
+	end
+	-- ResourceSpawns and ProtectedVolumes are intentionally server-only folders
+	-- retained from the immutable ServerStorage template. The active map clone is
+	-- the gameplay world, not the source of those authored definitions.
+	local resourceCompileContext = table.clone(mapData)
+	resourceCompileContext.Model = template
 	local resourceCompilation, resourceReason = modules.MapResourceDefinitionCompiler.Compile(
-		mapData, mapData.Manifest, { Purpose = "Runtime" }
+		resourceCompileContext, mapData.Manifest, { Purpose = "Runtime" }
 	)
 	if typeof(resourceCompilation) ~= "table" or resourceCompilation.RuntimeReady ~= true
 		or resourceCompilation.MapId ~= matchRecord.MapId
 		or resourceCompilation.MapVersion ~= mapData.MapVersion then
 		return nil, resourceReason or "CompiledResourceDefinitionsUnavailable"
+	end
+
+	local interactionManifestOk, interactionManifest, interactionManifestReason = pcall(
+		bindings.ResolveInteractionManifest, mapData, mapData.Manifest
+	)
+	if not interactionManifestOk or typeof(interactionManifest) ~= "table"
+		or typeof(interactionManifest.Interactions) ~= "table" then
+		return nil, interactionManifestReason or "ResolvedInteractionManifestUnavailable"
 	end
 
 	local roster = {}
@@ -208,6 +227,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		_recipeCatalog = recipeCatalog,
 		_buildableDefinitions = buildableDefinitions,
 		_resourceDefinitions = resourceCompilation.Definitions,
+		_interactionManifest = interactionManifest,
 		_services = {},
 		_started = false,
 		_destroyed = false,
@@ -220,8 +240,9 @@ function Runtime:_own(name: string, service: any)
 end
 
 function Runtime:_initializeBoolean(service: any, methodName: string, label: string, ...: any)
+	local args = table.pack(...)
 	local ok, ready, _, reason = pcall(function()
-		return service[methodName](service, ...)
+		return service[methodName](service, table.unpack(args, 1, args.n))
 	end)
 	if not ok then return false, label .. ":Exception" end
 	return acceptedBoolean(ready, reason, label)
@@ -238,20 +259,25 @@ function Runtime:Start()
 
 	local survivorState = self:_own("SurvivorStateService", m.SurvivorStateService.new({
 		Now = b.Now,
-		RejoinValidator = b.RejoinValidator,
+		RejoinValidator = survivorConfig.RejoinValidator,
 	}))
-	local survivorInit, survivorInitReason = acceptedStatus(
-		survivorState:Initialize(c, self._roster, self._assignments, survivorConfig),
-		nil,
-		"SurvivorStateInitialization"
-	)
-	if not survivorInit then return false, nil, survivorInitReason end
+	local survivorStatus, _, survivorInitReason = survivorState:Initialize(c, self._roster, self._assignments, survivorConfig)
+	local survivorInit, survivorFailure = acceptedStatus(survivorStatus, survivorInitReason, "SurvivorStateInitialization")
+	if not survivorInit then return false, nil, survivorFailure end
 
 	local combatProvider = self:_own("CombatConfigProvider", m.CombatConfigProvider.new(b.CombatConfigurations))
 	local combatStatus, combatConfig, combatReason = combatProvider:GetConfig(c, self._roster, self._assignments, survivorConfig)
 	if combatStatus ~= "Found" or typeof(combatConfig) ~= "table" then return false, nil, combatReason or "CombatConfigurationUnavailable" end
-	local combat = self:_own("CombatService", m.CombatService.new({ Now = b.Now, SurvivorStateService = survivorState }))
-	local combatOk, combatReason2 = self:_initializeBoolean(combat, "Initialize", "CombatInitialization", c, self._roster, self._assignments, combatConfig)
+	combatConfig.SurvivorStateService = survivorState
+	-- CombatConfigProvider exposes the revive validator as a function; the
+	-- CombatService contract consumes a validator object. Adapt at this boundary.
+	if typeof(combatConfig.ReviveValidator) == "function" then
+		local validateRevive = combatConfig.ReviveValidator
+		combatConfig.ReviveValidator = { Validate = validateRevive }
+	end
+	local combat = self:_own("CombatService", m.CombatService.new({ Now = b.Now }))
+	local combatStatus, _, combatInitReason = combat:Initialize(c, self._roster, self._assignments, combatConfig)
+	local combatOk, combatReason2 = acceptedStatus(combatStatus, combatInitReason, "CombatInitialization")
 	if not combatOk then return false, nil, combatReason2 end
 
 	local inventory = self:_own("InventoryService", m.InventoryService.new({
@@ -333,7 +359,7 @@ function Runtime:Start()
 	}))
 	local interactionOk, interactionReason = self:_initializeBoolean(
 		trusted, "Initialize", "TrustedInteractionInitialization",
-		c, self._mapData, self._mapData.Manifest, self._objectives, resource, crafting, shelter
+		c, self._mapData, self._interactionManifest, self._objectives, resource, crafting, shelter
 	)
 	if not interactionOk then return false, nil, interactionReason end
 
