@@ -121,7 +121,7 @@ table.insert(mixedIntents.Interactions, {
 	RegionId = "HF_FOREST_EDGE", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 })
 table.insert(mixedIntents.Interactions, {
-	InteractionId = "INT_HF_SHELTER_TEST", TargetStableId = "INT_HF_SHELTER_TEST",
+	InteractionId = "INT_HF_SHELTER_TEST", TargetStableId = "HF_SHELTER_CLEARING",
 	IntentType = "ShelterPlace", BuildableId = "KIT_CONCEALED_SHELTER",
 	Placement = { ZoneId = "HF_SHELTER_CLEARING" }, RegionId = "HF_FOREST_EDGE",
 	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
