@@ -244,16 +244,11 @@ function InventoryService:_snapshot(userId: number, itemsOverride: {[string]: nu
 	if state == nil then return nil end
 	local items = itemsOverride or state.Items
 	local rows = {}
-	local weight = 0
 	for itemId, quantity in pairs(items) do
-		local definition = self._catalog[itemId]
 		table.insert(rows, {
 			ItemId = itemId,
 			Quantity = quantity,
-			Weight = definition.Weight,
-			MaxStack = definition.MaxStack,
 		})
-		weight += definition.Weight * quantity
 	end
 	table.sort(rows, function(a, b) return a.ItemId < b.ItemId end)
 	return {
@@ -263,9 +258,6 @@ function InventoryService:_snapshot(userId: number, itemsOverride: {[string]: nu
 		UserId = userId,
 		Revision = state.Revision,
 		SlotsUsed = #rows,
-		SlotsMax = self._rules.MaxSlots,
-		Weight = weight,
-		WeightMax = self._rules.MaxWeight,
 		Items = rows,
 	}
 end
