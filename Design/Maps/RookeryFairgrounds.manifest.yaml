@@ -7,6 +7,13 @@ map:
   mapId: RookeryFairgrounds
   mapVersion: TBD
   contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
   displayName: "Rookery Fairgrounds"
   theme: "A shuttered traveling fairground whose midway lights, mirror pavilion and maintenance tunnels conceal a predatory showman."
   threatArchetypeId: Bellman
@@ -29,14 +36,14 @@ map:
       - RF_SURVIVOR_SPAWN_GATE_B
     threat: RF_BELLMAN_START_SERVICE
   regions:
-    - RF__MAIN_GATE
-    - RF__MIDWAY
-    - RF__MIRROR_PAVILION
-    - RF__CAROUSEL_GRANDSTAND
-    - RF__SERVICE_YARD
-    - RF__MAINTENANCE_TUNNEL
-    - RF__FIRST_AID_PAVILION
-    - RF__PERIMETER_GATE
+    - RF_MAIN_GATE
+    - RF_MIDWAY
+    - RF_MIRROR_PAVILION
+    - RF_CAROUSEL_GRANDSTAND
+    - RF_SERVICE_YARD
+    - RF_MAINTENANCE_TUNNEL
+    - RF_FIRST_AID_PAVILION
+    - RF_PERIMETER_GATE
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -97,48 +104,48 @@ resources:
   nodes:
     - nodeId: RF_NODE_WOOD_01
       itemId: MAT_WOOD
-      regionId: RF__SERVICE_YARD
+      regionId: RF_SERVICE_YARD
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_SCRAP_01
       itemId: MAT_SCRAP
-      regionId: RF__MAINTENANCE_TUNNEL
+      regionId: RF_MAINTENANCE_TUNNEL
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_METAL_01
       itemId: MAT_METAL
-      regionId: RF__SERVICE_YARD
+      regionId: RF_SERVICE_YARD
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_CLOTH_01
       itemId: MAT_CLOTH
-      regionId: RF__FIRST_AID_PAVILION
+      regionId: RF_FIRST_AID_PAVILION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_MEDICAL_01
       itemId: SUPPLY_MEDICAL
-      regionId: RF__FIRST_AID_PAVILION
+      regionId: RF_FIRST_AID_PAVILION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_ELECTRICAL_01
       itemId: MAT_ELECTRICAL
-      regionId: RF__MIDWAY
+      regionId: RF_MIDWAY
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: RF_NODE_LEDGER_01
       itemId: ITEM_INCIDENT_LEDGER
-      regionId: RF__MIRROR_PAVILION
+      regionId: RF_MIRROR_PAVILION
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
 shelters:
   zones:
     - zoneId: RF_SHELTER_MAIN
-      regionId: RF__FIRST_AID_PAVILION
+      regionId: RF_FIRST_AID_PAVILION
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: RF_SHELTER_SERVICE
-      regionId: RF__SERVICE_YARD
+      regionId: RF_SERVICE_YARD
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT]
       structureLimit: TBD_POSITIVE_INTEGER
@@ -183,10 +190,61 @@ interactions:
     range: TBD_SERVER_RANGE
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_RF_INCIDENT_LEDGER
+    actionType: Interact
+    objectiveId: RF_RECOVER_INCIDENT_LEDGER
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_RF_PUBLIC_LIGHTS
+    actionType: Repair
+    objectiveId: RF_RESTORE_PUBLIC_LIGHTS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+objectivePoints:
+  - pointId: INT_RF_MAINTENANCE_ACCESS
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_RF_POWER_CONTROL
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_RF_PERIMETER_RELEASE
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_RF_RESCUE_SIGNAL
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_RF_INCIDENT_LEDGER
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_RF_PUBLIC_LIGHTS
+    objectiveId: RF_FIND_MAINTENANCE_ACCESS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: RF_EXTRACTION_MARKER_01
-      regionId: RF__PERIMETER_GATE
+      regionId: RF_PERIMETER_GATE
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: RF_EXTRACTION_READY
       handledBy: EscapeCoordinator
