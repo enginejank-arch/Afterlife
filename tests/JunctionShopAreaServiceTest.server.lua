@@ -5,7 +5,7 @@ local Service = require(ServerScriptService:WaitForChild("RuinedSeasonServices")
 
 local function newCollectionService()
 	local tags: {[string]: {[Instance]: boolean}} = {}
-	local mock = {}
+	local mock: any = {}
 	function mock:GetTagged(tag: string)
 		local result = {}
 		for instance in pairs(tags[tag] or {}) do table.insert(result, instance) end
