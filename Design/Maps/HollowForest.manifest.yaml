@@ -173,12 +173,12 @@ shelters:
     - zoneId: HF_SHELTER_FOREST_EDGE
       regionId: HF_FOREST_EDGE
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      candidateAllowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: HF_SHELTER_CLEARING
       regionId: HF_SHELTER_CLEARINGS
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
+      candidateAllowedBuildables: [KIT_NOISE_DECOY, KIT_NOISE_DAMPENER, KIT_CONCEALED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_HF_FACILITY_ACCESS
