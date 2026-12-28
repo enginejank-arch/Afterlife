@@ -27,6 +27,11 @@ local function snapshot(overrides: any?)
 	return value
 end
 
+local numericVersionState = MatchClientState.new()
+local numericVersionAccepted = numericVersionState:ApplySnapshot(snapshot({ MapVersion = 2 }))
+expect(numericVersionAccepted and numericVersionState:GetView().MapVersion == 2,
+	"preserve numeric map version without coercion")
+
 local state = MatchClientState.new()
 local accepted, reason = state:ApplySnapshot(snapshot())
 expect(accepted and reason == nil, "accept initial snapshot")
