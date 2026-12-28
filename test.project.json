@@ -17,6 +17,9 @@
         },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
+        },
+        "FiveMapIdentityContractTest": {
+          "$path": "tests/FiveMapIdentityContractTest.server.lua"
         }
       }
     }

@@ -17,7 +17,7 @@ local expected = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
@@ -29,7 +29,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
-		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11,
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -41,7 +41,7 @@ local expected = {
 			RF_RESTORE_PUBLIC_LIGHTS = "",
 		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
 	},
 	AshglassFoundry = {
 		regions = {"AF_RECEIVING_YARD","AF_FURNACE_HALL","AF_CASTING_FLOOR","AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT","AF_SHIPPING_BAY","AF_BREAK_ROOM_SHELTER"},
@@ -54,7 +54,7 @@ local expected = {
 			AF_RECOVER_SHIFT_RECORDS = "",
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn",
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
 	},
 	CinderlineRidge = {
 		regions = {"CR_RANGER_STATION","CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK","CR_QUARRY","CR_RIDGE_ROAD","CR_LOOKOUT","CR_CAMPGROUND_SHELTER","CR_EVAC_STAGING"},
@@ -67,7 +67,7 @@ local expected = {
 			CR_ACTIVATE_LOOKOUT_BEACON = "",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
-		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11,
 	},
 }
 
@@ -188,7 +188,19 @@ for mapId, spec in pairs(expected) do
 	if not protectionKinds.SurvivorOpeningPocket or not protectionKinds.FirstObjectiveInteraction then
 		fail(mapId, "OpeningProtectionReviewVolumesMissing")
 	end
-	if #survivorSpawns:GetChildren() < 2 then fail(mapId, "SurvivorSpawnCandidatesMissing") end
+	local survivorSpawnChildren = survivorSpawns:GetChildren()
+	if #survivorSpawnChildren ~= spec.survivorSpawnCount then
+		fail(mapId, "SurvivorSpawnCountMismatch:" .. tostring(#survivorSpawnChildren))
+	end
+	local seenSpawnNames = {}
+	for _, spawn in ipairs(survivorSpawnChildren) do
+		if not spawn:IsA("BasePart") or spawn:GetAttribute("SpawnRole") ~= "Survivor"
+			or spawn:GetAttribute("PrototypeOnly") ~= true then
+			fail(mapId, "InvalidSurvivorSpawnMarker:" .. spawn.Name)
+		end
+		if seenSpawnNames[spawn.Name] then fail(mapId, "DuplicateSurvivorSpawnMarker:" .. spawn.Name) end
+		seenSpawnNames[spawn.Name] = true
+	end
 
 	local definitionsById = {}
 	local finalCount = 0
