@@ -141,6 +141,7 @@ local runtime = ThreatAbilityRuntime.new({
 		GetReadiness = function() return true, nil end,
 		ApplyMovement = function() return "Succeeded", {}, nil end,
 		GetMovementStatus = function() return "Found", { Snapshot = {} }, nil end,
+		SetMatchPaused = function() return true, nil end,
 		DestroyMatch = function() return true, nil end,
 		Destroy = function() return true, nil end,
 	},
