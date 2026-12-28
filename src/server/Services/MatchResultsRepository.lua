@@ -144,6 +144,16 @@ function Repository:FinalizeResult(resultCandidate: any, rewardPlan: any, operat
 			ClaimGeneration = 0, AttemptCount = 0, LastReason = nil,
 		}
 	end
+	local existingStatus, existing = self:GetResult(matchId)
+	if existingStatus == "Found" and existing ~= nil then
+		if existing.Result == nil or existing.Result.ResultFingerprint ~= resultCandidate.ResultFingerprint
+			or existing.RewardPlan == nil or existing.RewardPlan.Fingerprint ~= rewardPlan.Fingerprint
+			or existing.FinalizeOperationId ~= operationId then
+			return "Conflict", existing, "ResultFingerprintConflict"
+		end
+	elseif existingStatus ~= "NotFound" then
+		return "Pending", nil, "ResultPreflightReadPending"
+	end
 	local result = table.clone(resultCandidate)
 	local plan = table.clone(rewardPlan)
 	-- Publish discoverability before the immutable aggregate commit. This can
