@@ -158,3 +158,22 @@ After the initial inventory, three missing map-specific written briefs were adde
 These are design briefs only; they do not change the binary-asset inventory. No meshes, textures, Roblox models or imported assets have been generated. The vault PR remains draft/unmerged.
 
 **Execution limitation:** no Roblox Studio execution connector is available in this session. The generator and validator can be authored and committed here, but Studio import, execution, physical traversal review and multiplayer evidence require an authorized Studio environment. 3D generation integrations were surfaced for connection, but no 3D generation job has been run.
+
+
+## 13. Extraction-region and threat-start identity audit
+
+A map-specific placement audit found that the inherited greybox generator had placed every extraction marker in the last listed region, which did not preserve the YAML extraction-region binding on Forgotten Valley, Rookery Fairgrounds and Cinderline Ridge. The generator now reads an explicit per-map `extractionRegion` matching the YAML extraction block and also binds the extraction marker to the map's required final objective. The Studio validator now checks the exact extraction marker ID, required objective and extraction region, as well as the canonical Warden/Bellman/Breaker start ID or Tempest/Wildfire controller-anchor ID and the threat/survival-pillar identity.
+
+- `77880fe32623db45c9b483c04ac6c6dbfc7bb7ce` — initial final-objective extraction-region placement correction.
+- `c0b7d4ae6e3206a64f3b59115251ad82f0768668` — explicit YAML extraction-region bindings for all five maps.
+- `8d6dc649a00fa884e2e26a559fcd839f23e6eea3` — threat start/controller anchor and extraction identity validation.
+- `9fc374bd0b3f7b31974c35f539cd45358c80508e` — validator extraction-region parity with YAML.
+
+The final authored mapping is:
+- Hollow Forest: `HF_EXTRACTION_CORRIDOR` → `HF_FINAL_ESCAPE`.
+- Forgotten Valley: `FV_MOUNTAIN_EVAC_ROUTE` → `FV_FINAL_EVAC`.
+- Rookery Fairgrounds: `RF_MIDWAY` → `RF_EXTRACTION_READY`.
+- Ashglass Foundry: `AF_BREAK_ROOM_SHELTER` → `AF_EXTRACTION_READY`.
+- Cinderline Ridge: `CR_LOOKOUT` → `CR_EXTRACTION_READY`.
+
+A static source cross-check confirms all five YAML extraction-region/required-objective pairs match the generator and validator. This is not Studio execution evidence; the validator has not been run.
