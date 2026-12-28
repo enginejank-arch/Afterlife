@@ -52,6 +52,8 @@ function Provider.new(dependencies: any)
 		_store = store,
 		_dependencies = {
 			Store = store,
+			StoreName = config.ResultStoreName,
+			StoreScope = config.ResultStoreScope,
 			KeyBuilder = function(matchId)
 				return config.BuildResultKey(matchId)
 			end,
@@ -86,7 +88,8 @@ end
 function Provider:GetStoreIdentity()
 	if self._destroyed then return nil, "ProviderUnavailable" end
 	return {
-		StoreName = self._dependencies.StoreName or nil,
+		StoreName = self._dependencies.StoreName,
+		StoreScope = self._dependencies.StoreScope,
 		SchemaVersion = self._dependencies.SchemaVersion,
 		KeyPrefix = self._dependencies.ListKeyPrefix,
 	}, nil
