@@ -31,7 +31,11 @@ local function newSignal()
 	function signal:Destroy() table.clear(listeners) end
 	return signal
 end
-local service = MapHazardService.new({ Clock = function() return now end, CreateSignal = newSignal })
+local service = MapHazardService.new({
+	Clock = function() return now end,
+	CreateSignal = newSignal,
+	IsInstance = function(value) return typeof(value) == "table" and value.ClassName ~= nil end,
+})
 local zones = Instance.new("Folder")
 zones.Name = "HazardZones"
 local region = Instance.new("Folder")
