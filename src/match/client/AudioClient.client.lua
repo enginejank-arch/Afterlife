@@ -41,6 +41,7 @@ local seenEvents: {[string]: number} = {}
 local MAX_CAPTIONS = 3
 local CAPTION_SECONDS = 4.5
 local EVENT_RETENTION_SECONDS = 15
+local captionSequence = 0
 
 local function validString(value: any, maximum: number): boolean
 	return typeof(value) == "string" and #value > 0 and #value <= maximum
@@ -64,6 +65,7 @@ local function currentMix()
 end
 
 local function showCaption(eventId: string, text: string, priority: number)
+	captionSequence += 1
 	local label = Instance.new("TextLabel")
 	label.Name = "Cue_" .. string.gsub(eventId, "[^%w_]", "_")
 	label.Size = UDim2.new(1, 0, 0, 38)
@@ -75,7 +77,8 @@ local function showCaption(eventId: string, text: string, priority: number)
 	label.TextWrapped = true
 	label.Font = Enum.Font.GothamMedium
 	label.Text = "AUDIO CUE  •  " .. text
-	label.LayoutOrder = priority
+	label.LayoutOrder = captionSequence
+	if priority >= 5 then label.Text = "ALERT  •  " .. text end
 	label.Parent = captionStack
 	liveCaptions[eventId] = label
 
