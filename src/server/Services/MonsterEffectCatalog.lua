@@ -238,8 +238,70 @@ local function shatterGrip()
 	)
 end
 
+local function telegraphOnly(hazardType: string)
+	return staged(hazardType,
+		function(_region, _envelope)
+			error("ThreatAbilityUsesDomainEffectRoute")
+		end,
+		function(_region, _snapshot) end
+	)
+end
+
+local function reversibleMechanic(hazardType: string, folderName: string, eligibilityAttribute: string, stateAttribute: string)
+	return staged(hazardType,
+		function(region)
+			local folder = findRequired(region, folderName)
+			local snapshot = {}
+			for _, instance in ipairs(folder:GetDescendants()) do
+				if instance:GetAttribute(eligibilityAttribute) == true then
+					table.insert(snapshot, {
+						Instance = instance,
+						Previous = instance:GetAttribute(stateAttribute),
+					})
+					instance:SetAttribute(stateAttribute, true)
+				end
+			end
+			if #snapshot == 0 then error("ThreatMechanicHasNoEligibleTargets:" .. folderName) end
+			return snapshot
+		end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					instance:SetAttribute(stateAttribute, entry.Previous)
+				end
+			end
+		end
+	)
+end
+
+local function mirrorLure()
+	return staged("MirrorLure",
+		function(region)
+			return captureParts(region, "MirrorLureVisuals", function(part)
+				part.Transparency = math.max(part.Transparency, 0.35)
+				part.CanCollide = false
+			end)
+		end,
+		function(_region, snapshot) restoreParts(snapshot) end
+	)
+end
+
+local function showtime()
+	return staged("Showtime",
+		function(region)
+			return captureParts(region, "ShowtimeStage", function(part)
+				part.Transparency = math.min(part.Transparency, 0.15)
+			end)
+		end,
+		function(_region, snapshot) restoreParts(snapshot) end
+	)
+end
+
 local BY_MAP = table.freeze({
 	HollowForest = table.freeze({
+		WARDEN_SCENT_TRACE = telegraphOnly("ScentTrace"),
+		WARDEN_ECHO_HOWL = telegraphOnly("EchoHowl"),
 		WARDEN_ROOT_SNARE = rootSnare(),
 		WARDEN_POUNCE = pounce(),
 		WARDEN_SHADOW_STEP = shadowStep(),
@@ -247,9 +309,15 @@ local BY_MAP = table.freeze({
 	RookeryFairgrounds = table.freeze({
 		BELLMAN_FALSE_CALL = falseCall(),
 		BELLMAN_RESONANCE_PULSE = resonancePulse(),
+		BELLMAN_MIRROR_LURE = mirrorLure(),
+		BELLMAN_RIDE_REVERSAL = reversibleMechanic("RideReversal", "RideMechanisms", "ReversibleMechanic", "RuinedSeasonReversed"),
+		BELLMAN_SHOWTIME = showtime(),
 	}),
 	AshglassFoundry = table.freeze({
+		BREAKER_GROUNDING_BLOW = telegraphOnly("GroundingBlow"),
 		BREAKER_BREACH_CHARGE = breachCharge(),
+		BREAKER_FORGE_LOCK = reversibleMechanic("ForgeLock", "ForgeControls", "ThreatLockable", "RuinedSeasonLocked"),
+		BREAKER_TEMPERED_HIDE = telegraphOnly("TemperedHide"),
 		BREAKER_SHATTER_GRIP = shatterGrip(),
 	}),
 })
