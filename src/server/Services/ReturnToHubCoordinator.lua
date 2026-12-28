@@ -37,6 +37,8 @@ function Coordinator.new(dependencies: any)
 		_scheduleRetry = dependencies.ScheduleRetry,
 		_retryAttempts = {},
 		_retryScheduled = {},
+		_matchRecords = {},
+		_completed = {},
 		_destroyed = false,
 	}, Coordinator)
 	self.ReturnCompleted = Instance.new("BindableEvent")
@@ -137,7 +139,7 @@ function Coordinator:_schedule(matchId: string)
 	self._retryAttempts[matchId] = attempt
 	local ok, scheduled = pcall(self._scheduleRetry, matchId, attempt, function()
 		self._retryScheduled[matchId] = nil
-		if not self._destroyed then self:ReconcileReturn(matchId) end
+		if not self._destroyed then self:ReconcileReturn(matchId, self._matchRecords[matchId]) end
 	end)
 	self._retryScheduled[matchId] = ok and scheduled == true
 end
@@ -152,6 +154,7 @@ function Coordinator:BeginReturn(matchRecord: any, resultAggregate: any)
 		return false, nil, "InvalidReturnContext"
 	end
 	local matchId = resultAggregate.Result.MatchId
+	self._matchRecords[matchId] = matchRecord
 	local status, aggregate, reason = self._repository:CreateReturnObligations(
 		matchId, self._policy.Version, resultAggregate.RecordRevision
 	)
@@ -196,9 +199,15 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 	if aggregate.ReturnObligationsCreatedAt == nil or aggregate.ReturnPolicyVersion ~= self._policy.Version then
 		return "RecoveryRequired", nil, "ReturnObligationsNotReady"
 	end
+	matchRecord = matchRecord or self._matchRecords[matchId]
 	local completed, pending, failed = 0, 0, 0
 	for _, participant in ipairs(aggregate.Result.Participants) do
-		local entry = aggregate.ReturnLedger[tostring(participant.UserId)]
+		local latest, latestStatus = self:_read(matchId)
+		if latest == nil then
+			pending += 1
+			continue
+		end
+		local entry = latest.ReturnLedger[tostring(participant.UserId)]
 		if entry == nil then
 			failed += 1
 		elseif entry.State == "Completed" then
@@ -206,15 +215,28 @@ function Coordinator:ReconcileReturn(matchId: string, matchRecord: any?)
 		elseif entry.State == "Failed" or entry.State == "RecoveryRequired" then
 			failed += 1
 		else
+			if matchRecord ~= nil then self:_dispatch(matchRecord, latest, participant) end
 			pending += 1
-			if matchRecord ~= nil then self:_dispatch(matchRecord, aggregate, participant) end
+		end
+	end
+	local finalAggregate = self:_read(matchId)
+	if finalAggregate ~= nil then
+		completed, pending, failed = 0, 0, 0
+		for _, participant in ipairs(finalAggregate.Result.Participants) do
+			local entry = finalAggregate.ReturnLedger[tostring(participant.UserId)]
+			if entry == nil or entry.State == "Failed" or entry.State == "RecoveryRequired" then failed += 1
+			elseif entry.State == "Completed" then completed += 1
+			else pending += 1 end
 		end
 	end
 	local summary = { MatchId = matchId, Total = #aggregate.Result.Participants, Completed = completed, Pending = pending, Failed = failed }
 	if completed == summary.Total then
 		self._retryAttempts[matchId] = nil
 		self._retryScheduled[matchId] = nil
-		self.ReturnCompleted:Fire(matchId, summary)
+		if not self._completed[matchId] then
+			self._completed[matchId] = true
+			self.ReturnCompleted:Fire(matchId, summary)
+		end
 		return "Complete", summary, nil
 	end
 	if pending > 0 then self:_schedule(matchId) end
@@ -225,6 +247,7 @@ function Coordinator:DestroyMatch(matchId: string, _reason: string?)
 	-- Durable obligations are deliberately retained. This is only an in-memory scheduler fence.
 	self._retryAttempts[matchId] = nil
 	self._retryScheduled[matchId] = nil
+	self._matchRecords[matchId] = nil
 	return true
 end
 
@@ -233,6 +256,8 @@ function Coordinator:Destroy()
 	self._destroyed = true
 	table.clear(self._retryAttempts)
 	table.clear(self._retryScheduled)
+	table.clear(self._matchRecords)
+	table.clear(self._completed)
 	self.ReturnCompleted:Destroy()
 	return true
 end
