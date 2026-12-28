@@ -6,6 +6,17 @@
 local MatchClientState = {}
 MatchClientState.__index = MatchClientState
 
+local VALID_PHASES = table.freeze({
+	Lobby = true,
+	Preparation = true,
+	Active = true,
+	Escalation = true,
+	FinalObjective = true,
+	Results = true,
+	Returning = true,
+	Closed = true,
+})
+
 local VALID_STATUSES = table.freeze({
 	Accepted = true,
 	Succeeded = true,
@@ -58,7 +69,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
 		or not isNonEmptyString(envelope.MatchConfigVersion)
-		or not isNonEmptyString(envelope.Phase)
+		or not isNonEmptyString(envelope.Phase) or not VALID_PHASES[envelope.Phase]
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
 		or not isDomainRevision(envelope.DomainRevision)
@@ -117,7 +128,7 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
 		or not isNonEmptyString(envelope.MatchConfigVersion)
-		or not isNonEmptyString(envelope.Phase)
+		or not isNonEmptyString(envelope.Phase) or not VALID_PHASES[envelope.Phase]
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
 		or not isRevision(envelope.DomainRevision)
