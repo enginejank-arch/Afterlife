@@ -8,6 +8,7 @@ local Validator = require(Services:WaitForChild("ResultValidator"))
 local record = {
 	MatchId = "match-result-01",
 	MapId = "HollowForest",
+	MapVersion = "HF_TEST_V1",
 	ThreatArchetypeId = "WARDEN",
 	RosterRevision = 4,
 	LobbyId = "lobby-01",
@@ -46,6 +47,7 @@ local function makeResult(participants: any)
 		RosterRevision = record.RosterRevision,
 		Outcome = "SurvivorVictory",
 		MapId = record.MapId,
+		MapVersion = record.MapVersion,
 		ThreatArchetypeId = record.ThreatArchetypeId,
 		Participants = participants,
 		PartyGroups = partyGroups,
@@ -96,6 +98,14 @@ local mismatch = makeResult(makeParticipants(1))
 mismatch.MapId = "ForgottenValley"
 local mismatchValid = Validator.ValidateCandidate(mismatch, record, "SurvivorVictory")
 assert(mismatchValid == false, "Map identity mismatch must be rejected")
+
+local mapVersionMismatch = makeResult(makeParticipants(1))
+mapVersionMismatch.MapVersion = "HF_OLD_MAP_VERSION"
+local mapVersionValid, mapVersionReason = Validator.ValidateCandidate(
+	mapVersionMismatch, record, "SurvivorVictory"
+)
+assert(mapVersionValid == false and mapVersionReason == "ResultMapVersionMismatch",
+	"Map version mismatch must be rejected for recovered terminal candidates")
 
 local badOutcome = makeResult(makeParticipants(1))
 local outcomeValid = Validator.ValidateCandidate(badOutcome, record, "ThreatVictory")
