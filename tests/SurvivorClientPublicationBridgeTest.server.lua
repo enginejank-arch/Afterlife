@@ -19,6 +19,7 @@ local contexts = {
 }
 local inventoryChanged = Instance.new("BindableEvent")
 local objectiveChanged = Instance.new("BindableEvent")
+local shelterChanged = Instance.new("BindableEvent")
 local calls = {}
 local publisher = {
 	PublishDomain = function(_, player, domainType)
@@ -34,6 +35,8 @@ local bridge = Bridge.new({
 	Publisher = publisher,
 	InventoryService = { InventoryChanged = inventoryChanged },
 	ObjectiveService = { ObjectiveChanged = objectiveChanged },
+	ShelterService = { StructureChanged = shelterChanged },
+	MatchId = "match-1",
 	GetPlayerMatchContext = function(player) return contexts[player] end,
 	GetPlayersForMatch = function(matchId)
 		if matchId == "match-1" then return { playerA, playerB, playerC, notAdmitted } end
@@ -56,18 +59,25 @@ expect(#calls == 3 and calls[2].Player == playerA and calls[2].DomainType == "Ob
 	and calls[3].Player == playerB and calls[3].DomainType == "Objectives",
 	"publish objective changes only to admitted players in the matching match")
 
+shelterChanged:Fire("StructureDamaged", { MatchId = "match-1", OwnerUserId = 1001 })
+expect(#calls == 5 and calls[4].Player == playerA and calls[4].DomainType == "Shelters"
+	and calls[5].Player == playerB and calls[5].DomainType == "Shelters",
+	"publish shelter changes only to admitted players in the matching match")
+shelterChanged:Fire("PlacementReserved", { MatchId = "match-1" })
+expect(#calls == 5, "ignore uncommitted shelter placement reservations")
+
 local participantStatus = bridge:PublishParticipant(playerA, "Combat")
-expect(participantStatus == "Published" and calls[4].DomainType == "Combat",
+expect(participantStatus == "Published" and calls[6].DomainType == "Combat",
 	"publish committed combat mutations")
 local stateStatus = bridge:PublishParticipant(playerB, "SurvivorState")
-expect(stateStatus == "Published" and calls[5].DomainType == "SurvivorState",
+expect(stateStatus == "Published" and calls[7].DomainType == "SurvivorState",
 	"publish committed participant-state mutations")
 local invalidStatus, _, invalidReason = bridge:PublishParticipant(playerA, "Objectives")
 expect(invalidStatus == false and invalidReason == "UnsupportedParticipantDomain",
 	"restrict call-site publication to participant-owned domains")
 
 local allStatus = bridge:PublishAll(playerA)
-expect(allStatus == "Published" and calls[6].Kind == "All",
+expect(allStatus == "Published" and calls[8].Kind == "All",
 	"publish the initial/reconnect snapshot after admission")
 local rejectedAll, _, rejectedReason = bridge:PublishAll(notAdmitted)
 expect(rejectedAll == false and rejectedReason == "PlayerNotAdmittedToMatch",
@@ -76,11 +86,12 @@ expect(rejectedAll == false and rejectedReason == "PlayerNotAdmittedToMatch",
 expect(bridge:Destroy(), "disconnect publication event listeners")
 inventoryChanged:Fire(playerA, {}, "inventory-op-3", "ResourceService")
 objectiveChanged:Fire("ProgressUpdated", "match-1", {})
-expect(#calls == 6, "do not publish after bridge destruction")
+expect(#calls == 8, "do not publish after bridge destruction")
 local destroyedStatus, _, destroyedReason = bridge:PublishAll(playerA)
 expect(destroyedStatus == false and destroyedReason == "BridgeDestroyed",
 	"reject explicit publication after bridge destruction")
 
 inventoryChanged:Destroy()
 objectiveChanged:Destroy()
+shelterChanged:Destroy()
 print("SurvivorClientPublicationBridgeTest: passed")
