@@ -59,7 +59,6 @@ function Policy.Evaluate(snapshot: any, disconnectEvent: any, policyVersion: str
 		or not nonEmpty(policyVersion)
 		or not nonEmpty(snapshot.MatchId)
 		or not isPositiveInteger(snapshot.RosterRevision)
-		or not isPositiveInteger(disconnectEvent.UserId)
 		or disconnectEvent.MatchId ~= snapshot.MatchId
 		or (disconnectEvent.RosterRevision ~= nil
 			and disconnectEvent.RosterRevision ~= snapshot.RosterRevision)
@@ -68,16 +67,19 @@ function Policy.Evaluate(snapshot: any, disconnectEvent: any, policyVersion: str
 	end
 
 	local eventType = disconnectEvent.Type
+	if eventType == "InfrastructureFailure" then
+		-- Infrastructure incidents are match-scoped and need not name a player.
+		return "RecoveryPending", nil, "RecoveryPending", nil, "InfrastructureFailure"
+	end
+	if not isPositiveInteger(disconnectEvent.UserId) then
+		return rejected("DisconnectUserIdRequired", nil)
+	end
 	local participant = findParticipant(snapshot, disconnectEvent.UserId)
 	if participant == nil then return rejected("ParticipantNotInLockedRoster", nil) end
 	local currentState = participantState(participant)
 	local role = participant.Role
 	if role ~= "Threat" and role ~= "Survivor" then
 		return rejected("InvalidParticipantRole", currentState)
-	end
-
-	if eventType == "InfrastructureFailure" then
-		return "RecoveryPending", currentState, "RecoveryPending", nil, "InfrastructureFailure"
 	end
 
 	if eventType == "Disconnect" then
@@ -116,7 +118,8 @@ function Policy.Evaluate(snapshot: any, disconnectEvent: any, policyVersion: str
 			and currentState ~= "ReconnectPending" then
 			return rejected("ParticipantNotPendingReconnect", currentState)
 		end
-		if participant.DisconnectId ~= nil and disconnectEvent.DisconnectId ~= participant.DisconnectId then
+		if not nonEmpty(participant.DisconnectId)
+			or disconnectEvent.DisconnectId ~= participant.DisconnectId then
 			return rejected("DisconnectIdentityMismatch", currentState)
 		end
 		local restoreState = participant.StateBeforeDisconnect
