@@ -121,7 +121,7 @@ local function fixture(mapId: string, runtimeReady: boolean?)
 		MapCatalog = mapCatalog,
 		MonsterControllerService = monster,
 		DisasterControllerService = disaster,
-		IsPlayer = function(player: any) return typeof(player) == "table" and isnumber(player.UserId) end,
+		IsPlayer = function(player: any) return typeof(player) == "table" and typeof(player.UserId) == "number" end,
 	})
 	local matchContext = {
 		MatchId = "match-threat-01",
@@ -160,9 +160,12 @@ end)
 
 run("Hollow Forest routes exclusively to embodied Monster controller", function()
 	local f = initialized("HollowForest")
-	local ok, snapshot = f.Service:GetArchetype("match-threat-01")
-	expect(ok, nil, "unused")
-	expect(snapshot, nil, "unused snapshot")
+	local archetype, reason = f.Service:GetArchetype("match-threat-01")
+	expect(reason, nil, "reason")
+	expect(archetype.ControllerMode, "EmbodiedHunter", "controller mode")
+	expect(archetype.ThreatRole, "Warden", "threat role")
+	expect(f.Monster.InitializeCalls, 1, "monster initialized")
+	expect(f.Disaster.InitializeCalls, 0, "disaster not initialized")
 end)
 
 run("Forgotten Valley routes exclusively to environment Disaster controller", function()
