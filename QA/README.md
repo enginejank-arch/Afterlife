@@ -106,3 +106,7 @@ The latest completed run is [52279809811](https://github.com/enginejank-arch/Aft
 See [Agent08_OD070Verification_52279809811.md](Agent08_OD070Verification_52279809811.md) for exact per-test outcomes, blocked classes, signatures and owner routing. The previous completed 82-suite run [52279112256](https://github.com/enginejank-arch/Afterlife/actions/runs/52279112256) was on the pre-OD-070 source head and is retained as historical comparison only.
 
 The overall QA/release gate remains **NO-GO**. Do not treat emulator passes as Roblox engine verification.
+
+## Defect register — current OD-070 run
+
+The machine-readable run [52279809811](https://github.com/enginejank-arch/Afterlife/actions/runs/52279809811) has a companion defect register: [DefectRegister_52279809811.md](DefectRegister_52279809811.md). It assigns stable IDs, provisional severities, affected systems, test evidence, suspected causes, owners and verification requirements to all 24 failed tests, and separately tracks all 21 emulator-blocked tests. Failed tests remain untriaged until their owner confirms the root cause; blocked tests are unverified, not defects and not passes.
