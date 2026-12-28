@@ -12,7 +12,7 @@
 
 ## V1 victory rule
 
-RS_SVP_AT_LEAST_ONE_ESCAPED_V1 uses the recommended AtLeastOneEscaped rule. One or more individually escaped Survivors produce team SurvivorVictory. Other players retain their own individual states; a single escape never rewrites the whole roster.
+RS_SVP_AT_LEAST_ONE_ESCAPED_CANDIDATE_V1 is a versioned implementation candidate based on the recommended AtLeastOneEscaped rule. It is not activated in MatchService; the precise victory threshold remains an owner-policy approval gate. One or more individually escaped Survivors produce team SurvivorVictory. Other players retain their own individual states; a single escape never rewrites the whole roster.
 
 Extraction readiness is not an escape. Only the canonical participant state Escaped, committed through EscapeCoordinator and SurvivorStateService, counts.
 
