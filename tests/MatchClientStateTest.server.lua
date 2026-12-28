@@ -28,9 +28,14 @@ local function snapshot(overrides: any?)
 end
 
 local state = MatchClientState.new()
-local accepted, reason = state:ApplySnapshot(snapshot())
+local accepted, reason = state:ApplySnapshot(snapshot({ Payload = { OwnRole = "Survivor" } }))
 expect(accepted and reason == nil, "accept initial snapshot")
 expect(state:GetView().Phase == "Active", "publish phase from server")
+local matchDomain = state:GetDomainSnapshot("Match")
+expect(matchDomain ~= nil and matchDomain.Payload.OwnRole == "Survivor", "read server-owned domain payload")
+matchDomain.Payload.OwnRole = "Threat"
+expect(state:GetDomainSnapshot("Match").Payload.OwnRole == "Survivor", "domain payload reads are defensive copies")
+expect(state:GetDomainSnapshot("Missing") == nil, "missing domain returns nil")
 
 accepted, reason = state:ApplySnapshot(snapshot({ PhaseRevision = 1 }))
 expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
