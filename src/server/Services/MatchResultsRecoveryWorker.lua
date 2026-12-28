@@ -148,8 +148,16 @@ function Worker:RunPass(cursor: string?)
 			break
 		end
 		local pageBudgetBlocked = false
-		local listStatus, matchIds, pageCursor, finished, listReason =
-			self._repository:ListMatchIds(currentCursor, self._pageSize)
+		local listOk, listStatus, matchIds, pageCursor, finished, listReason = pcall(function()
+			return self._repository:ListMatchIds(currentCursor, self._pageSize)
+		end)
+		if not listOk then
+			listStatus = "Pending"
+			matchIds = nil
+			pageCursor = currentCursor
+			finished = false
+			listReason = "ResultKeyEnumerationUnavailable"
+		end
 
 		if listStatus == "Pending" or listStatus == "Unavailable" then
 			passStatus = "Pending"
@@ -174,7 +182,14 @@ function Worker:RunPass(cursor: string?)
 				break
 			end
 			summary.Discovered += 1
-			local readStatus, aggregate, readReason = self._repository:GetResultFresh(matchId)
+			local readOk, readStatus, aggregate, readReason = pcall(function()
+				return self._repository:GetResultFresh(matchId)
+			end)
+			if not readOk then
+				readStatus = "Pending"
+				aggregate = nil
+				readReason = "StoreReadUnavailable"
+			end
 			if self._destroyed then
 				pageBudgetBlocked = true
 				passStatus = "Unavailable"
@@ -202,7 +217,13 @@ function Worker:RunPass(cursor: string?)
 				continue
 			end
 
-			local reconcileStatus, _, reconcileReason = self._repository:ReconcileAggregate(matchId)
+			local reconcileOk, reconcileStatus, _, reconcileReason = pcall(function()
+				return self._repository:ReconcileAggregate(matchId)
+			end)
+			if not reconcileOk then
+				reconcileStatus = "Pending"
+				reconcileReason = "AggregateReconciliationUnavailable"
+			end
 			if self._destroyed then
 				pageBudgetBlocked = true
 				passStatus = "Unavailable"
@@ -262,7 +283,13 @@ function Worker:RunPass(cursor: string?)
 			end
 
 			if aggregate.ReturnObligationsCreatedAt ~= nil then
-				local returnStatus, _, returnReason = self._returns:RecoverClaimedAttempts(matchId)
+				local returnOk, returnStatus, _, returnReason = pcall(function()
+					return self._returns:RecoverClaimedAttempts(matchId)
+				end)
+				if not returnOk then
+					returnStatus = "Pending"
+					returnReason = "ReturnRecoveryUnavailable"
+				end
 				if self._destroyed then
 					pageBudgetBlocked = true
 					passStatus = "Unavailable"
@@ -310,8 +337,13 @@ function Worker:RunPass(cursor: string?)
 					end
 					if contextOk and typeof(returnContext) == "table"
 						and returnContext.MatchId == matchId then
-						local dispatchStatus, _, dispatchReason =
-							self._returns:ReconcileReturn(matchId, returnContext)
+						local dispatchOk, dispatchStatus, _, dispatchReason = pcall(function()
+							return self._returns:ReconcileReturn(matchId, returnContext)
+						end)
+						if not dispatchOk then
+							dispatchStatus = "Pending"
+							dispatchReason = "ReturnDispatchUnavailable"
+						end
 						if self._destroyed then
 							pageBudgetBlocked = true
 							passStatus = "Unavailable"
