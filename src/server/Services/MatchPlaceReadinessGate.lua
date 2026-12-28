@@ -11,6 +11,8 @@ local REQUIRED_MODULES = table.freeze({
 	"RoleService",
 	"MapManifestCatalog",
 	"MapManifestCompiler",
+	"GameplayCatalog",
+	"MapResourceDefinitionCompiler",
 	"MapLoader",
 	"MapHazardService",
 	"WildfireSpreadService",
@@ -52,6 +54,9 @@ local REQUIRED_MODULES = table.freeze({
 	"ShutdownCoordinator",
 	"MatchRuntimeService",
 	"MatchSnapshotPublisher",
+	"MatchRemoteProvisioner",
+	"MatchPhaseSnapshotProvider",
+	"MatchPlaceClientRuntime",
 	"MatchPlaceStartupCoordinator",
 	"GameplayRuntimeService",
 })
