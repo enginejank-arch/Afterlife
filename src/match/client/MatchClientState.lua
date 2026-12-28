@@ -37,7 +37,6 @@ function MatchClientState.new()
 		_domainRevisions = {},
 		_domainSnapshots = {},
 		_seenEvents = {},
-		_seenEventOrder = {},
 		_lastNotification = nil,
 		_lastResponse = nil,
 	}, MatchClientState)
@@ -134,11 +133,6 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
 
 	self._seenEvents[envelope.EventId] = true
-	table.insert(self._seenEventOrder, envelope.EventId)
-	if #self._seenEventOrder > 256 then
-		local expired = table.remove(self._seenEventOrder, 1)
-		self._seenEvents[expired] = nil
-	end
 	if envelope.PhaseRevision > self._phaseRevision then
 		self._phaseRevision = envelope.PhaseRevision
 		self._phase = envelope.Phase
