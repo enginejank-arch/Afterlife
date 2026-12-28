@@ -87,14 +87,21 @@ function TransferAttemptCorrelation.MatchesArrival(record: any, teleportData: an
 		return false
 	end
 
-	if teleportData.TransferKind == "Retry" then
-		local retryLease = if typeof(record.RetryingUserIds) == "table"
-			then record.RetryingUserIds[key]
-			else nil
-		if typeof(retryLease) ~= "table" or retryLease.Attempt ~= expectedAttempt then
+	-- A verified arrival remains valid on duplicate delivery even though its
+	-- successful acknowledgement cleared the retry lease from the record.
+	local alreadyArrived = typeof(record.Arrivals) == "table" and record.Arrivals[key] == true
+	if not alreadyArrived then
+		if teleportData.TransferKind == "Retry" then
+			local retryLease = if typeof(record.RetryingUserIds) == "table"
+				then record.RetryingUserIds[key]
+				else nil
+			if typeof(retryLease) ~= "table" or retryLease.Attempt ~= expectedAttempt then
+				return false
+			end
+		elseif teleportData.TransferKind ~= "Launch" then
 			return false
 		end
-	elseif teleportData.TransferKind ~= "Launch" then
+	elseif teleportData.TransferKind ~= "Launch" and teleportData.TransferKind ~= "Retry" then
 		return false
 	end
 
@@ -109,7 +116,9 @@ function TransferAttemptCorrelation.MatchesFailure(record: any, teleportData: an
 		or teleportData.StartToken ~= record.StartToken
 		or teleportData.PlaceId ~= record.PlaceId
 		or teleportData.LaunchAttemptNumber ~= record.LaunchAttempts
-		or typeof(teleportData.PlayerAttemptNumbers) ~= "table" then
+		or typeof(teleportData.PlayerAttemptNumbers) ~= "table"
+		or (record.State ~= "LaunchRequested" and record.State ~= "Launched"
+			and record.State ~= "Pending" and record.State ~= "NotLaunched") then
 		return false
 	end
 
