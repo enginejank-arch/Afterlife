@@ -271,6 +271,56 @@ function Service:_requestSnapshot(record: any): any
 	return copyRequest(record)
 end
 
+local function cleanupSucceeded(ok: boolean, status: any): boolean
+	return ok and (status == true or status == "Succeeded" or status == "AlreadyApplied")
+end
+
+function Service:_cancelRequest(match: any, record: any, reasonCode: string)
+	if record.State == "Applied" or record.State == "Rejected" or record.State == "Cancelled" then
+		return true, nil
+	end
+	if record.Stage == "EffectCommit" and (record.State == "EffectCommitted" or record.State == "RecoveryPending") then
+		return false, "EffectOutcomeUncertain"
+	end
+	if record.CleanupTelegraphRequired == nil then
+		record.CleanupTelegraphRequired = record.Stage == "Telegraph" or record.State == "Telegraphing"
+	end
+	if record.CleanupTelegraphRequired then
+		local ok, status, reason = pcall(
+			match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, reasonCode
+		)
+		if not cleanupSucceeded(ok, status) then
+			record.State = "RecoveryPending"
+			record.Stage = "Cleanup"
+			record.CancelReasonCode = reasonCode
+			record.Reason = reason or "ThreatTelegraphCleanupPending"
+			return false, record.Reason
+		end
+		record.CleanupTelegraphRequired = false
+	end
+	if record.Reservation ~= nil then
+		local ok, status, reason = pcall(
+			match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, reasonCode
+		)
+		if not cleanupSucceeded(ok, status) then
+			record.State = "RecoveryPending"
+			record.Stage = "Cleanup"
+			record.CancelReasonCode = reasonCode
+			record.Reason = reason or "ThreatReservationReleasePending"
+			return false, record.Reason
+		end
+		record.Reservation = nil
+	end
+	local now = self._now()
+	record.State = "Cancelled"
+	record.Stage = "Completed"
+	record.CancelReasonCode = reasonCode
+	record.Reason = reasonCode
+	record.CompletedAt = if isFinite(now) then now else nil
+	match.Revision += 1
+	return true, nil
+end
+
 function Service:_commitRequest(match: any, record: any)
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
