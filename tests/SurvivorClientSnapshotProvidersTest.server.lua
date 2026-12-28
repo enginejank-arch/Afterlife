@@ -65,6 +65,14 @@ expect(combat.Payload.UserId == nil and combat.Payload.PolicyVersion == nil,
 	"omit combat identity and policy fields")
 expect(#combatCalls == 1 and combatCalls[1].Player == player,
 	"query combat state using invoking player")
+expect(providers.SurvivorState:GetSafeSnapshot({ UserId = 999 }, context) == nil,
+	"reject a caller that is not the invoking player")
+
+dependencies.CombatService.GetParticipantCombatSnapshot = function()
+	return "Found", { CombatRevision = 10, PhaseRevision = 2 }
+end
+expect(providers.Combat:GetSafeSnapshot(player, context) == nil,
+	"reject combat snapshot with stale phase revision")
 
 dependencies.SurvivorStateService.GetParticipantSnapshot = function()
 	return "Found", { ParticipationState = "Active", StateRevision = 4, PhaseRevision = 2 }
