@@ -115,6 +115,22 @@ local stalePhaseStatus, _, stalePhaseReason = combat:ApplyMatchPhase(context.Mat
 assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision",
 	"Stale phase revision must conflict")
 
+local driftPhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(driftPhaseStatus == "Succeeded", "Combat phase should advance before Survivor phase fan-out")
+local driftEffectEnvelope = envelope("phase-drift-effect", "LIGHT")
+driftEffectEnvelope.PhaseRevision = 3
+local driftEffectStatus, _, driftEffectReason =
+	combat:ApplyEffect(context.MatchId, { UserId = 2001 }, driftEffectEnvelope)
+assert(driftEffectStatus == "Unavailable" and driftEffectReason == "ParticipantPhaseRevisionMismatch",
+	"Effects must fail closed while Survivor phase fan-out is incomplete")
+local driftReviveStatus, _, driftReviveReason =
+	combat:BeginRevive(context.MatchId, { UserId = 2002 }, 2001, "phase-drift-revive")
+assert(driftReviveStatus == "Unavailable" and driftReviveReason == "ParticipantPhaseRevisionMismatch",
+	"Revives must fail closed while Survivor phase fan-out is incomplete")
+local stateDriftPhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Escalation", 3)
+assert(stateDriftPhaseStatus == "Succeeded", "Survivor phase fan-out should catch up")
+context.PhaseRevision = 3
+
 local function envelope(effectId, definitionId, sourceUserId)
 	return {
 		EffectId = effectId,
@@ -185,17 +201,17 @@ local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effe
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
 local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
 assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
-local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
+local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
 assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Results"
-	and phaseSnapshot.PhaseRevision == 3, "Phase advance failed")
+	and phaseSnapshot.PhaseRevision == 4, "Phase advance failed")
 local unsynchronizedSnapshotStatus, _, unsynchronizedReason =
 	combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
 assert(unsynchronizedSnapshotStatus == "Unavailable"
 	and unsynchronizedReason == "ParticipantPhaseRevisionMismatch",
 	"Combat snapshot must fail closed before Survivor phase fan-out")
-local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 3)
+local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 4)
 assert(statePhaseStatus == "Succeeded", "Survivor phase fan-out failed")
-local phaseReplayStatus = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
+local phaseReplayStatus = combat:ApplyMatchPhase(context.MatchId, "Results", 4)
 assert(phaseReplayStatus == "AlreadyApplied", "Combat phase replay must be idempotent")
 local phaseReviveCommit, _, phaseReviveReason = combat:CommitRevive(context.MatchId, phaseReviveId)
 assert(phaseReviveCommit == "Rejected" and phaseReviveReason == "ReviveCancelled",
@@ -203,7 +219,7 @@ assert(phaseReviveCommit == "Rejected" and phaseReviveReason == "ReviveCancelled
 local oldPhaseEffect = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, envelope("old-phase-effect", "LIGHT"))
 assert(oldPhaseEffect == "Rejected", "Old phase effect must be rejected after phase advance")
 local resultsPhaseEnvelope = envelope("results-phase-effect", "LIGHT")
-resultsPhaseEnvelope.PhaseRevision = 3
+resultsPhaseEnvelope.PhaseRevision = 4
 local resultsPhaseEffect, _, resultsPhaseReason = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, resultsPhaseEnvelope)
 assert(resultsPhaseEffect == "Rejected" and resultsPhaseReason == "CombatPhaseNotActive",
 	"Effects must be rejected in Results phase")
@@ -223,8 +239,8 @@ assert(cancelledReviveReplay == "AlreadyApplied" and cancelledReviveRecord.State
 local resultsRevive = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-after-results")
 assert(resultsRevive == "Rejected", "New revive requests must be rejected outside active combat phases")
 local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
-assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 3
-	and updatedCombat.ParticipantPhaseRevision == 3 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
+assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 4
+	and updatedCombat.ParticipantPhaseRevision == 4 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
 	"Combat snapshot must advance with phase revision")
 assert(combat:DestroyMatch(context.MatchId, "TestComplete") == true, "Combat match cleanup failed")
 combat:Destroy()
