@@ -849,7 +849,6 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 				end
 				if teleportOk then attemptedAny = true end
 			end
-			end
 		end
 		if not attemptedAny then
 			return false, if retryLimitReached then "RetryLimitReached" else "Pending"
