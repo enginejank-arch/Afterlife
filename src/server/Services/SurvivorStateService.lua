@@ -168,6 +168,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MapVersion = matchContext.MapVersion,
 		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
+		IsPaused = false,
 		PolicyVersion = stateConfig.PolicyVersion,
 		DownedEnabled = stateConfig.DownedEnabled,
 		ReconnectEnabled = stateConfig.ReconnectEnabled,
@@ -256,11 +257,24 @@ function Service:_outcomeSnapshot(match: any): any
 		MapVersion = match.MapVersion,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
 		PolicyVersion = match.PolicyVersion,
 		SnapshotRevision = maxRevision,
 		Participants = participants,
 		Counts = counts,
 	})
+end
+
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return false, "MatchNotFound" end
+	if match.IsPaused == paused then return true, nil end
+	match.IsPaused = paused
+	match.StateRevision += 1
+	self.StateChanged:Fire(matchId, nil, self:_outcomeSnapshot(match), "PauseChanged")
+	return true, nil
 end
 
 function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
@@ -279,7 +293,9 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	match.Phase = phase
 	match.PhaseRevision = phaseRevision
 	match.StateRevision += 1
-	return "Succeeded", self:_outcomeSnapshot(match), nil
+	local snapshot = self:_outcomeSnapshot(match)
+	self.StateChanged:Fire(matchId, nil, snapshot, "PhaseChanged")
+	return "Succeeded", snapshot, nil
 end
 
 function Service:GetParticipantSnapshot(matchId: string, userId: number)
@@ -322,6 +338,10 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
 		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantStateMutationClosedForPhase"
 	end
+	if match.IsPaused and operationType ~= "DisconnectedPending" and operationType ~= "DisconnectedTerminal"
+		and operationType ~= "Rejoined" then
+		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantStateMutationBlockedWhilePaused"
+	end
 	if participant.ParticipationState == nextState then
 		local snapshot = self:_participantSnapshot(match, participant)
 		match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
@@ -363,6 +383,7 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	end
 	local snapshot = self:_participantSnapshot(match, participant)
 	match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
+	self.StateChanged:Fire(matchId, userId, snapshot, operationType)
 	return "Succeeded", snapshot, nil
 end
 
@@ -402,6 +423,7 @@ function Service:MarkEscaped(matchId: string, userId: number, escapeOperationId:
 	end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if match.IsPaused then return "Rejected", nil, "MatchPaused" end
 	if match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective" then
 		return "Rejected", nil, "InvalidMatchPhase"
 	end
@@ -575,6 +597,7 @@ function Service:Destroy()
 	if self._destroyed then return true, nil end
 	self._destroyed = true
 	table.clear(self._matches)
+	self.StateChanged:Destroy()
 	return true, nil
 end
 
