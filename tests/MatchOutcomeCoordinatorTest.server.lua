@@ -31,7 +31,7 @@ local participants = {
 	GetOutcomeSnapshot = function() return "Found", participantSnapshot, nil end,
 }
 local objectives = {
-	GetOutcomeSnapshot = function(matchId: string)
+	GetOutcomeSnapshot = function(_self, matchId: string)
 		return {
 			MatchId = matchId,
 			MapId = "HollowForest",
