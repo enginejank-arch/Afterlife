@@ -23,15 +23,24 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
-	local store = { FailRead = false, FailUpdate = false }
-	function store:GetAsync(key)
+	local now = 1000
+	local store = { FailRead = false, FailUpdate = false, CommitThenFail = false, FreshReads = 0 }
+	function store:GetAsync(key, options)
 		if self.FailRead then error("ReadUnavailable") end
+		if options ~= nil then
+			assert(options.UseCache == false, "Fresh result read must bypass cache")
+			self.FreshReads += 1
+		end
 		return clone(data[key])
 	end
 	function store:UpdateAsync(key, transform)
 		if self.FailUpdate then error("WriteUnavailable") end
 		local nextValue = transform(clone(data[key]))
 		if nextValue ~= nil then data[key] = clone(nextValue) end
+		if self.CommitThenFail then
+			self.CommitThenFail = false
+			error("WriteResponseLostAfterCommit")
+		end
 		return clone(data[key])
 	end
 	local repository = Repository.new({
@@ -39,7 +48,7 @@ local function fixture()
 		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
 		SchemaVersion = "test-schema-v1",
 		ClaimLeaseSeconds = 30,
-		Clock = function() return 1000 end,
+		Clock = function() return now end,
 		ReturnFailurePolicy = function(failureClass)
 			return failureClass == "Transient"
 		end,
@@ -65,7 +74,7 @@ local function fixture()
 			{ GrantId = "GRANT_202", UserId = 202, PayloadFingerprint = "grant-fp-202", Payload = { Currency = 5 } },
 		},
 	}
-	return repository, store, data, candidate, plan
+	return repository, store, data, candidate, plan, function(value) now = value end
 end
 
 run("finalization atomically stores immutable result plan and grant ledger", function()
@@ -160,6 +169,54 @@ run("return claim and verified arrival complete one participant", function()
 	repository:Destroy()
 end)
 
+run("expired ambiguous return claim becomes durable recovery-required without relaunch", function()
+	local repository, _, _, candidate, plan, setNow = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	local claimed, aggregate = repository:ClaimReturn(candidate.MatchId, 101, "RETURN_ATTEMPT_1", "WORKER_A", 2)
+	expect(claimed, "Claimed", "claim")
+	local liveStatus = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(liveStatus, "Pending", "live claim status")
+	setNow(1031)
+	local currentStatus, recovered = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(currentStatus, "RecoveryRequired", "expired claim status")
+	expect(recovered.ReturnLedger["101"].State, "RecoveryRequired", "durable recovery state")
+	expect(recovered.ReturnLedger["101"].RecoveryAttemptId, "RETURN_ATTEMPT_1", "recovery attempt identity")
+	local replayStatus, replay = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", recovered.RecordRevision
+	)
+	expect(replayStatus, "AlreadyRecoveryRequired", "recovery replay")
+	expect(replay.RecordRevision, recovered.RecordRevision, "replay revision unchanged")
+	local reconcileStatus = repository:ReconcileAggregate(candidate.MatchId)
+	expect(reconcileStatus, "Reconciled", "aggregate remains structurally valid")
+	repository:Destroy()
+end)
+
+run("invalid return claim lease is durably flagged as corruption", function()
+	local repository, _, _, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	local claimed, aggregate = repository:ClaimReturn(candidate.MatchId, 101, "RETURN_ATTEMPT_BAD_LEASE", "WORKER_A", 2)
+	expect(claimed, "Claimed", "claim")
+	local entry = aggregate.ReturnLedger["101"]
+	entry.ClaimUntil = nil
+	local status, recovered, reason = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_BAD_LEASE",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(status, "RecoveryRequired", "invalid lease status")
+	expect(reason, "ReturnClaimLeaseInvalid", "invalid lease reason")
+	expect(recovered.ReturnLedger["101"].RecoveryReasonCode, "ReturnClaimLeaseInvalid", "durable corruption reason")
+	repository:Destroy()
+end)
+
 run("return failure uses injected retry policy rather than a default", function()
 	local repository, _, _, candidate, plan = fixture()
 	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
@@ -214,11 +271,27 @@ run("return failure replay is idempotent", function()
 	repository:Destroy()
 end)
 
-run("unknown update result remains pending", function()
+run("pre-commit update failure remains pending", function()
 	local repository, store, _, candidate, plan = fixture()
 	store.FailUpdate = true
 	local status = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
 	expect(status, "Pending", "unknown write")
+	repository:Destroy()
+end)
+
+run("commit with lost response is reconciled through an uncached read", function()
+	local repository, store, data, candidate, plan = fixture()
+	store.CommitThenFail = true
+	local writeStatus = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	expect(writeStatus, "Pending", "ambiguous commit result")
+	expect(data["RESULT:MATCH_001"] ~= nil, true, "record committed before response loss")
+	local readStatus, current = repository:GetResultFresh(candidate.MatchId)
+	expect(readStatus, "Found", "fresh reconciliation")
+	expect(current.Result.ResultFingerprint, candidate.ResultFingerprint, "immutable result recovered")
+	expect(store.FreshReads, 1, "cache bypass count")
+	local repeated, aggregate = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	expect(repeated, "AlreadyFinalized", "replayed finalization")
+	expect(aggregate.RecordRevision, 1, "no duplicate aggregate revision")
 	repository:Destroy()
 end)
 
@@ -297,4 +370,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/21 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/24 passed", passed))

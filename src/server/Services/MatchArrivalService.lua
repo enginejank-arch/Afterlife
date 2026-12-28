@@ -97,7 +97,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 			transferData.LobbyId,
 			transferData.MatchId,
 			player,
-			self._privateServerId
+			self._privateServerId,
+			transferData
 		)
 		if accepted then
 			if typeof(result) == "table" then

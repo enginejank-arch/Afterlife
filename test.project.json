@@ -50,6 +50,15 @@
         },
         "MatchRecordRepositoryTest": {
           "$path": "tests/MatchRecordRepositoryTest.server.lua"
+        },
+        "TransferAttemptCorrelationTest": {
+          "$path": "tests/TransferAttemptCorrelationTest.server.lua"
+        },
+        "PlayerDataServiceRewardIdempotencyTest": {
+          "$path": "tests/PlayerDataServiceRewardIdempotencyTest.server.lua"
+        },
+        "MatchBackendFailurePersistenceTest": {
+          "$path": "tests/MatchBackendFailurePersistenceTest.server.lua"
         }
       }
     }

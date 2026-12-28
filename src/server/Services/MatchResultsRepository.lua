@@ -137,10 +137,17 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 	return result[2], result[3], result[4]
 end
 
-function Repository:_read(matchId: string)
+function Repository:_read(matchId: string, bypassCache: boolean?)
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
-	local ok, record = pcall(function() return self._store:GetAsync(key) end)
+	local ok, record = pcall(function()
+		if bypassCache == true then
+			local options = Instance.new("DataStoreGetOptions")
+			options.UseCache = false
+			return self._store:GetAsync(key, options)
+		end
+		return self._store:GetAsync(key)
+	end)
 	if not ok then return "Pending", nil, "StoreReadUnavailable" end
 	if record == nil then return "NotFound", nil, nil end
 	if typeof(record) ~= "table" or record.MatchId ~= matchId then
@@ -248,7 +255,14 @@ end
 
 function Repository:GetResult(matchId: string)
 	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
-	return self:_serialize(matchId, function() return self:_read(matchId) end)
+	return self:_serialize(matchId, function() return self:_read(matchId, false) end)
+end
+
+-- Use only after an operation reports Pending/unknown outcome. A normal GetAsync
+-- may return a four-second local cache entry and falsely miss a committed write.
+function Repository:GetResultFresh(matchId: string)
+	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
+	return self:_serialize(matchId, function() return self:_read(matchId, true) end)
 end
 
 function Repository:_validMatchId(matchId: any): boolean
@@ -497,6 +511,60 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 			nextRecord.RecordRevision += 1
 			nextRecord.UpdatedAt = now
 			return nextRecord, if retryEligible then "RetryEligible" else "Failed", nil
+		end)
+	end)
+end
+
+-- Converts an expired claim with no verifiable process-local transport receipt
+-- into a durable manual-recovery state. It deliberately does not authorize relaunch.
+function Repository:MarkReturnRecoveryRequired(
+	matchId: string,
+	userId: number,
+	returnAttemptId: string,
+	reasonCode: string,
+	expectedRevision: number
+)
+	if not self:_validMatchId(matchId) or not isInteger(userId) or userId <= 0
+		or not nonEmpty(returnAttemptId) or not nonEmpty(reasonCode) or #reasonCode > 96
+		or not isInteger(expectedRevision) or expectedRevision < 1 then
+		return "Invalid", nil, "InvalidReturnRecoveryRequest"
+	end
+	return self:_serialize(matchId, function()
+		local now = self._clock()
+		return self:_update(matchId, function(current)
+			if current == nil then return nil, "NotFound", nil end
+			local entry = current.ReturnLedger and current.ReturnLedger[tostring(userId)]
+			if entry == nil then return current, "NotFound", "ReturnNotFound" end
+			if entry.State == "Completed" then return current, "Completed", nil end
+			if entry.State == "RecoveryRequired"
+				and entry.RecoveryAttemptId == returnAttemptId then
+				return current, "AlreadyRecoveryRequired", nil
+			end
+			if entry.State ~= "Claimed" or entry.ReturnAttemptId ~= returnAttemptId then
+				return current, "Conflict", "ReturnAttemptMismatch"
+			end
+			if current.RecordRevision ~= expectedRevision then
+				return current, "Conflict", "RevisionMismatch"
+			end
+			local recoveryReasonCode = reasonCode
+			if not isFinite(entry.ClaimUntil) then
+				-- A missing/invalid lease cannot prove expiry. Preserve the claim
+				-- for explicit recovery, but surface the malformed lease distinctly.
+				recoveryReasonCode = "ReturnClaimLeaseInvalid"
+			elseif entry.ClaimUntil > now then
+				return current, "Pending", "ReturnClaimStillLive"
+			end
+
+			local nextRecord = copy(current)
+			local nextEntry = nextRecord.ReturnLedger[tostring(userId)]
+			nextEntry.State = "RecoveryRequired"
+			nextEntry.RecoveryAttemptId = returnAttemptId
+			nextEntry.RecoveryReasonCode = recoveryReasonCode
+			nextEntry.RecoveryRequiredAt = now
+			nextEntry.ClaimUntil = nil
+			nextRecord.RecordRevision += 1
+			nextRecord.UpdatedAt = now
+			return nextRecord, "RecoveryRequired", recoveryReasonCode
 		end)
 	end)
 end

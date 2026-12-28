@@ -42,7 +42,12 @@ function Service:FinalizeMatch(matchRecord: any, outcome: string, terminalSnapsh
 	local status, aggregate, reason = self._repository:FinalizeResult(pending.Candidate, pending.RewardPlan, pending.OperationId, 0)
 	if status == "Finalized" or status == "AlreadyFinalized" then return status, aggregate, nil end
 	if status == "Pending" or status == "Unavailable" then
-		local readStatus, current, readReason = self._repository:GetResult(matchId)
+		local readStatus, current, readReason
+		if typeof(self._repository.GetResultFresh) == "function" then
+			readStatus, current, readReason = self._repository:GetResultFresh(matchId)
+		else
+			readStatus, current, readReason = self._repository:GetResult(matchId)
+		end
 		if readStatus == "Found" and current ~= nil then
 			if current.Result and current.Result.ResultFingerprint == pending.Candidate.ResultFingerprint
 				and current.RewardPlan and current.RewardPlan.Fingerprint == pending.RewardPlan.Fingerprint then

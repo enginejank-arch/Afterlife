@@ -5,9 +5,17 @@
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 local MatchRecordRepository = require(script.Parent:WaitForChild("MatchRecordRepository"))
+local TransferAttemptCorrelation = require(script.Parent:WaitForChild("TransferAttemptCorrelation"))
 
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
+
+-- Failure callbacks are not guaranteed to be replayed by the platform. Retry
+-- the same durable attempt mutation a small bounded number of times; the
+-- transform remains idempotent because it is fenced by the exact attempt data.
+local MAX_FAILURE_RECORD_ATTEMPTS = 3
+local FAILURE_RECORD_BASE_DELAY = 0.5
+local FAILURE_RECORD_MAX_DELAY = 2
 
 local function isInteger(value: any): boolean
 	return typeof(value) == "number"
@@ -84,14 +92,34 @@ function MatchBackend.new(dependencies: any)
 	local validConfig, configReason = self._config.Validate(self._config)
 	assert(validConfig, configReason or "InvalidConfig")
 
-	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
+	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId, teleportOptions)
 		if placeId ~= self._config.MatchPlaceId then return end
-		local active = self._activeByUserId[player.UserId]
-		if active ~= nil then
-			task.spawn(function()
-				self:_recordTeleportFailure(active.LobbyId, active.StartToken, player.UserId)
-			end)
+		if typeof(player) ~= "Instance" or not player:IsA("Player")
+			or typeof(teleportOptions) ~= "Instance" then
+			return
 		end
+
+		-- Never infer event identity from a UserId-only process-local map. The
+		-- fifth event argument is the exact TeleportOptions used for this attempt.
+		local readOk, teleportData = pcall(function()
+			return teleportOptions:GetTeleportData()
+		end)
+		if not readOk or typeof(teleportData) ~= "table" then
+			self:_log("TeleportFailureCorrelationUnavailable", {
+				UserId = player.UserId,
+				PlaceId = placeId,
+			})
+			return
+		end
+
+		task.spawn(function()
+			self:_recordTeleportFailure(
+				teleportData.LobbyId,
+				teleportData.MatchId,
+				player.UserId,
+				teleportData
+			)
+		end)
 	end)
 
 	return self
@@ -115,6 +143,13 @@ end
 
 function MatchBackend:_read(lobbyId: string)
 	return self._repository:Read(lobbyId)
+end
+
+function MatchBackend:_readFresh(lobbyId: string)
+	if typeof(self._repository.ReadFresh) == "function" then
+		return self._repository:ReadFresh(lobbyId)
+	end
+	return self:_read(lobbyId)
 end
 
 function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
@@ -239,7 +274,7 @@ function MatchBackend:ReconcileStart(lobbyId: string, startToken: string)
 	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
 		return "Rejected", nil, "InvalidStartIdentity"
 	end
-	local record = self:_read(lobbyId)
+	local record = self:_readFresh(lobbyId)
 	if record == nil then return "Pending", nil, "RecordUnavailable" end
 	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
 		return "Rejected", nil, "StartTokenMismatch"
@@ -359,10 +394,9 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = record.ReservedServerId
-		options:SetTeleportData({
-			MatchId = record.MatchId,
-			LobbyId = record.LobbyId,
-		})
+		local attemptData = TransferAttemptCorrelation.BuildTeleportData(record, "Launch")
+		if attemptData == nil then return false, "Pending" end
+		options:SetTeleportData(attemptData)
 		local teleportOk = pcall(function()
 			self._teleport:TeleportAsync(record.PlaceId, playersToMove, options)
 		end)
@@ -400,36 +434,58 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 	return result, resultReason
 end
 
-function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string, userId: number)
+function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, userId: number, attemptData: any)
 	if not self:_isAvailable() then return end
-	local updated = self:_write(lobbyId, function(previous)
-		if previous == nil or previous.StartToken ~= startToken then return previous end
-		local nextRecord = table.clone(previous)
-		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
-		nextRecord.FailedUserIds[tostring(userId)] = true
-		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
-		nextRecord.RetryingUserIds[tostring(userId)] = nil
-		local allFailed = true
-		for _, rosterUserId in ipairs(previous.RosterUserIds) do
-			if nextRecord.FailedUserIds[tostring(rosterUserId)] ~= true
-				or (previous.Arrivals and previous.Arrivals[tostring(rosterUserId)] == true) then
-				allFailed = false
-				break
+	local correlated = false
+	local updated = nil
+	for attempt = 1, MAX_FAILURE_RECORD_ATTEMPTS do
+		correlated = false
+		updated = self:_write(lobbyId, function(previous)
+			correlated = false
+			if not TransferAttemptCorrelation.MatchesFailure(previous, attemptData, userId) then
+				return previous
 			end
+			correlated = true
+			local nextRecord = table.clone(previous)
+			nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
+			nextRecord.FailedUserIds[tostring(userId)] = true
+			nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
+			nextRecord.RetryingUserIds[tostring(userId)] = nil
+
+			-- A failed per-player attempt is not proof that the aggregate match was
+			-- never launched. Keep the attempt recoverable and retry only the exact
+			-- failed participant; do not reopen the full-roster launch path here.
+			if previous.State == "LaunchRequested" or previous.State == "Pending"
+				or previous.State == "NotLaunched" then
+				nextRecord.State = "Launched"
+			end
+			nextRecord.UpdatedAt = self:_now()
+			return nextRecord
+		end)
+		if updated ~= nil or not self:_isAvailable() then break end
+		if attempt < MAX_FAILURE_RECORD_ATTEMPTS then
+			local delaySeconds = math.min(
+				FAILURE_RECORD_MAX_DELAY,
+				FAILURE_RECORD_BASE_DELAY * (2 ^ (attempt - 1))
+			)
+			local jitter = Random.new():NextNumber(0.8, 1.2)
+			task.wait(delaySeconds * jitter)
 		end
-		if allFailed then
-			nextRecord.State = "NotLaunched"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
-			nextRecord.State = "Launched"
-		end
-		nextRecord.UpdatedAt = self:_now()
-		return nextRecord
-	end)
-	self._activeByUserId[userId] = nil
-	if updated == nil then self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId }) end
+	end
+	if updated == nil then
+		self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId, MatchId = matchId, UserId = userId })
+	elseif not correlated then
+		self:_log("StaleTeleportFailureIgnored", {
+			LobbyId = lobbyId,
+			MatchId = matchId,
+			UserId = userId,
+		})
+	else
+		self._activeByUserId[userId] = nil
+	end
 end
 
-function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
+function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string, attemptData: any)
 	if not self:_isAvailable() then return false, "BackendUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, "InvalidPlayer"
@@ -441,9 +497,14 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		if previous == nil or previous.MatchId ~= matchId or previous.ReservedServerId ~= privateServerId then
 			return previous
 		end
+		if not TransferAttemptCorrelation.MatchesArrival(previous, attemptData, player.UserId) then
+			return previous
+		end
 		local allowed = previous.State == "LaunchRequested"
 			or previous.State == "Launched"
 			or previous.State == "Pending"
+			or previous.State == "NotLaunched"
+			or previous.State == "Completed"
 		if not allowed then return previous end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds) do
@@ -463,8 +524,10 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		end
 		if allArrived then
 			nextRecord.State = "Completed"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
-			-- Any verified arrival proves that the reserved-server launch occurred.
+		elseif previous.State == "LaunchRequested" or previous.State == "Pending"
+			or previous.State == "NotLaunched" then
+			-- A verified arrival is monotonic, including legacy records whose
+			-- aggregate state was previously marked NotLaunched.
 			nextRecord.State = "Launched"
 		end
 		nextRecord.UpdatedAt = self:_now()
@@ -495,6 +558,9 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		or typeof(privateServerId) ~= "string" then
 		return nil, "InvalidMatchIdentity"
 	end
+	-- Normal admission reads use the ordinary cache path; the authoritative
+	-- UpdateAsync transform in RecordArrival validates the attempt before commit.
+	-- Reserve uncached reads for explicit unknown-write reconciliation paths.
 	local record, reason = self:_read(lobbyId)
 	if record == nil then return nil, reason or "MatchNotFound" end
 	if record.MatchId ~= matchId or record.ReservedServerId ~= privateServerId then
@@ -603,10 +669,9 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = prepared.ReservedServerId
-		options:SetTeleportData({
-			MatchId = prepared.MatchId,
-			LobbyId = lobbyId,
-		})
+		local attemptData = TransferAttemptCorrelation.BuildTeleportData(updated, "Retry")
+		if attemptData == nil then return false, "Pending" end
+		options:SetTeleportData(attemptData)
 		for _, player in ipairs(playersToTeleport) do
 			self._activeByUserId[player.UserId] = {
 				LobbyId = lobbyId,
@@ -649,7 +714,7 @@ end
 
 function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
 	if not self:_isAvailable() then return "Pending", "BackendUnavailable" end
-	local record = self:_read(lobbyId)
+	local record = self:_readFresh(lobbyId)
 	if record == nil then return "Pending", "RecordUnavailable" end
 	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
 		return "Pending", "StartTokenMismatch"

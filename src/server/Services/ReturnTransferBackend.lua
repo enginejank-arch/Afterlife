@@ -164,19 +164,38 @@ function Backend:GetAttemptStatus(returnId: string, returnAttemptId: string)
 	return "Found", table.clone(active.Snapshot), nil
 end
 
+-- Contract name used by ReturnToHubCoordinator. Status is intentionally
+-- sourced from this server's exact attempt snapshot; a process restart returns
+-- NotFound and is reconciled against the durable ReturnLedger claim lease.
+function Backend:ReconcileReturnAttempt(returnId: string, returnAttemptId: string)
+	return self:GetAttemptStatus(returnId, returnAttemptId)
+end
+
 function Backend:OnTeleportInitFailed(player: any, teleportOptions: any, errorMessage: string, placeId: number, teleportResult: any?)
-	if player == nil or not positiveInteger(player.UserId) then return "StaleEvent", "InvalidPlayer" end
-	local key = self._attemptKeyByUserId[player.UserId]
-	local active = if key ~= nil then self._attemptsByKey[key] else nil
-	if active == nil or active.Snapshot.DestinationPlaceId ~= placeId or active.Options ~= teleportOptions then
-		return "StaleEvent", "AttemptMismatch"
+	if player == nil or not positiveInteger(player.UserId) or teleportOptions == nil then
+		return "StaleEvent", "InvalidPlayerOrOptions"
 	end
+	-- Correlate from the exact TeleportOptions supplied by Roblox rather than a
+	-- mutable per-UserId current-attempt pointer. The local snapshot is consulted
+	-- only after the event's durable return identity has been recovered.
 	local dataOk, eventData = pcall(function() return teleportOptions:GetTeleportData() end)
 	if not dataOk or typeof(eventData) ~= "table"
+		or eventData.UserId ~= player.UserId
+		or not nonEmpty(eventData.ReturnId)
+		or not nonEmpty(eventData.ReturnAttemptId)
+		or not nonEmpty(eventData.MatchId) then
+		return "StaleEvent", "AttemptDataMismatch"
+	end
+	local key = eventData.ReturnId .. ":" .. eventData.ReturnAttemptId
+	local active = self._attemptsByKey[key]
+	if active == nil or active.Snapshot.DestinationPlaceId ~= placeId
+		or active.Options ~= teleportOptions
+		or active.Snapshot.UserId ~= player.UserId
 		or eventData.MatchId ~= active.Snapshot.MatchId
+		or eventData.ResultId ~= active.Snapshot.ResultId
 		or eventData.ReturnId ~= active.Snapshot.ReturnId
 		or eventData.ReturnAttemptId ~= active.Snapshot.ReturnAttemptId then
-		return "StaleEvent", "AttemptDataMismatch"
+		return "StaleEvent", "AttemptMismatch"
 	end
 	local classifyOk, failureClass = pcall(
 		self._config.ClassifyFailure, teleportResult, errorMessage, active.ReturnSnapshot,
