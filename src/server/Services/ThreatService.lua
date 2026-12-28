@@ -480,16 +480,17 @@ function Service:CancelAbility(player: any, abilityId: string, requestId: string
 	local clientKey = tostring(player.UserId) .. ":" .. requestId
 	local record = match.RequestsByClientId[clientKey] or match.Requests[requestId]
 	if record == nil or record.AbilityId ~= abilityId then return "NotFound", nil, "AbilityRequestNotFound" end
-	if record.State == "Applied" or record.State == "EffectCommitted" or record.State == "RecoveryPending" then
+	if record.State == "Applied" or record.State == "EffectCommitted"
+		or (record.State == "RecoveryPending" and record.Stage == "EffectCommit") then
 		return "Rejected", self:_requestSnapshot(record), "AbilityEffectAlreadyCommittedOrUncertain"
 	end
 	if record.State == "Cancelled" then
 		if record.CancelReasonCode ~= reasonCode then return "Conflict", self:_requestSnapshot(record), "AbilityCancelPayloadConflict" end
 		return "AlreadyApplied", self:_requestSnapshot(record), nil
 	end
-	pcall(match.Runtime.CancelTelegraph, match.Runtime, match.Context, record.AbilityRequestId, reasonCode)
+	pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, reasonCode)
 	if record.Reservation ~= nil then
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, match.Context, record.Reservation, reasonCode)
+		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, reasonCode)
 	end
 	record.State = "Cancelled"
 	record.CancelReasonCode = reasonCode
@@ -510,6 +511,22 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	end
 	match.Phase = phase
 	match.PhaseRevision = phaseRevision
+	match.Context.Phase = phase
+	match.Context.PhaseRevision = phaseRevision
+	for _, record in pairs(match.Requests) do
+		local beforeCommit = record.Stage ~= "EffectCommit" or record.State == "Telegraphing"
+		if beforeCommit and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled"
+			and not table.find(record.Definition.ActivationPhaseAllowlist, phase) then
+				pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, "PhaseChanged")
+				if record.Reservation ~= nil then
+					pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, "PhaseChanged")
+				end
+				record.State = "Cancelled"
+				record.CancelReasonCode = "PhaseChanged"
+				record.Reason = "PhaseChanged"
+				record.CompletedAt = self._now()
+		end
+	end
 	match.Revision += 1
 	return "Succeeded", self:GetThreatSnapshot(matchId), nil
 end
@@ -547,10 +564,12 @@ function Service:DestroyMatch(matchId: string, reasonCode: string?)
 	local match = self._matches[matchId]
 	if match == nil then return true, nil end
 	for _, record in pairs(match.Requests) do
-		if record.State == "Telegraphing" or record.State == "ResourceReserved" then
-			pcall(match.Runtime.CancelTelegraph, match.Runtime, match.Context, record.AbilityRequestId, reasonCode or "MatchDestroyed")
+		local effectOutcomeUncertain = record.Stage == "EffectCommit"
+			and (record.State == "EffectCommitted" or record.State == "RecoveryPending")
+		if not effectOutcomeUncertain and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled" then
+			pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, reasonCode or "MatchDestroyed")
 			if record.Reservation ~= nil then
-				pcall(match.Runtime.ReleaseReservation, match.Runtime, match.Context, record.Reservation, reasonCode or "MatchDestroyed")
+				pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, reasonCode or "MatchDestroyed")
 			end
 		end
 	end
