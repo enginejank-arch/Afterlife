@@ -16,6 +16,11 @@ local SoundService = game:GetService("SoundService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
+local function isGamepadPreferredInput(): boolean
+	local preferred = UserInputService.PreferredInput
+	return preferred == Enum.PreferredInput.Gamepad or preferred == Enum.PreferredInput.MicroGamepad
+end
+
 local REMOTE_NAMES = table.freeze({
 	MatchSnapshot = "MatchSnapshot",
 	MatchNotification = "MatchNotification",
@@ -789,7 +794,7 @@ settingsCloseButton.NextSelectionUp = previousSelection
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
 	panel.Visible = not settingsPanel.Visible
-	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if settingsPanel.Visible and isGamepadPreferredInput() then
 		GuiService.SelectedObject = settingButtons.TextScale.Button
 	elseif not settingsPanel.Visible then
 		GuiService.SelectedObject = settingsButton
@@ -800,7 +805,7 @@ local function hideRoleReveal()
 	roleRevealGeneration += 1
 	roleReveal.Visible = false
 	if GuiService.SelectedObject == roleRevealContinue
-		and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		and isGamepadPreferredInput() then
 		if settingsPanel.Visible then
 			GuiService.SelectedObject = settingsCloseButton
 		elseif shelterPanel.Visible then
@@ -838,7 +843,7 @@ local function showRoleReveal(role: string, mapId: string?)
 			TweenService:Create(label, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
 		end
 	end
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = roleRevealContinue
 	end
 	roleRevealGeneration += 1
@@ -853,7 +858,7 @@ roleRevealContinue.Activated:Connect(hideRoleReveal)
 local function closeSettings()
 	settingsPanel.Visible = false
 	panel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = settingsButton
 	end
 end
@@ -861,7 +866,7 @@ end
 local function closeInventory()
 	inventoryPanel.Visible = false
 	panel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = inventoryLabel
 	end
 end
@@ -873,7 +878,7 @@ inventoryLabel.Activated:Connect(function()
 	panel.Visible = false
 	settingsPanel.Visible = false
 	inventoryPanel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = inventoryCloseButton
 	end
 end)
@@ -887,7 +892,7 @@ inventoryScroll.NextSelectionUp = inventoryCloseButton
 local function closeObjectives()
 	objectivePanel.Visible = false
 	panel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = if objectiveLabel.Visible then objectiveLabel else settingsButton
 	end
 end
@@ -895,7 +900,7 @@ end
 local function closeShelters()
 	shelterPanel.Visible = false
 	panel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = if shelterLabel.Visible then shelterLabel else settingsButton
 	end
 end
@@ -906,7 +911,7 @@ objectiveLabel.Activated:Connect(function()
 	settingsPanel.Visible = false
 	inventoryPanel.Visible = false
 	objectivePanel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = objectiveCloseButton
 	end
 end)
@@ -921,7 +926,7 @@ shelterLabel.Activated:Connect(function()
 	inventoryPanel.Visible = false
 	objectivePanel.Visible = false
 	shelterPanel.Visible = true
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+	if isGamepadPreferredInput() then
 		GuiService.SelectedObject = shelterCloseButton
 	end
 end)
@@ -1324,6 +1329,7 @@ local function inputLabel(): string
 	local preferred = UserInputService.PreferredInput
 	if preferred == Enum.PreferredInput.Touch then return "TOUCH" end
 	if preferred == Enum.PreferredInput.Gamepad then return "GAMEPAD" end
+	if preferred == Enum.PreferredInput.MicroGamepad then return "LIMITED GAMEPAD" end
 	return "KEYBOARD / MOUSE"
 end
 
@@ -1372,14 +1378,14 @@ local function render()
 	if not isSurvivorInPlay and objectivePanel.Visible then
 		objectivePanel.Visible = false
 		panel.Visible = true
-		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if isGamepadPreferredInput() then
 			GuiService.SelectedObject = settingsButton
 		end
 	end
 	if not isSurvivorInPlay and inventoryPanel.Visible then
 		inventoryPanel.Visible = false
 		panel.Visible = true
-		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if isGamepadPreferredInput() then
 			GuiService.SelectedObject = settingsButton
 		end
 	end
@@ -1607,19 +1613,19 @@ local function render()
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-	if roleReveal.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	if roleReveal.Visible and isGamepadPreferredInput()
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = roleRevealContinue
 	end
-	if objectivePanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	if objectivePanel.Visible and isGamepadPreferredInput()
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = objectiveCloseButton
 	end
-	if shelterPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	if shelterPanel.Visible and isGamepadPreferredInput()
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = shelterCloseButton
 	end
-	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	if settingsPanel.Visible and isGamepadPreferredInput()
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = settingButtons.TextScale.Button
 	end
