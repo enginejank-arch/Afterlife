@@ -735,6 +735,7 @@ function MatchService:EvaluateMatchOutcome()
 	local context = table.clone(self._match.RuntimeContext)
 	context.Phase = self._match.Phase
 	context.PhaseRevision = self._match.PhaseRevision
+	context.IsPaused = self._match.IsPaused == true
 	local flags = {
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
@@ -980,6 +981,7 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
 	local flags = {
 		DeadlineReached = match.DeadlineReached == true,
 		ThreatForfeit = match.ThreatForfeit == true,
