@@ -19,12 +19,18 @@ function MatchRuntimeService.new(dependencies: any)
 	assert(dependencies.MatchArrivalService ~= nil, "MatchArrivalServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
+	assert(dependencies.StartRetryScheduler ~= nil
+		and typeof(dependencies.StartRetryScheduler.ScheduleStartRetry) == "function"
+		and typeof(dependencies.StartRetryScheduler.GetStatus) == "function"
+		and typeof(dependencies.StartRetryScheduler.CancelMatch) == "function",
+		"BoundedMatchStartRetrySchedulerRequired")
 
 	local self = setmetatable({}, MatchRuntimeService)
 	self._players = dependencies.Players
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
+	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
@@ -140,10 +146,30 @@ function MatchRuntimeService:_tryStart()
 		self._starting = false
 		if success then
 			self._started = true
+			pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
 			if not resolvedDuringAdmission then self:_log("MatchStarted", nil) end
 		elseif RETRYABLE[reason] then
-			self:_log("MatchStartPending", reason)
-			task.delay(5, function() self:_tryStart() end)
+			local matchId = self._matchRecord.MatchId
+			local statusOk, retryStatus = pcall(function()
+				return self._startRetry:GetStatus(matchId)
+			end)
+			local attempt = if statusOk and typeof(retryStatus) == "table"
+				then (retryStatus.LastAttempt or 0) + 1 else nil
+			local scheduleOk, scheduled, scheduleReason = false, false, nil
+			if attempt ~= nil then
+				scheduleOk, scheduled, scheduleReason = pcall(function()
+					return self._startRetry:ScheduleStartRetry(matchId, attempt, function()
+						self:_tryStart()
+					end)
+				end)
+			end
+			if scheduleOk and scheduled == true then
+				self:_log("MatchStartPending", reason)
+			else
+				self._failed = true
+				self:_log("MatchStartRetryExhausted", scheduleReason or "RetrySchedulerUnavailable")
+				self:_rejectRoster("The match could not be initialized. Please return to the lobby.")
+			end
 		else
 			self._failed = true
 			self:_log("MatchStartRejected", reason)
@@ -201,6 +227,9 @@ function MatchRuntimeService:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	if self._matchRecord ~= nil then
+		pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
+	end
 	table.clear(self._pendingRemovals)
 	table.clear(self._preStartRemovalUserIds)
 	return true
