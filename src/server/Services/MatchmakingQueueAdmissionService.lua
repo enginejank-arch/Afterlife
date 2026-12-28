@@ -44,6 +44,8 @@ function Admission.new(dependencies: any)
 	self._parties = dependencies.PartyService
 	self._repository = dependencies.Repository
 	self._knownTickets = {}
+	self._inFlight = {}
+	self._pendingInvalidations = {}
 	self._destroyed = false
 	local partyChanged = self._parties.PartyChanged
 	if partyChanged ~= nil and partyChanged.Event ~= nil then
@@ -98,6 +100,25 @@ function Admission:_durableStatus(ticket: any)
 	return "Missing", nil
 end
 
+function Admission:_removeInvalidatedTicket(groupId: string, ticket: any)
+	task.spawn(function()
+		if self._destroyed then return end
+		local removed, removeReason = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
+		if removed then
+			self._knownTickets[groupId] = nil
+			return
+		end
+		if removeReason == "Pending" then return end
+		local durableStatus = self:_durableStatus(ticket)
+		if durableStatus == "Missing" then
+			self._knownTickets[groupId] = nil
+		elseif durableStatus == "Queued" then
+			local retried = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
+			if retried then self._knownTickets[groupId] = nil end
+		end
+	end)
+end
+
 function Admission:_handlePartyChanged(changeType: string, lobbyId: string, partySnapshot: any?, groupId: string?, queueStatus: string?)
 	local resolvedGroupId = groupId or (if partySnapshot then partySnapshot.PartyId else nil)
 	if resolvedGroupId == nil then return end
@@ -107,22 +128,11 @@ function Admission:_handlePartyChanged(changeType: string, lobbyId: string, part
 	if status == "Queued" or status == "Reserved" or status == "Invalidated" then return end
 	local ticket = self._knownTickets[resolvedGroupId]
 	if ticket == nil then return end
-	task.spawn(function()
-		if self._destroyed then return end
-		local removed, removeReason = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
-		if removed then
-			self._knownTickets[resolvedGroupId] = nil
-			return
-		end
-		if removeReason == "Pending" then return end
-		local durableStatus = self:_durableStatus(ticket)
-		if durableStatus == "Missing" then
-			self._knownTickets[resolvedGroupId] = nil
-		elseif durableStatus == "Queued" then
-			local retried = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
-			if retried then self._knownTickets[resolvedGroupId] = nil end
-		end
-	end)
+	if self._inFlight[resolvedGroupId] then
+		self._pendingInvalidations[resolvedGroupId] = ticket
+		return
+	end
+	self:_removeInvalidatedTicket(resolvedGroupId, ticket)
 end
 
 function Admission:Enqueue(player: any)
@@ -145,8 +155,27 @@ function Admission:Enqueue(player: any)
 		return false, nil, "InvalidQueueGroup"
 	end
 	self._knownTickets[ticket.GroupId] = ticket
+	self._inFlight[ticket.GroupId] = true
 
 	local persisted, _, persistReason = self._repository:EnqueueGroup(ticket)
+	self._inFlight[ticket.GroupId] = nil
+	local invalidatedTicket = self._pendingInvalidations[ticket.GroupId]
+	self._pendingInvalidations[ticket.GroupId] = nil
+	if invalidatedTicket ~= nil then
+		local removed, removeReason = self._repository:RemoveQueuedGroup(ticket.GroupId, ticket.LobbyRevision)
+		if removed then
+			self._knownTickets[ticket.GroupId] = nil
+			return false, nil, "QueueInvalidated"
+		end
+		local status = self:_durableStatus(ticket)
+		if status == "Reserved" then return true, ticket, "QueueAlreadyReserved" end
+		if status == "Missing" then
+			self._knownTickets[ticket.GroupId] = nil
+			return false, nil, "QueueInvalidated"
+		end
+		if status == "Conflict" then return false, nil, "QueueConflict" end
+		return true, ticket, "QueuePersistencePending"
+	end
 	if persisted then return true, ticket, nil end
 	if persistReason == "Pending" then
 		-- UpdateAsync may have committed despite an unknown result. Keep the
@@ -162,6 +191,7 @@ function Admission:Enqueue(player: any)
 
 	-- The durable store authoritatively confirms this ticket is absent.
 	-- Only then undo the source-server queued state.
+	self._knownTickets[ticket.GroupId] = nil
 	local rolledBack, _, rollbackReason = self._parties:UnqueueGroup(player)
 	if not rolledBack and rollbackReason ~= "NotQueued" then
 		return true, ticket, "QueuePersistencePending"
@@ -217,6 +247,8 @@ function Admission:Destroy()
 	if self._partyConnection then self._partyConnection:Disconnect() end
 	self._partyConnection = nil
 	table.clear(self._knownTickets)
+	table.clear(self._inFlight)
+	table.clear(self._pendingInvalidations)
 	return true
 end
 
