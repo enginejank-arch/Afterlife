@@ -65,6 +65,9 @@
         },
         "PartyServiceGroupSnapshotTest": {
           "$path": "tests/PartyServiceGroupSnapshotTest.server.lua"
+        },
+        "PartyContinuityPolicyTest": {
+          "$path": "tests/PartyContinuityPolicyTest.server.lua"
         }
       }
     }
