@@ -141,6 +141,7 @@ function MatchService:_snapshot()
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		MapVersionBundle = match.MapData and match.MapData.VersionBundle or nil,
 		ControllerMode = (MapCatalog.GetDefinition(match.MapId) or {}).ControllerMode,
 		Phase = match.Phase,
 		PhaseStartedAt = match.PhaseStartedAt,
