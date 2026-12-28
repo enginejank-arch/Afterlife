@@ -61,6 +61,7 @@ local hazards = {
 		return "Succeeded", effect, nil
 	end,
 	GetReadiness = function() return true, nil end,
+	ValidateEffectDefinition = function() return true, nil end,
 }
 
 local targetResolver = {
