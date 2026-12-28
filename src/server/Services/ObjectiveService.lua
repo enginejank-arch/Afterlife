@@ -273,6 +273,14 @@ function ObjectiveService:SetRoster(
 		or not isPositiveInteger(matchContext.PhaseRevision) then
 		return false, "ObjectiveRosterContextRequired"
 	end
+	if match.MapVersion ~= nil and (match.MapVersion ~= matchContext.MapVersion
+		or match.RosterRevision ~= matchContext.RosterRevision) then
+		return false, "ObjectiveRosterIdentityConflict"
+	end
+	if match.Phase ~= nil and (match.Phase ~= matchContext.Phase
+		or match.PhaseRevision ~= matchContext.PhaseRevision) then
+		return false, "ObjectiveRosterPhaseConflict"
+	end
 	if typeof(survivorUserIds) ~= "table" then return false, "InvalidSurvivorRoster" end
 	local roster = {}
 	local seen = {}
