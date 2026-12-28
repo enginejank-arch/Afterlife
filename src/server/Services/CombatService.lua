@@ -416,14 +416,11 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
-	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "CombatPhaseNotActive" end
 	if not self._isPlayer(targetPlayer) or not isPositiveInteger(targetPlayer.UserId)
 		or typeof(effectEnvelope) ~= "table" or not nonEmpty(effectEnvelope.EffectId)
 		or not nonEmpty(effectEnvelope.EffectDefinitionId)
 		or effectEnvelope.EffectDefinitionVersion == nil
-		or typeof(effectEnvelope.SourceContext) ~= "table"
-		or effectEnvelope.MapVersion ~= match.MapVersion
-		or effectEnvelope.PhaseRevision ~= match.PhaseRevision then
+		or typeof(effectEnvelope.SourceContext) ~= "table" then
 		return "Rejected", nil, "InvalidEffectEnvelope"
 	end
 	if effectEnvelope.Damage ~= nil or effectEnvelope.Amount ~= nil then
@@ -445,6 +442,11 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if previous then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "EffectPayloadConflict" end
 		return "AlreadyApplied", previous.Snapshot, previous.Reason
+	end
+	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "CombatPhaseNotActive" end
+	if effectEnvelope.MapVersion ~= match.MapVersion
+		or effectEnvelope.PhaseRevision ~= match.PhaseRevision then
+		return "Rejected", nil, "InvalidEffectEnvelope"
 	end
 	local participantStatus, participant = match.SurvivorStateService:GetParticipantSnapshot(matchId, userId)
 	if participantStatus ~= "Found" or participant == nil then
