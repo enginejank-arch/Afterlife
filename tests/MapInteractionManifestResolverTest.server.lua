@@ -257,6 +257,29 @@ run("rejects shelter interaction region mismatch", function()
 	resources:Destroy()
 end)
 
+run("rejects shelter placement bounds that differ from the active marker", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.ShelterZones[1].PlacementBounds = {
+		CFrame = CFrame.new(10, 0, 0),
+		Size = Vector3.new(12, 4, 12),
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ShelterZoneBoundsMismatch:HF_SHELTER_FOREST_EDGE", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects shelter structure limits that differ from the active marker", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.ShelterZones[1].StructureLimit = 2
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ShelterZoneStructureLimitMismatch:HF_SHELTER_FOREST_EDGE", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
 run("rejects approved shelter buildables outside the candidate set", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.ShelterZones[1].AllowedBuildables = { "KIT_FLOOD_BARRIER" }
