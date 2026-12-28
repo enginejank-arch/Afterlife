@@ -142,7 +142,11 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 					table.insert(notReadyMapIds, mapId)
 				end
 			end
-			if #readyMapIds == 0 then table.insert(blockers, "NoRuntimeReadyMaps") end
+			if #readyMapIds == 0 then
+				table.insert(blockers, "NoRuntimeReadyMaps")
+			elseif #readyMapIds ~= #REQUIRED_MAP_IDS then
+				table.insert(blockers, "RequiredMapRuntimeReadinessIncomplete")
+			end
 		end
 	end
 
