@@ -346,13 +346,23 @@ local function getInputHint(): string
 	elseif isGamepadPreferred() then
 		return "GAMEPAD: focus SELECT TARGET, press A, then press A again to aim at screen center."
 	end
-	return "KEYBOARD / MOUSE: click SELECT TARGET, then click a visible world point."
+	return "KEYBOARD / MOUSE: click SELECT TARGET, then click a point or press ENTER for center aim."
+end
+
+local function getTargetingHint(): string
+	local preferred = UserInputService.PreferredInput
+	if preferred == Enum.PreferredInput.Touch then
+		return "TOUCH: tap a visible world point. Tap CANCEL TARGET to abort."
+	elseif isGamepadPreferred() then
+		return "GAMEPAD: press A to aim at screen center. Press B to cancel."
+	end
+	return "KEYBOARD / MOUSE: click a point or press ENTER for center aim. ESC cancels."
 end
 
 local function updateInputHint()
 	if currentSnapshot == nil then return end
 	if selectingTarget then
-		targetPrompt.Text = "TARGETING · " .. getInputHint() .. "  B / ESC / CANCEL BUTTON TO ABORT."
+		targetPrompt.Text = "TARGETING · " .. getTargetingHint()
 	end
 	local mode = if activeRemote ~= nil then activeRemote.Mode else tostring(currentSnapshot.Mode or "Monster")
 	if mode == "Disaster" then
@@ -763,7 +773,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	params.FilterDescendantsInstances = if player.Character then { player.Character } else {}
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 2048, params)
 	if result == nil then
-		targetPrompt.Text = "NO VISIBLE MAP SURFACE. " .. getInputHint() .. " B / ESC / CANCEL BUTTON TO ABORT."
+		targetPrompt.Text = "NO VISIBLE MAP SURFACE. " .. getTargetingHint()
 		return
 	end
 	selectedAim = result.Position
