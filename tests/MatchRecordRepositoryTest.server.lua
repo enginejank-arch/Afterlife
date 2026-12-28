@@ -148,4 +148,4 @@ run("destroy preserves records and rejects later mutations", function()
 	expect(stores.L_LOBBY_A, before, "durable record retained")
 end)
 
-print(string.format("MatchRecordRepository Phase A self-test: %d/6 passed", passed))
+print(string.format("MatchRecordRepository Phase A self-test: %d/7 passed", passed))
