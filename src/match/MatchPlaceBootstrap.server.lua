@@ -14,6 +14,7 @@ local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MatchPlaceReadinessGate = require(Services:WaitForChild("MatchPlaceReadinessGate"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchArrivalServiceModule = require(Services:WaitForChild("MatchArrivalService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
@@ -51,6 +52,7 @@ runtimeLock.Name = "AFTERLIFE_MATCH_RUNTIME_LOCK"
 runtimeLock.Parent = ServerScriptService
 
 local backend = nil
+local matchRecordRepository = nil
 local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
@@ -93,6 +95,7 @@ local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 	destroyOwned(returnCoordinator, "ReturnToHubCoordinator")
 	destroyOwned(playerDataService, "PlayerDataService")
 	destroyOwned(backend, "MatchBackend")
+	destroyOwned(matchRecordRepository, "MatchRecordRepository")
 	if runtimeLock.Parent ~= nil then
 		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
 		if not lockOk then table.insert(failures, "RuntimeLock:" .. tostring(lockResult)) end
@@ -114,11 +117,12 @@ local ok, startupError = pcall(function()
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
 	if not shutdownStarted then error("MatchPlace shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 
+	matchRecordRepository = MatchRecordRepositoryModule.new({ DataStoreService = DataStoreService })
 	backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})
