@@ -31,6 +31,9 @@ function MatchRuntimeService.new(dependencies: any)
 	self._initialized = false
 	self._started = false
 	self._starting = false
+	self._failed = false
+	self._pendingRemovals = {}
+	self._preStartRemovalUserIds = {}
 	self._destroyed = false
 	self._connections = {}
 	return self
@@ -66,7 +69,13 @@ function MatchRuntimeService:_rejectRoster(message: string)
 end
 
 function MatchRuntimeService:_tryStart()
-	if self._destroyed or self._started or self._starting or self._matchRecord == nil then return end
+	if self._destroyed or self._failed or self._started or self._starting or self._matchRecord == nil then return end
+	if next(self._preStartRemovalUserIds) ~= nil then
+		self._failed = true
+		self:_log("MatchAdmissionAborted", "RosterMemberLeftBeforeInitialization")
+		self:_rejectRoster("A player left before the match could start. Please return to the lobby.")
+		return
+	end
 	if not self:_allProfilesLoaded() then return end
 	self._starting = true
 
@@ -87,13 +96,43 @@ function MatchRuntimeService:_tryStart()
 		end
 
 		if self._initialized then
-			local ok, started, _, startReason = pcall(function()
-				return self._matchService:StartMatch()
-			end)
-			if ok and started then
-				success = true
-			else
-				reason = startReason or "MatchStartFailed"
+			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
+			-- those departures before StartMatch so no admitted participant is
+			-- silently omitted from the authoritative match lifecycle.
+			for userId, removedPlayer in pairs(self._pendingRemovals) do
+				local removeOk, handled, removeReason = pcall(function()
+					return self._matchService:HandlePlayerRemoving(removedPlayer)
+				end)
+				if not removeOk or handled ~= true then
+					reason = removeReason or "ParticipantRemovalReconciliationFailed"
+					break
+				end
+				self._pendingRemovals[userId] = nil
+			end
+
+			if reason == nil then
+				local phaseOk, phase = pcall(function()
+					return self._matchService:GetPhase()
+				end)
+				if not phaseOk or typeof(phase) ~= "string" then
+					reason = "MatchPhaseUnavailableAfterAdmission"
+				elseif phase == "Lobby" then
+					local startOk, started, _, startReason = pcall(function()
+						return self._matchService:StartMatch()
+					end)
+					if startOk and started then
+						success = true
+					else
+						reason = startReason or "MatchStartFailed"
+					end
+				elseif phase == "Results" or phase == "Returning" or phase == "Closed" then
+					-- A departure during initialization may legitimately resolve the
+					-- match before its active phase. Do not attempt an invalid start.
+					success = true
+					self:_log("MatchResolvedDuringAdmission", phase)
+				else
+					reason = "UnexpectedMatchPhaseAfterAdmission:" .. phase
+				end
 			end
 		end
 
@@ -105,6 +144,7 @@ function MatchRuntimeService:_tryStart()
 			self:_log("MatchStartPending", reason)
 			task.delay(5, function() self:_tryStart() end)
 		else
+			self._failed = true
 			self:_log("MatchStartRejected", reason)
 			self:_rejectRoster("The match could not be initialized.")
 		end
@@ -135,8 +175,19 @@ function MatchRuntimeService:Start()
 		self:_tryStart()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
-		if self._started then
-			self._matchService:HandlePlayerRemoving(player)
+		if self._destroyed or player == nil then return end
+		if self._initialized then
+			local ok, handled, reason = pcall(function()
+				return self._matchService:HandlePlayerRemoving(player)
+			end)
+			if not ok or handled ~= true then
+				self:_log("ParticipantRemovalReconciliationFailed", reason or "MatchServiceCallFailed")
+			end
+		elseif self._starting then
+			self._pendingRemovals[player.UserId] = player
+		else
+			self._preStartRemovalUserIds[player.UserId] = true
+			self:_tryStart()
 		end
 	end))
 	return true, nil
@@ -149,6 +200,8 @@ function MatchRuntimeService:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
+	table.clear(self._pendingRemovals)
+	table.clear(self._preStartRemovalUserIds)
 	return true
 end
 
