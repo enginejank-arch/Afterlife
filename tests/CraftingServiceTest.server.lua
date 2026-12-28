@@ -169,4 +169,20 @@ run("empty item lines cannot be normalized", function()
 	expect(reason, "InvalidRecipeItemLines", "reason")
 end)
 
-print(string.format("CraftingService schema self-test: %d/14 passed", passed))
+run("status query leaves a Ready preview non-reconciling", function()
+	expect(CraftingService.GetNonReconcileStatus("Ready"), "Ready", "ready preview status")
+end)
+
+run("successful status is reported as already applied without a new commit", function()
+	expect(CraftingService.GetNonReconcileStatus("Succeeded"), "AlreadyApplied", "successful status")
+end)
+
+run("terminal rejection remains terminal", function()
+	expect(CraftingService.GetNonReconcileStatus("Rejected"), "Rejected", "rejected status")
+end)
+
+run("pending operations remain eligible for transaction reconciliation", function()
+	expect(CraftingService.GetNonReconcileStatus("Pending"), nil, "pending status")
+end)
+
+print(string.format("CraftingService schema self-test: %d/18 passed", passed))
