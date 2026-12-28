@@ -66,7 +66,7 @@ local function participantSet(participants: any)
 	return seen, participantCount
 end
 
-local function validateFinalization(candidate: any, rewardPlan: any): (boolean, string?)
+local function validateResultCandidate(candidate: any): (boolean, any?, string?)
 	if typeof(candidate) ~= "table" or not nonEmpty(candidate.MatchId)
 		or #candidate.MatchId > 128
 		or not nonEmpty(candidate.ResultId) or not nonEmpty(candidate.ResultFingerprint)
@@ -77,10 +77,16 @@ local function validateFinalization(candidate: any, rewardPlan: any): (boolean, 
 		or typeof(candidate.ReachedActive) ~= "boolean"
 		or not isInteger(candidate.ResultRevision) or candidate.ResultRevision < 1
 		or not isInteger(candidate.RosterRevision) or candidate.RosterRevision < 1 then
-		return false, "InvalidResultCandidate"
+		return false, nil, "InvalidResultCandidate"
 	end
 	local participants = participantSet(candidate.Participants)
-	if participants == nil then return false, "InvalidResultParticipants" end
+	if participants == nil then return false, nil, "InvalidResultParticipants" end
+	return true, participants, nil
+end
+
+local function validateFinalization(candidate: any, rewardPlan: any): (boolean, string?)
+	local candidateValid, participants, candidateReason = validateResultCandidate(candidate)
+	if not candidateValid then return false, candidateReason end
 	local grantCount = denseArrayLength(rewardPlan and rewardPlan.Grants)
 	if typeof(rewardPlan) ~= "table" or not nonEmpty(rewardPlan.RewardPlanId)
 		or not nonEmpty(rewardPlan.RewardDefinitionVersion)
@@ -128,6 +134,27 @@ local function validateAggregate(record: any, matchId: string, schemaVersion: st
 		or not isInteger(record.RecordRevision) or record.RecordRevision < 1
 		or not isFinite(record.CreatedAt) or not isFinite(record.UpdatedAt) then
 		return false, "AggregateShapeInvalid"
+	end
+
+	local intent = record.FinalizationIntent
+	if intent ~= nil then
+		if record.Result ~= nil or record.RewardPlan ~= nil or record.FinalizeOperationId ~= nil
+			or record.ReturnPolicyVersion ~= nil or record.ReturnObligationsCreatedAt ~= nil then
+			return false, "FinalizationIntentAggregateConflict"
+		end
+		if typeof(intent) ~= "table" or not nonEmpty(intent.OperationId)
+			or not isFinite(intent.StoredAt) or typeof(intent.Candidate) ~= "table" then
+			return false, "FinalizationIntentInvalid"
+		end
+		local candidateValid, _, candidateReason = validateResultCandidate(intent.Candidate)
+		if not candidateValid or intent.Candidate.MatchId ~= matchId then
+			return false, candidateReason or "FinalizationIntentCandidateInvalid"
+		end
+		if typeof(record.GrantDeliveryLedger) ~= "table" or next(record.GrantDeliveryLedger) ~= nil
+			or typeof(record.ReturnLedger) ~= "table" or next(record.ReturnLedger) ~= nil then
+			return false, "FinalizationIntentLedgerNotEmpty"
+		end
+		return true, nil
 	end
 
 	local result = record.Result
