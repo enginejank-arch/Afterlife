@@ -16,6 +16,10 @@ end
 local participantSnapshot = {
 	MatchId = "MATCH_OUTCOME_TEST",
 	RosterRevision = 1,
+	MapVersion = "HF_MAP_TEST_1",
+	Phase = "Active",
+	PhaseRevision = 2,
+	IsPaused = false,
 	Participants = {
 		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
 		{ UserId = 2001, Role = "Survivor", ParticipationState = "Escaped" },
@@ -27,8 +31,13 @@ local participants = {
 	GetOutcomeSnapshot = function() return "Found", participantSnapshot, nil end,
 }
 local objectives = {
-	GetOutcomeSnapshot = function()
-		return { ExtractionReady = true, Objectives = {} }
+	GetOutcomeSnapshot = function(matchId: string)
+		return {
+			MatchId = matchId,
+			MapId = "HollowForest",
+			ExtractionReady = true,
+			Objectives = {},
+		}
 	end,
 }
 local policyProvider = {
@@ -67,6 +76,26 @@ expect(initialized, "Succeeded", "outcome initialization")
 expect(initializeReason, nil, "outcome initialization reason")
 expect(coordinator:GetReadiness(context), true, "candidate algorithm test readiness")
 
+local originalMapVersion = participantSnapshot.MapVersion
+participantSnapshot.MapVersion = "HF_STALE_VERSION"
+local staleIdentityStatus, _, staleIdentityReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(staleIdentityStatus, "Conflict", "stale participant identity status")
+expect(staleIdentityReason, "CanonicalParticipantSnapshotIdentityMismatch", "stale participant identity reason")
+participantSnapshot.MapVersion = originalMapVersion
+
+local originalPhaseRevision = participantSnapshot.PhaseRevision
+participantSnapshot.PhaseRevision = 1
+local stalePhaseStatus, _, stalePhaseReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(stalePhaseStatus, "Pending", "stale participant phase status")
+expect(stalePhaseReason, "CanonicalParticipantPhaseRevisionStale", "stale participant phase reason")
+participantSnapshot.PhaseRevision = originalPhaseRevision
+
+local wrongContext = table.clone(context)
+wrongContext.RosterRevision = 2
+local contextStatus, _, contextReason = coordinator:GetCanonicalSnapshot(wrongContext, {})
+expect(contextStatus, "Conflict", "changed context status")
+expect(contextReason, "OutcomeMatchContextConflict", "changed context reason")
+
 local originalGetPolicies = policyProvider.GetPolicies
 policyProvider.GetPolicies = function()
 	local status, policies, policyReason = originalGetPolicies()
@@ -85,14 +114,20 @@ expect(snapshot.Participants[2].ParticipationState, "Escaped", "individual escap
 expect(reason, "AtLeastOneIndividualEscape", "escape outcome reason")
 
 context.IsPaused = true
+participantSnapshot.IsPaused = true
 local pausedDecision, _, pausedReason = coordinator:Evaluate(context, {})
 expect(pausedDecision, "Pending", "paused match outcome")
 expect(pausedReason, "MatchPaused", "paused match reason")
 context.IsPaused = false
+participantSnapshot.IsPaused = false
 
 participantSnapshot = {
 	MatchId = context.MatchId,
 	RosterRevision = context.RosterRevision,
+	MapVersion = context.MapVersion,
+	Phase = context.Phase,
+	PhaseRevision = context.PhaseRevision,
+	IsPaused = false,
 	Participants = {
 		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
 		{ UserId = 2001, Role = "Survivor", ParticipationState = "Eliminated" },
@@ -105,6 +140,10 @@ expect(noSurvivorsDecision, "ThreatVictory", "all survivors terminal")
 participantSnapshot = {
 	MatchId = context.MatchId,
 	RosterRevision = context.RosterRevision,
+	MapVersion = context.MapVersion,
+	Phase = context.Phase,
+	PhaseRevision = context.PhaseRevision,
+	IsPaused = false,
 	Participants = {
 		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
 		{ UserId = 2001, Role = "Survivor", ParticipationState = "Active" },
