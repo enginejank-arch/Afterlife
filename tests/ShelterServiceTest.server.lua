@@ -1,10 +1,10 @@
 --!strict
 -- Deterministic buildable/manifest/state-classifier cases. Not executed automatically.
-local services = game:GetService("ServerScriptService"):FindFirstChild("AfterlifeServices")
-if services == nil then
-	services = game:GetService("ServerScriptService"):WaitForChild("Afterlife"):WaitForChild("Services")
-end
+local services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local ShelterService = require(services:WaitForChild("ShelterService"))
+
+local versionBundle = { MapVersion = "map-v1", ShelterRegionSetVersion = "catalog-v1" }
+local mismatchBundle = { MapVersion = "map-v2", ShelterRegionSetVersion = "catalog-v1" }
 
 local passed = 0
 local function expect(actual: any, expected: any, label: string)
@@ -103,12 +103,12 @@ end)
 
 run("design-only buildable manifest cannot initialize runtime", function()
 	local valid = ShelterService.ValidateProductionHeader(
-		{ MapId = "HollowForest", MapVersion = 1 },
+		{ MapId = "HollowForest", MapVersion = "map-v1", MapVersionBundle = versionBundle },
 		{
-			MapId = "HollowForest", MapVersion = 1,
+			MapId = "HollowForest", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "OwnerReviewRequired", RuntimeReady = false,
 			NumericTuningApproved = false, Purpose = "Authoring",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(valid, false, "valid")
@@ -116,12 +116,12 @@ end)
 
 run("buildable manifest map version mismatch is rejected", function()
 	local valid, reason = ShelterService.ValidateProductionHeader(
-		{ MapId = "HollowForest", MapVersion = 2 },
+		{ MapId = "HollowForest", MapVersion = "map-v2", MapVersionBundle = mismatchBundle },
 		{
-			MapId = "HollowForest", MapVersion = 1,
+			MapId = "HollowForest", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "Approved", RuntimeReady = true,
 			NumericTuningApproved = true, Purpose = "Production",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(valid, false, "valid")
@@ -130,12 +130,12 @@ end)
 
 run("matching approved production buildable manifest is accepted", function()
 	local valid, reason = ShelterService.ValidateProductionHeader(
-		{ MapId = "HollowForest", MapVersion = 1 },
+		{ MapId = "HollowForest", MapVersion = "map-v1", MapVersionBundle = versionBundle },
 		{
-			MapId = "HollowForest", MapVersion = 1,
+			MapId = "HollowForest", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "Approved", RuntimeReady = true,
 			NumericTuningApproved = true, Purpose = "Production",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(valid, true, "valid")
