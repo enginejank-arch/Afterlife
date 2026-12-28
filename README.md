@@ -22,6 +22,8 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.\n- `src/server/Services/ObjectiveInteractionAdapter.lua` — match-scoped server ProximityPrompt boundary with marker policy validation, phase/role/range/LOS checks, cooldown and token-bucket limits; final escape remains with EscapeCoordinator.
+- `src/server/Services/GameplayCatalog.lua` — canonical candidate item/recipe/buildable IDs, legacy ID normalization and fail-closed inventory/recipe/buildable compilers.
+- `src/server/Services/MapResourceDefinitionCompiler.lua` — validates authored server-owned resource nodes and emits the exact ResourceService initialization tuple; authoring-only until map/catalog approval.
 - `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
@@ -404,3 +406,19 @@ Branch: `codex/implementation-objective-interaction-matchplace-v1`, stacked on t
 - Cross-referenced Research/56, 69, 89, 99 and 100; see [Research/102](Research/102%20-%20AFTERLIFE%20Objective%20Interaction%20Adapter%20Implementation%20and%20Server%20Trust-Boundary%20Re-Audit.md).
 
 **Verification:** source committed; tests authored/registered but not executed; no Luau parser/type analysis, Studio runtime, multiplayer, published place or deployment verification is claimed. Map templates remain absent and all production map readiness flags remain false.
+
+
+## Canonical gameplay catalog and map resource compiler increment — 2026-12-27
+
+The feature branch `codex/implementation-objective-interaction-matchplace-v1` now includes:
+- a 20-ID canonical item candidate bank aligned to the latest SharedCatalog YAML, with 15 legacy item aliases normalized at the ingestion boundary;
+- 10 recipe IDs and 7 buildable IDs, with fail-closed compilers for InventoryService, CraftingService and ShelterService;
+- an authoring MapResourceDefinitionCompiler that validates stable NodeInstanceIds, map-manifest resource membership, canonical item allowlists, anchored BaseParts and explicit positive quantities before producing ResourceService definitions;
+- ResourceService snapshots and collection events that preserve optional ResourceId/RegionId;
+- 21 additional deterministic test cases registered across GameplayCatalog and MapResourceDefinitionCompiler, bringing the three implementation tranches to 32 authored/registered cases.
+
+The current item catalog remains `OwnerReviewRequired`, `RuntimeReady=false`, and `NumericTuningApproved=false`. No stack limits, weights, recipe quantities, yields, health, costs, repair values or timings were invented. The resource compiler's Runtime mode, all five map readiness gates, and MatchPlace startup remain blocked until the approved catalog, version bundles, authored map models and production configuration exist.
+
+See [Research/103](Research/103%20-%20AFTERLIFE%20Canonical%20Gameplay%20Catalog%20and%20Map%20Resource%20Compiler%20Implementation%20Audit.md) and [Research/102](Research/102%20-%20AFTERLIFE%20Objective%20Interaction%20Adapter%20Implementation%20and%20Server%20Trust-Boundary%20Re-Audit.md).
+
+**Verification:** test sources are authored and registered, not executed; no Luau parser/type analysis, Roblox Studio, multiplayer, live data service, published-place or deployment verification is claimed.
