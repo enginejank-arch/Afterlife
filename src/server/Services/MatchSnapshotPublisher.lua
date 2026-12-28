@@ -184,9 +184,11 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 
 	local safePayload = safeCopy(projection.Payload)
 	if safePayload == nil then return false, "UnsafeNotificationPayload" end
+	local generated, eventId = pcall(function() return self._http:GenerateGUID(false) end)
+	if not generated or not nonEmpty(eventId) then return false, "EventIdUnavailable" end
 	local envelope = {
 		ProtocolVersion = self._protocolVersion,
-		EventId = self._http:GenerateGUID(false),
+		EventId = eventId,
 		MatchId = context.MatchId,
 		MapVersion = context.MapVersion,
 		PhaseRevision = context.PhaseRevision,
