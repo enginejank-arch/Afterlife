@@ -171,12 +171,12 @@ shelters:
     - zoneId: RF_SHELTER_MAIN
       regionId: RF_FIRST_AID_PAVILION
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      candidateAllowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: RF_SHELTER_SERVICE
       regionId: RF_SERVICE_YARD
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT]
+      candidateAllowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT]
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_RF_MAINTENANCE_ACCESS
