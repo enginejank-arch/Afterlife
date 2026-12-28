@@ -5,9 +5,34 @@ local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local CombatService = require(Services:WaitForChild("CombatService"))
 local SurvivorStateService = require(Services:WaitForChild("SurvivorStateService"))
 
+local function newSignal()
+	local listeners = {}
+	local event = {}
+	function event:Connect(callback)
+		table.insert(listeners, callback)
+		local connected = true
+		return { Disconnect = function()
+			if not connected then return end
+			connected = false
+			for index, existing in ipairs(listeners) do
+				if existing == callback then table.remove(listeners, index) break end
+			end
+		end }
+	end
+	function event:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function event:Destroy() table.clear(listeners) end
+	local bindable = { Event = event }
+	function bindable:Fire(...) return event:Fire(...) end
+	function bindable:Destroy() return event:Destroy() end
+	function bindable:Connect(callback) return event:Connect(callback) end
+	return bindable
+end
+
 local now = 100
 local function clock() return now end
-local stateService = SurvivorStateService.new({ Now = clock })
+local stateService = SurvivorStateService.new({ Now = clock, CreateSignal = newSignal })
 local context = {
 	MatchId = "match-combat-01",
 	RosterRevision = 5,
@@ -74,6 +99,7 @@ local reviveValidator = {
 local operationCounter = 0
 local combat = CombatService.new({
 	Now = clock,
+	CreateSignal = newSignal,
 	IsPlayer = function(player) return typeof(player) == "table" and player.UserId ~= nil end,
 })
 local combatConfig = {
