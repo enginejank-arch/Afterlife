@@ -11,6 +11,8 @@ local MarketplaceService = game:GetService("MarketplaceService")
 
 local Services = ServerScriptService:WaitForChild("AfterlifeServices")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MatchPlaceReadinessGate = require(Services:WaitForChild("MatchPlaceReadinessGate"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchArrivalServiceModule = require(Services:WaitForChild("MatchArrivalService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -27,6 +29,15 @@ if game.PlaceId ~= Config.MatchPlaceId then
 end
 if game.PrivateServerId == "" or game.PrivateServerOwnerId ~= 0 then
 	error("MatchPlace requires a reserved server")
+end
+
+local runtimeReady, readinessReport, readinessReason = MatchPlaceReadinessGate.Validate(Services, MapCatalog)
+if not runtimeReady then
+	local details = table.concat(readinessReport.Blockers, ",")
+	if #readinessReport.MissingModules > 0 then
+		details ..= "; missing=" .. table.concat(readinessReport.MissingModules, ",")
+	end
+	error("MatchPlace startup blocked: " .. tostring(readinessReason) .. " [" .. details .. "]")
 end
 
 local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_MATCH_RUNTIME_LOCK")
