@@ -76,6 +76,7 @@ function Bridge:_getContext(player: any, expectedMatchId: string?)
 end
 
 function Bridge:_publishDomain(player: any, domainType: string, expectedMatchId: string?)
+	if self._destroyed then return false, nil, "BridgeDestroyed" end
 	if self._getContext(player, expectedMatchId) == nil then
 		return false, nil, "PlayerNotAdmittedToMatch"
 	end
@@ -97,6 +98,7 @@ function Bridge:PublishParticipant(player: Player, domainType: string)
 end
 
 function Bridge:PublishAll(player: Player)
+	if self._destroyed then return false, nil, "BridgeDestroyed" end
 	if self._getContext(player, nil) == nil then
 		return false, nil, "PlayerNotAdmittedToMatch"
 	end
