@@ -67,7 +67,7 @@ The older `GrantRewardTransaction` API is also hardened. It stores the normalize
 
 `ReturnTransferBackend:OnTeleportInitFailed` now obtains `ReturnId`, `ReturnAttemptId`, `MatchId`, `ResultId`, and `UserId` from the exact event `TeleportOptions` payload, then checks the matching local attempt snapshot. It no longer chooses an attempt from a mutable current-attempt-by-UserId pointer. The backend exposes the declared `ReconcileReturnAttempt` adapter method, and `ReturnToHubCoordinator` uses that contract to inspect the exact attempt.
 
-When the coordinator sees `NotFound` for a still-claimed attempt, it now asks the repository to mark that exact attempt `RecoveryRequired` only after the durable claim lease has expired. The state change is guarded by MatchId, UserId, ReturnAttemptId, and aggregate revision. It does not retry or relaunch. The recovery reason and attempt ID remain durable for an operator/owner-approved recovery procedure.
+When the coordinator sees `NotFound` for a still-claimed attempt, it asks the repository to mark that exact attempt `RecoveryRequired` after the durable claim lease has expired. A missing or malformed claim lease is separately recorded as `ReturnClaimLeaseInvalid`, not treated as proof of expiry. The state change is guarded by MatchId, UserId, ReturnAttemptId, and aggregate revision. It does not retry or relaunch. The recovery reason and attempt ID remain durable for an operator/owner-approved recovery procedure.
 
 ## 3. Persisted record contracts found in the port
 
@@ -156,7 +156,7 @@ Registered in `test.project.json`:
 - `MatchBackendFailurePersistenceTest.server.lua`: two injected write failures followed by successful attempt-fenced failure acknowledgement.
 - `PlayerDataServiceRewardIdempotencyTest.server.lua`: first application, exact replay, changed-payload reuse of a transaction ID, legacy tombstone without payload evidence, and injected bounded UpdateAsync retry.
 - `MatchRecordRepositoryTest.server.lua`: pre-commit failure, commit-then-lost-response, no blind second write, and cache-bypassing reconciliation.
-- `MatchResultsRepositoryTest.server.lua`: commit-then-lost-response, fresh read, idempotent re-finalization, and no duplicate revision.
+- `MatchResultsRepositoryTest.server.lua`: commit-then-lost-response, fresh read, idempotent re-finalization, no duplicate revision, expired return claim, and malformed claim-lease recovery.
 - `MatchResultsRewardIntegrationTest.server.lua`: invalid aggregate blocks profile mutation before grant delivery.
 - `ReturnTransferBackendTest.server.lua`: mismatched return attempt data is ignored; existing stale-event test remains.
 
@@ -167,7 +167,7 @@ Existing repository, return, queue, matchmaking, and readiness-gate suites are r
 The work order is not complete until these are resolved:
 
 1. **Durable discovery of outstanding results/rewards/returns.** The result aggregate is durable by MatchId, but the runtime does not yet have a durable global work index that can discover all unfinished MatchIds after the originating server has shut down. The current RewardService's active match and retry scheduling are process-local. A server restart therefore needs an owner-approved index/worker design before claiming automatic cross-server outbox replay is complete.
-2. **Return attempt recovery after process loss.** The ReturnLedger persists the return attempt and claim lease, while ReturnTransferBackend's detailed launch/failure snapshot is process-local. After a restart, `GetAttemptStatus` can return `NotFound`; this branch now persists `RecoveryRequired` once that exact attempt's claim lease expires. An owner-approved policy is still required to decide whether/when to issue another attempt and how to reconcile possible late arrival. Do not change this into automatic relaunch without approval.
+2. **Return attempt recovery after process loss.** The ReturnLedger persists the return attempt and claim lease, while ReturnTransferBackend's detailed launch/failure snapshot is process-local. After a restart, `GetAttemptStatus` can return `NotFound`; this branch now persists `RecoveryRequired` once that exact attempt's claim lease expires, and separately flags a missing/invalid lease as `ReturnClaimLeaseInvalid`. An owner-approved policy is still required to decide whether/when to issue another attempt and how to reconcile possible late arrival. Do not change this into automatic relaunch without approval.
 3. **Profile schema rollout.** Schema version 2 is present in the stacked port but not released on `main`. Approve the migration plan, mixed-version compatibility window, old-server drain, and rollback behavior before production rollout.
 4. **Match record history.** The transfer store remains one record per LobbyId. Approve a versioned MatchId-keyed history/index and retention policy before changing the existing key contract.
 5. **Legacy reward records.** Old `RewardTransactions` entries without payload evidence are now treated as ambiguous by the legacy grant API. Decide whether/how to reconcile known historical records; do not infer their original payloads.
