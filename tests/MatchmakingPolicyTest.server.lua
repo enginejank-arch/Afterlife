@@ -127,4 +127,82 @@ run("duplicate users across separate party groups are rejected", function()
 	expect(reason, "DuplicateQueuedUser", "duplicate user reason")
 end)
 
+
+local function formingMatch(matchId: string, createdAt: number, selectedGroups: {any}, generation: number?)
+	return {
+		MatchId = matchId,
+		State = "Forming",
+		QueueGeneration = generation or 1,
+		CreatedAt = createdAt,
+		MapId = "HollowForest",
+		SelectedGroups = selectedGroups,
+		ThreatUserId = nil,
+		BackfillOpen = false,
+	}
+end
+
+run("population-first appends to the oldest compatible Forming match", function()
+	local partyA = group("PARTY_FORM_A", "HollowForest", 9000, 3000, 3)
+	local partyB = group("PARTY_FORM_B", "HollowForest", 9001, 4000, 3)
+	local older = formingMatch("MATCH_OLDER", 9000, { partyA })
+	local newer = formingMatch("MATCH_NEWER", 9001, { partyB })
+	local solo = group("SOLO_FORM", "HollowForest", 9002, 5000, 1)
+	local ok, result, reason = Policy.SelectExistingFormingMatch({ newer, older }, { solo }, 9005, Config)
+	expect(ok, true, "existing Forming match found")
+	expect(result.MatchId, "MATCH_OLDER", "oldest Forming match selected")
+	expect(result.GroupId, "SOLO_FORM", "whole solo group selected")
+	expect(result.Mode, "AppendToForming", "existing match filled before new creation")
+	expect(reason, nil, "Forming selection reason")
+end)
+
+run("party cannot consume the final reserved solo Threat-candidate slot", function()
+	local partyA = group("PARTY_SLOT_A", "HollowForest", 9100, 6000, 3)
+	local partyB = group("PARTY_SLOT_B", "HollowForest", 9101, 7000, 3)
+	local partyC = group("PARTY_SLOT_C", "HollowForest", 9102, 8000, 3)
+	local forming = formingMatch("MATCH_SLOT", 9100, { partyA, partyB, partyC })
+	local partyCandidate = group("PARTY_SLOT_D", "HollowForest", 9103, 9000, 3)
+	local ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { partyCandidate }, 9105, Config)
+	expect(ok, false, "Survivor-only party cannot consume slot 12")
+	expect(result, nil, "no append plan returned")
+	expect(reason, "NoCompatibleFormingMatch", "reserved slot reason")
+	local soloCandidate = group("SOLO_SLOT", "HollowForest", 9104, 9100, 1)
+	ok, result, reason = Policy.SelectExistingFormingMatch({ forming }, { soloCandidate }, 9105, Config)
+	expect(ok, true, "solo may occupy reserved Threat-candidate slot")
+	expect(result.MatchId, "MATCH_SLOT", "reserved slot assigned to existing match")
+end)
+
+run("whole party is deferred when the complete group does not fit", function()
+	local partyA = group("PARTY_FULL_A", "HollowForest", 9200, 10000, 3)
+	local partyB = group("PARTY_FULL_B", "HollowForest", 9201, 11000, 3)
+	local soloA = group("SOLO_FULL_A", "HollowForest", 9202, 12000, 1)
+	local soloB = group("SOLO_FULL_B", "HollowForest", 9203, 13000, 1)
+	local forming = formingMatch("MATCH_NEAR_FULL", 9200, { partyA, partyB, soloA, soloB })
+	local partyCandidate = group("PARTY_TOO_LARGE", "HollowForest", 9204, 14000, 3)
+	local ok, result = Policy.SelectExistingFormingMatch({ forming }, { partyCandidate }, 9205, Config)
+	expect(ok, false, "oversized party addition deferred")
+	expect(result, nil, "no partial party admission")
+end)
+
+run("expired, active and BackfillOpen matches are not Forming-fill candidates", function()
+	local party = group("PARTY_EXPIRED", "HollowForest", 9300, 15000, 3)
+	local solo = group("SOLO_EXPIRED", "HollowForest", 9301, 16000, 1)
+	local expired = formingMatch("MATCH_EXPIRED", 9300, { party })
+	local active = formingMatch("MATCH_ACTIVE", 9301, { party })
+	active.State = "Active"
+	local backfill = formingMatch("MATCH_BACKFILL", 9302, { party })
+	backfill.BackfillOpen = true
+	local ok, result = Policy.SelectExistingFormingMatch({ expired, active, backfill }, { solo }, 9330, Config)
+	expect(ok, false, "expired or active match not eligible")
+	expect(result, nil, "no invalid Forming append")
+end)
+
+run("client role-choice fields are rejected in queue group snapshots", function()
+	local candidate = group("SOLO_ROLE_CHOICE", "HollowForest", 9400, 17000, 1)
+	candidate.RolePreference = "Threat"
+	local ok, result, reason = Policy.SelectExistingFormingMatch({}, { candidate }, 9401, Config)
+	expect(ok, false, "role preference rejected")
+	expect(result, nil, "invalid group has no plan")
+	expect(reason, "InvalidQueueGroup", "role choice rejection reason")
+end)
+
 print(string.format("MatchmakingPolicy self-test: %d/8 passed", passed))
