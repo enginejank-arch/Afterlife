@@ -1,6 +1,6 @@
 # AFTERLIFE — Manual Roblox Studio Import Guide
 
-**Purpose:** GitHub is the implementation source of truth. The owner will manually copy the completed source into Roblox Studio after repository implementation is ready. Rojo is optional and is not a prerequisite.
+**Purpose:** GitHub is the implementation source of truth. Codex is responsible for deploying and configuring the completed source in Roblox Studio through the Roblox Studio MCP/integration. The owner will not manually copy code or perform deployment. Rojo is not a required workflow unless Codex determines it is necessary and the owner approves the dependency.
 
 ## Current truth
 
@@ -74,15 +74,17 @@ This reflects match.project.json and the current MatchPlace bootstrap's ServerSc
 - Approve policy and economy values; do not silently select provisional defaults.
 - Add static validation and automated tests where the environment permits, then run Roblox Studio and published-experience verification. GitHub commits alone are not runtime evidence.
 
-## Manual copy procedure (for the later release)
+## Codex-owned Studio deployment procedure
 
-1. Open the exact destination place in Studio.
-2. Create the hierarchy exactly as listed in the release manifest.
-3. Copy each source file into its mapped Script, LocalScript or ModuleScript; preserve file names and case.
-4. Paste the complete file content. Do not combine modules or change require paths unless the source change explicitly updates the mapping.
-5. Confirm every required module exists before enabling its bootstrap Script.
-6. Check Output for startup errors and record the exact place ID, commit SHA, import manifest version and test evidence.
-7. Do not publish until the corresponding release gate explicitly permits it.
+1. Codex establishes a working Roblox Studio MCP/integration session and confirms it can inspect and modify the intended place.
+2. Codex verifies the exact place ID and current Studio hierarchy before changing anything.
+3. Codex deploys the release-tagged source according to the approved import manifest, preserving file names, class types, hierarchy and require paths.
+4. Codex verifies all required modules and bootstraps, then runs Studio tests and inspects Output.
+5. Codex records place ID, commit SHA, manifest version, changes made, test evidence and unresolved failures.
+6. Codex verifies the deployed result against GitHub source and reports any drift.
+7. Codex does not publish until the corresponding release gate explicitly permits it.
+
+If the Roblox Studio MCP/integration is unavailable, Codex must report the deployment blocker and continue repository-side work. It must not claim that Studio was modified or ask the owner to manually copy code as a substitute.
 
 ## Status vocabulary
 
