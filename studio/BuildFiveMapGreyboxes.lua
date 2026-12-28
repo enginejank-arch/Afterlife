@@ -168,6 +168,12 @@ local maps = {
 			{"HF_SHELTER_CLEARINGS", "ForestGrove", -70, 115, "Shelter clearings"},
 			{"HF_EXTRACTION_CORRIDOR", "ForestGrove", -170, 105, "Extraction corridor / bypass"},
 		},
+		links = {
+			{"HF_FOREST_EDGE","HF_DEEP_WOODLAND"},{"HF_DEEP_WOODLAND","HF_FACILITY_EXTERIOR"},
+			{"HF_FACILITY_EXTERIOR","HF_FACILITY_INTERIOR"},{"HF_FACILITY_INTERIOR","HF_EXTRACTION_CORRIDOR"},
+			{"HF_EXTRACTION_CORRIDOR","HF_FOREST_EDGE"},{"HF_DEEP_WOODLAND","HF_SHELTER_CLEARINGS"},
+			{"HF_SHELTER_CLEARINGS","HF_FACILITY_EXTERIOR"},{"HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY"},
+		},
 		spawns = {"HF_SURVIVOR_SPAWN_EDGE_A", "HF_SURVIVOR_SPAWN_EDGE_B"},
 		threatSpawn = "HF_WARDEN_START_DEN", extraction = "HF_EXTRACTION_MARKER_01",
 		objectives = {
@@ -200,6 +206,12 @@ local maps = {
 			{"FV_MOUNTAIN_EVAC_ROUTE","TownBlock",85,120,"Mountain evacuation route"},
 			{"FV_HIGH_GROUND_SHELTER_ZONES","CivicHall",-55,120,"High-ground shelter"},
 			{"FV_UNDERGROUND_SHELTER","TownBlock",-165,120,"Underground shelter"},
+		},
+		links = {
+			{"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT"},{"FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT"},
+			{"FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR"},{"FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE"},
+			{"FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES"},{"FV_HIGH_GROUND_SHELTER_ZONES","FV_RESIDENTIAL_DISTRICT"},
+			{"FV_RESIDENTIAL_DISTRICT","FV_UNDERGROUND_SHELTER"},{"FV_UNDERGROUND_SHELTER","FV_FLOOD_CORRIDOR"},
 		},
 		spawns = {"FV_SURVIVOR_SPAWN_TOWN_A","FV_SURVIVOR_SPAWN_TOWN_B"},
 		controllerAnchor = "FV_CONTROLLER_ANCHOR", extraction = "FV_EXTRACTION_MARKER_01",
@@ -235,6 +247,12 @@ local maps = {
 			{"RF_FIRST_AID_PAVILION","CivicHall",-170,105,"First aid pavilion"},
 			{"RF_PERIMETER_GATE","Grandstand",170,115,"Perimeter gate"},
 		},
+		links = {
+			{"RF_MAIN_GATE","RF_MIDWAY"},{"RF_MIDWAY","RF_CAROUSEL_GRANDSTAND"},{"RF_CAROUSEL_GRANDSTAND","RF_PERIMETER_GATE"},
+			{"RF_PERIMETER_GATE","RF_SERVICE_YARD"},{"RF_SERVICE_YARD","RF_MIDWAY"},{"RF_MIDWAY","RF_MIRROR_PAVILION"},
+			{"RF_MAIN_GATE","RF_FIRST_AID_PAVILION"},{"RF_FIRST_AID_PAVILION","RF_SERVICE_YARD"},
+			{"RF_MIDWAY","RF_MAINTENANCE_TUNNEL"},{"RF_MAINTENANCE_TUNNEL","RF_SERVICE_YARD"},
+		},
 		spawns = {"RF_SURVIVOR_SPAWN_GATE_A","RF_SURVIVOR_SPAWN_GATE_B"},
 		threatSpawn = "RF_BELLMAN_START_SERVICE", extraction = "RF_EXTRACTION_MARKER_01",
 		objectives = {
@@ -269,6 +287,13 @@ local maps = {
 			{"AF_SHIPPING_BAY","TownBlock",-170,105,"Shipping bay"},
 			{"AF_BREAK_ROOM_SHELTER","TownBlock",170,115,"Break-room shelter"},
 		},
+		links = {
+			{"AF_RECEIVING_YARD","AF_FURNACE_HALL"},{"AF_FURNACE_HALL","AF_CASTING_FLOOR"},
+			{"AF_CASTING_FLOOR","AF_SHIPPING_BAY"},{"AF_SHIPPING_BAY","AF_RECEIVING_YARD"},
+			{"AF_FURNACE_HALL","AF_PUMP_COOLING_PLANT"},{"AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL"},
+			{"AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT"},{"AF_CONTROL_LOFT","AF_SHIPPING_BAY"},
+			{"AF_RECEIVING_YARD","AF_BREAK_ROOM_SHELTER"},{"AF_BREAK_ROOM_SHELTER","AF_SHIPPING_BAY"},
+		},
 		spawns = {"AF_SURVIVOR_SPAWN_RECEIVING_A","AF_SURVIVOR_SPAWN_RECEIVING_B"},
 		threatSpawn = "AF_BREAKER_START_FURNACE", extraction = "AF_EXTRACTION_MARKER_01",
 		objectives = {
@@ -302,6 +327,13 @@ local maps = {
 			{"CR_LOOKOUT","Lookout",-70,115,"Lookout"},
 			{"CR_CAMPGROUND_SHELTER","ForestGrove",-170,105,"Campground shelter"},
 			{"CR_EVAC_STAGING","RangerStation",170,115,"Evacuation staging"},
+		},
+		links = {
+			{"CR_RANGER_STATION","CR_WATER_TANK_CREEK"},{"CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK"},
+			{"CR_NORTH_FIREBREAK","CR_RIDGE_ROAD"},{"CR_RIDGE_ROAD","CR_EVAC_STAGING"},
+			{"CR_EVAC_STAGING","CR_QUARRY"},{"CR_QUARRY","CR_WATER_TANK_CREEK"},
+			{"CR_NORTH_FIREBREAK","CR_LOOKOUT"},{"CR_LOOKOUT","CR_RIDGE_ROAD"},
+			{"CR_RANGER_STATION","CR_CAMPGROUND_SHELTER"},{"CR_CAMPGROUND_SHELTER","CR_QUARRY"},
 		},
 		spawns = {"CR_SURVIVOR_SPAWN_RANGER_A","CR_SURVIVOR_SPAWN_RANGER_B"},
 		controllerAnchor = "CR_CONTROLLER_ANCHOR", extraction = "CR_EXTRACTION_MARKER_01",
@@ -403,7 +435,7 @@ local function buildMap(root: Folder, map)
 		local tile = makePart(geometry, regionId .. "_GreyboxFloor", Vector3.new(78, 2, 68), CFrame.new(center + Vector3.new(0, 0, 0)), Enum.Material.Concrete, BLOCKOUT_COLOR)
 		setAttributes(tile, {RegionId = regionId, PrototypeOnly = true})
 		addLabel(tile, label)
-		landmark(geometry, landmarkKind, center + Vector3.new(0, 2, 0))
+		landmark(geometry, landmarkKind, center)
 		local regionFolder = makeFolder(regions, regionId)
 		setAttributes(regionFolder, {RegionId = regionId, Purpose = label, PrototypeOnly = true})
 		local volume = makePart(regionFolder, "RegionVolume", Vector3.new(82, 48, 72), CFrame.new(center + Vector3.new(0, 22, 0)), Enum.Material.ForceField, BLOCKOUT_COLOR)
@@ -423,10 +455,10 @@ local function buildMap(root: Folder, map)
 	end
 
 	-- Provisional links form a readable traversal loop. Final paths require in-Studio traversal review.
-	for index, region in ipairs(map.regions) do
-		local nextRegion = map.regions[index % #map.regions + 1]
-		local a = centers[region[1]]
-		local b = centers[nextRegion[1]]
+	for index, link in ipairs(map.links) do
+		local a = centers[link[1]]
+		local b = centers[link[2]]
+		if a == nil or b == nil then error("GreyboxLinkRegionMissing:" .. tostring(link[1]) .. ":" .. tostring(link[2])) end
 		local delta = b - a
 		local midpoint = (a + b) * 0.5
 		local road = makePart(geometry, "PrototypeRoute_" .. index, Vector3.new(18, 1, math.max(12, delta.Magnitude)), CFrame.lookAt(midpoint + Vector3.new(0, 0.5, 0), b), Enum.Material.Asphalt, DARK_COLOR)
@@ -436,11 +468,11 @@ local function buildMap(root: Folder, map)
 
 	for index, spawnName in ipairs(map.spawns) do
 		local region = map.regions[1]
-		local spawn = marker(survivorSpawns, spawnName, centers[region[1]] + Vector3.new((index - 1) * 12 - 6, 4, 18), {SpawnRole = "Survivor", PrototypeOnly = true})
+		local spawn = marker(survivorSpawns, spawnName, centers[region[1]] + Vector3.new((index - 1) * 12 - 6, 2, 18), {SpawnRole = "Survivor", PrototypeOnly = true})
 		spawn.Name = spawnName
 	end
 	if map.threatSpawn then
-		local spawn = marker(model, "ThreatSpawn", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true})
+		local spawn = marker(model, "ThreatSpawn", centers[map.regions[2][1]] + Vector3.new(0, 2, -18), {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true})
 		spawn.Name = "ThreatSpawn"
 		addLabel(spawn, map.threatSpawn .. " / PROVISIONAL")
 	else
@@ -457,16 +489,16 @@ local function buildMap(root: Folder, map)
 		if targetCenter == nil then
 			error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId))
 		end
-		child.CFrame = CFrame.new(targetCenter + Vector3.new(0, 4, 0))
+		child.CFrame = CFrame.new(targetCenter + Vector3.new(0, 2, 0))
 		child:SetAttribute("ObjectiveRegionId", targetRegionId)
 	end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
-		child.CFrame = CFrame.new(centers[map.regions[#map.regions][1]] + Vector3.new(0, 4, 0))
+		child.CFrame = CFrame.new(centers[map.regions[#map.regions][1]] + Vector3.new(0, 2, 0))
 	end
 
 	-- Resource and shelter marker placeholders intentionally carry no invented item IDs or yields.
 	for index, region in ipairs(map.regions) do
-		local resource = marker(resourceSpawns, "ResourceNodeCandidate_" .. index, centers[region[1]] + Vector3.new(22, 3, 12), {ResourceKind = "TBD", Yield = "TBD", PrototypeOnly = true})
+		local resource = marker(resourceSpawns, "ResourceNodeCandidate_" .. index, centers[region[1]] + Vector3.new(22, 2, 12), {ResourceKind = "TBD", Yield = "TBD", PrototypeOnly = true})
 		resource.Material = Enum.Material.Slate
 		if string.find(region[1], "SHELTER") or string.find(region[1], "shelter") then
 			local shelter = marker(shelterZones, "ShelterCandidate_" .. index, centers[region[1]] + Vector3.new(-20, 2, 12), {ShelterProfile = "TBD", PrototypeOnly = true})
