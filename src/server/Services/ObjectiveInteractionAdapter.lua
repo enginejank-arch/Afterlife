@@ -346,6 +346,9 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 				or prompt.MaxActivationDistance > MAX_INTERACTION_DISTANCE then
 				return rollback("InvalidPromptDistance")
 			end
+			if not isFinite(maxDistance) or maxDistance <= 0 then
+				return rollback("InvalidInteractionDistance")
+			end
 
 			local markerId = marker:GetAttribute("MarkerId") or marker.Name
 			local validated, validationReason = ObjectiveInteractionAdapter.ValidateMarkerDescriptor({
