@@ -80,6 +80,18 @@ expect(not ok and reason == "MatchContextUnavailable", "deny player without matc
 ok, reason = publisher:PublishDomain(player, "ThreatPositions")
 expect(not ok and reason == "DomainUnavailable", "deny unregistered domain")
 
+local emptyPublisher = MatchSnapshotPublisher.new({
+	ProtocolVersion = "1",
+	MatchSnapshotRemote = snapshotRemote,
+	MatchNotificationRemote = notificationRemote,
+	GetPlayerMatchContext = function() return context end,
+	HttpService = http,
+	Clock = function() return 123 end,
+})
+ok, reason = emptyPublisher:PublishAll(player)
+expect(not ok and reason == "NoDomainsRegistered", "reject empty snapshot provider registry")
+emptyPublisher:Destroy()
+
 local badProvider = {
 	GetSafeSnapshot = function()
 		return { SnapshotType = "Unsafe", DomainRevision = 1, Payload = { Object = Instance.new("Part") } }
@@ -89,6 +101,19 @@ ok, reason = publisher:RegisterDomain("BadDomain", badProvider)
 expect(ok, "register bad provider for payload validation")
 ok, reason = publisher:PublishDomain(player, "BadDomain")
 expect(not ok and reason == "UnsafeSnapshotPayload", "reject Instances in snapshot payload")
+
+local clockPublisher = MatchSnapshotPublisher.new({
+	ProtocolVersion = "1",
+	MatchSnapshotRemote = snapshotRemote,
+	MatchNotificationRemote = notificationRemote,
+	GetPlayerMatchContext = function() return context end,
+	HttpService = http,
+	Clock = function() return math.huge end,
+})
+clockPublisher:RegisterDomain("Objectives", provider)
+ok, reason = clockPublisher:PublishDomain(player, "Objectives")
+expect(not ok and reason == "ClockUnavailable", "reject non-finite server timestamp")
+clockPublisher:Destroy()
 
 ok, reason = publisher:PublishNotification(player, "Objectives", "safe-objective-change")
 expect(ok and #notificationCalls == 1, "publish safe notification")
