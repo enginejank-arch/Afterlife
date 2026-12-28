@@ -11,12 +11,18 @@ local keys = {
 local listCalls = 0
 local lastCursor = nil
 local requestBudget = 5
+local readBudget = 5
+local writeBudget = 5
+local readCalls = 0
+local writeCalls = 0
 local store = {}
 
 function store:GetAsync(key)
+	readCalls += 1
 	return { MatchId = string.gsub(key, "^RESULT:", ""), SchemaVersion = "schema-v1" }
 end
 function store:UpdateAsync(key, transform)
+	writeCalls += 1
 	return transform(nil)
 end
 function store:ListKeysAsync(prefix, pageSize, cursor, excludeDeleted)
@@ -52,6 +58,8 @@ local repository = Repository.new({
 	ListKeyPrefix = "RESULT:",
 	MatchIdFromKey = function(keyName) return string.match(keyName, "^RESULT:(.+)$") end,
 	GetListRequestBudget = function() return requestBudget end,
+	GetReadRequestBudget = function() return readBudget end,
+	GetWriteRequestBudget = function() return writeBudget end,
 })
 
 local status, firstIds, nextCursor, finished = repository:ListMatchIds(nil, 2)
@@ -73,6 +81,23 @@ assert(budgetStatus == "Pending", "empty StandardList budget must defer discover
 assert(budgetReason == "StandardListBudgetExhausted", "budget exhaustion must be explicit")
 assert(budgetCursor == nil and budgetFinished == false, "deferred scan must retain its cursor")
 assert(listCalls == before, "budget check must happen before ListKeysAsync")
+
+readBudget = 0
+local readsBefore = readCalls
+local readStatus, _, readReason = repository:GetResult("MATCH_001")
+assert(readStatus == "Pending" and readReason == "StandardReadBudgetExhausted",
+	"empty StandardRead budget must defer aggregate reads")
+assert(readCalls == readsBefore, "read budget check must happen before GetAsync")
+
+readBudget = 5
+writeBudget = 0
+local writesBefore = writeCalls
+local writeStatus, _, writeReason = repository:_update("MATCH_004", function(current)
+	return { MatchId = "MATCH_004", SchemaVersion = "schema-v1" }, "Finalized", nil
+end)
+assert(writeStatus == "Pending" and writeReason == "StandardWriteBudgetExhausted",
+	"empty StandardWrite budget must defer UpdateAsync")
+assert(writeCalls == writesBefore, "budget check must happen before UpdateAsync")
 
 repository:Destroy()
 
