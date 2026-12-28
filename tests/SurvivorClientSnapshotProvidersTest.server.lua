@@ -63,7 +63,10 @@ local dependencies = {
 local originalInventoryGetter = dependencies.InventoryService.GetInventorySnapshot
 local originalSurvivorGetter = dependencies.SurvivorStateService.GetParticipantSnapshot
 local providers = Providers.new(dependencies)
-local context = { MatchId = "match-1", MapId = "HollowForest", PhaseRevision = 3 }
+local context = {
+	MatchId = "match-1", MapId = "HollowForest", MapVersion = 3,
+	MatchConfigVersion = "hollow-v1", PhaseRevision = 3,
+}
 
 local objectiveChanged = Instance.new("BindableEvent")
 local combinedProviders = Providers.new({
