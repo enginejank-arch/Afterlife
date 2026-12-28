@@ -157,6 +157,9 @@ local recoveryRewards = {
 }
 local recoveryCandidate = {
 	MatchId = "MATCH_TERMINAL_INTENT_RECOVERY",
+	MapId = "HollowForest",
+	MapVersion = "HF_RECOVERY_TEST_1",
+	RosterRevision = 9,
 	Outcome = "SurvivorVictory",
 	ResultId = "RECOVERED_RESULT_1",
 	ResultFingerprint = "RECOVERED_RESULT_FP_1",
