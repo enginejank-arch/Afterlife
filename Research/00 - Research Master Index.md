@@ -430,3 +430,7 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## MatchPlace safe publication, shutdown and Junction return cohort — 2026-12-28
 
 116. [[116 - AFTERLIFE MatchPlace Safe Publication Resumable Shutdown and Junction Return Cohort Contracts]] — current Agent 1 implementation of per-match safe client publication, phase and participant event fan-out, resumable service cleanup, durable PartyGroups propagation, return-arrival factory contracts, and the still-unapproved cross-job Junction party continuity problem. Includes current Roblox Creator Hub citations.
+
+
+## AFTERLIFE implementation/security research updates (2026-12-28)
+- [[117 - AFTERLIFE Roblox Movement Trust, Network Ownership and OD-070 Party Role Reconciliation]] — current Creator Hub security/network-ownership evidence cross-referenced against the MovementValidator owner implementation and the approved OD-070 party-role decision.
