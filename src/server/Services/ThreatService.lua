@@ -329,11 +329,7 @@ function Service:_commitRequest(match: any, record: any)
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
 	if record.State == "Telegraphing" and record.PhaseRevision ~= match.PhaseRevision then
-		record.State = "Cancelled"
-		record.CancelReasonCode = "StalePhaseRevision"
-		record.Reason = "StalePhaseRevision"
-		pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, record.Reason)
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+		self:_cancelRequest(match, record, "StalePhaseRevision")
 		return
 	end
 	record.State = "EffectCommitted"
