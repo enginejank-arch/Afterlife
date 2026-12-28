@@ -532,13 +532,25 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 	elseif grant.Stats ~= nil then
 		return false, "InvalidRewardGrant"
 	end
+	local fingerprintParts = {
+		tostring(grant.Currency or 0), tostring(grant.Experience or 0), tostring(grant.CosmeticId or ""),
+	}
+	if typeof(grant.Stats) == "table" then
+		local keys = {}
+		for statName in pairs(grant.Stats) do table.insert(keys, statName) end
+		table.sort(keys)
+		for _, statName in ipairs(keys) do
+			table.insert(fingerprintParts, statName .. "=" .. tostring(grant.Stats[statName]))
+		end
+	end
+	local payloadFingerprint = table.concat(fingerprintParts, "|")
 	local now = self:_now()
 	local transactionConflict = false
 	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		transactionConflict = false
 		local existing = current.RewardTransactions[transactionId]
 		if existing ~= nil then
-			if existing.Type ~= "Reward" then transactionConflict = true end
+			if existing.Type ~= "Reward" or existing.PayloadFingerprint ~= payloadFingerprint then transactionConflict = true end
 			return current
 		end
 		current.Currency += grant.Currency or 0
@@ -551,7 +563,7 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 		if typeof(grant.CosmeticId) == "string" and grant.CosmeticId ~= "" then
 			current.OwnedCosmetics[grant.CosmeticId] = true
 		end
-		current.RewardTransactions[transactionId] = { Type = "Reward", AppliedAt = now }
+		current.RewardTransactions[transactionId] = { Type = "Reward", PayloadFingerprint = payloadFingerprint, AppliedAt = now }
 		current.Revision += 1
 		current.LastUpdatedAt = now
 		return current
