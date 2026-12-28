@@ -197,3 +197,10 @@ Each map carries an exact `ResourceNodeIds` array in MapManifestCatalog and its 
 - `ResourceId = nil` and `Quantity = nil` until the resource owner approves the node-to-resource-group mapping and yield.
 
 MapLoader validates the exact ResourceNodeIds set. MapResourceDefinitionCompiler rejects unknown node IDs and rejects a physical node whose RegionId does not match its referenced ResourceId group's RegionId. ResourceService cannot initialize from identity-only markers; ResourceId, Quantity, required-tool and respawn rules remain owner-approval gates.
+
+
+## Hazard region volume identity contract (2026-12-28)
+
+The HazardZones folder must contain exactly one Folder per compiled manifest RegionId. Each child folder must have Name=RegionId and a RegionVolume BasePart with anchored, positive-size bounds. MapLoader validates the exact set before admitting a template. HazardId/HazardType definitions resolve through the compiled manifest's RegionId; the region volume is the spatial reference, not an implemented hazard effect.
+
+HazardWarnings/HazardEffects instances, per-region wildfire FuelLoad/SpreadDelaySeconds/ConnectedRegions and approved effect-definition versions remain separate requirements. A valid region volume does not make the hazard lifecycle RuntimeReady.
