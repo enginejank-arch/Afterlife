@@ -205,6 +205,12 @@
         "ReturnServiceAdaptersTest": {
           "$className": "Script",
           "$path": "tests/ReturnServiceAdaptersTest.server.lua"
+        },
+        "MatchServiceDisconnectRecoveryTest": {
+          "$path": "tests/MatchServiceDisconnectRecoveryTest.server.lua"
+        },
+        "MatchResultsServiceTest": {
+          "$path": "tests/MatchResultsServiceTest.server.lua"
         }
       }
     },
