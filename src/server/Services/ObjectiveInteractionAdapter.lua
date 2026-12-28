@@ -142,12 +142,22 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._http = dependencies.HttpService
+	self._movementValidator = dependencies.MovementValidator
 	self._clock = dependencies.MonotonicClock or os.clock
 	self._matchesById = {}
 	self._tokensByUserId = {}
 	self._destroyed = false
 	self.InteractionChanged = Instance.new("BindableEvent")
 	return self
+end
+
+function ObjectiveInteractionAdapter:SetMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if movementValidator ~= nil and typeof(movementValidator.IsTrusted) ~= "function" then
+		return false, "MovementTrustMethodRequired"
+	end
+	self._movementValidator = movementValidator
+	return true, nil
 end
 
 function ObjectiveInteractionAdapter:_consumeToken(userId: number): boolean
@@ -180,8 +190,7 @@ function ObjectiveInteractionAdapter:_hasLineOfSight(character: Model, marker: B
 	params.IgnoreWater = true
 
 	local result = self._workspace:Raycast(root.Position, direction, params)
-	if result == nil then return true end
-	return result.Instance == marker or result.Instance:IsDescendantOf(marker)
+	return result ~= nil and (result.Instance == marker or result.Instance:IsDescendantOf(marker))
 end
 
 function ObjectiveInteractionAdapter:_reject(matchId: string, markerId: string, player: Player?, reason: string)
@@ -206,10 +215,31 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 		return self:_reject(matchId, markerId, player, "RateLimited")
 	end
 
+	if self._movementValidator == nil then
+		return self:_reject(matchId, markerId, player, "MovementValidatorUnavailable")
+	end
+	local movementOk, movementTrusted, movementReason = pcall(
+		self._movementValidator.IsTrusted, self._movementValidator, player
+	)
+	if not movementOk then
+		return self:_reject(matchId, markerId, player, "MovementValidationUnavailable")
+	end
+	if movementTrusted ~= true then
+		return self:_reject(matchId, markerId, player, movementReason or "MovementUntrusted")
+	end
+
 	local currentMatch, matchReason = self._matches:GetMatchSnapshot()
 	if currentMatch == nil or currentMatch.MatchId ~= matchId
-		or (match.MapId ~= nil and currentMatch.MapId ~= match.MapId) then
+		or currentMatch.MapId ~= match.MapId
+		or currentMatch.MapVersion ~= match.MapVersion then
 		return self:_reject(matchId, markerId, player, matchReason or "MatchUnavailable")
+	end
+	local inRoster = false
+	for _, userId in ipairs(currentMatch.RosterUserIds or {}) do
+		if userId == player.UserId then inRoster = true break end
+	end
+	if not inRoster then
+		return self:_reject(matchId, markerId, player, "PlayerNotInMatchRoster")
 	end
 	if descriptor.AllowedPhases[currentMatch.Phase] ~= true then
 		return self:_reject(matchId, markerId, player, "InvalidMatchPhase")
@@ -239,6 +269,7 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 		return self:_reject(matchId, markerId, player, "CharacterNotReady")
 	end
 	if descriptor.Part.Parent == nil or not descriptor.Part:IsDescendantOf(match.Model)
+		or descriptor.Part.Anchored ~= true or descriptor.Part.CanQuery ~= true
 		or not descriptor.Prompt.Enabled then
 		return self:_reject(matchId, markerId, player, "InteractionMarkerUnavailable")
 	end
@@ -453,6 +484,7 @@ end
 function ObjectiveInteractionAdapter:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	self._movementValidator = nil
 	local matchIds = {}
 	for matchId in pairs(self._matchesById) do table.insert(matchIds, matchId) end
 	for _, matchId in ipairs(matchIds) do self:DestroyMatch(matchId) end
