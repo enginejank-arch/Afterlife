@@ -49,6 +49,24 @@ function service:_updateOwnedSession(userId, transform)
 	return profile, nil
 end
 
+local storeAttempts = 0
+service._store = {
+	UpdateAsync = function(_, key, transform)
+		assert(key == "U_101", "unexpected profile key")
+		storeAttempts += 1
+		if storeAttempts < 3 then error("InjectedDataStoreUnavailable") end
+		return transform(nil)
+	end,
+}
+local retriedProfile, retryReason = service:_updateUnqueued(101, function(current)
+	current.Currency += 1
+	current.Revision += 1
+	return current
+end)
+assert(retryReason == nil and retriedProfile ~= nil, "profile write should recover within the bounded retry count")
+assert(storeAttempts == 3, "profile write should stop after the configured three attempts")
+assert(retriedProfile.Currency == 1, "profile transform should commit once after the injected failures")
+
 local originalGrant = {
 	Currency = 10,
 	Experience = 5,
