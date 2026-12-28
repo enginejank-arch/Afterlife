@@ -43,6 +43,12 @@ local CLIENT_REASONS = table.freeze({
 	TargetAlreadyInLobby = true,
 	CapacityBelowMembership = true,
 	MapSelectionRequired = true,
+	MapNotRuntimeReady = true,
+	AlreadyQueued = true,
+	NotQueued = true,
+	QueuePersistencePending = true,
+	QueueReadPending = true,
+	ServiceUnavailable = true,
 	InvalidMapId = true,
 	VoteAlreadyActive = true,
 	VoteNotActive = true,
@@ -82,6 +88,7 @@ function WaitingRoomServer.new(dependencies: any)
 	assert(dependencies.MatchCoordinator ~= nil, "MatchCoordinatorRequired")
 	assert(dependencies.MapVoteService ~= nil, "MapVoteServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
+	assert(dependencies.MatchmakingQueueService ~= nil, "MatchmakingQueueServiceRequired")
 	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, WaitingRoomServer)
@@ -92,6 +99,7 @@ function WaitingRoomServer.new(dependencies: any)
 	self._coordinator = dependencies.MatchCoordinator
 	self._mapVotes = dependencies.MapVoteService
 	self._profileSessions = dependencies.ProfileSessionService
+	self._queue = dependencies.MatchmakingQueueService
 	self._config = dependencies.Config
 	self._clock = dependencies.Clock or os.clock
 	self._rateBuckets = {}
@@ -176,6 +184,8 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		GetLobbySnapshot = { Action = true, LobbyId = true },
 		StartLobby = { Action = true },
 		CancelStart = { Action = true, ExpectedRevision = true },
+		QueueGroup = { Action = true },
+		UnqueueGroup = { Action = true },
 	}
 	local schema = allowedFields[action]
 	if schema == nil or not hasOnlyKeys(request, schema) then
@@ -299,6 +309,26 @@ function WaitingRoomServer:_handle(player: any, request: any)
 				return response(false, nil, "LobbyNotOpen")
 			end
 			return response(true, snapshot, nil)
+		elseif action == "QueueGroup" then
+			local success, _, reason = self._queue:QueueGroup(player)
+			local snapshot = self._parties:GetPartySnapshot(player)
+			if snapshot == nil then
+				local lobbyId = self._lobbies:GetPlayerLobbyId(player)
+				local lobby = if lobbyId then self._lobbies:GetSnapshot(lobbyId) else nil
+				snapshot = { Queued = success, GroupKind = "Solo", MapId = if lobby then lobby.MapId else nil, MemberCount = 1 }
+			else
+				snapshot.Queued = success
+			end
+			return response(success, snapshot, reason)
+		elseif action == "UnqueueGroup" then
+			local success, _, reason = self._queue:UnqueueGroup(player)
+			local snapshot = self._parties:GetPartySnapshot(player)
+			if snapshot == nil then
+				snapshot = { Queued = not success, GroupKind = "Solo", MemberCount = 1 }
+			else
+				snapshot.Queued = not success
+			end
+			return response(success, snapshot, reason)
 		elseif action == "StartLobby" then
 			local lobbyId = self._lobbies:GetPlayerLobbyId(player)
 			if lobbyId == nil then return response(false, nil, "NotInLobby") end
