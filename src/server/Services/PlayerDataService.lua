@@ -401,6 +401,9 @@ function PlayerDataService:LoadProfile(player: any)
 					self._profiles[userId] = normalized
 					self._playersByUserId[userId] = player
 					self._leaseTokens[userId] = leaseToken
+					-- A newly acquired lease supersedes any older unresolved release
+					-- record for this UserId; the new token is now authoritative.
+					self._pendingReleaseFailures[userId] = nil
 					self:_startHeartbeat(player)
 					return true, safeProfile(normalized), nil
 				end
