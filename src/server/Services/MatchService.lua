@@ -653,10 +653,8 @@ function MatchService:HandlePlayerRemoving(player: any)
 
 	local assignment = self._match.Assignments[userId]
 	if assignment.Role == "Threat" then
-		-- Do not commit the idempotency marker until the policy has produced a
-		-- valid decision. Otherwise a transient policy failure makes every later
-		-- PlayerRemoving delivery look successfully handled and permanently
-		-- suppresses threat-disconnect resolution.
+		-- Commit idempotency only after the policy has returned a valid outcome.
+		-- A failed policy call must remain retryable on the next departure event.
 		local ok, policyOutcome = pcall(
 			self._disconnectPolicy,
 			self._match.MatchId,
