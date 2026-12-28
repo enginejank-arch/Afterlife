@@ -2,7 +2,7 @@
 -- AFTERLIFE | MatchService phase revision contract test.
 
 local ServerScriptService = game:GetService("ServerScriptService")
-local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local MatchService = require(Services:WaitForChild("MatchService"))
 
 local function expect(condition: boolean, message: string)
