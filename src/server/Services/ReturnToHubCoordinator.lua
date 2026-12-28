@@ -95,8 +95,25 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 			return self:_recordFailure(aggregate.Result.MatchId, userId, entry.ReturnAttemptId,
 				attemptSnapshot.FailureClass, aggregate.RecordRevision)
 		end
-		-- TeleportRequested, LaunchUnknown, NotFound after process restart, and
-		-- unavailable status all remain claimed. Never relaunch on ambiguity.
+		if statusOk and attemptStatus == "NotFound"
+			and typeof(self._repository.MarkReturnRecoveryRequired) == "function" then
+			local recoveryStatus, _, recoveryReason = self._repository:MarkReturnRecoveryRequired(
+				aggregate.Result.MatchId,
+				userId,
+				entry.ReturnAttemptId,
+				"ReturnAttemptSnapshotUnavailableAfterClaimExpiry",
+				aggregate.RecordRevision
+			)
+			if recoveryStatus == "RecoveryRequired" or recoveryStatus == "AlreadyRecoveryRequired" then
+				return "RecoveryRequired", recoveryReason or "ReturnAttemptSnapshotUnavailable"
+			end
+			if recoveryStatus == "Pending" or recoveryStatus == "Conflict" then
+				return "Pending", recoveryReason or "ReturnLaunchUncertain"
+			end
+		end
+		-- TeleportRequested, LaunchUnknown, an unexpired claim, and unavailable
+		-- status remain pending. An expired NotFound claim is durably surfaced
+		-- as RecoveryRequired; it is never automatically relaunched.
 		return "Pending", "ReturnLaunchUncertain"
 	end
 
