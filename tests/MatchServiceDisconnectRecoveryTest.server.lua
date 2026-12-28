@@ -77,7 +77,6 @@ local function makeService(outcomeHandler: (any, any, any) -> (string, any, stri
 			end,
 		},
 		CreateSignal = eventSignal,
-		CreateSignal = eventSignal,
 		SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
 		CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
 		ResultSnapshotBuilder = { Build = function() error("NotUsed") end },
