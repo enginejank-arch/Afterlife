@@ -159,9 +159,19 @@ function DisasterControllerService:GetAbilitySnapshot(player: Player)
 	return self._threatService:GetAbilitySnapshot(player)
 end
 
+function DisasterControllerService:GetReadiness(matchId: string)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	local context = self._matchContexts[matchId]
+	if context == nil then return false, "ControllerMatchNotInitialized" end
+	if self._threatService == nil then return false, "ThreatServiceNotInjected" end
+	local ready, reason = self._threatService:GetReadiness(matchId)
+	if ready ~= true then return false, reason or "ThreatRuntimeNotReady" end
+	return true, nil
+end
+
 function DisasterControllerService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if #self._connections > 0 then return false, "AlreadyStarted" end
+	if #self._connections > 0 then return true, "AlreadyStarted" end
 	self._snapshotFunction.OnServerInvoke = function(player)
 		return self:GetAbilitySnapshot(player)
 	end
