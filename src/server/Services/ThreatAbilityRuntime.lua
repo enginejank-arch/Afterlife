@@ -648,6 +648,46 @@ function Runtime:GetResourceSnapshot(matchId: string, userId: number)
 	}, nil
 end
 
+function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
+	if self._destroyed then return nil end
+	local match = self._matches[matchId]
+	if match == nil or not positive(userId) or userId % 1 ~= 0 then return nil end
+	local ok = self:_refreshResource(match)
+	if not ok then return nil end
+	local now = self._now()
+	local cooldowns = {}
+	local prefix = tostring(userId) .. ":"
+	for cooldownKey, untilAt in pairs(match.Cooldowns) do
+		if string.sub(cooldownKey, 1, #prefix) == prefix then
+			local abilityId = string.sub(cooldownKey, #prefix + 1)
+			cooldowns[abilityId] = math.max(0, untilAt - now)
+		end
+	end
+	local pending = {}
+	for _, reservation in pairs(match.Reservations) do
+		if reservation.UserId == userId and reservation.State ~= "Committed"
+			and reservation.State ~= "Released" then
+			table.insert(pending, {
+				AbilityId = reservation.AbilityId,
+				AbilityRequestId = reservation.AbilityRequestId,
+				EffectId = reservation.EffectId,
+				State = reservation.State,
+				RegionId = reservation.Target.RegionId,
+			})
+		end
+	end
+	table.sort(pending, function(a, b) return a.AbilityRequestId < b.AbilityRequestId end)
+	return {
+		Resource = {
+			Balance = match.Balance,
+			MaximumBalance = match.ResourcePolicy.MaximumBalance,
+			PolicyVersion = match.ResourcePolicy.PolicyVersion,
+		},
+		Cooldowns = cooldowns,
+		PendingOperations = pending,
+	}
+end
+
 function Runtime:DestroyMatch(matchId: string)
 	local match = self._matches[matchId]
 	if match == nil then return true, nil end
