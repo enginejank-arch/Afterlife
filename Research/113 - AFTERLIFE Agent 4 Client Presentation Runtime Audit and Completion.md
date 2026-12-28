@@ -226,3 +226,10 @@ Server-side notification projection is still incomplete: none of SurvivorClientS
 ## Threat ability availability contract — 2026-12-28
 
 ThreatController now gates ability presentation using each server-published ActivationPhaseAllowlist from ThreatService:GetAbilitySnapshot. The current catalog allows Active only, but the client no longer hard-codes that assumption. The server remains authoritative for activation, targets, resource spending and cooldowns.
+
+
+## Provider-unavailable and connection recovery UX — 2026-12-28
+
+ThreatController now distinguishes server-reported Unavailable/Rejected from NotFound. A Threat player with an unavailable provider receives a compact actionable status, in-play controls are hidden and the player camera is restored; NotFound remains hidden for non-Threat players. Survivor connection failures use concise player-facing unavailable/incomplete guidance, and partial publication explicitly states that other domains synchronize independently.
+
+GitHub Actions run [#372](https://github.com/enginejank-arch/Afterlife/actions/runs/52276401472) passed three Rojo builds, 109 Luau compiles and 36 registered test-path checks. This remains static validation only.
