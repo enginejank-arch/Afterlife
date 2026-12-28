@@ -24,6 +24,12 @@ function ReturnRetryScheduler:ScheduleRetry(matchId: string, attempt: number, ca
 	return self._core:Schedule("return:" .. matchId, attempt, callback)
 end
 
+function ReturnRetryScheduler:GetCallback()
+	return function(...)
+		return self:ScheduleRetry(...)
+	end
+end
+
 function ReturnRetryScheduler:GetStatus(matchId: string)
 	if not nonEmpty(matchId) then return nil end
 	return self._core:GetStatus("return:" .. matchId)
