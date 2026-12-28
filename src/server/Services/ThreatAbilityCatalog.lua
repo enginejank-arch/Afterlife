@@ -193,18 +193,21 @@ function Catalog.ValidateManifest(mapId: string, abilityIds: any)
 	local map = BY_MAP[mapId]
 	if map == nil then return false, "UnknownThreatAbilityMap" end
 	if typeof(abilityIds) ~= "table" then return false, "ManifestAbilityListMissing" end
-	local seen, count = {}, 0
+	local seen, count, keys = {}, 0, {}
 	for key, abilityId in pairs(abilityIds) do
 		if typeof(key) ~= "number" or key < 1 or key % 1 ~= 0
 			or typeof(abilityId) ~= "string" or map[abilityId] == nil or seen[abilityId] then
 			return false, "ManifestAbilityIdentityMismatch"
 		end
 		seen[abilityId] = true
+		table.insert(keys, key)
 		count += 1
 	end
+	table.sort(keys)
+	for index, key in ipairs(keys) do if index ~= key then return false, "ManifestAbilityIdentityMismatch" end end
 	local expected = 0
 	for _ in pairs(map) do expected += 1 end
-	if count ~= expected or count ~= #abilityIds then return false, "ManifestAbilitySetIncomplete" end
+	if count ~= expected then return false, "ManifestAbilitySetIncomplete" end
 	for abilityId in pairs(map) do if not seen[abilityId] then return false, "ManifestAbilityMissing:" .. abilityId end end
 	return true, nil
 end
@@ -221,7 +224,8 @@ function Catalog.IsProductionReady(mapId: string)
 			or string.sub(definition.AnimationProfileId, 1, 4) == "TBD_"
 			or string.sub(definition.AudioProfileId, 1, 4) == "TBD_"
 			or string.sub(definition.VfxProfileId, 1, 4) == "TBD_"
-			or string.sub(definition.AccessibilityProfileId, 1, 4) == "TBD_" then
+			or string.sub(definition.AccessibilityProfileId, 1, 4) == "TBD_"
+			or string.sub(definition.ConcurrencyProfileId, 1, 4) == "TBD_" then
 			return false, "ThreatAbilityCatalogNotProductionReady"
 		end
 	end
