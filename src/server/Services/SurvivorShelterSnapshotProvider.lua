@@ -33,6 +33,16 @@ local function validMapVersion(value: any): boolean
 	return nonEmpty(value, 64)
 end
 
+local function isDenseArray(value: any): boolean
+	if typeof(value) ~= "table" then return false end
+	local count = 0
+	for key in pairs(value) do
+		if typeof(key) ~= "number" or key < 1 or key % 1 ~= 0 then return false end
+		count += 1
+	end
+	return count == #value
+end
+
 local function isPlayerInstance(player: any): boolean
 	return typeof(player) == "Instance" and player:IsA("Player")
 end
@@ -118,7 +128,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	end
 
 	local regionsOk, regionIds = pcall(self._getShelterRegionIds, player, matchContext)
-	if not regionsOk or typeof(regionIds) ~= "table" or #regionIds > 32 then return nil end
+	if not regionsOk or not isDenseArray(regionIds) then return nil end
 	local seenRegions = {}
 	local projected = {}
 	local seenStructures = {}
@@ -134,7 +144,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 			self._shelter,
 			regionId
 		)
-		if not structuresOk or typeof(structures) ~= "table" then return nil end
+		if not structuresOk or not isDenseArray(structures) then return nil end
 		for _, structure in ipairs(structures) do
 			if typeof(structure) ~= "table" then return nil end
 			if structure.MatchId == matchId and structure.OwnerUserId == player.UserId then
