@@ -15,7 +15,7 @@ This register records source-verified conflicts discovered while integrating the
 | Gameplay catalog and resource compiler | #59 | codex/implementation-objective-interaction-matchplace-v1 | GameplayCatalog, MapResourceDefinitionCompiler, ResourceService schema and gameplay tests | Catalog/compiler and ResourceService imported; owner review required |
 | Five-map physical content | #63 | agent3/five-map-production-content | Physical map authoring, validation and production assets | No map assets copied or promoted; interface questions posted to owner |
 | Agent 1 map readiness hardening | #68 | codex/agent1-five-map-catalog-readiness-20261228 | Exact canonical five-map set and runtime readiness gate | Separate draft PR stacked on #59 |
-| Agent 1 per-match factory integration | pending PR | codex/agent1-gameplay-runtime-factory-20261228 | Per-match gameplay graph factory and cross-workstream interface reconciliation | Current branch; intended child of #67 |
+| Agent 1 per-match factory integration | #69 | codex/agent1-gameplay-runtime-factory-20261228 | Per-match gameplay graph factory and cross-workstream interface reconciliation | Draft, open, unmerged; child of #67 |
 
 The branches above are separate PR heads. Do not infer that one is an ancestor of another except where the PR base explicitly establishes it. The Agent 1 integration branch is based on PR #67's head and selectively ports files from #66 and #59.
 
@@ -134,7 +134,7 @@ The branches above are separate PR heads. Do not infer that one is an ancestor o
 
 ## Current integration branch
 
-The branch contains:
+The branch is PR [#69](https://github.com/enginejank-arch/Afterlife/pull/69), draft/open/unmerged, and contains:
 - Agent 2 Threat runtime and config provider modules needed by the per-match factory.
 - Agent 2 outcome-related modules, pending canonical MatchService integration by Agent 2.
 - Agent 2 ProtectedVolumes MapLoader validation.
