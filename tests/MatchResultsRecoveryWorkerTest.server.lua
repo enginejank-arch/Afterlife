@@ -143,6 +143,51 @@ local mismatchOk = pcall(function()
 end)
 assert(not mismatchOk, "worker must reject a competing result repository instance")
 
+local enteredRead = Instance.new("BindableEvent")
+local releaseRead = Instance.new("BindableEvent")
+local shutdownRepository = {}
+function shutdownRepository:ListMatchIds()
+	return "Found", { "MATCH_SHUTDOWN" }, nil, true, nil
+end
+function shutdownRepository:GetResultFresh(_)
+	enteredRead:Fire()
+	releaseRead.Event:Wait()
+	return "Found", { MatchId = "MATCH_SHUTDOWN" }, nil
+end
+function shutdownRepository:ReconcileAggregate()
+	return "Reconciled", {}, nil
+end
+local shutdownRewardCalls = 0
+local shutdownRewards = { _repository = shutdownRepository }
+function shutdownRewards:DeliverPending()
+	shutdownRewardCalls += 1
+	return "Complete", {}, nil
+end
+local shutdownWorker = Worker.new({
+	Repository = shutdownRepository,
+	RewardService = shutdownRewards,
+	ScheduleNextPass = function() return true end,
+	PageSize = 1,
+	MaxPagesPerPass = 1,
+})
+assert(shutdownWorker:Start() == true, "shutdown worker starts")
+local runningResult = nil
+task.spawn(function()
+	runningResult = shutdownWorker:RunPass(nil)
+end)
+enteredRead.Event:Wait()
+local firstDestroy, firstDestroyReason = shutdownWorker:Destroy()
+assert(firstDestroy == false and firstDestroyReason == "RecoveryPassStillRunning",
+	"shutdown must not report completion while a repository read is yielding")
+releaseRead:Fire()
+while shutdownWorker:GetStatus().Running do task.wait() end
+assert(runningResult == "Unavailable", "in-flight pass stops after shutdown")
+assert(shutdownRewardCalls == 0, "shutdown must prevent subsequent reward dispatch")
+local secondDestroy = shutdownWorker:Destroy()
+assert(secondDestroy == true, "worker destroy completes after the pass drains")
+enteredRead:Destroy()
+releaseRead:Destroy()
+
 worker:Destroy()
 local stopped, stoppedSummary, stoppedReason = worker:RunPass(nil)
 assert(stopped == "Unavailable" and stoppedReason == "ServiceUnavailable", "destroyed worker must reject passes")
