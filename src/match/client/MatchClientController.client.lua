@@ -1821,6 +1821,7 @@ local function bindRemote(remote: Instance)
 				local view = state:GetView()
 				remoteStatus = formatNotificationDomain(view.LastNotification.DomainType)
 				detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
+				layoutSummaryLabels()
 			end
 		end)
 	elseif remote.Name == REMOTE_NAMES.MatchStatusResponse then
@@ -1831,6 +1832,7 @@ local function bindRemote(remote: Instance)
 				if response ~= nil then
 					remoteStatus = formatMatchResponseStatus(response)
 					detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
+					layoutSummaryLabels()
 				end
 			end
 		end)
