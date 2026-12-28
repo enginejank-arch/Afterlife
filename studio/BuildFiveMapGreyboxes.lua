@@ -283,6 +283,14 @@ local maps = {
 			HF_RECOVER_RESEARCH = "HF_UNDERGROUND_FACILITY",
 			HF_ESTABLISH_SAFE_ROUTE = "HF_SHELTER_CLEARINGS",
 		},
+		interactions = {
+			{id="INT_HF_FACILITY_ACCESS",objective="HF_DISCOVER_ACCESS",region="HF_FOREST_EDGE",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_HF_FACILITY_SYSTEM",objective="HF_RESTORE_FACILITY",region="HF_FACILITY_INTERIOR",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_HF_EXTRACTION_PREP",objective="HF_PREPARE_EXTRACTION",region="HF_FACILITY_EXTERIOR",action="Deliver",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_HF_EXTRACTION_ACTIVATE",objective="HF_ACTIVATE_EXTRACTION",region="HF_EXTRACTION_CORRIDOR",action="Interact",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_HF_RESEARCH_CACHE",objective="HF_RECOVER_RESEARCH",region="HF_UNDERGROUND_FACILITY",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_HF_SAFE_ROUTE",objective="HF_ESTABLISH_SAFE_ROUTE",region="HF_SHELTER_CLEARINGS",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 		resources = {
 			{"HF_NODE_WOOD_01","MAT_WOOD","HF_FOREST_EDGE"},
@@ -334,6 +342,14 @@ local maps = {
 			FV_FINAL_EVAC = "FV_MOUNTAIN_EVAC_ROUTE",
 			FV_RESCUE_SURVIVORS = "FV_RESIDENTIAL_DISTRICT",
 			FV_RESTORE_BEACONS = "FV_CIVIC_EMERGENCY_DISTRICT",
+		},
+		interactions = {
+			{id="INT_FV_POWER_PANEL",objective="FV_RESTORE_POWER",region="FV_UTILITY_DISTRICT",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_FV_COMMS_CONSOLE",objective="FV_RESTORE_COMMS",region="FV_CIVIC_EMERGENCY_DISTRICT",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_FV_ROUTE_DEBRIS",objective="FV_CLEAR_EVAC_ROUTE",region="FV_MOUNTAIN_EVAC_ROUTE",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_FV_EVAC_STAGING",objective="FV_STAGE_EVACUATION",region="FV_MOUNTAIN_EVAC_ROUTE",action="Deliver",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_FV_RESCUE",objective="FV_RESCUE_SURVIVORS",region="FV_RESIDENTIAL_DISTRICT",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_FV_BEACON",objective="FV_RESTORE_BEACONS",region="FV_CIVIC_EMERGENCY_DISTRICT",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 		resources = {
@@ -390,6 +406,14 @@ local maps = {
 			RF_RECOVER_INCIDENT_LEDGER = "RF_FIRST_AID_PAVILION",
 			RF_RESTORE_PUBLIC_LIGHTS = "RF_MIDWAY",
 		},
+		interactions = {
+			{id="INT_RF_MAINTENANCE_ACCESS",objective="RF_FIND_MAINTENANCE_ACCESS",region="RF_MAINTENANCE_TUNNEL",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_RF_POWER_CONTROL",objective="RF_RESTORE_FAIR_POWER",region="RF_SERVICE_YARD",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_RF_PERIMETER_RELEASE",objective="RF_RELEASE_PERIMETER_GATE",region="RF_PERIMETER_GATE",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_RF_RESCUE_SIGNAL",objective="RF_ACTIVATE_RESCUE_SIGNAL",region="RF_PERIMETER_GATE",action="Deliver",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_RF_INCIDENT_LEDGER",objective="RF_RECOVER_INCIDENT_LEDGER",region="RF_FIRST_AID_PAVILION",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_RF_PUBLIC_LIGHTS",objective="RF_RESTORE_PUBLIC_LIGHTS",region="RF_MIDWAY",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 		resources = {
 			{"RF_NODE_WOOD_01","MAT_WOOD","RF_SERVICE_YARD"},
@@ -443,6 +467,14 @@ local maps = {
 			AF_EXTRACTION_READY = "AF_SHIPPING_BAY",
 			AF_RESTORE_SAFETY_LIGHTS = "AF_CASTING_FLOOR",
 			AF_RECOVER_SHIFT_RECORDS = "AF_BREAK_ROOM_SHELTER",
+		},
+		interactions = {
+			{id="INT_AF_CONTROL_STATION",objective="AF_LOCATE_CONTROL_STATION",region="AF_CONTROL_LOFT",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_AF_FURNACE_STABILIZE",objective="AF_STABILIZE_FURNACE",region="AF_FURNACE_HALL",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_AF_CLEAR_SHIPPING",objective="AF_CLEAR_SHIPPING_ROUTE",region="AF_SHIPPING_BAY",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_AF_SHIPPING_GATE",objective="AF_RELEASE_SHIPPING_GATE",region="AF_SHIPPING_BAY",action="Interact",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_AF_SAFETY_LIGHTS",objective="AF_RESTORE_SAFETY_LIGHTS",region="AF_CASTING_FLOOR",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_AF_SHIFT_RECORDS",objective="AF_RECOVER_SHIFT_RECORDS",region="AF_BREAK_ROOM_SHELTER",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 		resources = {
@@ -498,6 +530,14 @@ local maps = {
 			CR_RESCUE_CAMPERS = "CR_CAMPGROUND_SHELTER",
 			CR_ACTIVATE_LOOKOUT_BEACON = "CR_LOOKOUT",
 		},
+		interactions = {
+			{id="INT_CR_WATER_PUMP",objective="CR_RESTORE_WATER_PUMP",region="CR_WATER_TANK_CREEK",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_CR_FIREBREAK",objective="CR_ESTABLISH_FIREBREAK",region="CR_NORTH_FIREBREAK",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_CR_RIDGE_ROUTE",objective="CR_CLEAR_RIDGE_ROUTE",region="CR_RIDGE_ROAD",action="Repair",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_CR_EVAC_SIGNAL",objective="CR_SIGNAL_EVACUATION",region="CR_EVAC_STAGING",action="Interact",roles={"Survivor"},phases={"FinalObjective"}},
+			{id="INT_CR_RESCUE_CAMPERS",objective="CR_RESCUE_CAMPERS",region="CR_CAMPGROUND_SHELTER",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+			{id="INT_CR_LOOKOUT_BEACON",objective="CR_ACTIVATE_LOOKOUT_BEACON",region="CR_LOOKOUT",action="Interact",roles={"Survivor"},phases={"Active","Escalation"}},
+		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
 		resources = {
 			{"CR_NODE_WOOD_01","MAT_WOOD","CR_CAMPGROUND_SHELTER"},
@@ -520,7 +560,7 @@ local function addObjectiveDefinitions(model: Model, map)
 	local definitions = makeFolder(model, "ObjectiveDefinitions")
 	local points = makeFolder(model, "ObjectivePoints")
 	local extraction = makeFolder(model, "ExtractionPoints")
-	for index, row in ipairs(map.objectives) do
+	for _, row in ipairs(map.objectives) do
 		local id, name, objectiveType, dependencies = row[1], row[2], row[3], row[4]
 		local definition = Instance.new("Configuration")
 		definition.Name = id
@@ -543,15 +583,28 @@ local function addObjectiveDefinitions(model: Model, map)
 			prompt.ObjectText = "Not playable"
 			prompt.Enabled = false
 			prompt.Parent = p
-		else
-			local p = marker(points, id .. "_InteractionMarker", Vector3.new((index - 1) * 5, 3, 0), {ObjectiveId = id, PrototypeOnly = true})
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "PrototypeObjectivePrompt"
-			prompt.ActionText = "Prototype interaction"
-			prompt.ObjectText = name
-			prompt.Enabled = false
-			prompt.Parent = p
 		end
+	end
+	for _, interaction in ipairs(map.interactions or {}) do
+		local p = marker(points, interaction.id, Vector3.new(0, 3, 0), {
+			MarkerId = interaction.id,
+			InteractionId = interaction.id,
+			ObjectiveId = interaction.objective,
+			RegionId = interaction.region,
+			ActionType = interaction.action,
+			AllowedRoles = table.concat(interaction.roles, ","),
+			AllowedPhases = table.concat(interaction.phases, ","),
+			ProgressAmountStatus = "TBD_SERVER_CATALOG",
+			MaxInteractionDistanceStatus = "TBD_SERVER_RANGE",
+			InteractionCooldownSecondsStatus = "TBD_SERVER_COOLDOWN",
+			PrototypeOnly = true,
+		})
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PrototypeObjectivePrompt"
+		prompt.ActionText = "Prototype interaction"
+		prompt.ObjectText = interaction.objective
+		prompt.Enabled = false
+		prompt.Parent = p
 	end
 	return definitions, points, extraction
 end
@@ -694,7 +747,7 @@ local function buildMap(root: Folder, map)
 	end
 	for _, child in ipairs(objectivePoints:GetChildren()) do
 		local objectiveId = child:GetAttribute("ObjectiveId")
-		local targetRegionId = map.objectiveRegions and map.objectiveRegions[objectiveId]
+		local targetRegionId = child:GetAttribute("RegionId") or (map.objectiveRegions and map.objectiveRegions[objectiveId])
 		local targetCenter = targetRegionId and centers[targetRegionId]
 		if targetCenter == nil then
 			error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId))
