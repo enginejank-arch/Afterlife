@@ -332,6 +332,7 @@ function MonsterEffectCatalog.GetForMap(mapId: string)
 		result[definitionId] = table.freeze({
 			MapId = mapId,
 			HazardType = definition.HazardType,
+			SupportsActive = definition.SupportsActive == true,
 			Apply = definition.Apply,
 			Clear = definition.Clear,
 		})
