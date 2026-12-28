@@ -85,6 +85,9 @@ function MatchBackend.new(dependencies: any)
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
 	self._repository = dependencies.MatchRecordRepository
+	self._isPlayer = dependencies.IsPlayer or function(player)
+		return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == self._players
+	end
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
 	self._getMapDefinition = dependencies.GetMapDefinition or MapCatalog.GetDefinition
 	self._getMapVersionBundle = dependencies.GetMapVersionBundle or MapCatalog.GetVersionBundle
@@ -226,7 +229,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 	end
 	local valid, reason, roster, rosterEntries = self:_validateSnapshot(snapshot)
 	if not valid then return false, nil, reason end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+	if not self._isPlayer(player) then
 		return false, nil, "InvalidPlayer"
 	end
 	if snapshot.HostUserId ~= player.UserId then return false, nil, "NotHost" end
@@ -547,7 +550,7 @@ end
 
 function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string, launchAttemptId: string)
 	if not self:_isAvailable() then return false, "BackendUnavailable" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+	if not self._isPlayer(player) then
 		return false, "InvalidPlayer"
 	end
 	if typeof(privateServerId) ~= "string" or privateServerId == "" then
