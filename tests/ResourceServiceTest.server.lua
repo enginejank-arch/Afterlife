@@ -24,7 +24,6 @@ local function validNode()
 		NodeId = "NODE_WOOD_PILE",
 		RegionId = "FV_RESIDENTIAL_DISTRICT",
 		InteractionRadius = 8,
-		CooldownSeconds = 2,
 		AllowedPhases = { "Active", "Preparation" },
 		Outputs = { { ItemId = "ITEM_WOOD", Quantity = 3 } },
 	}
@@ -58,14 +57,14 @@ run("missing numeric tuning is rejected instead of defaulted", function()
 	expect(reason, "InvalidResourceInteractionRadius", "reason")
 end)
 
-run("zero or non-finite interaction tuning is rejected", function()
+run("non-finite interaction radius is rejected", function()
 	local definition = validNode()
-	definition.CooldownSeconds = 0 / 0
+	definition.InteractionRadius = 0 / 0
 	local result, reason = ResourceService.ValidateNodeDefinition(
 		definition, { "FV_RESIDENTIAL_DISTRICT" }
 	)
 	expect(result, nil, "result")
-	expect(reason, "InvalidResourceCooldown", "reason")
+	expect(reason, "InvalidResourceInteractionRadius", "reason")
 end)
 
 run("unsupported phases are rejected", function()
