@@ -473,6 +473,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		cleanupRuntime("CombatConfigurationUnavailable")
 		return false, nil, combatConfigReason or "CombatConfigurationUnavailable"
 	end
+	combatConfig = table.clone(combatConfig)
 	combatConfig.SurvivorStateService = self._participants
 	local combatInitialized, _, combatReason = self._combat:Initialize(
 		baseContext, players, assignments, combatConfig
@@ -542,21 +543,40 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, escapeReason or "EscapeCoordinatorInitializationFailed"
 	end
 
+	local initializedAt = self:_now()
 	self._match = {
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
+		MapVersion = mapData.MapVersion,
+		ThreatArchetypeId = MapCatalog.GetThreatRole(matchRecord.MapId),
+		ControllerMode = mapDefinition.ControllerMode,
+		RosterRevision = matchRecord.RosterRevision,
 		Phase = "Lobby",
-		PhaseStartedAt = self:_now(),
+		PhaseRevision = 1,
+		PhaseStartedAt = initializedAt,
 		PhaseDeadline = nil,
+		PhaseHistory = { { Phase = "Lobby", PhaseRevision = 1, At = initializedAt } },
 		Outcome = nil,
+		OutcomeReason = nil,
+		ThreatForfeit = false,
+		DeadlineReached = false,
+		InfrastructureRecoveryPending = false,
+		InfrastructureTerminalFailure = false,
+		IsPaused = false,
+		PausedFromPhase = nil,
+		PausedRemainingSeconds = nil,
 		RosterUserIds = table.clone(matchRecord.RosterUserIds),
 		Assignments = assignments,
 		ThreatUserId = threatUserId,
 		ActiveSurvivorCount = activeSurvivorCount,
 		DisconnectedUserIds = {},
+		DisconnectEvents = {},
 		MapData = mapData,
 		MatchRecord = matchRecord,
 		StartedAt = nil,
+		EndedAt = nil,
+		ResultAggregate = nil,
+		RuntimeContext = baseContext,
 	}
 	return true, self:_snapshot(), nil
 end
