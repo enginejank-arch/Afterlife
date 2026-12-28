@@ -180,6 +180,26 @@ local function validateNodeDefinitions(definitions: any, regionIds: any): (any?,
 	}, nil
 end
 
+local function validateProductionManifestHeader(matchContext: any, mapManifest: any): (boolean, string?)
+	if typeof(matchContext) ~= "table" or typeof(mapManifest) ~= "table" then
+		return false, "MatchContextAndManifestRequired"
+	end
+	if typeof(matchContext.MapId) ~= "string" or typeof(matchContext.MapVersion) ~= "number"
+		or matchContext.MapVersion % 1 ~= 0 or matchContext.MapVersion < 1
+		or mapManifest.MapId ~= matchContext.MapId
+		or mapManifest.MapVersion ~= matchContext.MapVersion then
+		return false, "ManifestIdentityMismatch"
+	end
+	if mapManifest.ManifestStatus ~= "Approved"
+		or mapManifest.RuntimeReady ~= true
+		or mapManifest.NumericTuningApproved ~= true
+		or mapManifest.Purpose ~= "Production"
+		or typeof(mapManifest.VersionBundle) ~= "table" then
+		return false, "ResourceManifestNotProductionReady"
+	end
+	return true, nil
+end
+
 local function parseGeneration(part: BasePart): number?
 	local generation = part:GetAttribute("AfterlifeCollectionGeneration")
 	if not isInteger(generation) or generation < 1 then return nil end
@@ -211,6 +231,10 @@ end
 
 function ResourceService.ValidateNodeDefinitions(definitions: any, regionIds: any): (any?, string?)
 	return validateNodeDefinitions(definitions, regionIds)
+end
+
+function ResourceService.ValidateProductionManifestHeader(matchContext: any, mapManifest: any): (boolean, string?)
+	return validateProductionManifestHeader(matchContext, mapManifest)
 end
 
 function ResourceService.new(dependencies: any)
@@ -331,9 +355,10 @@ function ResourceService:Initialize(matchContext: any, mapManifest: any)
 		or not isInteger(matchContext.MapVersion) or matchContext.MapVersion < 1 then
 		return "Rejected", nil, "InvalidMatchContext"
 	end
-	if mapManifest.MapId ~= matchContext.MapId
-		or mapManifest.MapVersion ~= matchContext.MapVersion then
-		return "Rejected", nil, "ManifestIdentityMismatch"
+	local headerValid, headerReason = validateProductionManifestHeader(matchContext, mapManifest)
+	if not headerValid then
+		local status = if headerReason == "ManifestIdentityMismatch" then "Rejected" else "Unavailable"
+		return status, nil, headerReason
 	end
 	local validatedManifest, manifestReason = validateNodeDefinitions(
 		mapManifest.ResourceNodes,
