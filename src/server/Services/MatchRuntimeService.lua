@@ -62,7 +62,7 @@ end
 function MatchRuntimeService:_scheduleAdmissionRecovery(message: string)
 	if self._destroyed or typeof(self._admissionFailureHandler) ~= "function" then return end
 	self._admissionRetryAttempts += 1
-	local delaySeconds = math.min(30, 2 ^ math.min(self._admissionRetryAttempts - 1, 5))
+	local delaySeconds = math.min(30, 2 ^ math.min(self._admissionRetryAttempts - 1, 5)) * (0.8 + math.random() * 0.4)
 	local matchRecord = self._matchRecord
 	task.delay(delaySeconds, function()
 		if self._destroyed or matchRecord == nil or self._matchRecord ~= matchRecord then return end
