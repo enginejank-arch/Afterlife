@@ -207,8 +207,20 @@ function WildfireSpreadService:_scheduleTarget(matchId: string, targetId: string
 					self:_completeSpread(matchId, targetId, entry)
 					return
 				elseif ownOk and ownStatus == "Pending" then
-					self:_recordRecoveryError(matchId, targetId, ownReason or "WildfireSpreadOutcomeUncertainAfterSourceExpiry")
-					return
+					if typeof(self._hazards.ReconcilePendingHazard) == "function" then
+						local reconcileOk, reconcileStatus, _, reconcileReason = pcall(
+							self._hazards.ReconcilePendingHazard, self._hazards, matchId, entry.EffectId,
+							"WildfireSourceExpired"
+						)
+						if not reconcileOk or (reconcileStatus ~= "Succeeded" and reconcileStatus ~= "AlreadyReconciled") then
+							self:_recordRecoveryError(matchId, targetId,
+								reconcileReason or ownReason or "WildfireSpreadOutcomeUncertainAfterSourceExpiry")
+							return
+						end
+					else
+						self:_recordRecoveryError(matchId, targetId, ownReason or "WildfireSpreadOutcomeUncertainAfterSourceExpiry")
+						return
+					end
 				elseif not ownOk or ownStatus == "Unavailable" then
 					self:_recordRecoveryError(matchId, targetId, "WildfireSpreadStatusUnavailableAfterSourceExpiry")
 					return
@@ -250,8 +262,27 @@ function WildfireSpreadService:_scheduleTarget(matchId: string, targetId: string
 				self:_completeSpread(matchId, targetId, entry)
 				return
 			elseif ownStatus == "Pending" then
-				self:_recordRecoveryError(matchId, targetId, ownReason or "WildfireOwnEffectOutcomeUncertain")
-				return
+				if typeof(self._hazards.ReconcilePendingHazard) == "function" then
+					local reconcileOk, reconcileStatus, _, reconcileReason = pcall(
+						self._hazards.ReconcilePendingHazard, self._hazards, matchId, entry.EffectId,
+						"WildfireSpreadRetry"
+					)
+					if not reconcileOk or (reconcileStatus ~= "Succeeded" and reconcileStatus ~= "AlreadyReconciled") then
+						self:_recordRecoveryError(matchId, targetId,
+							reconcileReason or ownReason or "WildfireOwnEffectOutcomeUncertain")
+						return
+					end
+					local rereadOk, rereadStatus, _, rereadReason = pcall(
+						self._hazards.GetHazardStatus, self._hazards, matchId, entry.EffectId
+					)
+					if not rereadOk or rereadStatus ~= "Rejected" then
+						self:_recordRecoveryError(matchId, targetId, rereadReason or "WildfireReconcileStatusInvalid")
+						return
+					end
+				else
+					self:_recordRecoveryError(matchId, targetId, ownReason or "WildfireOwnEffectOutcomeUncertain")
+					return
+				end
 			elseif ownStatus == "Unavailable" then
 				self:_retrySpread(matchId, targetId, entry, ownReason or "WildfireOwnEffectStatusUnavailable")
 				return
@@ -303,7 +334,20 @@ function WildfireSpreadService:_scheduleTarget(matchId: string, targetId: string
 		elseif applied == "Unavailable" then
 			self:_retrySpread(matchId, targetId, entry, applyReason or "WildfireHazardServiceUnavailable")
 		elseif applied == "Pending" then
-			self:_recordRecoveryError(matchId, targetId, applyReason or "WildfireApplyOutcomeUncertain")
+			if typeof(self._hazards.ReconcilePendingHazard) == "function" then
+				local reconcileOk, reconcileStatus, _, reconcileReason = pcall(
+					self._hazards.ReconcilePendingHazard, self._hazards, matchId, entry.EffectId,
+					"WildfireUncertainApply"
+				)
+				if reconcileOk and (reconcileStatus == "Succeeded" or reconcileStatus == "AlreadyReconciled") then
+					self:_retrySpread(matchId, targetId, entry, "WildfireApplySafelyReverted")
+				else
+					self:_recordRecoveryError(matchId, targetId,
+						reconcileReason or applyReason or "WildfireApplyOutcomeUncertain")
+				end
+			else
+				self:_recordRecoveryError(matchId, targetId, applyReason or "WildfireApplyOutcomeUncertain")
+			end
 		elseif applied == "Conflict" then
 			local checkOk, checkStatus, checkSnapshot = pcall(
 				self._hazards.GetRegionHazardSnapshot, self._hazards, matchId, current.MapVersion, targetId
