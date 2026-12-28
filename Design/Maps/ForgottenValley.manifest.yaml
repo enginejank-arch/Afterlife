@@ -5,16 +5,29 @@ manifestStatus: design-only
 runtimeReady: false
 map:
   mapId: ForgottenValley
-  mapVersion: 1
-  contentRevision: 1
+  mapVersion: TBD
+  contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
   displayName: "The Forgotten Valley"
   theme: "Flood-damaged mountain town"
-  threatArchetypeId: DisasterController
+  threatArchetypeId: TEMPEST
+  controllerMode: EnvironmentController
+  survivalPillar: DisasterSurvival
   mapModelName: "ForgottenValley"
   requiredRuntimeFolders:
     SurvivorSpawns: Folder
-    ThreatSpawn: BasePart
+    ControllerAnchor: BasePart
     ObjectiveDefinitions: Folder
+    ObjectivePoints: Folder
+    ExtractionPoints: Folder
+    HazardZones: Folder
+    ThreatAbilityDefinitions: Folder
     ResourceSpawns: Folder
     ShelterZones: Folder
   additionalDesignFolders:
@@ -26,14 +39,14 @@ map:
       - FV_SURVIVOR_SPAWN_02
       - FV_SURVIVOR_SPAWN_03
       - FV_SURVIVOR_SPAWN_04
-    threat: FV_THREAT_SPAWN_01
+    controller: FV_CONTROLLER_ANCHOR
   regions:
-    - ResidentialDistrict
-    - CivicEmergencyDistrict
-    - UtilityDistrict
-    - FloodCorridor
-    - MountainEvacuationRoute
-    - HighGroundShelterZones
+    - FV_RESIDENTIAL_DISTRICT
+    - FV_CIVIC_EMERGENCY_DISTRICT
+    - FV_UTILITY_DISTRICT
+    - FV_FLOOD_CORRIDOR
+    - FV_MOUNTAIN_EVAC_ROUTE
+    - FV_HIGH_GROUND_SHELTER_ZONES
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -94,53 +107,53 @@ resources:
   nodes:
     - nodeId: FV_NODE_WOOD_01
       itemId: MAT_WOOD
-      regionId: ResidentialDistrict
+      regionId: FV_RESIDENTIAL_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_SCRAP_01
       itemId: MAT_SCRAP
-      regionId: ResidentialDistrict
+      regionId: FV_RESIDENTIAL_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_METAL_01
       itemId: MAT_METAL
-      regionId: UtilityDistrict
+      regionId: FV_UTILITY_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_CLOTH_01
       itemId: MAT_CLOTH
-      regionId: ResidentialDistrict
+      regionId: FV_RESIDENTIAL_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_FOOD_01
       itemId: SUPPLY_FOOD
-      regionId: CivicEmergencyDistrict
+      regionId: FV_CIVIC_EMERGENCY_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_MEDICAL_01
       itemId: SUPPLY_MEDICAL
-      regionId: CivicEmergencyDistrict
+      regionId: FV_CIVIC_EMERGENCY_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_ELECTRICAL_01
       itemId: MAT_ELECTRICAL
-      regionId: UtilityDistrict
+      regionId: FV_UTILITY_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: FV_NODE_FUEL_01
       itemId: MAT_FUEL
-      regionId: UtilityDistrict
+      regionId: FV_UTILITY_DISTRICT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
 shelters:
   zones:
     - zoneId: FV_SHELTER_RESIDENTIAL
-      regionId: ResidentialDistrict
+      regionId: FV_RESIDENTIAL_DISTRICT
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_FLOOD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: FV_SHELTER_HIGH_GROUND
-      regionId: HighGroundShelterZones
+      regionId: FV_HIGH_GROUND_SHELTER_ZONES
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_SIGNAL_BEACON, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
@@ -185,21 +198,32 @@ interactions:
     range: TBD_SERVER_RANGE
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
-  - interactionId: INT_FV_FINAL_EVAC
-    actionType: IndividualEscape
-    objectiveId: FV_FINAL_EVAC
-    handledBy: EscapeCoordinator
-    progressDelta: FORBIDDEN
-    allowedRoles: [Survivor]
-    allowedPhases: [FinalObjective]
-    requiredItems: TBD_ITEM_RULE
-    range: TBD_SERVER_RANGE
-    lineOfSight: REQUIRED
-    cooldown: TBD_SERVER_COOLDOWN
+
+objectivePoints:
+  - pointId: INT_FV_POWER_PANEL
+    objectiveId: FV_RESTORE_POWER
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_FV_COMMS_CONSOLE
+    objectiveId: FV_RESTORE_COMMS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_FV_ROUTE_DEBRIS
+    objectiveId: FV_CLEAR_EVAC_ROUTE
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_FV_EVAC_STAGING
+    objectiveId: FV_STAGE_EVACUATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: FV_EXTRACTION_MARKER_01
-      regionId: MountainEvacuationRoute
+      regionId: FV_MOUNTAIN_EVAC_ROUTE
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: FV_FINAL_EVAC
       handledBy: EscapeCoordinator
