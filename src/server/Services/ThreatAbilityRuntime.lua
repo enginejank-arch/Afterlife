@@ -717,6 +717,8 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 	if previous ~= nil then
 		if previous.Fingerprint ~= reservation.Fingerprint then return "Conflict", nil, "ThreatEffectPayloadConflict" end
 		if previous.Status == "Succeeded" then return "AlreadyApplied", previous.Snapshot, nil end
+		if previous.Status == "Rejected" then return "Rejected", previous.Snapshot, previous.Reason end
+		if previous.Status == "Conflict" then return "Conflict", previous.Snapshot, previous.Reason end
 	end
 	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
@@ -806,8 +808,16 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
 	local record = match.Effects[effectId]
-	if record ~= nil and record.Status == "Succeeded" then
-		return "Found", { Status = record.Status, Snapshot = record.Snapshot }, nil
+	if record ~= nil and (record.Status == "Succeeded"
+		or record.Status == "Rejected" or record.Status == "Conflict") then
+		-- These are terminal/identity outcomes already recorded for this exact
+		-- EffectId. Do not fall through to route-specific "not found" handling:
+		-- that would replay a deterministic rejection as a fresh mutation.
+		return "Found", {
+			Status = record.Status,
+			Snapshot = record.Snapshot,
+			Reason = record.Reason,
+		}, nil
 	end
 	local reservation = nil
 	for _, candidate in pairs(match.Reservations) do
@@ -816,6 +826,24 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 	if reservation == nil then return "NotFound", nil, "ThreatEffectNotFound" end
 	if reservation.Profile.EffectRoute == "MapHazard" or reservation.Profile.EffectRoute == "Movement" then
 		local status, snapshot, reason = self._hazards:GetHazardStatus(matchId, effectId)
+		if status == "Succeeded" or status == "AlreadyApplied" then
+			local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
+			if not finalized then return "Unavailable", nil, finalizeReason end
+			match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
+			return "Found", { Status = "Succeeded", Snapshot = snapshot }, nil
+		end
+		if status == "Pending" and typeof(self._hazards.ReconcilePendingHazard) == "function" then
+			local reconcileOk, reconcileStatus = pcall(
+				self._hazards.ReconcilePendingHazard,
+				self._hazards,
+				matchId,
+				effectId,
+				"ThreatEffectStatusReconciliation"
+			)
+			if reconcileOk and (reconcileStatus == "Succeeded" or reconcileStatus == "AlreadyReconciled") then
+				status, snapshot, reason = self._hazards:GetHazardStatus(matchId, effectId)
+			end
+		end
 		if status == "Succeeded" or status == "AlreadyApplied" then
 			local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
 			if not finalized then return "Unavailable", nil, finalizeReason end
