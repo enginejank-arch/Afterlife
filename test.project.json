@@ -95,6 +95,9 @@
         },
         "ThreatServiceTest": {
           "$path": "tests/ThreatServiceTest.server.lua"
+        },
+        "MatchResultsStoreProviderTest": {
+          "$path": "tests/MatchResultsStoreProviderTest.server.lua"
         }
       }
     }
