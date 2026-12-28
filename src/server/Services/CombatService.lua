@@ -575,15 +575,17 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	local reviverStatus, reviverState = match.SurvivorStateService:GetParticipantSnapshot(matchId, reviver.UserId)
 	local targetStatus, targetState = match.SurvivorStateService:GetParticipantSnapshot(matchId, targetUserId)
-	if reviverStatus ~= "Found" or targetStatus ~= "Found" or reviverState == nil or targetState == nil
-		or reviverState.Role ~= "Survivor" or targetState.Role ~= "Survivor"
-		or (reviverState.ParticipationState ~= "Active" and reviverState.ParticipationState ~= "Revived")
-		or targetState.ParticipationState ~= "Downed" then
+	if reviverStatus ~= "Found" or targetStatus ~= "Found" or reviverState == nil or targetState == nil then
 		return "Rejected", nil, "ReviveParticipantStateRejected"
 	end
 	if reviverState.PhaseRevision ~= match.PhaseRevision
 		or targetState.PhaseRevision ~= match.PhaseRevision then
 		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
+	end
+	if reviverState.Role ~= "Survivor" or targetState.Role ~= "Survivor"
+		or (reviverState.ParticipationState ~= "Active" and reviverState.ParticipationState ~= "Revived")
+		or targetState.ParticipationState ~= "Downed" then
+		return "Rejected", nil, "ReviveParticipantStateRejected"
 	end
 	local valid, allowed, reason = pcall(match.ReviveValidator.Validate, match.ReviveValidator,
 		{ MatchId = matchId, MapVersion = match.MapVersion, PhaseRevision = match.PhaseRevision }, reviver, targetUserId)
