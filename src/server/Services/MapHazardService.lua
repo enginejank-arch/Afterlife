@@ -294,13 +294,8 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 	end
 
 	local reconciled = match.ReconciledEffects[effectId]
-	if reconciled ~= nil then
-		if reconciled.PayloadFingerprint ~= fingerprint then
-			return "Conflict", nil, "EffectIdPayloadConflict"
-		end
-		-- A reconciled-not-applied operation may be retried, but only with the
-		-- exact immutable payload that was previously journaled and rolled back.
-		match.ReconciledEffects[effectId] = nil
+	if reconciled ~= nil and reconciled.PayloadFingerprint ~= fingerprint then
+		return "Conflict", nil, "EffectIdPayloadConflict"
 	end
 	local existing = match.Effects[effectId]
 	if existing ~= nil then
@@ -334,6 +329,9 @@ function MapHazardService:ApplyHazard(matchId: string, effectEnvelope: any)
 		end
 	end
 
+	-- Keep the tombstone until every envelope, target and exclusivity check
+	-- has passed. A rejected retry must remain retryable with the same identity.
+	if reconciled ~= nil then match.ReconciledEffects[effectId] = nil end
 	local pendingRecord = {
 		EffectId = effectId,
 		MatchId = matchId,
