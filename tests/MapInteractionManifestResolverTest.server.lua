@@ -16,21 +16,38 @@ local function fixture()
 	marker.Name = "NotUsedForLookup"
 	marker.Anchored = true
 	marker:SetAttribute("MarkerId", "INT_HF_ACCESS")
+	marker:SetAttribute("ObjectiveId", "HF_DISCOVER_ACCESS")
+	marker:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	marker.Parent = points
+	local shelterZones = Instance.new("Folder")
+	shelterZones.Name = "ShelterZones"
+	shelterZones.Parent = model
+	local shelterZone = Instance.new("Part")
+	shelterZone.Name = "HF_SHELTER_FOREST_EDGE"
+	shelterZone.Anchored = true
+	shelterZone:SetAttribute("ZoneId", "HF_SHELTER_FOREST_EDGE")
+	shelterZone:SetAttribute("RegionId", "HF_FOREST_EDGE")
+	shelterZone:SetAttribute("CandidateAllowedBuildables", "KIT_NOISE_DECOY,KIT_NOISE_DAMPENER,KIT_CONCEALED_SHELTER")
+	shelterZone.Parent = shelterZones
 	local resourceSpawns = Instance.new("Folder")
 	resourceSpawns.Name = "ResourceSpawns"
 	local node = Instance.new("Part")
 	node.Name = "ResourceNode"
 	node.Anchored = true
 	node:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_01")
+	node:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	node.Parent = resourceSpawns
-	local mapData = { MapId = "HollowForest", MapVersion = "HF-V1", Model = model, ResourceSpawns = resourceSpawns, ObjectivePoints = points }
+	local mapData = { MapId = "HollowForest", MapVersion = "HF-V1", Model = model, ResourceSpawns = resourceSpawns, ObjectivePoints = points, ShelterZones = shelterZones }
 	local manifest = {
 		MapId = "HollowForest", MapVersion = "HF-V1",
+		ShelterZones = {
+			{ ZoneId = "HF_SHELTER_FOREST_EDGE", RegionId = "HF_FOREST_EDGE",
+				CandidateAllowedBuildables = { "KIT_NOISE_DECOY", "KIT_NOISE_DAMPENER", "KIT_CONCEALED_SHELTER" } },
+		},
 		Interactions = {
 			INT_HF_ACCESS = {
 				TargetStableId = "INT_HF_ACCESS", IntentType = "Objective",
-				ObjectiveId = "HF_DISCOVER_ACCESS", ProgressAmount = 1,
+				ObjectiveId = "HF_DISCOVER_ACCESS", ProgressAmount = 1, RegionId = "HF_FOREST_EDGE",
 				AllowedRoles = { "Survivor" }, AllowedPhases = { "Active", "Escalation" },
 				MaxDistance = 12, CooldownSeconds = 1,
 			},
@@ -127,7 +144,7 @@ run("resolves resource identity against server-only source node definitions", fu
 	manifest.Interactions = {
 		HF_NODE_WOOD_01 = {
 			TargetStableId = "HF_NODE_WOOD_01", IntentType = "Resource",
-			ResourceNodeId = "HF_NODE_WOOD_01",
+			ResourceNodeId = "HF_NODE_WOOD_01", RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 0,
 		},
@@ -149,23 +166,17 @@ run("resolves CraftBegin and ShelterPlace stable markers", function()
 	station.Name = "Station"
 	station:SetAttribute("MarkerId", "INT_HF_CRAFT_STATION")
 	station.Parent = craftingStations
-	local shelterPoints = Instance.new("Folder")
-	shelterPoints.Name = "ShelterInteractionPoints"
-	shelterPoints.Parent = model
-	local shelterMarker = Instance.new("Part")
-	shelterMarker.Name = "ShelterAnchor"
-	shelterMarker:SetAttribute("MarkerId", "INT_HF_SHELTER_PLACE")
-	shelterMarker.Parent = shelterPoints
+	local shelterMarker = mapData.ShelterZones:FindFirstChild("HF_SHELTER_FOREST_EDGE")
 	manifest.Interactions = {
 		INT_HF_CRAFT_STATION = {
 			TargetStableId = "INT_HF_CRAFT_STATION", IntentType = "CraftBegin",
-			RecipeId = "RECIPE_TEST", StationContext = { StationTag = "TEST_STATION" },
+			RecipeId = "RECIPE_TEST", StationContext = { StationTag = "TEST_STATION" }, RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 1,
 		},
 		INT_HF_SHELTER_PLACE = {
-			TargetStableId = "INT_HF_SHELTER_PLACE", IntentType = "ShelterPlace",
-			BuildableId = "KIT_TEST", Placement = { ZoneId = "TEST_ZONE" },
+			TargetStableId = "HF_SHELTER_FOREST_EDGE", IntentType = "ShelterPlace",
+			BuildableId = "KIT_NOISE_DECOY", Placement = { ZoneId = "HF_SHELTER_FOREST_EDGE" }, RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 1,
 		},
@@ -173,7 +184,7 @@ run("resolves CraftBegin and ShelterPlace stable markers", function()
 	local result, reason = Resolver.Resolve(mapData, manifest)
 	expect(reason, nil, "reason")
 	expect(result.Interactions.INT_HF_CRAFT_STATION.Instance, station, "craft station instance")
-	expect(result.Interactions.INT_HF_SHELTER_PLACE.Instance, shelterMarker, "shelter marker instance")
+	expect(result.Interactions.INT_HF_SHELTER_PLACE.Instance, shelterMarker, "shelter zone instance")
 	expect(result.Interactions.INT_HF_SHELTER_PLACE.BuildableId, "KIT_TEST", "buildable identity")
 	model:Destroy()
 	resources:Destroy()
@@ -183,7 +194,7 @@ run("rejects CraftBegin without station context", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.Interactions = {
 		INT_HF_CRAFT_STATION = {
-			TargetStableId = "INT_HF_ACCESS", IntentType = "CraftBegin", RecipeId = "RECIPE_TEST",
+			TargetStableId = "INT_HF_ACCESS", IntentType = "CraftBegin", RecipeId = "RECIPE_TEST", RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 1,
 		},
@@ -195,11 +206,62 @@ run("rejects CraftBegin without station context", function()
 	resources:Destroy()
 end)
 
+run("rejects ShelterPlace targeting an unknown canonical zone", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.Interactions = {
+		INT_HF_SHELTER_PLACE = {
+			TargetStableId = "HF_UNKNOWN_ZONE", IntentType = "ShelterPlace",
+			BuildableId = "KIT_NOISE_DECOY", RegionId = "HF_FOREST_EDGE",
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ShelterZoneReferenceMissing:HF_UNKNOWN_ZONE", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects ShelterPlace buildables outside the zone candidate list", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.Interactions = {
+		INT_HF_SHELTER_PLACE = {
+			TargetStableId = "HF_SHELTER_FOREST_EDGE", IntentType = "ShelterPlace",
+			BuildableId = "KIT_FLOOD_BARRIER", RegionId = "HF_FOREST_EDGE",
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ShelterBuildableNotAllowed:KIT_FLOOD_BARRIER", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects shelter interaction region mismatch", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.Interactions = {
+		INT_HF_SHELTER_PLACE = {
+			TargetStableId = "HF_SHELTER_FOREST_EDGE", IntentType = "ShelterPlace",
+			BuildableId = "KIT_NOISE_DECOY", RegionId = "HF_SHELTER_CLEARINGS",
+			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+			MaxDistance = 10, CooldownSeconds = 1,
+		},
+	}
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ShelterZoneRegionMismatch:HF_SHELTER_FOREST_EDGE", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
 run("rejects ShelterPlace without BuildableId", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.Interactions = {
 		INT_HF_SHELTER_PLACE = {
-			TargetStableId = "INT_HF_ACCESS", IntentType = "ShelterPlace",
+			TargetStableId = "HF_SHELTER_FOREST_EDGE", IntentType = "ShelterPlace", RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 1,
 		},
@@ -215,7 +277,7 @@ run("rejects missing server-only resource node identity", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.Interactions = {
 		HF_NODE_MISSING = {
-			TargetStableId = "HF_NODE_MISSING", IntentType = "Resource",
+			TargetStableId = "HF_NODE_MISSING", IntentType = "Resource", RegionId = "HF_FOREST_EDGE",
 			ResourceNodeId = "HF_NODE_MISSING",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 0,
@@ -228,4 +290,4 @@ run("rejects missing server-only resource node identity", function()
 	resources:Destroy()
 end)
 
-print(string.format("MapInteractionManifestResolver self-test: %d/12 passed", passed))
+print(string.format("MapInteractionManifestResolver self-test: %d/15 passed", passed))
