@@ -157,6 +157,10 @@ function Repository:_update(matchId: string, transform: (any) -> (any, string, s
 	local decision = nil
 	local ok, updated = pcall(function()
 		return self._store:UpdateAsync(key, function(current)
+			if current ~= nil and (typeof(current) ~= "table" or current.SchemaVersion ~= self._schemaVersion) then
+				decision = { Status = "UnsupportedSchema", Reason = "UnsupportedSchema" }
+				return current
+			end
 			local nextRecord, status, reason = transform(current)
 			decision = { Status = status, Reason = reason }
 			return nextRecord
@@ -263,8 +267,9 @@ function Repository:ClaimGrant(matchId: string, grantId: string, claimIdentity: 
 			if grant == nil then return current, "NotFound", "GrantNotFound" end
 			if grant.State == "Applied" then return current, "Applied", nil end
 			if grant.State == "Conflict" then return current, "Conflict", grant.LastReason end
-			if grant.State == "Claimed" and grant.ClaimUntil > now then
-				return current, "AlreadyClaimed", nil
+			if grant.State == "Claimed" then
+				if not isFinite(grant.ClaimUntil) then return current, "RecoveryRequired", "GrantClaimLeaseInvalid" end
+				if grant.ClaimUntil > now then return current, "AlreadyClaimed", nil end
 			end
 			if current.RecordRevision ~= expectedRevision then return current, "Conflict", "RevisionMismatch" end
 			local nextRecord = copy(current)
@@ -395,7 +400,10 @@ function Repository:ClaimReturn(matchId: string, userId: number, returnAttemptId
 			if entry == nil then return current, "NotFound", "ReturnNotFound" end
 			if entry.State == "Completed" then return current, "Completed", nil end
 			if entry.State == "Failed" then return current, "Conflict", "ReturnNotRetryable" end
-			if entry.State == "Claimed" and entry.ClaimUntil > now then return current, "AlreadyClaimed", nil end
+			if entry.State == "Claimed" then
+				if not isFinite(entry.ClaimUntil) then return current, "RecoveryRequired", "ReturnClaimLeaseInvalid" end
+				if entry.ClaimUntil > now then return current, "AlreadyClaimed", nil end
+			end
 			if entry.State ~= "Pending" and entry.State ~= "RetryEligible" and entry.State ~= "Claimed" then
 				return current, "Conflict", "ReturnStateConflict"
 			end
@@ -465,8 +473,15 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 			local entry = current.ReturnLedger and current.ReturnLedger[tostring(userId)]
 			if entry == nil then return current, "NotFound", "ReturnNotFound" end
 			if entry.State == "Completed" then return current, "Completed", nil end
-			if entry.ReturnAttemptId ~= returnAttemptId then return current, "Conflict", "ReturnAttemptMismatch" end
+			if entry.LastFailureAttemptId == returnAttemptId and entry.LastFailureClass == failureClass then
+				return current, entry.State, nil
+			end
+			if entry.State ~= "Claimed" or entry.ReturnAttemptId ~= returnAttemptId then
+				return current, "Conflict", "ReturnAttemptMismatch"
+			end
 			if current.RecordRevision ~= expectedRevision then return current, "Conflict", "RevisionMismatch" end
+			-- ReturnFailurePolicy must be deterministic, pure and non-yielding because
+			-- UpdateAsync may invoke this transform more than once.
 			local ok, retryEligible = pcall(self._returnFailurePolicy, failureClass, entry.AttemptCount, copy(entry))
 			if not ok or typeof(retryEligible) ~= "boolean" then
 				return current, "Pending", "ReturnFailurePolicyUnavailable"
@@ -475,6 +490,7 @@ function Repository:RecordReturnFailure(matchId: string, userId: number, returnA
 			local nextEntry = nextRecord.ReturnLedger[tostring(userId)]
 			nextEntry.State = if retryEligible then "RetryEligible" else "Failed"
 			nextEntry.LastFailureClass = failureClass
+			nextEntry.LastFailureAttemptId = returnAttemptId
 			nextEntry.LastFailureAt = now
 			nextEntry.ClaimUntil = nil
 			nextRecord.RecordRevision += 1
@@ -493,7 +509,9 @@ function Repository:ReconcileAggregate(matchId: string)
 	local participants = participantSet(aggregate.Result and aggregate.Result.Participants)
 	if participants == nil or typeof(aggregate.RewardPlan) ~= "table"
 		or typeof(aggregate.GrantDeliveryLedger) ~= "table"
-		or typeof(aggregate.ReturnLedger) ~= "table" then
+		or typeof(aggregate.ReturnLedger) ~= "table"
+		or not isInteger(aggregate.RecordRevision) or aggregate.RecordRevision < 1
+		or aggregate.SchemaVersion ~= self._schemaVersion then
 		return "RecoveryRequired", nil, "AggregateShapeInvalid"
 	end
 	local grantCount, appliedCount, pendingGrantCount = 0, 0, 0
