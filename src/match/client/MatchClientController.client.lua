@@ -1396,7 +1396,9 @@ local function render()
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
 		return
 	end
-	remoteStatus = "MATCH SNAPSHOT RECEIVED · OTHER DOMAINS SYNC INDEPENDENTLY"
+	if remoteStatus ~= "CONNECTION UNAVAILABLE" and remoteStatus ~= "CONNECTION INCOMPLETE" then
+		remoteStatus = "MATCH SNAPSHOT RECEIVED · OTHER DOMAINS SYNC INDEPENDENTLY"
+	end
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
 	detail.Text = string.format("%s  |  %s · REV %d  |  MAP %s",
