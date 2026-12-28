@@ -19,6 +19,12 @@
       "ShopPreviewAssets": {
         "$className": "Folder"
       }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "RuinedSeasonMaps": {
+        "$path": "assets/maps"
+      }
     }
   }
 }
