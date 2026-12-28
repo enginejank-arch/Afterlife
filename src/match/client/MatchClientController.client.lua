@@ -977,18 +977,10 @@ UserInputService.InputBegan:Connect(function(input)
 end)
 
 local function getEffectiveTextScale(): number
-	local platformScale = 1
-	local preferred = GuiService.PreferredTextSize
-	if preferred == Enum.PreferredTextSize.Large then
-		platformScale = 1.1
-	elseif preferred == Enum.PreferredTextSize.Larger then
-		platformScale = 1.2
-	elseif preferred == Enum.PreferredTextSize.Largest then
-		platformScale = 1.3
-	end
-	return settings:Get("TextScale") * platformScale
+	-- Roblox applies GuiService.PreferredTextSize in its text-rendering pipeline.
+	-- Only multiply by the in-experience session preference here to avoid double scaling.
+	return settings:Get("TextScale")
 end
-
 local function clearObjectiveRows()
 	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
 	table.clear(objectiveRows)
