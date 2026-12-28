@@ -38,3 +38,16 @@ The test project includes these suites alongside the existing matchmaking and fi
 ## Source ownership
 
 The original Afterlife PRs #18 and #19 remain the source branches for these revisions. This branch is an integration port and does not modify those source PRs.
+
+
+## Exact remaining MatchPlace readiness-gate modules
+The current structural gate lists 40 required modules. 24 are present on this branch; these 16 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+
+- `ThreatService`, `CombatService`, `SurvivorStateService`
+- `RewardPolicy`, `ResultBuilder`, `ResultValidator`
+- `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
+- `ReturnDestinationPolicy`, `ReturnContinuityPolicy`, `ReturnFailurePolicy`
+- `DisconnectPolicy`, `SurvivorVictoryPolicy`
+- `MatchResultsStoreProvider`, `ShutdownCoordinator`
+
+These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
