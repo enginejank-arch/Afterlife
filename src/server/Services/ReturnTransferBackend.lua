@@ -24,7 +24,7 @@ function Backend.new(dependencies: any)
 		if self._destroyed or placeId ~= self._config.LobbyPlaceId or options == nil then return end
 		local ok, data = pcall(function() return options:GetTeleportData() end)
 		if not ok or typeof(data) ~= "table" or not nonEmpty(data.MatchId)
-			or not nonEmpty(data.ReturnAttemptId) or data.UserId ~= player.UserId then return end
+			or not nonEmpty(data.ReturnAttemptId) or not nonEmpty(data.ClaimIdentity) or data.UserId ~= player.UserId then return end
 		task.spawn(function()
 			local status, aggregate = self._repository:GetResult(data.MatchId)
 			if status ~= "Found" or aggregate == nil then return end
