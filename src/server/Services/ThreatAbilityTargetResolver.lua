@@ -47,6 +47,32 @@ local function regionBounds(region: Instance): (CFrame?, Vector3?)
 	return nil, nil
 end
 
+local function worldBounds(frame: CFrame, size: Vector3)
+	local half = size * 0.5
+	local minimum = Vector3.new(math.huge, math.huge, math.huge)
+	local maximum = Vector3.new(-math.huge, -math.huge, -math.huge)
+	for xSign = -1, 1, 2 do
+		for ySign = -1, 1, 2 do
+			for zSign = -1, 1, 2 do
+				local corner = frame:PointToWorldSpace(Vector3.new(
+					half.X * xSign, half.Y * ySign, half.Z * zSign
+				))
+				minimum = Vector3.new(math.min(minimum.X, corner.X), math.min(minimum.Y, corner.Y), math.min(minimum.Z, corner.Z))
+				maximum = Vector3.new(math.max(maximum.X, corner.X), math.max(maximum.Y, corner.Y), math.max(maximum.Z, corner.Z))
+			end
+		end
+	end
+	return minimum, maximum
+end
+
+local function boundsOverlap(aFrame: CFrame, aSize: Vector3, bFrame: CFrame, bSize: Vector3): boolean
+	local aMin, aMax = worldBounds(aFrame, aSize)
+	local bMin, bMax = worldBounds(bFrame, bSize)
+	return aMin.X <= bMax.X and aMax.X >= bMin.X
+		and aMin.Y <= bMax.Y and aMax.Y >= bMin.Y
+		and aMin.Z <= bMax.Z and aMax.Z >= bMin.Z
+end
+
 local function regionContains(region: Instance, position: Vector3): boolean
 	local frame, size = regionBounds(region)
 	if frame == nil or size == nil then return false end
@@ -108,10 +134,27 @@ function Resolver:_regions(context: any, profile: any)
 	local mapContext = context.MapContext
 	local manifest = mapContext and mapContext.Manifest
 	local folder = mapContext and mapContext.HazardZones
+	local protectedFolder = mapContext and mapContext.ProtectedVolumes
 	if typeof(manifest) ~= "table" or not denseStrings(manifest.Regions)
+		or not denseStrings(manifest.ProtectedVolumes)
 		or typeof(folder) ~= "Instance" or not folder:IsA("Folder")
+		or typeof(protectedFolder) ~= "Instance" or not protectedFolder:IsA("Folder")
 		or not denseStrings(profile.AllowedRegionIds) then
-		return nil, "ThreatRegionManifestUnavailable"
+		return nil, "ThreatRegionOrProtectedVolumeManifestUnavailable"
+	end
+	local protectedVolumes = {}
+	local protectedIds = {}
+	for _, volume in ipairs(protectedFolder:GetChildren()) do
+		if not volume:IsA("BasePart") then return nil, "InvalidProtectedVolumeInstance" end
+		local volumeId = volume:GetAttribute("VolumeId") or volume.Name
+		if not contains(manifest.ProtectedVolumes, volumeId) or protectedIds[volumeId] then
+			return nil, "ProtectedVolumeIdentityMismatch"
+		end
+		protectedIds[volumeId] = true
+		table.insert(protectedVolumes, volume)
+	end
+	for _, volumeId in ipairs(manifest.ProtectedVolumes) do
+		if not protectedIds[volumeId] then return nil, "ProtectedVolumeMissing:" .. volumeId end
 	end
 	local allowed = {}
 	for _, id in ipairs(profile.AllowedRegionIds) do
@@ -123,6 +166,16 @@ function Resolver:_regions(context: any, profile: any)
 		local regionId = child:GetAttribute("RegionId") or child.Name
 		if allowed[regionId] then
 			if regions[regionId] ~= nil then return nil, "DuplicateThreatRegionIdentity" end
+			if child:GetAttribute("Protected") == true or child:GetAttribute("SpawnExclusion") == true then
+				return nil, "ThreatAbilityRegionProtected:" .. regionId
+			end
+			local regionFrame, regionSize = regionBounds(child)
+			if regionFrame == nil or regionSize == nil then return nil, "ThreatAbilityRegionBoundsMissing:" .. regionId end
+			for _, volume in ipairs(protectedVolumes) do
+				if boundsOverlap(regionFrame, regionSize, volume.CFrame, volume.Size) then
+					return nil, "ThreatAbilityRegionOverlapsProtectedVolume:" .. regionId
+				end
+			end
 			regions[regionId] = child
 		end
 	end
