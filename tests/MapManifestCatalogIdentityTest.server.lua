@@ -47,7 +47,9 @@ for _, mapId in ipairs(ids) do
 	for _, zone in ipairs(manifest.ShelterZones) do
 		assert(string.sub(zone.ZoneId, 1, 3) == prefixes[mapId] .. "_", "Shelter zone identity prefix mismatch")
 		assert(not seenShelterIds[zone.ZoneId], "Duplicate shelter zone identity")
-		assert(contains(manifest.Regions, zone.RegionId), "Shelter zone must reference a canonical region")
+		local regionExists = false
+		for _, regionId in ipairs(manifest.Regions) do if regionId == zone.RegionId then regionExists = true break end end
+		assert(regionExists, "Shelter zone must reference a canonical region")
 		assert(typeof(zone.CandidateAllowedBuildables) == "table" and #zone.CandidateAllowedBuildables > 0,
 			"Shelter candidate buildable set required")
 		seenShelterIds[zone.ZoneId] = true
