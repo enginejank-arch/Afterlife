@@ -33,8 +33,17 @@ map:
     ThreatAbilityDefinitions: Folder
   spawnMarkers:
     survivor:
-      - AF_SURVIVOR_SPAWN_RECEIVING_A
-      - AF_SURVIVOR_SPAWN_RECEIVING_B
+      - AF_SURVIVOR_SPAWN_01
+      - AF_SURVIVOR_SPAWN_02
+      - AF_SURVIVOR_SPAWN_03
+      - AF_SURVIVOR_SPAWN_04
+      - AF_SURVIVOR_SPAWN_05
+      - AF_SURVIVOR_SPAWN_06
+      - AF_SURVIVOR_SPAWN_07
+      - AF_SURVIVOR_SPAWN_08
+      - AF_SURVIVOR_SPAWN_09
+      - AF_SURVIVOR_SPAWN_10
+      - AF_SURVIVOR_SPAWN_11
     threat: AF_BREAKER_START_FURNACE
   regions:
     - AF_RECEIVING_YARD
@@ -72,7 +81,7 @@ objectives:
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_AF_CLEAR_SHIPPING]
     - objectiveId: AF_RELEASE_SHIPPING_GATE
-      objectiveType: Primary
+      objectiveType: Preparation
       dependencies: [AF_STABILIZE_FURNACE, AF_CLEAR_SHIPPING_ROUTE]
       isFinalEscape: false
       requiredProgress: TBD_POSITIVE_INTEGER
