@@ -161,6 +161,12 @@
         },
         "MatchBackendMapVersionPinningTest": {
           "$path": "tests/MatchBackendMapVersionPinningTest.server.lua"
+        },
+        "CraftingServiceTest": {
+          "$path": "tests/CraftingServiceTest.server.lua"
+        },
+        "ShelterServiceTest": {
+          "$path": "tests/ShelterServiceTest.server.lua"
         }
       }
     }
