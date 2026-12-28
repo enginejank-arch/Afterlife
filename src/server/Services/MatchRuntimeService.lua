@@ -40,6 +40,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
 	self._initialized = false
+	self._gameplayInitialized = false
 	self._started = false
 	self._starting = false
 	self._failed = false
@@ -108,13 +109,17 @@ function MatchRuntimeService:_tryStart()
 		end
 
 		if self._initialized then
-			local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
-				return self._gameplayRuntime:Initialize(self._matchRecord)
-			end)
-			if not gameplayOk or not gameplayReady then
-				reason = "GameplayRuntimeInitializationFailed:" .. tostring(if gameplayOk then gameplayReason else gameplayReady)
-				pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "GameplayInitializationFailed") end)
-				pcall(function() self._matchService:Destroy() end)
+			if not self._gameplayInitialized then
+				local gameplayOk, gameplayReady, _, gameplayReason = pcall(function()
+					return self._gameplayRuntime:Initialize(self._matchRecord)
+				end)
+				if not gameplayOk or not gameplayReady then
+					reason = "GameplayRuntimeInitializationFailed:" .. tostring(if gameplayOk then gameplayReason else gameplayReady)
+					pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "GameplayInitializationFailed") end)
+					pcall(function() self._matchService:Destroy() end)
+				else
+					self._gameplayInitialized = true
+				end
 			end
 			if reason == nil then
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
@@ -182,11 +187,19 @@ function MatchRuntimeService:_tryStart()
 				self:_log("MatchStartPending", reason)
 			else
 				self._failed = true
+				if self._gameplayInitialized then
+					pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRetryExhausted") end)
+					self._gameplayInitialized = false
+				end
 				self:_log("MatchStartRetryExhausted", scheduleReason or "RetrySchedulerUnavailable")
 				self:_rejectRoster("The match could not be initialized. Please return to the lobby.")
 			end
 		else
 			self._failed = true
+			if self._gameplayInitialized then
+				pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchStartRejected") end)
+				self._gameplayInitialized = false
+			end
 			self:_log("MatchStartRejected", reason)
 			self:_rejectRoster("The match could not be initialized.")
 		end
@@ -238,6 +251,10 @@ end
 function MatchRuntimeService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	if self._matchRecord ~= nil and self._gameplayInitialized then
+		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchRuntimeDestroyed") end)
+		self._gameplayInitialized = false
+	end
 	if self._matchRecord ~= nil then
 		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId, "MatchRuntimeDestroyed") end)
 	end
