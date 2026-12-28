@@ -93,6 +93,7 @@ expect(secondReason, nil, "retry reason")
 expect(service._match.RewardHandoffPending, false, "reward handoff cleared")
 expect(service._match.Phase, "Results", "Results phase committed")
 expect(rewards.ActivationCalls, 2, "activation attempts")
+task.wait()
 expect(rewards.DeliveryCalls, 1, "pending reward delivery started")
 
 local duplicateOk, duplicateReason = service:ResolveMatch("SurvivorVictory")
@@ -100,6 +101,26 @@ expect(duplicateOk, true, "duplicate completion")
 expect(duplicateReason, nil, "duplicate completion reason")
 expect(rewards.ActivationCalls, 2, "duplicate must not reactivate reward handoff")
 expect(rewards.DeliveryCalls, 1, "duplicate must not start reward delivery twice")
+
+service._match.Phase = "Active"
+service._match.ResultTransitionPending = true
+local phaseAttempts = 0
+service._setPhase = function(self, phase)
+	phaseAttempts += 1
+	if phaseAttempts == 1 then return false, "InjectedPhaseSynchronizationFailure" end
+	self._match.Phase = phase
+	self._match.PhaseRevision += 1
+	return true, nil
+end
+local phaseFirstOk, phaseFirstReason = service:ResolveMatch("SurvivorVictory")
+expect(phaseFirstOk, false, "first Results transition")
+expect(phaseFirstReason, "InjectedPhaseSynchronizationFailure", "first Results transition reason")
+expect(service._match.ResultTransitionPending, true, "Results transition remains pending")
+local phaseRetryOk, phaseRetryReason = service:ResolveMatch("SurvivorVictory")
+expect(phaseRetryOk, true, "Results transition retry")
+expect(phaseRetryReason, nil, "Results transition retry reason")
+expect(service._match.Phase, "Results", "Results phase after retry")
+expect(phaseAttempts, 2, "Results transition attempts")
 
 service._match = nil
 service:Destroy()
