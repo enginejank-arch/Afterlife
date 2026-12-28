@@ -9,6 +9,27 @@ local function waitFor(predicate, message)
 	assert(predicate(), message)
 end
 
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		local connected = true
+		return { Disconnect = function()
+			if not connected then return end
+			connected = false
+			for index, existing in ipairs(listeners) do
+				if existing == callback then table.remove(listeners, index) break end
+				end
+			end }
+		end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
+end
+
 local function safeProvider()
 	return { GetSafeSnapshot = function() return {
 		SnapshotType = "TestProjection", DomainRevision = 0, Payload = {},
@@ -21,8 +42,8 @@ player.Parent = players
 function players:GetPlayerByUserId(userId) return self.byId[userId] end
 function players:GetPlayers() return self.current end
 
-local profileLoaded = Instance.new("BindableEvent")
-local phaseChanged = Instance.new("BindableEvent")
+local profileLoaded = newSignal()
+local phaseChanged = newSignal()
 local snapshot = {
 	MatchId = "publication-coordinator-match",
 	MapId = "HollowForest",
@@ -36,10 +57,10 @@ local matchService = {
 	PhaseChanged = phaseChanged,
 	GetMatchSnapshot = function() return snapshot end,
 }
-local inventoryService = { InventoryChanged = Instance.new("BindableEvent") }
-local objectiveService = { ObjectiveChanged = Instance.new("BindableEvent") }
-local survivorStateService = { StateChanged = Instance.new("BindableEvent") }
-local combatService = { ParticipantChanged = Instance.new("BindableEvent") }
+local inventoryService = { InventoryChanged = { Event = newSignal() } }
+local objectiveService = { ObjectiveChanged = { Event = newSignal() } }
+local survivorStateService = { StateChanged = { Event = newSignal() } }
+local combatService = { ParticipantChanged = { Event = newSignal() } }
 local roleService = {}
 
 local publisher = { providers = {}, publishCalls = 0, failNext = true, unregisterCalls = 0 }
@@ -166,10 +187,10 @@ task.wait()
 assert(publisher.publishCalls == callsAfterCleanup, "no publication should occur after cleanup")
 
 coordinator:Destroy()
-inventoryService.InventoryChanged:Destroy()
-objectiveService.ObjectiveChanged:Destroy()
-survivorStateService.StateChanged:Destroy()
-combatService.ParticipantChanged:Destroy()
+inventoryService.InventoryChanged.Event:Destroy()
+objectiveService.ObjectiveChanged.Event:Destroy()
+survivorStateService.StateChanged.Event:Destroy()
+combatService.ParticipantChanged.Event:Destroy()
 profileLoaded:Destroy()
 phaseChanged:Destroy()
 print("MatchClientPublicationCoordinatorTest: passed")
