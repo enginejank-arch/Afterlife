@@ -215,7 +215,7 @@ run("confirmed failed players retry individually to the same reserved server", f
 		ReservedServerId = "RESERVED_A",
 		PlaceId = 200,
 	})
-	expect(ok, true, "failed-player retries initiated")
+	expect(ok, true, "failed-player retries initiated (outcome=" .. tostring(outcome) .. ")")
 	expect(outcome, "Launched", "retry result")
 	expect(#calls, 2, "two individual teleport calls")
 	expect(calls[1].Count, 1, "first retry has one player")
