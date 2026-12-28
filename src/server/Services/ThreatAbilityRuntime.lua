@@ -96,9 +96,10 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or profile.ResourceConsumptionPolicy ~= "OnEffectCommit" then
 		return false, "ThreatAbilityProfileIncomplete"
 	end
-	if not nonEmpty(profile.TelegraphEffectDefinitionId)
-		or not nonEmpty(profile.TelegraphEffectDefinitionVersion) then
-		return false, "ThreatTelegraphProfileMissing"
+	if not nonEmpty(profile.ProfileVersion) or not nonEmpty(profile.TelegraphEffectDefinitionId)
+		or not nonEmpty(profile.TelegraphEffectDefinitionVersion)
+		or typeof(profile.AllowedRegionIds) ~= "table" or #profile.AllowedRegionIds == 0 then
+		return false, "ThreatTelegraphOrTargetProfileMissing"
 	end
 	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement"
 		or profile.EffectRoute == "Shelter" then
@@ -157,7 +158,7 @@ function Runtime.new(dependencies: any)
 	}, Runtime)
 end
 
-function Runtime:_getMatch(context: any)
+function Runtime:_getMatch(context: any, threatUserId: number)
 	local matchId = context and context.MatchId
 	if not nonEmpty(matchId) then return nil, "InvalidMatchContext" end
 	local existing = self._matches[matchId]
@@ -169,7 +170,7 @@ function Runtime:_getMatch(context: any)
 		return existing, nil
 	end
 	local status, policy, reason = self._config:GetResourcePolicy(
-		context.MapId, context.MapVersion, context.ThreatUserId
+		context.MapId, context.MapVersion, threatUserId
 	)
 	if status ~= "Found" or typeof(policy) ~= "table" then
 		return nil, reason or "ThreatResourcePolicyUnavailable"
@@ -239,7 +240,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	local roleOk, isThreat = pcall(self._roles.IsThreat, self._roles, player)
 	if not roleOk then return "Unavailable", nil, "ThreatRoleValidationUnavailable" end
 	if isThreat ~= true then return "Rejected", nil, "ThreatControllerRequired" end
-	local match, matchReason = self:_getMatch(context)
+	local match, matchReason = self:_getMatch(context, player.UserId)
 	if match == nil then return "Unavailable", nil, matchReason end
 	local profile, profileReason = self:_loadProfile(context, definition)
 	if profile == nil then return "Unavailable", nil, profileReason end
@@ -263,6 +264,14 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	for _, candidate in ipairs(targetPlayers) do
 		if not self._isPlayer(candidate) or seen[candidate.UserId] then
 			return "Rejected", nil, "ThreatTargetSetInvalid"
+		end
+		local targetRoleOk, targetRoleMatches = pcall(function()
+			if profile.TargetRole == "Survivor" then return self._roles:IsSurvivor(candidate) end
+			if profile.TargetRole == "Threat" then return self._roles:IsThreat(candidate) end
+			return false
+		end)
+		if not targetRoleOk or targetRoleMatches ~= true then
+			return "Rejected", nil, "ThreatTargetRoleMismatch"
 		end
 		seen[candidate.UserId] = true
 		table.insert(targetIds, candidate.UserId)
