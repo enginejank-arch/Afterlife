@@ -155,6 +155,7 @@ function MatchService:_snapshot()
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		RosterRevision = match.RosterRevision,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		PhaseStartedAt = match.PhaseStartedAt,
@@ -178,6 +179,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		or typeof(matchRecord.MapId) ~= "string"
 		or not MapCatalog.IsSupportedMap(matchRecord.MapId)
 		or not MapCatalog.IsRuntimeReady(matchRecord.MapId)
+		or typeof(matchRecord.MapVersion) ~= "string" or matchRecord.MapVersion == ""
+		or typeof(matchRecord.MapVersionBundle) ~= "table"
+		or not isInteger(matchRecord.RosterRevision) or matchRecord.RosterRevision < 1
 		or matchRecord.State ~= "Completed"
 		or typeof(matchRecord.RosterUserIds) ~= "table"
 		or typeof(matchRecord.Roster) ~= "table" then
@@ -252,7 +256,12 @@ function MatchService:InitializeMatch(matchRecord: any)
 		seenRosterIds[userId] = true
 	end
 
-	local mapLoaded, mapData, mapReason = self._mapLoader:LoadMap(matchRecord.MapId, matchRecord.MatchId)
+	local mapLoaded, mapData, mapReason = self._mapLoader:LoadMap(
+		matchRecord.MapId,
+		matchRecord.MatchId,
+		matchRecord.MapVersion,
+		matchRecord.MapVersionBundle
+	)
 	if not mapLoaded then return false, nil, mapReason end
 
 	local mapDefinition = MapCatalog.GetDefinition(matchRecord.MapId)
@@ -463,6 +472,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	self._match = {
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
+		RosterRevision = matchRecord.RosterRevision,
 		Phase = "Lobby",
 		PhaseRevision = 1,
 		PhaseStartedAt = self:_now(),
