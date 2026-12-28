@@ -1,0 +1,160 @@
+--!strict
+-- Ruin Season | MatchPlace audio presentation client.
+-- Sound playback is optional until approved recordings are supplied; captions remain active.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local shared = ReplicatedStorage:WaitForChild("RuinSeasonShared")
+local audio = shared:WaitForChild("Audio")
+local AudioCueCatalog = require(audio:WaitForChild("AudioCueCatalog"))
+local AudioMixPolicy = require(audio:WaitForChild("AudioMixPolicy"))
+local remoteFolder = ReplicatedStorage:WaitForChild("RuinSeasonAudioRemotes")
+local cueRemote = remoteFolder:WaitForChild("SemanticCue") :: RemoteEvent
+
+local screen = Instance.new("ScreenGui")
+screen.Name = "RuinSeasonAudioCaptions"
+screen.ResetOnSpawn = false
+screen.DisplayOrder = 80
+screen.IgnoreGuiInset = false
+screen.Parent = player:WaitForChild("PlayerGui")
+
+local captionStack = Instance.new("Frame")
+captionStack.Name = "CaptionStack"
+captionStack.AnchorPoint = Vector2.new(0.5, 1)
+captionStack.Position = UDim2.new(0.5, 0, 1, -72)
+captionStack.Size = UDim2.new(0.9, 0, 0, 150)
+captionStack.BackgroundTransparency = 1
+captionStack.Parent = screen
+
+local layout = Instance.new("UIListLayout")
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+layout.Padding = UDim.new(0, 5)
+layout.Parent = captionStack
+
+local liveCaptions: {[string]: TextLabel} = {}
+local activeSounds: {Sound} = {}
+local seenEvents: {[string]: number} = {}
+local MAX_CAPTIONS = 3
+local CAPTION_SECONDS = 4.5
+local EVENT_RETENTION_SECONDS = 15
+
+local function validString(value: any, maximum: number): boolean
+	return typeof(value) == "string" and #value > 0 and #value <= maximum
+end
+local function finite(value: any): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+local function currentMix()
+	local profile = player:GetAttribute("AudioDeviceProfile")
+	if profile ~= "Headphones" and profile ~= "Speakers" and profile ~= "Mobile" and profile ~= "Mono" then
+		profile = "Speakers"
+	end
+	local intensity = player:GetAttribute("AudioIntensity")
+	if intensity ~= "Tension" and intensity ~= "Chase" and intensity ~= "Critical" then intensity = "Calm" end
+	local master = player:GetAttribute("AudioMasterVolume")
+	if not finite(master) then master = 1 end
+	return AudioMixPolicy.Resolve(profile, {
+		intensity = intensity,
+		userScale = { Master = math.clamp(master, 0, 1) },
+	})
+end
+
+local function showCaption(eventId: string, text: string, priority: number)
+	local label = Instance.new("TextLabel")
+	label.Name = "Cue_" .. string.gsub(eventId, "[^%w_]", "_")
+	label.Size = UDim2.new(1, 0, 0, 38)
+	label.BackgroundColor3 = Color3.fromRGB(22, 25, 27)
+	label.BackgroundTransparency = 0.12
+	label.BorderSizePixel = 0
+	label.TextColor3 = Color3.fromRGB(239, 235, 224)
+	label.TextSize = 15
+	label.TextWrapped = true
+	label.Font = Enum.Font.GothamMedium
+	label.Text = "AUDIO CUE  •  " .. text
+	label.LayoutOrder = priority
+	label.Parent = captionStack
+	liveCaptions[eventId] = label
+
+	local count = 0
+	for _ in pairs(liveCaptions) do count += 1 end
+	if count > MAX_CAPTIONS then
+		local oldestId, oldestLabel = nil, nil
+		for id, candidate in pairs(liveCaptions) do
+			if oldestLabel == nil or candidate.LayoutOrder < oldestLabel.LayoutOrder then
+				oldestId, oldestLabel = id, candidate
+			end
+		end
+		if oldestId ~= nil and oldestLabel ~= nil and oldestId ~= eventId then
+			liveCaptions[oldestId] = nil
+			oldestLabel:Destroy()
+		end
+	end
+	task.delay(CAPTION_SECONDS, function()
+		if liveCaptions[eventId] == label then liveCaptions[eventId] = nil end
+		if label.Parent ~= nil then label:Destroy() end
+	end)
+end
+
+local function playCue(cueId: string, definition: {[string]: any}, mix: {[string]: number})
+	local assetId = definition.AssetId
+	if not validString(assetId, 64) or not string.match(assetId, "^rbxassetid://[1-9]%d*$") then return end
+	local bus = definition.Bus
+	local busGain = mix[bus] or 0
+	local sound = Instance.new("Sound")
+	sound.Name = "RuinSeasonCue"
+	sound.SoundId = assetId
+	sound.Volume = math.clamp((definition.BaseVolume or 1) * busGain * (mix.Master or 1), 0, 1)
+	sound.Parent = SoundService
+	table.insert(activeSounds, sound)
+	local connection
+	connection = sound.Ended:Connect(function()
+		if connection then connection:Disconnect() end
+		for index, active in ipairs(activeSounds) do
+			if active == sound then table.remove(activeSounds, index); break end
+		end
+		sound:Destroy()
+	end)
+	SoundService:PlayLocalSound(sound)
+end
+
+local function pruneSeen(now: number)
+	for eventId, timestamp in pairs(seenEvents) do
+		if now - timestamp > EVENT_RETENTION_SECONDS then seenEvents[eventId] = nil end
+	end
+end
+
+cueRemote.OnClientEvent:Connect(function(payload: any)
+	if typeof(payload) ~= "table" or payload.Version ~= 1
+		or not validString(payload.MatchId, 128)
+		or not validString(payload.EventId, 128)
+		or not validString(payload.CueId, 128)
+		or not finite(payload.ServerTime) then return end
+	local definition = AudioCueCatalog.Get(payload.CueId)
+	if definition == nil then return end
+	if payload.ThreatBand ~= nil then
+		if definition.AllowsThreatBand ~= true or (payload.ThreatBand ~= "Distant" and payload.ThreatBand ~= "Nearby" and payload.ThreatBand ~= "Immediate") then
+			return
+		end
+	end
+	local now = os.clock()
+	pruneSeen(now)
+	if seenEvents[payload.EventId] ~= nil then return end
+	seenEvents[payload.EventId] = now
+	local caption = definition.Caption
+	if payload.ThreatBand ~= nil then
+		caption ..= " Threat distance: " .. string.lower(payload.ThreatBand) .. "."
+	end
+	showCaption(payload.EventId, caption, definition.Priority or 1)
+	playCue(payload.CueId, definition, currentMix())
+end)
+
+script.Destroying:Connect(function()
+	for _, sound in ipairs(activeSounds) do if sound.Parent ~= nil then sound:Destroy() end end
+	table.clear(activeSounds)
+	for _, label in pairs(liveCaptions) do if label.Parent ~= nil then label:Destroy() end end
+	table.clear(liveCaptions)
+end)
