@@ -72,6 +72,12 @@ expect(survivor.Payload.UserId == nil and survivor.Payload.ReasonCode == nil
 	and survivor.Payload.RejoinEligible == nil, "omit private participant fields")
 expect(#survivorCalls == 1 and survivorCalls[1].UserId == player.UserId,
 	"query only invoking player's participant state")
+dependencies.SurvivorStateService.GetParticipantSnapshot = function()
+	return "Found", { Role = "Threat", ParticipationState = "Active", StateRevision = 5, PhaseRevision = 3 }
+end
+local threatRoleSnapshot = providers.SurvivorState:GetSafeSnapshot(player, context)
+expect(threatRoleSnapshot ~= nil and threatRoleSnapshot.Payload.Role == "Threat",
+	"project a server-assigned Threat role without enabling Survivor-only UI")
 
 local combat = providers.Combat:GetSafeSnapshot(player, context)
 expect(combat ~= nil and combat.SnapshotType == "SelfCombatStatus", "build self combat snapshot")
