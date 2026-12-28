@@ -60,6 +60,7 @@ local dependencies = {
 		end,
 	},
 }
+local originalInventoryGetter = dependencies.InventoryService.GetInventorySnapshot
 local providers = Providers.new(dependencies)
 local context = { MatchId = "match-1", PhaseRevision = 3 }
 
@@ -134,9 +135,7 @@ dependencies.InventoryService.GetInventorySnapshot = function()
 end
 expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
 	"reject inventory weight beyond its authoritative capacity")
-dependencies.InventoryService.GetInventorySnapshot = function()
-	return inventorySnapshot
-end
+dependencies.InventoryService.GetInventorySnapshot = originalInventoryGetter
 expect(inventory.Payload.UserId == nil and inventory.Payload.Items[1].UniqueId == nil
 	and inventory.Payload.Items[1].Metadata == nil, "omit inventory private identity and metadata")
 dependencies.InventoryService.GetInventorySnapshot = function()
