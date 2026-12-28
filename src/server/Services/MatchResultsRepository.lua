@@ -121,6 +121,9 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 				current.Signal:Fire()
 			end
 			queue.Running = false
+			if #queue.Items == 0 and self._queues[matchId] == queue then
+				self._queues[matchId] = nil
+			end
 		end)
 	end
 
@@ -141,6 +144,9 @@ function Repository:_read(matchId: string)
 	if record == nil then return "NotFound", nil, nil end
 	if typeof(record) ~= "table" or record.MatchId ~= matchId then
 		return "Conflict", nil, "AggregateIdentityMismatch"
+	end
+	if record.SchemaVersion ~= self._schemaVersion then
+		return "UnsupportedSchema", nil, "UnsupportedSchema"
 	end
 	return "Found", copy(record), nil
 end
@@ -205,6 +211,9 @@ function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId:
 			end
 			if typeof(current) ~= "table" or current.MatchId ~= matchId then
 				return current, "Conflict", "AggregateIdentityMismatch"
+			end
+			if current.SchemaVersion ~= self._schemaVersion then
+				return current, "UnsupportedSchema", "UnsupportedSchema"
 			end
 			if current.Result ~= nil then
 				if current.FinalizeOperationId == operationId
