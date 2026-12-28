@@ -45,6 +45,10 @@ local function sameRoster(left: any, right: any): boolean
 	return true
 end
 
+local function defaultIsPlayer(player: any, players: any): boolean
+	return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == players
+end
+
 local function acceptedBoolean(ok: any, reason: any, label: string)
 	if ok ~= true then return false, label .. ":" .. tostring(reason or "Rejected") end
 	return true, nil
@@ -59,14 +63,6 @@ end
 
 local function requiredFunction(bindings: any, key: string): boolean
 	return typeof(bindings[key]) == "function"
-end
-
-local function isModelTemplate(value: any): boolean
-	if value == nil then return false end
-	-- MapLoader is server-owned; the required contract is that its returned
-	-- template responds to IsA("Model"), not the representation of the Instance.
-	local ok, isModel = pcall(function() return value:IsA("Model") end)
-	return ok and isModel == true
 end
 
 local function requireReadiness(service: any, matchId: string, label: string): (boolean, string?)
@@ -86,6 +82,7 @@ function Factory.new(dependencies: any)
 	assert(typeof(dependencies.BindingsProvider) == "function", "RuntimeBindingsProviderRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.Workspace ~= nil, "WorkspaceRequired")
+	assert(dependencies.RunService ~= nil and dependencies.RunService:IsServer() == true, "ServerRunServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
@@ -94,7 +91,11 @@ function Factory.new(dependencies: any)
 		_modules = dependencies.Modules,
 		_bindingsProvider = dependencies.BindingsProvider,
 		_players = dependencies.Players,
+		_isPlayer = dependencies.IsPlayer or function(player)
+			return defaultIsPlayer(player, dependencies.Players)
+		end,
 		_workspace = dependencies.Workspace,
+		_runService = dependencies.RunService,
 		_mapLoader = dependencies.MapLoader,
 		_roles = dependencies.RoleService,
 		_hazards = dependencies.MapHazardService,
@@ -164,7 +165,10 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		or typeof(bindings.GameplayCatalogApproval) ~= "table"
 		or typeof(bindings.TrustedInteractionPolicy) ~= "table"
 		or typeof(bindings.TrustedInteractionPolicy.AllowRequest) ~= "function"
-		or typeof(bindings.TrustedInteractionPolicy.RateConfig) ~= "table" then
+		or typeof(bindings.TrustedInteractionPolicy.RateConfig) ~= "table"
+		or typeof(bindings.TrustedInteractionPolicy.GetMovementPolicy) ~= "function"
+		or typeof(bindings.TrustedInteractionPolicy.OnMovementViolation) ~= "function"
+		or typeof(bindings.TrustedInteractionPolicy.MovementConfig) ~= "table" then
 		return nil, "ApprovedRuntimeConfigurationIncomplete"
 	end
 
@@ -180,7 +184,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local buildableDefinitions, buildableReason = modules.GameplayCatalog.CompileBuildableDefinitions(bindings.GameplayCatalogApproval, matchRecord.MapId)
 	if buildableDefinitions == nil then return nil, buildableReason or "ApprovedBuildableDefinitionsUnavailable" end
 	local template, templateReason = self._mapLoader:GetTemplate(matchRecord.MapId)
-	if not isModelTemplate(template) then
+	if typeof(template) ~= "Instance" or not template:IsA("Model") then
 		return nil, templateReason or "MapTemplateUnavailableForResourceCompilation"
 	end
 	-- ResourceSpawns and ProtectedVolumes are intentionally server-only folders
@@ -316,6 +320,77 @@ function Runtime:Start()
 		return false, nil, "InvalidMatchRoleComposition"
 	end
 
+	local interactionPolicy = b.TrustedInteractionPolicy
+
+	local function getPlayerMatchContext(player: any)
+		if not self._isPlayer(player) then
+			return nil, "InvalidPlayer"
+		end
+		local ok, snapshot = pcall(function()
+			return self._matchService:GetMatchSnapshot()
+		end)
+		if not ok or typeof(snapshot) ~= "table"
+			or snapshot.MatchId ~= c.MatchId or snapshot.MapId ~= c.MapId
+			or snapshot.MapVersion ~= c.MapVersion
+			or typeof(snapshot.RosterUserIds) ~= "table"
+			or typeof(snapshot.Assignments) ~= "table" then
+			return nil, "AuthoritativeMatchContextUnavailable"
+		end
+		local inRoster = false
+		for _, userId in ipairs(snapshot.RosterUserIds) do
+			if userId == player.UserId then inRoster = true break end
+		end
+		local assignment = snapshot.Assignments[player.UserId]
+		return {
+			MatchId = snapshot.MatchId,
+			MapId = snapshot.MapId,
+			MapVersion = snapshot.MapVersion,
+			Phase = snapshot.Phase,
+			PhaseRevision = snapshot.PhaseRevision,
+			Role = if typeof(assignment) == "table" then assignment.Role else nil,
+			InRoster = inRoster and typeof(assignment) == "table",
+			UserId = player.UserId,
+		}, nil
+	end
+
+	local movementValidator
+	movementValidator = self:_own("MovementValidator", m.MovementValidator.new({
+		Players = self._players,
+		RunService = self._runService,
+		MatchId = c.MatchId,
+		SampleIntervalSeconds = interactionPolicy.MovementConfig.SampleIntervalSeconds,
+		MaxSampleGapSeconds = interactionPolicy.MovementConfig.MaxSampleGapSeconds,
+		MaxExemptionSeconds = interactionPolicy.MovementConfig.MaxExemptionSeconds,
+		Clock = b.Clock,
+		PolicyProvider = function(player, character)
+			local context = getPlayerMatchContext(player)
+			if context == nil or context.InRoster ~= true then return nil end
+			local policyOk, policy = pcall(
+				interactionPolicy.GetMovementPolicy, player, character, context
+			)
+			if not policyOk or typeof(policy) ~= "table" then return nil end
+			local result = table.clone(policy)
+			result.MatchId = c.MatchId
+			return result
+		end,
+		OnViolation = function(player, evidence)
+			local context = getPlayerMatchContext(player)
+			return interactionPolicy.OnMovementViolation(player, evidence, context, movementValidator)
+		end,
+		Logger = b.Logger,
+	}))
+	local movementStarted, movementStartReason = movementValidator:Start()
+	if movementStarted ~= true then
+		return false, nil, "MovementValidatorStart:" .. tostring(movementStartReason)
+	end
+	local movementBoundOk, movementBound, movementBindReason = pcall(function()
+		return self._matchService:BindMovementValidator(movementValidator)
+	end)
+	if not movementBoundOk or movementBound ~= true then
+		return false, nil, "ObjectiveInteractionMovementBinding:" .. tostring(movementBindReason or movementBound)
+	end
+	self._movementValidatorBound = true
+
 	local inventory = self:_own("InventoryService", m.InventoryService.new({
 		Players = self._players, Config = b.InventoryConfig,
 		ItemDefinitions = self._itemDefinitions, IsEligible = b.IsInventoryEligible, MatchId = c.MatchId,
@@ -358,12 +433,14 @@ function Runtime:Start()
 	)
 	if not shelterOk then return false, nil, shelterReason end
 
-	local interactionPolicy = b.TrustedInteractionPolicy
 	local trusted = self:_own("TrustedInteractionAdapter", m.TrustedInteractionAdapter.new({
-		Players = self._players, Workspace = self._workspace,
+		Players = self._players,
+		Workspace = self._workspace,
+		MovementValidator = movementValidator,
 		AllowRequest = interactionPolicy.AllowRequest,
-		GetMatchContext = function() return self._context end,
-		Clock = b.Clock, RateConfig = interactionPolicy.RateConfig,
+		GetMatchContext = getPlayerMatchContext,
+		Clock = b.Clock,
+		RateConfig = interactionPolicy.RateConfig,
 	}))
 	local interactionOk, interactionReason = self:_initializeBoolean(
 		trusted, "Initialize", "TrustedInteractionInitialization",
@@ -372,6 +449,7 @@ function Runtime:Start()
 	if not interactionOk then return false, nil, interactionReason end
 
 	for _, entry in ipairs({
+		{ "MovementValidator", movementValidator },
 		{ "Inventory", inventory }, { "Resource", resource },
 		{ "Crafting", crafting }, { "Shelter", shelter },
 		{ "TrustedInteraction", trusted },
@@ -386,7 +464,7 @@ function Runtime:Start()
 		Domains = {
 			CoreMatchService = true, MapHazards = true, Objectives = true,
 			Inventory = true, Resource = true, Crafting = true,
-			Shelter = true, TrustedInteraction = true,
+			Shelter = true, TrustedInteraction = true, MovementValidation = true,
 		},
 	}
 	self._started = true
@@ -404,9 +482,19 @@ end
 function Runtime:Destroy()
 	if self._destroyed then return true, nil end
 	local failures = {}
+	if self._movementValidatorBound then
+		local bindOk, unbound, bindReason = pcall(function()
+			return self._matchService:BindMovementValidator(nil)
+		end)
+		if not bindOk or unbound ~= true then
+			table.insert(failures, "ObjectiveInteractionMovementUnbind:" .. tostring(bindReason or unbound))
+		else
+			self._movementValidatorBound = false
+		end
+	end
 	for _, name in ipairs({
 		"TrustedInteractionAdapter", "ShelterService", "CraftingService",
-		"ResourceService", "InventoryService",
+		"ResourceService", "InventoryService", "MovementValidator",
 	}) do
 		local service = self._services[name]
 		if service ~= nil and typeof(service.Destroy) == "function" then
