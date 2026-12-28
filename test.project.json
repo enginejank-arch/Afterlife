@@ -32,6 +32,9 @@
         },
         "ReturnToHubCoordinatorTest": {
           "$path": "tests/ReturnToHubCoordinatorTest.server.lua"
+        },
+        "ReturnArrivalServiceTest": {
+          "$path": "tests/ReturnArrivalServiceTest.server.lua"
         }
       }
     }
