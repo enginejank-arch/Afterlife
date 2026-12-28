@@ -121,18 +121,28 @@ end
 
 function WaitingRoomServer:_notifyMembers(changeType: string, snapshot: any)
 	if self._destroyed or self._notificationRemote == nil then return end
+	if not PerformanceDiagnostics.Enabled then
+		self:_notifyMembersCore(changeType, snapshot, false)
+		return
+	end
 	PerformanceDiagnostics.Measure("WaitingRoomServer.NotifyMembers", function()
-		for _, member in ipairs(snapshot.Members) do
-			local player = self._players:GetPlayerByUserId(member.UserId)
-			if player ~= nil then
-				self._notificationRemote:FireClient(player, {
-					Type = changeType,
-					Snapshot = snapshot,
-				})
+		self:_notifyMembersCore(changeType, snapshot, true)
+	end)
+end
+
+function WaitingRoomServer:_notifyMembersCore(changeType: string, snapshot: any, collectMetrics: boolean)
+	for _, member in ipairs(snapshot.Members) do
+		local player = self._players:GetPlayerByUserId(member.UserId)
+		if player ~= nil then
+			self._notificationRemote:FireClient(player, {
+				Type = changeType,
+				Snapshot = snapshot,
+			})
+			if collectMetrics then
 				PerformanceDiagnostics.Increment("WaitingRoomServer.NotificationRecipients")
 			end
 		end
-	end)
+	end
 end
 
 function WaitingRoomServer:_handle(player: any, request: any)
