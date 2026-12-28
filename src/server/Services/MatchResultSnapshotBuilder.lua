@@ -106,7 +106,7 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		or not nonEmpty(matchSnapshot.ControllerMode) then
 		error("ApprovedResultDefinitionOrMatchIdentityMissing")
 	end
-	local startedAt = matchSnapshot.StartedAt
+	local startedAt = matchSnapshot.StartedAt or matchSnapshot.CreatedAt
 	local endedAt = matchSnapshot.EndedAt
 	if not finite(startedAt) or not finite(endedAt) or endedAt < startedAt then
 		error("InvalidMatchTerminalTimes")
