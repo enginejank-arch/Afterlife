@@ -85,10 +85,14 @@ local invalidOk = pcall(function()
 			Version = "bad",
 			PageContinuationDelaySeconds = 0.1,
 			FullSweepIntervalSeconds = 10,
+			PendingRecoveryIntervalSeconds = 1,
 		},
 		ScheduleDelay = scheduleDelay,
 	})
 end)
 assert(not invalidOk, "missing pending recovery interval must fail closed")
+local unknownReasonOk, unknownReason = scheduler:ScheduleNextPass(nil, "UnapprovedCadence", function() end)
+assert(unknownReasonOk == false and unknownReason == "UnknownRecoveryPassReason",
+	"unknown scheduling reasons must not inherit the full-sweep cadence")
 
 print("MatchResultsRecoveryScheduler self-test: passed")
