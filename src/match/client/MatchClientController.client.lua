@@ -1377,7 +1377,7 @@ local function inputLabel(): string
 	return "KEYBOARD / MOUSE"
 end
 
-local remoteStatus = "CONNECTION UNAVAILABLE · REJOIN IF STUCK"
+local remoteStatus = "CONNECTION UNAVAILABLE"
 local boundRemotes = {}
 
 local function isFiniteNumber(value: any): boolean
@@ -1466,6 +1466,9 @@ local function render()
 		conditionLabel.Text = "SURVIVOR · STATE SYNCING"
 	else
 		conditionLabel.Visible = false
+	end
+	if remoteStatus == "CONNECTION UNAVAILABLE" or remoteStatus == "CONNECTION INCOMPLETE" then
+		conditionLabel.Text = "REJOIN IF STUCK"
 	end
 
 	local combatSnapshot = state:GetDomainSnapshot("Combat")
@@ -1738,7 +1741,7 @@ local function refreshRemoteStatus(folder: Instance)
 		and isRemote(REMOTE_NAMES.MatchStatusResponse) then
 		remoteStatus = "MATCH READY · WAITING FOR SERVER STATE"
 	else
-		remoteStatus = "CONNECTION INCOMPLETE · REJOIN IF STUCK"
+		remoteStatus = "CONNECTION INCOMPLETE"
 	end
 	render()
 end
