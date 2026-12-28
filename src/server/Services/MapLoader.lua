@@ -80,13 +80,13 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
 	PerformanceDiagnostics.Measure("MapLoader.StripServerOnlyFolders", function()
 		for _, serverOnlyName in ipairs({
-		"SurvivorSpawns",
-		"ThreatSpawn",
-		"ObjectiveDefinitions",
-		"ResourceSpawns",
-		"ShelterZones",
-	}) do
-		local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
+			"SurvivorSpawns",
+			"ThreatSpawn",
+			"ObjectiveDefinitions",
+			"ResourceSpawns",
+			"ShelterZones",
+		}) do
+			local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
 			if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
 		end
 	end)
