@@ -435,6 +435,9 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		options:SetTeleportData({
 			MatchId = record.MatchId,
 			LobbyId = record.LobbyId,
+			MapId = record.MapId,
+			MapVersion = record.MapVersion,
+			RosterRevision = record.RosterRevision,
 			LaunchAttemptId = launchAttemptId,
 		})
 		local teleportOk = pcall(function()
@@ -757,6 +760,9 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 				options:SetTeleportData({
 					MatchId = prepared.MatchId,
 					LobbyId = lobbyId,
+					MapId = prepared.MapId,
+					MapVersion = prepared.MapVersion,
+					RosterRevision = prepared.RosterRevision,
 					LaunchAttemptId = attemptId,
 				})
 				-- OD-004: a LaunchUnknown group is never automatically relaunched.
