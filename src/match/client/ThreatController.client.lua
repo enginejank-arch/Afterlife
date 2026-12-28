@@ -12,6 +12,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 local activeGui: ScreenGui? = nil
 local statusLabel: TextLabel? = nil
+local resultConnection: RBXScriptConnection? = nil
 local regionList: ScrollingFrame? = nil
 local refreshGeneration = 0
 
@@ -19,6 +20,10 @@ local function clearGui()
 	if activeGui ~= nil then
 		activeGui:Destroy()
 		activeGui = nil
+	end
+	if resultConnection ~= nil then
+		resultConnection:Disconnect()
+		resultConnection = nil
 	end
 	statusLabel = nil
 	regionList = nil
@@ -106,7 +111,7 @@ local function showCatalog(catalog: any, controllerMode: string)
 	panel.Name = "ControllerPanel"
 	panel.AnchorPoint = Vector2.new(1, 0)
 	panel.Position = UDim2.new(1, -12, 0, 64)
-	panel.Size = UDim2.fromOffset(330, 430)
+	panel.Size = UDim2.fromOffset(330, 450)
 	panel.BackgroundColor3 = Color3.fromRGB(20, 22, 25)
 	panel.BorderSizePixel = 0
 	panel.Parent = gui
@@ -171,7 +176,7 @@ local function showCatalog(catalog: any, controllerMode: string)
 		end)
 	end
 
-	resultEvent.OnClientEvent:Connect(function(result)
+	resultConnection = resultEvent.OnClientEvent:Connect(function(result)
 		if statusLabel == nil or typeof(result) ~= "table" then return end
 		if result.Status == "Accepted" then
 			statusLabel.Text = "Accepted: " .. tostring(result.AbilityId) .. " in " .. tostring(result.RegionId) .. "."
