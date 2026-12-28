@@ -860,8 +860,18 @@ function MatchBackend:LaunchCompositeGroup(matchId: string, dispatch: any)
 		or sourceGroup.SourcePlaceId ~= dispatch.SourcePlaceId
 		or sourceGroup.LockedLobbyRevision ~= dispatch.LockedLobbyRevision
 		or sourceGroup.LockedGroupRevision ~= dispatch.LockedGroupRevision
-		or sourceGroup.GroupGeneration ~= dispatch.GroupGeneration then
+		or sourceGroup.GroupGeneration ~= dispatch.GroupGeneration
+		or sourceGroup.GroupKind ~= dispatch.GroupKind
+		or sourceGroup.RoleEligibility ~= dispatch.RoleEligibility
+		or typeof(dispatch.Members) ~= "table" or #dispatch.Members ~= #sourceGroup.Members then
 		return false, "CompositeGroupMismatch"
+	end
+	for index, member in ipairs(sourceGroup.Members) do
+		local dispatched = dispatch.Members[index]
+		if dispatched == nil or dispatched.UserId ~= member.UserId
+			or dispatched.JoinOrder ~= member.JoinOrder or dispatched.JoinedAt ~= member.JoinedAt then
+			return false, "CompositeMemberMismatch"
+		end
 	end
 	local players = {}
 	for _, member in ipairs(sourceGroup.Members) do
@@ -996,7 +1006,11 @@ function MatchBackend:RecordCompositeArrival(matchId: string, transferId: string
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
 		or not validCompositeId(matchId) or not validCompositeId(transferId) or not validCompositeId(groupId)
 		or typeof(privateServerId) ~= "string" or privateServerId == ""
-		or typeof(teleportData) ~= "table" then return false, "InvalidCompositeArrival" end
+		or typeof(teleportData) ~= "table"
+		or teleportData.MatchId ~= matchId or teleportData.TransferId ~= transferId
+		or teleportData.GroupId ~= groupId or game.PlaceId ~= self._config.MatchPlaceId then
+		return false, "InvalidCompositeArrival"
+	end
 	local playerAttemptId = teleportData.PlayerTransferAttemptIds
 		and teleportData.PlayerTransferAttemptIds[tostring(player.UserId)]
 	if not validCompositeId(playerAttemptId) then return false, "InvalidPlayerTransferAttempt" end
