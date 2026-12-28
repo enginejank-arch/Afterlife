@@ -4,6 +4,7 @@
 -- Uses ReservedServerId + TeleportAsync; legacy access codes are intentionally omitted.
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+local MatchRecordRepository = require(script.Parent:WaitForChild("MatchRecordRepository"))
 
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
@@ -57,10 +58,6 @@ local function preparedMatch(record: any): any
 	}
 end
 
-local function recordKey(lobbyId: string): string
-	return "L_" .. lobbyId
-end
-
 function MatchBackend.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
@@ -78,7 +75,8 @@ function MatchBackend.new(dependencies: any)
 	self._logger = dependencies.Logger
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
 	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
-	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_MatchTransfers_v1")
+	self._repository = dependencies.MatchRecordRepository or MatchRecordRepository.new({ DataStoreService = dependencies.DataStoreService })
+	self._ownsRepository = dependencies.MatchRecordRepository == nil
 	self._inFlight = {}
 	self._activeByUserId = {}
 	self._destroyed = false
@@ -116,19 +114,11 @@ function MatchBackend:_log(eventName: string, details: any?)
 end
 
 function MatchBackend:_read(lobbyId: string)
-	local ok, result = pcall(function()
-		return self._store:GetAsync(recordKey(lobbyId))
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Read(lobbyId)
 end
 
 function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
-	local ok, result = pcall(function()
-		return self._store:UpdateAsync(recordKey(lobbyId), transform)
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Update(lobbyId, transform)
 end
 
 function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?)
@@ -683,6 +673,7 @@ function MatchBackend:Destroy()
 		self._teleportConnection = nil
 	end
 	-- Durable transfer records are intentionally preserved for recovery.
+	if self._ownsRepository then self._repository:Destroy() end
 	return true
 end
 
