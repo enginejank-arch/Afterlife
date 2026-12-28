@@ -149,6 +149,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		MapVersion = matchContext.MapVersion,
+		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
 		RosterUserIds = rosterIds,
 		Roles = normalizedRoles,
