@@ -8,10 +8,10 @@
 | MapId | ThreatId | Pillar | ControllerMode | Physical ThreatSpawn |
 |---|---|---|---|---|
 | HollowForest | Warden | Monster | EmbodiedHunter | Required BasePart |
-| ForgottenValley | Tempest | Disaster | EnvironmentalSystem | Must be absent |
+| ForgottenValley | Tempest | Disaster | EnvironmentController | Must be absent |
 | RookeryFairgrounds | Bellman | Monster | EmbodiedHunter | Required BasePart |
 | AshglassFoundry | Breaker | Monster | EmbodiedHunter | Required BasePart |
-| CinderlineRidge | Wildfire | Disaster | EnvironmentalSystem | Must be absent |
+| CinderlineRidge | Wildfire | Disaster | EnvironmentController | Must be absent |
 
 Disaster controllers issue validated environment commands; they are not monster characters. The loader therefore never requires or teleports a disaster controller to a monster ThreatSpawn. A separate controller presentation/staging policy is still required before player-facing release; this contract does not invent one.
 
@@ -33,8 +33,8 @@ Each map Model must contain:
 |---|---|---|
 | MapVersion | Model attribute, non-empty string | Required; immutable for a published template revision |
 | SurvivorSpawns | Folder of BaseParts | At least one; enough distinct spawn parts for the admitted Survivor roster |
-| ThreatSpawn | BasePart | Required only for EmbodiedHunter; forbidden for EnvironmentalSystem |
-| ControllerAnchor | BasePart | Required only for EnvironmentalSystem; forbidden for EmbodiedHunter |
+| ThreatSpawn | BasePart | Required only for EmbodiedHunter; forbidden for EnvironmentController |
+| ControllerAnchor | BasePart | Required only for EnvironmentController; forbidden for EmbodiedHunter |
 | ObjectiveDefinitions | Folder | At least one valid definition; exactly one prerequisite-gated FinalEscape |
 | ObjectivePoints | Folder | Server-resolved stable objective marker IDs; must match definitions |
 | ExtractionPoints | Folder | Server-owned extraction markers; must match the extraction contract |
@@ -52,7 +52,7 @@ The current loader removes server-only folders/markers from the Workspace clone 
 - ObjectiveDefinitions must form a valid acyclic dependency graph with exactly one terminal FinalEscape node that has prerequisites.
 - Every non-FinalEscape objective definition must resolve to at least one server-owned ObjectivePoint with a valid ProximityPrompt and server-authored progress/cooldown attributes. FinalEscape must have no generic ObjectivePoint and must use the dedicated ExtractionPoints path. Every extraction interaction must resolve to a server-owned ExtractionPoint.
 - Every HazardZone referenced by a threat ability must exist in the same map version. No ability may target arbitrary client-selected geometry.
-- Disaster map manifests must use EnvironmentalSystem mode, provide ControllerAnchor, and omit ThreatSpawn. Monster map manifests must use EmbodiedHunter mode, provide ThreatSpawn, and omit ControllerAnchor.
+- Disaster map manifests must use EnvironmentController mode, provide ControllerAnchor, and omit ThreatSpawn. Monster map manifests must use EmbodiedHunter mode, provide ThreatSpawn, and omit ControllerAnchor.
 - Required resources, recipes, shelter behavior, hazard counterplay, protected volumes, streaming boundaries, and objective fallback routes must be authored and validated before RuntimeReady.
 - Do not insert guessed numeric tuning, dummy production IDs, invisible fallback geometry, or empty folders merely to satisfy loader checks.
 - Keep map-specific design and asset provenance in the canonical map dossier. This contract is a loader compatibility boundary, not a substitute for a manifest compiler.
