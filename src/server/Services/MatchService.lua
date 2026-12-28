@@ -40,6 +40,7 @@ local function safeAssignments(assignments: any): any
 			UserId = userId,
 			Role = assignment.Role,
 			ThreatRole = assignment.ThreatRole,
+			ControllerMode = assignment.ControllerMode,
 		}
 	end
 	return result
@@ -140,6 +141,7 @@ function MatchService:_snapshot()
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		ControllerMode = (MapCatalog.GetDefinition(match.MapId) or {}).ControllerMode,
 		Phase = match.Phase,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
