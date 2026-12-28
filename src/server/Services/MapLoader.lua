@@ -258,7 +258,6 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		"ObjectiveDefinitions",
 		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
-		"ShelterZones",
 	}) do
 		local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
 		if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
@@ -283,7 +282,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
 		ExtractionPoints = clone:FindFirstChild("ExtractionPoints"),
 		ResourceSpawns = resourceSpawns,
-		ShelterZones = shelterZones,
+		ShelterZones = clone:FindFirstChild("ShelterZones"),
 	}
 	self._loadedData[matchId] = mapData
 	return true, mapData, nil
