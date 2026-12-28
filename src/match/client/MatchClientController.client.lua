@@ -1477,15 +1477,30 @@ local function render()
 	local view = state:GetView()
 	currentMatchPhase = view.Phase
 	if view.MatchId == nil then
+		currentParticipantRole = nil
+		screenGui:SetAttribute("OwnRole", nil)
+		title.Text = "MATCH"
+		phase.Text = "WAITING FOR SERVER STATE"
 		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
+		conditionLabel.Visible = true
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
 		if remoteStatus == "CONNECTION UNAVAILABLE" or remoteStatus == "CONNECTION INCOMPLETE" then
 			conditionLabel.Text = "REJOIN IF STUCK"
 		end
-		healthLabel.Text = "CONDITION · WAITING"
-		statusLabel.Text = "STATUS · WAITING"
-		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
+		healthLabel.Visible = false
+		healthBar.Visible = false
+		statusLabel.Visible = false
+		objectiveLabel.Visible = false
+		shelterLabel.Visible = false
+		inventoryLabel.Visible = false
+		objectivePanel.Visible = false
+		shelterPanel.Visible = false
+		inventoryPanel.Visible = false
+		roleReveal.Visible = false
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
+		clearInventoryRows()
+		lastInventoryRevision = nil
+		layoutSummaryLabels()
 		return
 	end
 	if remoteStatus ~= "CONNECTION UNAVAILABLE" and remoteStatus ~= "CONNECTION INCOMPLETE" then
