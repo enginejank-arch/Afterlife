@@ -347,3 +347,23 @@ No production-ready map or complete runtime is claimed.
 **Do not invent a continuity success:** Automatically creating a solo lobby, marking the return completed, or recreating partial premade parties would alter the approved meaning of party continuity and could split an intact group. A safe implementation needs a canonical decision on (1) whether returning premade parties must reunite, (2) how a cohort destination is selected/shared across jobs, (3) durable restoration claim/idempotency identity and lease, (4) partial member arrival/timeout semantics, and (5) fallback behavior for a closed/missing source lobby. The existing `ReturnLedger` and immutable `Result.PartyGroups` are the source facts; live PartyService state is not a substitute.
 
 **Status:** The ReturnArrival constructor/adapter integration is implementable and tested at source level; Junction continuity and approved return repository/PlaceId/retry configuration remain P0 production gates. Do not activate ReturnToHubCoordinator return dispatch or mark a player returned until these contracts are supplied.
+
+
+### C17 — OD-070 party role eligibility supersedes the initial Survivor-only party restriction
+
+**Owner decision evidence verified:** Obsidian mirror PR #107 updates the canonical consolidated approval register at `ac5218eba130ebb28716e499c685a9725c507a12`; the register states OD-070 is Approved. Obsidian mirror PR #109 (`b418f0c1d66d40f2721562cd2d68bbd47cad7de9`) provides the source implementation crosswalk.
+
+**Implemented in PR #69:**
+- PartyService queue snapshots now emit `ControllerOrSurvivor`.
+- MatchmakingPolicy accepts legacy Party `SurvivorOnly` tickets and normalizes them before initial whole-group selection.
+- MatchService validates atomic group identity/size and normalizes every member of the admitted initial roster through `ResolveInitialRoleEligibility`. RoleService chooses the sole Threat from the completed authoritative candidate set using its existing persistent fairness store; all others are Survivors.
+- ResultValidator preserves exact PartyGroups identity but permits one Threat member inside the intact group, subject to the global one-Threat/1–11-Survivor constraints.
+- PartyContinuityPolicy preserves a returned original group regardless of whether one member held Threat, while retaining exact membership/generation and requiring each member's ReturnLedger entry to be Completed.
+
+**Compatibility:** Legacy `SurvivorOnly` party transfer/queue metadata is accepted and normalized for initial formation. Invalid role-choice strings, client preferences, group splitting, incomplete admission and more than one Threat remain rejected.
+
+**Unchanged OD-067 active-backfill rule:** OD-070 does not make active backfill party-role neutral. Active public backfill remains Survivor-only and requires explicit server-owned `BackfillOpen` and exactly one existing Threat. The current selector targets `Forming` matches; it is not an Active backfill worker.
+
+**Regression coverage:** MatchmakingPolicyTest, PartyServiceGroupSnapshotTest, MatchServiceInitialRoleEligibilityTest, ResultBuilderValidatorTest and PartyContinuityPolicyTest are registered in the test project and QA coverage contract.
+
+**Remaining verification:** Workflow status must be refreshed against the current branch head; TestEZ and multiplayer role-selection/party-continuity tests have not been run in Studio. OD-070 does not clear separate transfer, queue dispatch, MatchPlace composition, map production, PlaceId, role-history store, or external configuration gates.
