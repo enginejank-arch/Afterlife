@@ -172,4 +172,17 @@ run("only matching approved production manifest header is accepted", function()
 	expect(reason, nil, "reason")
 end)
 
-print(string.format("ResourceService schema self-test: %d/13 passed", passed))
+run("manifest map version must match the admitted match", function()
+	local ok, reason = ResourceService.ValidateProductionManifestHeader(
+		{ MapId = "ForgottenValley", MapVersion = 2 },
+		{
+			MapId = "ForgottenValley", MapVersion = 1,
+			ManifestStatus = "Approved", RuntimeReady = true,
+			NumericTuningApproved = true, Purpose = "Production", VersionBundle = {},
+		}
+	)
+	expect(ok, false, "valid")
+	expect(reason, "ManifestIdentityMismatch", "reason")
+end)
+
+print(string.format("ResourceService schema self-test: %d/14 passed", passed))
