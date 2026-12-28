@@ -26,6 +26,17 @@ for _, mapId in ipairs(ids) do
 		assert(nodeId == MapManifestCatalog.Get(mapId).ResourceNodeIds[index], "Resource node identity order mismatch")
 	end
 	assert(compiled.InteractionCount == 6, "Every map must compile six authored objective interactions")
+	for _, zone in ipairs(compiled.ShelterZones) do
+		assert(typeof(zone.CandidateBuildableCatalogComplete) == "boolean", "Shelter candidate catalog completeness must be explicit")
+		assert(typeof(zone.UnresolvedCandidateBuildables) == "table", "Shelter candidate catalog diagnostics must be retained")
+		if mapId == "ForgottenValley" then
+			assert(zone.CandidateBuildableCatalogComplete == true and zone.CandidateBuildableCatalogStatus == "DraftOnly",
+				"Forgotten Valley shelter candidates must resolve to draft map-allowed catalog identities")
+		else
+			assert(zone.CandidateBuildableCatalogComplete == false and zone.CandidateBuildableCatalogStatus == "UnresolvedCandidateIds",
+				"Unregistered or map-disallowed shelter candidates must be diagnosed")
+		end
+	end
 	local interactionCount = 0
 	for interactionId, interaction in pairs(compiled.Interactions) do
 		interactionCount += 1
@@ -225,6 +236,12 @@ invalidApprovedShelterList.ShelterZones[1].AllowedBuildables = "KIT_NOISE_DECOY"
 local invalidApprovedShelterListResult, invalidApprovedShelterListReason = Compiler.CompileManifest(invalidApprovedShelterList, definition, { Purpose = "Authoring" })
 assert(invalidApprovedShelterListResult == nil and invalidApprovedShelterListReason == "InvalidApprovedShelterBuildables:HF_SHELTER_FOREST_EDGE",
 	"Malformed approved shelter lists must fail closed")
+
+local emptyApprovedShelterList = deepClone(base)
+emptyApprovedShelterList.ShelterZones[1].AllowedBuildables = {}
+local emptyApprovedShelterResult, emptyApprovedShelterReason = Compiler.CompileManifest(emptyApprovedShelterList, definition, { Purpose = "Authoring" })
+assert(emptyApprovedShelterResult == nil and emptyApprovedShelterReason == "EmptyApprovedShelterBuildables:HF_SHELTER_FOREST_EDGE",
+	"Empty approved shelter allowlists must fail closed")
 
 local invalidShelterBounds = deepClone(base)
 invalidShelterBounds.ShelterZones[1].PlacementBounds = { CFrame = CFrame.new(), Size = Vector3.new(0, 10, 10) }
