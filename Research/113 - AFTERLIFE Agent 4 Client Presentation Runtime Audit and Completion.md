@@ -243,3 +243,8 @@ Roblox API research: PreferredTextSize is natively respected by the TextSize-bas
 
 
 Roblox platform research is indexed in [Research/Index.md](Index.md), with official Creator Hub guidance and the current Afterlife cross-reference in [Research/114](114%20-%20Roblox%20Client%20UX,%20Accessibility,%20Input,%20Networking%20and%20Performance.md). The HUD now uses TextService:GetTextSize to measure wrapped labels against PreferredTextSize and session text scale, and relayouts compact Threat/terminal panels accordingly.
+
+
+## Cross-agent content and runtime gates — 2026-12-28
+
+Agent 3's five-map YAML draft remains design-only/runtimeReady=false, version/bounds TBD, and its resource/shelter IDs do not yet match the runtime compiler's authored BasePart bindings. Agent 4 requested the reconciled client-safe marker contract on PR #79 and does not expose guessed map markers. Agent 1's current PR #69 still lacks MatchPlaceBootstrap composition, MatchStatusRequest server handling and ProjectSafeNotification providers; client-side status requests and notification payloads remain fail-closed until those contracts exist.
