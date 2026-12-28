@@ -85,3 +85,18 @@ A second source review found and corrected three state/contract issues before pu
 The authoritative MatchService phase transition table was cross-checked. V1 gameplay phases are Lobby → Preparation → Active → Escalation → FinalObjective → Results → Returning/Closed. RecipeAllowedPhases intentionally admits only Preparation, Active, Escalation and FinalObjective; crafting in Lobby/Results/Returning is excluded.
 
 The test inventory now contains eighteen schema/state-classifier cases. These remain authored source only, not executed tests. These corrections reduce source-level hazards but do not replace Luau analysis or Studio fault-injection testing.
+ 
+
+## 8. Concurrent map/catalog implementation reconciliation
+
+A separate open implementation PR, [#59](https://github.com/enginejank-arch/Afterlife/pull/59), adds `GameplayCatalog`, `MapResourceDefinitionCompiler` and resource/catalog test suites on branch `codex/implementation-objective-interaction-matchplace-v1`. Its exact source outputs were inspected to prevent inventing an assumed integration:
+
+- `GameplayCatalog.CompileRecipeCatalog` returns a dictionary keyed by RecipeId. The recipe values carry RecipeVersion, Inputs, Outputs, AllowedPhases as a boolean set, and optional RequiredStationTag.
+- The current CraftingService runtime manifest expects an array of recipe definitions and additionally requires OperationSchemaVersion, CraftMode, StationType, AllowedRoles and AllowedMaps.
+- The catalog compiler does not yet emit the required role policy, station type, or operation schema/runtime policy tuple. RequiredStationTag must not be silently reinterpreted as a StationType without an explicit map station adapter.
+- The new `GameplayCatalog` remains `OwnerReviewRequired`, `RuntimeReady=false`, `NumericTuningApproved=false`; its compiler blocks production output until owner approval.
+- The map compiler uses string MapVersion values. The present PR #54 InventoryService/CraftingService branch uses integer MapVersion in match context. The integration branch must choose and consistently migrate one version representation; do not stringify/parse or coerce without a schema/version migration.
+- PR #59 also replaces ObjectiveInteractionAdapter and ResourceService on a separate MatchPlace composition stack. Its ResourceService contract is `Initialize(matchContext,mapContext,definitions)`, whereas this branch's resource service has the manifest/resolver API documented in Research/105. They are competing implementations, not safe file-level additive changes.
+
+Therefore PR #60 remains stacked on PR #58 and does not import PR #59's catalog/compiler source. Before a single integration PR is made, reconcile one canonical InventoryService, ResourceService, ObjectiveInteractionAdapter and MapVersion schema; then add an explicit `GameplayCatalog` → `RecipeManifest` adapter which requires owner-approved role and station policy. The parallel compiler branch is valuable research and code, but its catalog is not production-ready or directly plug-compatible today.
+
