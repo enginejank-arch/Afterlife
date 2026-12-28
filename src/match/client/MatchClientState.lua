@@ -32,7 +32,7 @@ local function isRevision(value: any): boolean
 end
 
 local function freezeDeep(value: any): any
-	if typeof(value) ~= "table" then return value end
+	if typeof(value) ~= "table" or table.isfrozen(value) then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
 	return table.freeze(value)
 end
