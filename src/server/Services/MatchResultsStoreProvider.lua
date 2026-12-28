@@ -54,9 +54,12 @@ function Provider:Open()
 	local ok, store = pcall(function()
 		return self._dataStoreService:GetDataStore(self._config.StoreName, self._config.Scope)
 	end)
-	if not ok or typeof(store) ~= "table"
-		or typeof(store.GetAsync) ~= "function"
-		or typeof(store.UpdateAsync) ~= "function" then
+	local contractOk, hasRequiredMethods = pcall(function()
+		return typeof(store) ~= "nil"
+			and typeof(store.GetAsync) == "function"
+			and typeof(store.UpdateAsync) == "function"
+	end)
+	if not ok or not contractOk or hasRequiredMethods ~= true then
 		self._lastFailure = "MatchResultsDataStoreUnavailable"
 		return false, self._lastFailure
 	end
@@ -71,10 +74,11 @@ function Provider:GetReadiness()
 	if not self._opened or self._store == nil then
 		return false, self._lastFailure or "MatchResultsStoreNotOpened"
 	end
-	if typeof(self._store.GetAsync) ~= "function"
-		or typeof(self._store.UpdateAsync) ~= "function" then
-		return false, "MatchResultsStoreContractInvalid"
-	end
+	local ok, valid = pcall(function()
+		return typeof(self._store.GetAsync) == "function"
+			and typeof(self._store.UpdateAsync) == "function"
+	end)
+	if not ok or not valid then return false, "MatchResultsStoreContractInvalid" end
 	return true, nil
 end
 
