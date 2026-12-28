@@ -107,6 +107,9 @@
         },
         "SurvivorClientPublicationBridgeTest": {
           "$path": "tests/SurvivorClientPublicationBridgeTest.server.lua"
+        },
+        "SurvivorShelterSnapshotProviderTest": {
+          "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
         }
       }
     },
