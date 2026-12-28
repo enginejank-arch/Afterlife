@@ -162,10 +162,37 @@ end
 local function structuralShockEffect()
 	return stagedEffect("StructuralShock",
 		function(region)
-			return captureAndSetEnabled(region, "StructuralWarnings", isEmitter, true)
+			local folder = findRequired(region, "StructuralShockBlockers")
+			local snapshot = {}
+			for _, instance in ipairs(folder:GetDescendants()) do
+				if instance:IsA("BasePart") and instance:GetAttribute("ThreatEffectEligible") == true then
+					if instance.CanCollide then error("StructuralShockBlockerMustStartNonCollidable") end
+					table.insert(snapshot, {
+						Instance = instance,
+						CanCollide = instance.CanCollide,
+						CanTouch = instance.CanTouch,
+						CanQuery = instance.CanQuery,
+						PreviousActive = instance:GetAttribute("RuinedSeasonStructuralShockActive"),
+					})
+					instance.CanCollide = true
+					instance.CanTouch = true
+					instance.CanQuery = true
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", true)
+				end
+			end
+			if #snapshot == 0 then error("StructuralShockBlockersMissingOrIneligible") end
+			return snapshot
 		end,
 		function(_region, snapshot)
-			restoreEnabled(snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					instance.CanCollide = entry.CanCollide
+					instance.CanTouch = entry.CanTouch
+					instance.CanQuery = entry.CanQuery
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", entry.PreviousActive)
+				end
+			end
 		end
 	)
 end
