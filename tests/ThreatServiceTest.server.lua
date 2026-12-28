@@ -219,7 +219,8 @@ assert(cancelledStatus == "Rejected", "Stale telegraph cleanup must reconcile be
 
 local archetypeStatus, archetype = service:GetArchetype(context.MatchId)
 assert(archetypeStatus == "Found" and archetype.ThreatArchetypeId == profile.ThreatArchetypeId, "Archetype snapshot mismatch")
-assert(service:GetReadiness(context.MatchId) == true, "Approved test catalog should report ready")
+local threatReady, threatReadyReason = service:GetReadiness(context.MatchId)
+assert(threatReady == true, "Approved test catalog should report ready: " .. tostring(threatReadyReason))
 
 assert(service:ApplyMatchPhase(context.MatchId, "Active", 3) == "Succeeded", "Active phase restart for shutdown test failed")
 runtime.StuckEffect = true
