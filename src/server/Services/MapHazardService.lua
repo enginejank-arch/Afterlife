@@ -360,7 +360,11 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	local match = self._matches[matchId]
 	if match == nil then return "Unavailable", nil, "HazardsNotInitialized" end
 	local effect = match.Effects[effectId]
-	if effect == nil then return "Rejected", nil, "EffectNotFound" end
+	if effect == nil then
+		local pending = match.PendingEffects[effectId]
+		if pending ~= nil then return "Pending", copyPendingSnapshot(pending), "HazardEffectOutcomeUncertain" end
+		return "Rejected", nil, "EffectNotFound"
+	end
 	if effect.State == "Cleared" then return "AlreadyApplied", copySnapshot(effect), nil end
 	local definition = match.Definitions[effect.EffectDefinitionId]
 	local region = match.Regions[effect.RegionId]
