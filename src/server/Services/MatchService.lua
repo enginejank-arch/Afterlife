@@ -1118,6 +1118,22 @@ function MatchService:_attemptDisconnectRequest(userId: number, request: any)
 	end
 	local player = request.Player
 	if player == nil then return false, "DisconnectRecoveryPlayerMissing" end
+	local participantStatus, participant = self._participants:GetParticipantSnapshot(match.MatchId, userId)
+	if participantStatus == "Found" and participant ~= nil then
+		local state = participant.ParticipationState or participant.State
+		if state == "DisconnectedTerminal" then
+			match.PendingDisconnectRequests[userId] = nil
+			match.DisconnectedUserIds[userId] = true
+			request.Player = nil
+			self:_refreshDisconnectRecoveryFlags()
+			return true, nil
+		elseif state == "Escaped" or state == "Eliminated" then
+			match.PendingDisconnectRequests[userId] = nil
+			request.Player = nil
+			self:_refreshDisconnectRecoveryFlags()
+			return true, nil
+		end
+	end
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
