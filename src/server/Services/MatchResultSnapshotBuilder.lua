@@ -145,17 +145,28 @@ local function collectThreatAbilityContributions(threatSnapshot: any, threatUser
 	return count
 end
 
+local function participantRewardOutcome(outcome: string, participant: any): string
+	if outcome == "AbortedNoContest" then return "AbortedNoContest" end
+	if participant.Role == "Threat" then
+		return if outcome == "ThreatVictory" then "ThreatVictory" else "SurvivorVictory"
+	end
+	local state = participant.ParticipationState or participant.State
+	if state == "Escaped" then return "Escaped" end
+	if state == "Eliminated" then return "Eliminated" end
+	if state == "DisconnectedTerminal" then return "DisconnectedTerminal" end
+	return outcome
+end
+
 local function individualOutcome(outcome: string, participant: any): string
 	if outcome == "AbortedNoContest" then return "NoContest" end
 	if participant.Role == "Threat" then
-		return if outcome == "SurvivorVictory" then "ThreatDefeat" else "ThreatVictory"
+		return if outcome == "ThreatVictory" then "ThreatVictory" else "ThreatDefeat"
 	end
 	local state = participant.ParticipationState or participant.State
 	if state == "Escaped" then return "Escaped" end
 	if state == "Eliminated" then return "Eliminated" end
 	if state == "DisconnectedTerminal" then return "Disconnected" end
-	if outcome == "SurvivorVictory" then return "Survived" end
-	return "Defeated"
+	return if outcome == "SurvivorVictory" then "Survived" else "Defeated"
 end
 
 local function buildResultParticipants(snapshot: any, expectedUserIds: {number},
@@ -187,7 +198,8 @@ local function buildResultParticipants(snapshot: any, expectedUserIds: {number},
 			contribution.SuccessfulEscapes = 1
 		end
 		local eligible = outcome ~= "AbortedNoContest" and next(contribution) ~= nil
-		participant.Outcome = outcome
+		participant.TeamOutcome = outcome
+		participant.Outcome = participantRewardOutcome(outcome, participant)
 		participant.IndividualOutcome = individualOutcome(outcome, participant)
 		participant.RewardEligible = eligible
 		participant.RewardEligibilityReason = if eligible
