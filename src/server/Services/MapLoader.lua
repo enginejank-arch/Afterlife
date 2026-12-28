@@ -43,6 +43,7 @@ end
 function MapLoader:LoadMap(mapId: string, matchId: string)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not MapCatalog.IsSupportedMap(mapId) then return false, nil, "InvalidMap" end
+	if not MapCatalog.IsRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
 	local suffix = safeMatchSuffix(matchId)
 	if suffix == nil then return false, nil, "InvalidMatchId" end
 	if self._loaded[matchId] ~= nil then return false, nil, "MapAlreadyLoaded" end
@@ -54,6 +55,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local template = templates:FindFirstChild(mapId)
 	if template == nil or not template:IsA("Model") then
 		return false, nil, "MapTemplateMissing"
+	end
+	if template:GetAttribute("PrototypeOnly") == true then
+		return false, nil, "PrototypeMapNotLoadable"
 	end
 
 	local mapDefinition = MapCatalog.GetDefinition(mapId)
