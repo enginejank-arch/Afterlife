@@ -288,8 +288,14 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if typeof(matchContext) ~= "table"
 		or not isNonEmptyString(matchContext.MatchId, 64)
-		or (matchContext.MapId ~= nil and not isNonEmptyString(matchContext.MapId, 64))
+		or not isNonEmptyString(matchContext.MapId, 64)
 		or typeof(mapData) ~= "table"
+		or mapData.MapId ~= matchContext.MapId
+		or not isNonEmptyString(mapData.MapVersion, 64)
+		or mapData.MapVersion == "TBD"
+		or typeof(mapData.VersionBundle) ~= "table"
+		or not isNonEmptyString(mapData.VersionBundle.ObjectiveGraphVersion, 64)
+		or mapData.VersionBundle.ObjectiveGraphVersion == "TBD"
 		or typeof(mapData.Model) ~= "Instance" or not mapData.Model:IsA("Model")
 		or typeof(mapData.ObjectiveDefinitions) ~= "Instance" or not mapData.ObjectiveDefinitions:IsA("Folder") then
 		return false, nil, "InvalidObjectiveInteractionContext"
@@ -394,6 +400,8 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 	if next(descriptors) == nil then return rollback("NoObjectiveInteractionMarkers") end
 	self._matchesById[matchContext.MatchId] = {
 		MapId = matchContext.MapId,
+		MapVersion = mapData.MapVersion,
+		ObjectiveGraphVersion = mapData.VersionBundle.ObjectiveGraphVersion,
 		Model = mapData.Model,
 		Markers = descriptors,
 		Connections = connections,
@@ -402,6 +410,9 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 	}
 	return true, {
 		MatchId = matchContext.MatchId,
+		MapId = matchContext.MapId,
+		MapVersion = mapData.MapVersion,
+		ObjectiveGraphVersion = mapData.VersionBundle.ObjectiveGraphVersion,
 		MarkerCount = (function()
 			local count = 0
 			for _ in pairs(descriptors) do count += 1 end
@@ -416,7 +427,13 @@ function ObjectiveInteractionAdapter:GetReadiness(matchId: string)
 	if match == nil then return false, "InteractionAdapterNotInitialized" end
 	local count = 0
 	for _ in pairs(match.Markers) do count += 1 end
-	return true, { MatchId = matchId, MarkerCount = count }, nil
+	return true, {
+		MatchId = matchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		ObjectiveGraphVersion = match.ObjectiveGraphVersion,
+		MarkerCount = count,
+	}, nil
 end
 
 function ObjectiveInteractionAdapter:DestroyMatch(matchId: string)
