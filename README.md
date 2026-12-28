@@ -25,6 +25,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/ObjectiveInteractionAdapter.lua` — server-observed ProximityPrompt adapter with anchored marker, phase, distance, line-of-sight, cooldown, and rate-limit validation; requires authored marker attributes and MatchPlace composition.
 - `src/server/Services/InventoryService.lua` — match-local inventory authority with atomic multi-item transactions, revision conflicts, canonical operation fingerprints, idempotent results, and atomic two-player transfers; requires owner-approved item definitions and capacity rules.
 - `src/server/Services/MovementValidator.lua` — server-only, policy-injected horizontal movement validation with burst tolerance, bounded authorized exemptions and explicit trust/recovery state; requires measured movement tuning and MatchPlace composition.
+- `src/server/Services/ResourceService.lua` — server-owned match-local resource-node claim and idempotent inventory grant orchestration; requires an approved resource manifest, live node resolver, ItemCatalog/InventoryRules and runtime composition.
 - `src/server/Services/PlayerDataService.lua` — versioned profiles, session leases, and idempotent reward/purchase ledgers; all economy mutations require the current server-owned profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
@@ -330,3 +331,8 @@ Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototype
 ### Movement trust integration — 2026-12-27
 
 ObjectiveInteractionAdapter now requires a MovementValidator dependency and rejects objective activations whenever the validator is unavailable or the player's movement trust is false/unknown. This closes the source-level proximity-spoofing gap at the objective interaction boundary. It does not close the runtime gate: MatchPlaceBootstrap still does not construct either service, and no movement policy is approved or injected. See Research/104.
+
+
+## Resource collection implementation — 2026-12-27
+
+`src/server/Services/ResourceService.lua` adds manifest-driven resource-node initialization, server-owned node-generation claims, MovementValidator trust and server-observed range/line-of-sight checks, injected role/tool/rate policies, stable operation IDs, per-player request deduplication, and atomic InventoryService output transactions. Ambiguous transaction outcomes retain claims and reconcile under the same operation ID; event delivery is also keyed by that ID. No item yields, respawn timing, per-node cooldowns, ranges or other balance values are invented. Rate limiting is injected as a server-owned policy. Live map templates, node markers, a resource manifest, catalog/rules, composition and test execution remain blocked. See Research/105.
