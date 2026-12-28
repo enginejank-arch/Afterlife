@@ -445,7 +445,8 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, u
 		-- A failed per-player attempt is not proof that the aggregate match was
 		-- never launched. Keep the attempt recoverable and retry only the exact
 		-- failed participant; do not reopen the full-roster launch path here.
-		if previous.State == "LaunchRequested" or previous.State == "Pending" then
+		if previous.State == "LaunchRequested" or previous.State == "Pending"
+			or previous.State == "NotLaunched" then
 			nextRecord.State = "Launched"
 		end
 		nextRecord.UpdatedAt = self:_now()
@@ -483,6 +484,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 			or previous.State == "Launched"
 			or previous.State == "Pending"
 			or previous.State == "NotLaunched"
+			or previous.State == "Completed"
 		if not allowed then return previous end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds) do
