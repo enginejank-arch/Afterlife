@@ -121,6 +121,14 @@ objectives:
       requiredProgress: TBD_POSITIVE_INTEGER
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_RF_PUBLIC_LIGHTS]
+resourceNodeIds:
+  - RF_NODE_WOOD_01
+  - RF_NODE_SCRAP_01
+  - RF_NODE_METAL_01
+  - RF_NODE_CLOTH_01
+  - RF_NODE_MEDICAL_01
+  - RF_NODE_ELECTRICAL_01
+  - RF_NODE_LEDGER_01
 resources:
   nodes:
     - nodeId: RF_NODE_WOOD_01
