@@ -386,6 +386,71 @@ function Repository:_update(matchId: string, transform: (any) -> (any, string, s
 	return decision.Status, copy(updated), decision.Reason
 end
 
+function Repository:StoreFinalizationIntent(candidate: any, operationId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local valid, _, validationReason = validateResultCandidate(candidate)
+	if not valid or not nonEmpty(operationId) then
+		return "Invalid", nil, validationReason or "FinalizationIntentIdentityInvalid"
+	end
+	local matchId = candidate.MatchId
+	return self:_serialize(matchId, function()
+		local now = self._clock()
+		if not isFinite(now) then return "Unavailable", nil, "FinalizationIntentClockUnavailable" end
+		local proposed = {
+			SchemaVersion = self._schemaVersion,
+			MatchId = matchId,
+			RecordRevision = 1,
+			CreatedAt = now,
+			UpdatedAt = now,
+			FinalizationIntent = {
+				Candidate = copy(candidate),
+				OperationId = operationId,
+				StoredAt = now,
+			},
+			GrantDeliveryLedger = {},
+			ReturnLedger = {},
+		}
+		return self:_update(matchId, function(current)
+			if current == nil then return proposed, "IntentStored", nil end
+			if current.FinalizationIntent ~= nil then
+				local existing = current.FinalizationIntent
+				if existing.OperationId == operationId
+					and existing.Candidate.ResultFingerprint == candidate.ResultFingerprint
+					and existing.Candidate.ResultId == candidate.ResultId then
+					return current, "AlreadyStored", nil
+				end
+				return current, "Conflict", "FinalizationIntentIdentityConflict"
+			end
+			if current.Result ~= nil then
+				if current.Result.ResultFingerprint == candidate.ResultFingerprint
+					and current.Result.ResultId == candidate.ResultId then
+					return current, "AlreadyFinalized", nil
+				end
+				return current, "Conflict", "ImmutableResultConflict"
+			end
+			return current, "RecoveryRequired", "AggregateMissingFinalizationState"
+		end)
+	end)
+end
+
+function Repository:GetFinalizationIntent(matchId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
+	return self:_serialize(matchId, function()
+		local status, aggregate, reason = self:_read(matchId)
+		if status ~= "Found" or aggregate == nil then return status, nil, reason end
+		local valid, validationReason = validateAggregate(aggregate, matchId, self._schemaVersion)
+		if not valid then return "RecoveryRequired", nil, validationReason or "AggregateShapeInvalid" end
+		if aggregate.FinalizationIntent ~= nil then
+			return "Found", copy(aggregate.FinalizationIntent), nil
+		end
+		if aggregate.Result ~= nil then
+			return "AlreadyFinalized", copy(aggregate), nil
+		end
+		return "RecoveryRequired", nil, "AggregateFinalizationStateMissing"
+	end)
+end
+
 function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId: string, expectedRevision: number)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	local valid, validationReason = validateFinalization(candidate, rewardPlan)
@@ -440,8 +505,18 @@ function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId:
 				end
 				return current, "Conflict", "ImmutableResultConflict"
 			end
-			if current.RecordRevision ~= expectedRevision then return current, "Conflict", "RevisionMismatch" end
+			if current.FinalizationIntent ~= nil then
+				local intent = current.FinalizationIntent
+				if intent.OperationId ~= operationId
+					or intent.Candidate.ResultFingerprint ~= candidate.ResultFingerprint
+					or intent.Candidate.ResultId ~= candidate.ResultId then
+					return current, "Conflict", "FinalizationIntentIdentityConflict"
+				end
+			elseif current.RecordRevision ~= expectedRevision then
+				return current, "Conflict", "RevisionMismatch"
+			end
 			local nextRecord = copy(current)
+			nextRecord.FinalizationIntent = nil
 			nextRecord.Result = copy(candidate)
 			nextRecord.RewardPlan = copy(rewardPlan)
 			nextRecord.GrantDeliveryLedger = grantLedger
@@ -461,6 +536,9 @@ function Repository:GetResult(matchId: string)
 		if status ~= "Found" or aggregate == nil then return status, aggregate, reason end
 		local valid, validationReason = validateAggregate(aggregate, matchId, self._schemaVersion)
 		if not valid then return "RecoveryRequired", nil, validationReason or "AggregateShapeInvalid" end
+		if aggregate.FinalizationIntent ~= nil then
+			return "Pending", nil, "FinalizationIntentPending"
+		end
 		return "Found", aggregate, nil
 	end)
 end
