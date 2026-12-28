@@ -80,6 +80,14 @@ local threatRoleSnapshot = providers.SurvivorState:GetSafeSnapshot(player, conte
 expect(threatRoleSnapshot ~= nil and threatRoleSnapshot.Payload.Role == "Threat",
 	"project a server-assigned Threat role without enabling Survivor-only UI")
 
+local originalSurvivorGetter = dependencies.SurvivorStateService.GetParticipantSnapshot
+dependencies.SurvivorStateService.GetParticipantSnapshot = function()
+	return "Found", { Role = "InventedRole", ParticipationState = "Active", StateRevision = 5, PhaseRevision = 3 }
+end
+expect(providers.SurvivorState:GetSafeSnapshot(player, context) == nil,
+	"reject unknown self role")
+dependencies.SurvivorStateService.GetParticipantSnapshot = originalSurvivorGetter
+
 local combat = providers.Combat:GetSafeSnapshot(player, context)
 expect(combat ~= nil and combat.SnapshotType == "SelfCombatStatus", "build self combat snapshot")
 expect(combat.DomainRevision == 9 and combat.Payload.Health == 40
