@@ -63,6 +63,10 @@ These are platform design references, not runtime verification of this game.
 ## Verification status
 
 - Static source: changed source and test registration are committed.
-- GitHub Actions: pinned Luau CLI/Rojo validation workflow passed on source head `3ad48fd9dccfc9e99867a709488d562201ab1022` in [GitHub Actions run #52269965975](https://github.com/enginejank-arch/Afterlife/actions/runs/52269965975). The job compiled every Luau source/test file, built all three Rojo projects and validated the 52 unique registered test paths.
+- GitHub Actions: pinned Luau CLI/Rojo validation workflow passed on source head `6e405fbcfe231fb0241a045218e2c45c8568cc66` in [GitHub Actions run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571). The job compiled every Luau source/test file, built all three Rojo projects and validated the 52 unique registered test paths.
 - Not claimed unless independently evidenced: TestEZ execution, Roblox Studio execution, multiplayer test, DataStore/TeleportService live test, publish or deployment.
 - Obsidian vault: repository research index is the synchronized source available in this workflow. A live Obsidian connector is not exposed in this session, so do not report direct vault synchronization.
+
+## Current combined verification checkpoint
+
+The later pinned Luau/Rojo run supersedes the earlier source checkpoint above. GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed on PR #66 source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`: Luau CLI 0.751 compiled every source and test file; Rojo 7.8.1 built default, match and test projects; test registry validation found 52 unique registered test paths and no missing files. It does not execute TestEZ or Studio.
