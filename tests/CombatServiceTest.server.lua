@@ -182,10 +182,22 @@ assert(clientDamageStatus == "Rejected", "Client-supplied damage magnitude must 
 
 local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effect-heavy-1")
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
+local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
+assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
 local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
 assert(phaseStatus == "Succeeded" and phaseSnapshot.PhaseRevision == 3, "Phase advance failed")
+local phaseReviveCommit, _, phaseReviveReason = combat:CommitRevive(context.MatchId, phaseReviveId)
+assert(phaseReviveCommit == "Rejected" and phaseReviveReason == "ReviveCancelled",
+	"Phase transition must cancel in-progress revive")
 local oldPhaseEffect = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, envelope("old-phase-effect", "LIGHT"))
 assert(oldPhaseEffect == "Rejected", "Old phase effect must be rejected after phase advance")
+local resultsPhaseEnvelope = envelope("results-phase-effect", "LIGHT")
+resultsPhaseEnvelope.PhaseRevision = 3
+local resultsPhaseEffect, _, resultsPhaseReason = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, resultsPhaseEnvelope)
+assert(resultsPhaseEffect == "Rejected" and resultsPhaseReason == "CombatPhaseNotActive",
+	"Effects must be rejected in Results phase")
+local resultsRevive = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-after-results")
+assert(resultsRevive == "Rejected", "Revive requests must be rejected outside active combat phases")
 local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
 assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 3 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
 	"Combat snapshot must advance with phase revision")
