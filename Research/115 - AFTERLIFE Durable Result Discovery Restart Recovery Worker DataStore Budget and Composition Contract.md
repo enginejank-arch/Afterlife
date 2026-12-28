@@ -36,20 +36,22 @@ The cursor is deliberately process-local. A restarted worker starts from the fir
 
 ## 3. Explicit results store provider
 
-Added `MatchResultsStoreProvider.lua`. It does not choose store names, scopes, key formats, schema versions or claim lease durations. It requires the composition root to provide:
-- `ResultStoreName` and `ResultStoreScope`;
-- `ResultSchemaVersion`;
-- `ResultClaimLeaseSeconds`;
-- `ResultKeyPrefix`;
-- `BuildResultKey(matchId)` and `MatchIdFromResultKey(key)`;
+Added/extended `MatchResultsStoreProvider.lua` to preserve Agent 1's lifecycle contract (`Open`, `GetReadiness`, `GetRepositoryDependencies`, `GetStoreIdentity`, `Destroy`) while adding discovery and budget support. It does not choose store names, scopes, key formats, schema versions or claim lease durations. It requires the composition root to provide the existing Agent 1 fields:
+- `StoreName` and `Scope`;
+- `KeyPrefix`;
+- `SchemaVersion`;
+- `ClaimLeaseSeconds`;
+
+and these recovery-specific dependencies:
+- `MatchIdFromKey(key)`, the canonical reverse-key parser;
 - the existing deterministic `ReturnFailurePolicy`.
 
-It gets the configured store once and returns a repository dependency table with that exact Store instance. It also supplies budget callbacks using the modern enum members:
+The composition root calls `Open()` before using `GetRepositoryDependencies()`. The provider obtains the configured store once, validates GetAsync/UpdateAsync/ListKeysAsync, and returns a repository dependency table with that exact Store instance. It also supplies budget callbacks using the modern enum members:
 - `Enum.DataStoreRequestType.StandardRead`;
 - `Enum.DataStoreRequestType.StandardWrite`;
 - `Enum.DataStoreRequestType.StandardList`.
 
-The provider is deliberately fail-closed if any persistent contract is absent or the store cannot be obtained. No default store, scope, key prefix, parser, schema or lease duration is inserted.
+The provider is deliberately fail-closed if any persistent contract is absent or the store cannot be obtained. No default store, scope, key prefix, parser, schema or lease duration is inserted. Its lifecycle API is compatible with the `Open()/GetReadiness()` provider introduced independently in Agent 1's parallel branch; this child adds the missing reverse-key parser and budget dependencies required for recovery scanning.
 
 ## 4. DataStore budget admission
 
@@ -108,7 +110,7 @@ Agent 1's latest PR #69 branch has a deliberately fail-closed MatchPlace startup
 
 Required composition order when Agent 1 completes the graph:
 1. create the explicit MatchResultsStoreProvider;
-2. obtain its repository dependencies and construct exactly one MatchResultsRepository;
+2. call `provider:Open()`, obtain dependencies through `GetRepositoryDependencies()`, and construct exactly one MatchResultsRepository;
 3. inject that same repository instance into MatchResultsService, RewardService, ReturnToHubCoordinator and MatchResultsRecoveryWorker;
 4. create MatchResultsRecoveryScheduler from approved versioned cadence configuration;
 5. inject `ScheduleNextPass = scheduler:GetCallback()` into the worker;
