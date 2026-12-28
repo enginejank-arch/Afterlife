@@ -95,7 +95,7 @@ local DEFINITIONS = {
 	ability("ForgottenValley", "TEMPEST", "EnvironmentController", "FV_STRUCTURAL_SHOCK",
 		"Structural Shock", "Create a localized debris or collapse threat in an eligible zone.",
 		"Activate a reversible structural hazard with safe alternate routing.", "Structural creak, falling-dust cue and marked danger area.",
-		"Evacuate, reinforce/avoid the structure or use an alternate route.", "Shelter", "GroundZone"),
+		"Evacuate the marked zone or use the authored alternate route.", "MapHazard", "GroundZone"),
 
 	-- Rookery Fairgrounds / Bellman: sound, spectacle and mechanical misdirection.
 	ability("RookeryFairgrounds", "BELLMAN", "EmbodiedHunter", "RF_TOLLING_BELL",
