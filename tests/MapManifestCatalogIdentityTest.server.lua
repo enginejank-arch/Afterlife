@@ -17,6 +17,19 @@ for _, mapId in ipairs(ids) do
 	assert(manifest.ThreatArchetypeId == definition.ThreatArchetypeId, "Threat identity mismatch: " .. mapId)
 	assert(manifest.ControllerMode == definition.ControllerMode, "ControllerMode mismatch: " .. mapId)
 	assert(manifest.RuntimeReady == false and manifest.ManifestStatus == "DesignOnly", "Design-only manifest must remain fail-closed: " .. mapId)
+	local prefixes = {
+		HollowForest = "HF",
+		ForgottenValley = "FV",
+		RookeryFairgrounds = "RF",
+		AshglassFoundry = "AF",
+		CinderlineRidge = "CR",
+	}
+	local candidates = manifest.SurvivorSpawnCandidates
+	assert(typeof(candidates) == "table" and #candidates == 11, "Exactly eleven Survivor spawn identities required: " .. mapId)
+	for index = 1, 11 do
+		local expected = string.format("%s_SURVIVOR_SPAWN_%02d", prefixes[mapId], index)
+		assert(candidates[index] == expected, "Canonical Survivor spawn identity mismatch: " .. expected)
+	end
 end
 
 print("MapManifestCatalogIdentity self-test: passed")
