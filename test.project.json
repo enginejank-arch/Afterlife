@@ -21,6 +21,12 @@
         "MatchPlaceReadinessGateTest": {
           "$path": "tests/MatchPlaceReadinessGateTest.server.lua"
         },
+        "MatchRuntimeServiceTest": {
+          "$path": "tests/MatchRuntimeServiceTest.server.lua"
+        },
+        "MatchStartRetrySchedulerTest": {
+          "$path": "tests/MatchStartRetrySchedulerTest.server.lua"
+        },
         "ObjectiveInteractionAdapterTest": {
           "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
         },
