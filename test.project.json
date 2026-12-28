@@ -158,6 +158,9 @@
         },
         "MatchBackendTransferAttemptTest": {
           "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
+        },
+        "MatchBackendMapVersionPinningTest": {
+          "$path": "tests/MatchBackendMapVersionPinningTest.server.lua"
         }
       }
     }
