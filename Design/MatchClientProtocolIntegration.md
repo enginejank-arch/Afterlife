@@ -88,6 +88,26 @@ The payload must be a per-player safe projection. It must omit hidden Survivor p
 
 The publisher validates the envelope shape and derives all match identity fields from the server context. It does not infer the payload schema or sanitize arbitrary service tables. The provider owns projection safety.
 
+## Implemented self-only domain providers
+
+`SurvivorClientSnapshotProviders.new({ SurvivorStateService, CombatService, IsPlayer? })` creates two service-owned providers:
+
+- `SurvivorState` / `SelfParticipantState`: calls `SurvivorStateService:GetParticipantSnapshot(matchId, player.UserId)` and projects only `ParticipationState`, `StateRevision` and `PhaseRevision`. DomainRevision is the participant StateRevision. It omits role, UserId, timestamps, reconnect eligibility and internal reason codes.
+- `Combat` / `SelfCombatStatus`: calls `CombatService:GetParticipantCombatSnapshot(matchId, player)` and projects only Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, ParticipantStateRevision, CombatRevision and PhaseRevision. DomainRevision is CombatRevision. It omits UserId, PolicyVersion and SourceEffectId.
+
+Composition registers them explicitly:
+
+```lua
+local providers = SurvivorClientSnapshotProviders.new({
+    SurvivorStateService = survivorStateService,
+    CombatService = combatService,
+})
+publisher:RegisterDomain("SurvivorState", providers.SurvivorState)
+publisher:RegisterDomain("Combat", providers.Combat)
+```
+
+Both providers fail closed if their service phase revision does not match the server match context. The client displays only these self projections; it does not query roster-wide outcome snapshots. The status IDs remain stable identifiers; a final human-readable status catalog is a separate approved presentation dependency.
+
 ## Notification projection
 
 Notifications must pass through a provider-owned projection. A provider may implement:
