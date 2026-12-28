@@ -165,7 +165,7 @@ end
 function Repository:_checkStandardReadBudget(): (boolean, string?)
 	if self._getReadRequestBudget == nil then return true, nil end
 	local ok, budget = pcall(self._getReadRequestBudget)
-	if not ok or typeof(budget) ~= "number" or budget ~= budget then
+	if not ok or not isFinite(budget) then
 		return false, "StandardReadBudgetUnavailable"
 	end
 	if budget < 1 then return false, "StandardReadBudgetExhausted" end
@@ -322,7 +322,7 @@ function Repository:ListMatchIds(cursor: string?, pageSize: number)
 	end
 
 	local budgetOk, budget = pcall(self._getListRequestBudget)
-	if not budgetOk or typeof(budget) ~= "number" then
+	if not budgetOk or not isFinite(budget) then
 		return "Unavailable", nil, cursor, false, "StandardListBudgetUnavailable"
 	end
 	if budget < 1 then
