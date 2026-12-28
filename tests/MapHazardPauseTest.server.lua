@@ -154,6 +154,79 @@ assert(currentMatch.Effects["effect-04"].State == "Active",
 	"DestroyMatch must preserve unresolved effect state after missing adapter")
 currentMatch.Definitions.TEST_PAUSE_EFFECT = destroyDefinition
 
+local journalMatch = service._matches["hazard-pause-test"]
+local journalDefinition = journalMatch.Definitions.TEST_PAUSE_EFFECT
+local originalJournalApply = journalDefinition.Apply
+local originalJournalClear = journalDefinition.Clear
+local targetRegion = journalMatch.Regions.REGION_TEST
+local originalProbeValue = targetRegion:GetAttribute("JournalProbe")
+local firstJournalApply = true
+
+journalDefinition.Apply = function(region, envelope)
+	local snapshot = { JournalProbe = region:GetAttribute("JournalProbe") }
+	if firstJournalApply then
+		firstJournalApply = false
+		envelope.RecordUndoState(snapshot)
+		region:SetAttribute("JournalProbe", "partially-mutated")
+		error("InjectedApplyFailureAfterJournal")
+	end
+	envelope.RecordUndoState(snapshot)
+	region:SetAttribute("JournalProbe", "active")
+	return snapshot
+end
+journalDefinition.Clear = function(region, snapshot)
+	region:SetAttribute("JournalProbe", snapshot.JournalProbe)
+	return true
+end
+
+local uncertainApply = apply("effect-journal-uncertain", 220)
+assert(uncertainApply == "Pending", "Apply failure after journal must remain Pending")
+expect(targetRegion:GetAttribute("JournalProbe"), "partially-mutated", "injected partial mutation")
+local journalPending = journalMatch.PendingEffects["effect-journal-uncertain"]
+assert(journalPending ~= nil and journalPending.UndoState ~= nil,
+	"MapHazardService must retain pre-mutation undo journal")
+local reconcileStatus, reconciledEffect, reconcileReason = service:ReconcilePendingHazard(
+	"hazard-pause-test", "effect-journal-uncertain", "JournalRecoveryTest"
+)
+expect(reconcileStatus, "Succeeded", "pending journal reconciliation")
+expect(reconcileReason, nil, "pending journal reconciliation reason")
+expect(targetRegion:GetAttribute("JournalProbe"), originalProbeValue, "reconciled baseline restored")
+local reconciledStatus, reconciledSnapshot, reconciledReason = service:GetHazardStatus(
+	"hazard-pause-test", "effect-journal-uncertain"
+)
+expect(reconciledStatus, "Rejected", "reconciled effect status")
+expect(reconciledSnapshot.State, "ReconciledNotApplied", "reconciled effect tombstone")
+expect(reconciledReason, "PendingEffectSafelyReverted", "reconciled status reason")
+
+local mismatchedRetry = apply("effect-journal-uncertain", 221)
+expect(mismatchedRetry, "Conflict", "changed payload fingerprint cannot reuse reconciled identity")
+local exactRetry = apply("effect-journal-uncertain", 220)
+expect(exactRetry, "Succeeded", "same identity can retry after verified rollback")
+expect(targetRegion:GetAttribute("JournalProbe"), "active", "same identity retry active mutation")
+local clearRetriedEffect = service:ClearHazard(
+	"hazard-pause-test", "effect-journal-uncertain", "JournalRetryCleanup"
+)
+expect(clearRetriedEffect, "Succeeded", "same identity retry cleanup")
+expect(targetRegion:GetAttribute("JournalProbe"), originalProbeValue, "retry cleanup restores baseline")
+
+-- Version-1 adapters are required to journal before the first mutation. A
+-- pre-journal exception is therefore a definitive non-application, but it still
+-- leaves a fingerprint tombstone so a changed payload cannot reuse the ID.
+journalDefinition.Apply = function()
+	error("InjectedFailureBeforeUndoJournal")
+end
+local beforeJournal = apply("effect-journal-before-mutation", 230)
+expect(beforeJournal, "Rejected", "pre-journal failure is not applied")
+local beforeJournalStatus, beforeJournalSnapshot, beforeJournalReason = service:GetHazardStatus(
+	"hazard-pause-test", "effect-journal-before-mutation"
+)
+expect(beforeJournalStatus, "Rejected", "pre-journal tombstone status")
+expect(beforeJournalSnapshot.State, "ReconciledNotApplied", "pre-journal tombstone state")
+expect(beforeJournalReason, "PendingEffectSafelyReverted", "pre-journal status reason")
+
+journalDefinition.Apply = originalJournalApply
+journalDefinition.Clear = originalJournalClear
+
 assert(service:DestroyMatch("hazard-pause-test", "TestComplete") == true, "Hazard match cleanup failed")
 assert(service:Destroy() == true, "Hazard service cleanup failed")
 zones:Destroy()
