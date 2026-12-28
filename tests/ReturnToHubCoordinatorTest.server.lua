@@ -67,6 +67,7 @@ local function fixture(participantCount: number?)
 	function http:GenerateGUID(_) self.nextId += 1; return "ID_" .. tostring(self.nextId) end
 	local policy = { Version = "POLICY_1" }
 	function policy:ResolveDestination(_, participant)
+		if self.BlockedUserId == participant.UserId then return { Approved = false }, "OwnerPolicyRequired" end
 		return { Approved = true, PolicyVersion = self.Version, DestinationPlaceId = 2000 + participant.UserId }, nil
 	end
 	local coordinator = Coordinator.new({
@@ -135,4 +136,17 @@ run("return completion event fires only after every participant arrives", functi
 	expect(completed, 1, "completion event count")
 	service:Destroy()
 end)
-print(string.format("ReturnToHubCoordinator self-test: %d/5 passed", passed))
+
+run("one unapproved destination does not block another participant's return", function()
+	local service, aggregate, _, players, calls, policy = fixture(2)
+	policy.BlockedUserId = 1
+	service:BeginReturn({ MatchId = "M1" }, aggregate)
+	expect(calls.Launch, 0, "blocked user not launched; second user offline")
+	players.Available[2] = { UserId = 2, Parent = true }
+	service:ReconcileReturn("M1")
+	expect(calls.Launch, 1, "independent second participant launch")
+	expect(aggregate.ReturnLedger["1"].State, "Pending", "blocked participant remains pending")
+	service:Destroy()
+end)
+
+print(string.format("ReturnToHubCoordinator self-test: %d/6 passed", passed))
