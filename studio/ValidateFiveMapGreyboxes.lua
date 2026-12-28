@@ -29,7 +29,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
-		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
+		mode = "EnvironmentController", spawn = "ControllerAnchor",
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -67,7 +67,7 @@ local expected = {
 			CR_ACTIVATE_LOOKOUT_BEACON = "",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
-		mode = "EnvironmentalSystem", spawn = "ControllerAnchor",
+		mode = "EnvironmentController", spawn = "ControllerAnchor",
 	},
 }
 
