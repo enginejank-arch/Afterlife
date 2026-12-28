@@ -177,12 +177,12 @@ shelters:
     - zoneId: CR_SHELTER_CAMPGROUND
       regionId: CR_CAMPGROUND_SHELTER
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER]
+      candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: CR_SHELTER_RANGER
       regionId: CR_RANGER_STATION
       footprintBounds: TBD_MAP_ASSET
-      allowedBuildables: [KIT_SMOKE_FILTER, KIT_EMERGENCY_BEACON]
+      candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_EMERGENCY_BEACON]
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_CR_WATER_PUMP
