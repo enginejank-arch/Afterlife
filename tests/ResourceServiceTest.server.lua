@@ -133,4 +133,43 @@ run("sparse node manifests are rejected", function()
 	expect(reason, "InvalidResourceNodes", "reason")
 end)
 
-print(string.format("ResourceService schema self-test: %d/10 passed", passed))
+run("design-only manifest cannot initialize runtime collection", function()
+	local ok, reason = ResourceService.ValidateProductionManifestHeader(
+		{ MapId = "ForgottenValley", MapVersion = 1 },
+		{
+			MapId = "ForgottenValley", MapVersion = 1,
+			ManifestStatus = "DesignOnly", RuntimeReady = false,
+			NumericTuningApproved = false, Purpose = "Authoring", VersionBundle = {},
+		}
+	)
+	expect(ok, false, "valid")
+	expect(reason, "ResourceManifestNotProductionReady", "reason")
+end)
+
+run("manifest map identity must match the admitted match", function()
+	local ok, reason = ResourceService.ValidateProductionManifestHeader(
+		{ MapId = "ForgottenValley", MapVersion = 2 },
+		{
+			MapId = "HollowForest", MapVersion = 1,
+			ManifestStatus = "Approved", RuntimeReady = true,
+			NumericTuningApproved = true, Purpose = "Production", VersionBundle = {},
+		}
+	)
+	expect(ok, false, "valid")
+	expect(reason, "ManifestIdentityMismatch", "reason")
+end)
+
+run("only matching approved production manifest header is accepted", function()
+	local ok, reason = ResourceService.ValidateProductionManifestHeader(
+		{ MapId = "ForgottenValley", MapVersion = 1 },
+		{
+			MapId = "ForgottenValley", MapVersion = 1,
+			ManifestStatus = "Approved", RuntimeReady = true,
+			NumericTuningApproved = true, Purpose = "Production", VersionBundle = {},
+		}
+	)
+	expect(ok, true, "valid")
+	expect(reason, nil, "reason")
+end)
+
+print(string.format("ResourceService schema self-test: %d/13 passed", passed))
