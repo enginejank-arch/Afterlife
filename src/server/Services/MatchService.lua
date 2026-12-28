@@ -824,14 +824,25 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 		match.InfrastructureRecoveryPending = false
 		if match.EndedAt == nil then match.EndedAt = self:_now() end
 		local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
-		local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+		local objectiveOutcomeSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
+		local objectiveRows, objectiveRowsReason = self._objectives:GetAllObjectiveSnapshots(match.MatchId)
 		if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
-			or typeof(objectiveSnapshot) ~= "table" then
+			or typeof(objectiveOutcomeSnapshot) ~= "table" or typeof(objectiveRows) ~= "table" then
 			self._resolving = false
 			self:_scheduleResultRetry(outcome)
-			return false, "TerminalFactsUnavailable"
+			return false, objectiveRowsReason or "TerminalFactsUnavailable"
 		end
+		local objectiveSnapshot = {
+			Outcome = objectiveOutcomeSnapshot,
+			Objectives = objectiveRows,
+		}
 		local matchSnapshot = self:_snapshot()
+		if typeof(matchSnapshot.ThreatSnapshot) ~= "table"
+			or typeof(matchSnapshot.ThreatSnapshot.Requests) ~= "table" then
+			self._resolving = false
+			self:_scheduleResultRetry(outcome)
+			return false, "ThreatOperationFactsUnavailable"
+		end
 		local policySnapshot = match.OutcomePolicySnapshot
 		matchSnapshot.ResultDefinitionVersion = policySnapshot.ResultDefinitionVersion
 		matchSnapshot.PolicyRevision = policySnapshot.PolicyRevision
