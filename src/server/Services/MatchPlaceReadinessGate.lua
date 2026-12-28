@@ -5,6 +5,14 @@
 
 local Gate = {}
 
+local REQUIRED_MAP_IDS = table.freeze({
+	"AshglassFoundry",
+	"CinderlineRidge",
+	"ForgottenValley",
+	"HollowForest",
+	"RookeryFairgrounds",
+})
+
 local REQUIRED_MODULES = table.freeze({
 	"MatchRecordRepository",
 	"RoleHistoryStore",
@@ -72,6 +80,10 @@ function Gate.GetRequiredModuleNames(): {string}
 	return table.clone(REQUIRED_MODULES)
 end
 
+function Gate.GetRequiredMapIds(): {string}
+	return table.clone(REQUIRED_MAP_IDS)
+end
+
 function Gate.Validate(serviceFolder: any, mapCatalog: any)
 	local missingModules = {}
 	local readyMapIds = {}
@@ -101,7 +113,19 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 		if not ok or typeof(mapIds) ~= "table" then
 			table.insert(blockers, "MapCatalogUnavailable")
 		else
+			local actual = {}
 			for _, mapId in ipairs(mapIds) do
+				if typeof(mapId) ~= "string" or actual[mapId] then
+					table.insert(blockers, "MapCatalogScopeMismatch")
+				else
+					actual[mapId] = true
+				end
+			end
+			if #mapIds ~= #REQUIRED_MAP_IDS then table.insert(blockers, "MapCatalogScopeMismatch") end
+			for _, mapId in ipairs(REQUIRED_MAP_IDS) do
+				if actual[mapId] ~= true then table.insert(blockers, "MapCatalogScopeMismatch") end
+			end
+			for _, mapId in ipairs(REQUIRED_MAP_IDS) do
 				local readyOk, ready = pcall(function() return mapCatalog.IsRuntimeReady(mapId) end)
 				if readyOk and ready == true then
 					table.insert(readyMapIds, mapId)
@@ -109,7 +133,7 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 					table.insert(notReadyMapIds, mapId)
 				end
 			end
-			if #readyMapIds == 0 then table.insert(blockers, "NoRuntimeReadyMaps") end
+			if #notReadyMapIds > 0 then table.insert(blockers, "V1MapRuntimeReadinessIncomplete") end
 		end
 	end
 
