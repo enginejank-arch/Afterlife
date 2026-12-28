@@ -77,7 +77,8 @@ end)
 
 run("publishes lock request to exact source JobId topic with worker fencing", function()
 	local request = {
-		SourcePlaceId = 101, SourceJobId = "JOB_TARGET", GroupId = "GROUP_A",
+		SourcePlaceId = 101, SourceJobId = "JOB_TARGET", ReservationId = "RES_A",
+		MatchId = "MATCH_A", MapId = "HollowForest", GroupId = "GROUP_A",
 		LobbyId = "LOBBY_A", LobbyRevision = 4, GroupRevision = 5, GroupGeneration = 2,
 	}
 	local ok, reason = adapter:PublishLockRequest("WORKER_A", 7, request)
