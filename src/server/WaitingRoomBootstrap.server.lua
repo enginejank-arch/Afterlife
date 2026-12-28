@@ -31,6 +31,7 @@ local CosmeticCatalog = require(Services:WaitForChild("CosmeticCatalog"))
 local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublicationValidator"))
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
@@ -208,11 +209,16 @@ local ok, startupError = pcall(function()
 	local shopAreaStarted, shopAreaStartReason = shopAreaService:Start()
 	if not shopAreaStarted then error("Junction shop area failed: " .. tostring(shopAreaStartReason)) end
 
+	local matchRecordRepository = MatchRecordRepositoryModule.new({
+		DataStoreService = DataStoreService,
+	})
+	table.insert(owned, matchRecordRepository)
+
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})
