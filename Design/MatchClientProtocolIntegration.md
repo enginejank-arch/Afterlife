@@ -54,6 +54,14 @@ It must return nil for players who are not admitted to an active match. It must 
 
 The current open service branches disagree on whether MapVersion is represented as a string or number. The publisher and client preserve either finite numeric or non-empty string identity without coercion. This is a temporary compatibility tolerance, not a final schema decision; service owners must canonicalize the field before production contract freeze.
 
+## Live domain publication handoff
+
+The #62 stack's SurvivorStateService and CombatService do not expose change BindableEvents. The MatchPlace composition must call `PublishDomain(player, "SurvivorState")` / `PublishDomain(player, "Combat")` from the authoritative mutation call sites after successful state/effect/revive commits, and publish both after a completed phase fan-out. Do not assume a generic Changed signal exists.
+
+InventoryService exposes `InventoryChanged:Fire(player, snapshot, operationId, sourceService)`; subscribe and publish the changed player's Inventory domain. ObjectiveService exposes `ObjectiveChanged:Fire(eventType, matchId, objective)`; after constructing the #62 Objective provider, subscribe and publish the Objectives domain to each admitted Survivor in that MatchId. The provider increments its per-match revision from this event, so construct it before the publisher event subscription.
+
+Call `PublishAll(player)` after initial MatchPlace admission/reconnect only once the player is fully admitted and the server-derived match context is available. The five remotes being provisioned does not itself deliver the initial snapshot.
+
 ## Phase revision synchronization
 
 Agent 4's service stack now exposes `SurvivorStateService:ApplyMatchPhase(matchId, phase, phaseRevision)` and `CombatService:ApplyMatchPhase(matchId, phase, phaseRevision)`. Both enforce contiguous PhaseRevision advancement (`incoming == current + 1`), idempotent same-revision/same-phase replay, and conflict on stale, skipped or same-revision/different-phase input. Survivor participant snapshots advance their PhaseRevision; CombatRevision advances on a committed phase change so stale effect envelopes are rejected. CombatService revalidates reviver and target state at CommitRevive and fails closed during Survivor-first phase fan-out.
