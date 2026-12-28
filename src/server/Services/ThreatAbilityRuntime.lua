@@ -93,8 +93,8 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or not positive(profile.RangeStuds) or not positive(profile.MaxTargets)
 		or profile.MaxTargets % 1 ~= 0
 		or typeof(profile.RequireLineOfSight) ~= "boolean"
-		or profile.CooldownStartPolicy ~= "OnEffectCommit"
-		or profile.ResourceConsumptionPolicy ~= "OnEffectCommit" then
+		or (profile.CooldownStartPolicy ~= "OnReservation" and profile.CooldownStartPolicy ~= "OnTelegraphStart" and profile.CooldownStartPolicy ~= "OnEffectCommit")
+		or (profile.ResourceConsumptionPolicy ~= "OnReservation" and profile.ResourceConsumptionPolicy ~= "OnTelegraphStart" and profile.ResourceConsumptionPolicy ~= "OnEffectCommit") then
 		return false, "ThreatAbilityProfileIncomplete"
 	end
 	if not nonEmpty(profile.ProfileVersion) or not nonEmpty(profile.TelegraphEffectDefinitionId)
@@ -224,6 +224,27 @@ function Runtime:_loadProfile(context: any, definition: any)
 	return profile, nil
 end
 
+function Runtime:_applyChargePoint(match: any, reservation: any, point: string)
+	local profile = reservation.Profile
+	if profile.ResourceConsumptionPolicy == point and reservation.ResourceState == "Reserved" then
+		reservation.ResourceState = "Consumed"
+	end
+	if profile.CooldownStartPolicy == point and reservation.CooldownCharged ~= true then
+		local now = self._now()
+		if not finite(now) then return false, "ThreatRuntimeClockUnavailable" end
+		match.Cooldowns[reservation.CooldownKey] = now + profile.CooldownSeconds
+		reservation.CooldownCharged = true
+	end
+	return true, nil
+end
+
+function Runtime:_finalizeCommit(match: any, reservation: any)
+	local charged, reason = self:_applyChargePoint(match, reservation, "OnEffectCommit")
+	if not charged then return false, reason end
+	reservation.State = "Committed"
+	return true, nil
+end
+
 function Runtime:ValidateAndReserve(context: any, player: any, definition: any, aimHint: any,
 	clientRequestId: string, abilityRequestId: string, effectId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
@@ -316,12 +337,16 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 		Target = copyTarget(target),
 		TargetPlayers = targetPlayers,
 		ResourceCost = profile.ResourceCost,
+		ResourceState = "Reserved",
 		CooldownKey = cooldownKey,
+		CooldownCharged = false,
 		State = "Reserved",
 		TelegraphEffectId = effectId .. ":telegraph",
 		CreatedAt = now,
 	}
 	match.Reservations[abilityRequestId] = reservation
+	local charged, chargeReason = self:_applyChargePoint(match, reservation, "OnReservation")
+	if not charged then return "Unavailable", nil, chargeReason end
 	return "Succeeded", reservation, nil
 end
 
@@ -374,6 +399,8 @@ function Runtime:StartTelegraph(context: any, player: any, definition: any, rese
 		DurationSeconds = profile.TelegraphSeconds,
 		HazardSnapshot = snapshot,
 	}
+	local charged, chargeReason = self:_applyChargePoint(match, reservation, "OnTelegraphStart")
+	if not charged then return "Unavailable", reservation.TelegraphSnapshot, chargeReason end
 	return "Succeeded", reservation.TelegraphSnapshot, nil
 end
 
@@ -516,10 +543,8 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 		return "Rejected", nil, "UnsupportedThreatEffectRoute"
 	end
 	if status == "Succeeded" or status == "AlreadyApplied" then
-		reservation.State = "Committed"
-		local now = self._now()
-		if not finite(now) then return "Unavailable", nil, "ThreatRuntimeClockUnavailable" end
-		match.Cooldowns[reservation.CooldownKey] = now + profile.CooldownSeconds
+		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
+		if not finalized then return "Unavailable", snapshot, finalizeReason end
 		match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
 		return status, snapshot, nil
 	end
@@ -576,9 +601,12 @@ function Runtime:ReleaseReservation(context: any, reservation: any, reasonCode: 
 	if current == nil then return true, nil end
 	if current.State == "Committed" then return false, "ThreatReservationAlreadyCommitted" end
 	if current.State == "Released" then return true, nil end
-	local ok, reason = self:_refreshResource(match)
-	if not ok then return false, reason end
-	match.Balance = math.min(match.ResourcePolicy.MaximumBalance, match.Balance + current.ResourceCost)
+	if current.ResourceState == "Reserved" then
+		local ok, reason = self:_refreshResource(match)
+		if not ok then return false, reason end
+		match.Balance = math.min(match.ResourcePolicy.MaximumBalance, match.Balance + current.ResourceCost)
+		current.ResourceState = "Refunded"
+	end
 	current.State = "Released"
 	current.ReleaseReason = reasonCode
 	return true, nil
