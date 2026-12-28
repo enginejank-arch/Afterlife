@@ -33,6 +33,11 @@ for mapId, expectation in pairs(expected) do
 		local adapter = effectCatalog[ability.EffectDefinitionId]
 		assert(adapter ~= nil, "Missing warning/effect adapter: " .. ability.AbilityId .. " -> " .. tostring(ability.EffectDefinitionId))
 		assert(adapter.MapId == mapId and typeof(adapter.Apply) == "function" and typeof(adapter.Clear) == "function", "Invalid adapter contract: " .. ability.AbilityId)
+		assert(typeof(adapter.Pause) == "function" and typeof(adapter.Resume) == "function",
+			"Effect adapter pause/resume contract missing: " .. ability.AbilityId)
+		if ability.EffectRoute == "MapHazard" or ability.EffectRoute == "Movement" then
+			assert(adapter.SupportsActive == true, "Active map effect route is warning-only: " .. ability.AbilityId)
+		end
 		total += 1
 	end
 end
