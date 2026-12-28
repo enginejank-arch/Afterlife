@@ -316,6 +316,39 @@ threat:
     noPermanentRequiredRouteBlock: true
     noUnavoidableGlobalWipe: true
     telegraphAndCounterplayRequired: true
+hazardZones:
+  - hazardId: FV_FLOOD_CORRIDOR
+    regionId: FV_FLOOD_CORRIDOR
+    hazardType: FloodZone
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: FV_CIVIC_STORM_FRONT
+    regionId: FV_CIVIC_EMERGENCY_DISTRICT
+    hazardType: StormZone
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: FV_UTILITY_GRID_ZONE
+    regionId: FV_UTILITY_DISTRICT
+    hazardType: PowerGridZone
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+threatAbilities:
+  - abilityId: FV_PRESSURE_FRONT
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: FV_FLASH_FLOOD
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: FV_GRID_BLACKOUT
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: FV_STRUCTURAL_SHOCK
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
 accessibility:
   criticalCuesHaveVisualEquivalent: true
   criticalCuesHaveAudioEquivalent: true
