@@ -14,6 +14,16 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
+local function isDescendantOf(instance: any, ancestor: any): boolean
+	if typeof(instance) ~= "Instance" or typeof(ancestor) ~= "Instance" then return false end
+	local current = instance
+	while current ~= nil do
+		if current == ancestor then return true end
+		current = current.Parent
+	end
+	return false
+end
+
 local function positive(value: any): boolean
 	return finite(value) and value > 0
 end
@@ -417,7 +427,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 		or typeof(target.RegionInstance) ~= "Instance"
 		or typeof(context.MapContext) ~= "table"
 		or typeof(context.MapContext.HazardZones) ~= "Instance"
-		or not target.RegionInstance:IsDescendantOf(context.MapContext.HazardZones)
+		or not isDescendantOf(target.RegionInstance, context.MapContext.HazardZones)
 		or (target.RegionInstance:GetAttribute("RegionId") or target.RegionInstance.Name) ~= target.RegionId then
 		return "Rejected", nil, targetReason or "ThreatTargetNotInActiveMap"
 	end
