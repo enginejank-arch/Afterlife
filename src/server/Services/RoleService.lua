@@ -155,7 +155,7 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	if mapDefinition == nil then return false, nil, "InvalidMap" end
 	local threatRole = mapDefinition.ThreatRole
 	local controllerMode = mapDefinition.ControllerMode
-	if controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController" then
+	if controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController" then
 		return false, nil, "InvalidControllerMode"
 	end
 	if #players < self._config.MinimumPlayers or #players > self._config.MaximumPlayers then
