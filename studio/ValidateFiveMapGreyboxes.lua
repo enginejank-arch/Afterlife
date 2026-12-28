@@ -17,7 +17,7 @@ local expected = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "HF", resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "HF", resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"}, interactionPointIds = {"INT_HF_FACILITY_ACCESS","INT_HF_FACILITY_SYSTEM","INT_HF_EXTRACTION_PREP","INT_HF_EXTRACTION_ACTIVATE","INT_HF_RESEARCH_CACHE","INT_HF_SAFE_ROUTE"},
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
@@ -29,7 +29,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
-		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "FV", resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "FV", resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"}, interactionPointIds = {"INT_FV_POWER_PANEL","INT_FV_COMMS_CONSOLE","INT_FV_ROUTE_DEBRIS","INT_FV_EVAC_STAGING","INT_FV_RESCUE","INT_FV_BEACON"},
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -41,7 +41,7 @@ local expected = {
 			RF_RESTORE_PUBLIC_LIGHTS = "",
 		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "RF", resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "RF", resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"}, interactionPointIds = {"INT_RF_MAINTENANCE_ACCESS","INT_RF_POWER_CONTROL","INT_RF_PERIMETER_RELEASE","INT_RF_RESCUE_SIGNAL","INT_RF_INCIDENT_LEDGER","INT_RF_PUBLIC_LIGHTS"},
 	},
 	AshglassFoundry = {
 		regions = {"AF_RECEIVING_YARD","AF_FURNACE_HALL","AF_CASTING_FLOOR","AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT","AF_SHIPPING_BAY","AF_BREAK_ROOM_SHELTER"},
@@ -54,7 +54,7 @@ local expected = {
 			AF_RECOVER_SHIFT_RECORDS = "",
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "AF", resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11, spawnPrefix = "AF", resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"}, interactionPointIds = {"INT_AF_CONTROL_STATION","INT_AF_FURNACE_STABILIZE","INT_AF_CLEAR_SHIPPING","INT_AF_SHIPPING_GATE","INT_AF_SAFETY_LIGHTS","INT_AF_SHIFT_RECORDS"},
 	},
 	CinderlineRidge = {
 		regions = {"CR_RANGER_STATION","CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK","CR_QUARRY","CR_RIDGE_ROAD","CR_LOOKOUT","CR_CAMPGROUND_SHELTER","CR_EVAC_STAGING"},
@@ -67,7 +67,7 @@ local expected = {
 			CR_ACTIVATE_LOOKOUT_BEACON = "",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
-		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "CR", resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11, spawnPrefix = "CR", resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"}, interactionPointIds = {"INT_CR_WATER_PUMP","INT_CR_FIREBREAK","INT_CR_RIDGE_ROUTE","INT_CR_EVAC_SIGNAL","INT_CR_RESCUE_CAMPERS","INT_CR_LOOKOUT_BEACON"},
 	},
 }
 
@@ -210,6 +210,37 @@ for mapId, spec in pairs(expected) do
 	end
 	for expectedName in pairs(expectedSpawnNames) do
 		if not seenSpawnNames[expectedName] then fail(mapId, "CanonicalSurvivorSpawnMarkerMissing:" .. expectedName) end
+	end
+
+	local expectedInteractionIds = {}
+	for _, interactionId in ipairs(spec.interactionPointIds) do expectedInteractionIds[interactionId] = true end
+	local seenInteractionIds = {}
+	for _, point in ipairs(objectivePoints:GetChildren()) do
+		local markerId = point:GetAttribute("MarkerId")
+		local interactionId = point:GetAttribute("InteractionId")
+		local objectiveId = point:GetAttribute("ObjectiveId")
+		local regionId = point:GetAttribute("RegionId")
+		local prompt = point:FindFirstChildWhichIsA("ProximityPrompt", true)
+		local allowedPhases = point:GetAttribute("AllowedPhases")
+		if not point:IsA("BasePart") or point.Name ~= markerId or markerId ~= interactionId
+			or not expectedInteractionIds[markerId] or seenInteractionIds[markerId]
+			or not contains(spec.objectives, objectiveId) or not contains(spec.regions, regionId)
+			or point:GetAttribute("PrototypeOnly") ~= true
+			or point:GetAttribute("AllowedRoles") ~= "Survivor"
+			or (allowedPhases ~= "Active,Escalation" and allowedPhases ~= "FinalObjective")
+			or (point:GetAttribute("ActionType") ~= "Interact" and point:GetAttribute("ActionType") ~= "Repair" and point:GetAttribute("ActionType") ~= "Deliver")
+			or prompt == nil or prompt.Enabled then
+			fail(mapId, "InvalidOrNoncanonicalObjectiveInteractionPoint:" .. point.Name)
+		end
+		if point:GetAttribute("ProgressAmount") ~= nil or point:GetAttribute("MaxInteractionDistance") ~= nil
+			or point:GetAttribute("InteractionCooldownSeconds") ~= nil then
+			fail(mapId, "PrototypeInteractionMustNotClaimUnapprovedNumericValues:" .. point.Name)
+		end
+		if typeof(markerId) == "string" then seenInteractionIds[markerId] = true end
+	end
+	if #objectivePoints:GetChildren() ~= #spec.interactionPointIds then fail(mapId, "ObjectiveInteractionPointCountMismatch") end
+	for interactionId in pairs(expectedInteractionIds) do
+		if not seenInteractionIds[interactionId] then fail(mapId, "CanonicalObjectiveInteractionPointMissing:" .. interactionId) end
 	end
 
 	local expectedResourceIds = {}
