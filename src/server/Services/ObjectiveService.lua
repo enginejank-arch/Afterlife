@@ -34,6 +34,14 @@ local function isFiniteNumber(value: any): boolean
 		and value ~= -math.huge
 end
 
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function isPositiveInteger(value: any): boolean
+	return isFiniteNumber(value) and value > 0 and value % 1 == 0
+end
+
 local function parseDependencies(value: any): {string}?
 	if value == nil or value == "" then return {} end
 	if typeof(value) ~= "string" or #value > 512 then return nil end
@@ -248,9 +256,31 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	return true, nil
 end
 
-function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivorUserIds: {number})
+function ObjectiveService:SetRoster(
+	matchId: string,
+	userIds: {number},
+	survivorUserIds: {number},
+	matchContext: any
+)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, reason end
+	if typeof(matchContext) ~= "table"
+		or matchContext.MatchId ~= matchId
+		or matchContext.MapId ~= match.MapId
+		or not nonEmpty(matchContext.MapVersion)
+		or not isPositiveInteger(matchContext.RosterRevision)
+		or not nonEmpty(matchContext.Phase)
+		or not isPositiveInteger(matchContext.PhaseRevision) then
+		return false, "ObjectiveRosterContextRequired"
+	end
+	if match.MapVersion ~= nil and (match.MapVersion ~= matchContext.MapVersion
+		or match.RosterRevision ~= matchContext.RosterRevision) then
+		return false, "ObjectiveRosterIdentityConflict"
+	end
+	if match.Phase ~= nil and (match.Phase ~= matchContext.Phase
+		or match.PhaseRevision ~= matchContext.PhaseRevision) then
+		return false, "ObjectiveRosterPhaseConflict"
+	end
 	if typeof(survivorUserIds) ~= "table" then return false, "InvalidSurvivorRoster" end
 	local roster = {}
 	local seen = {}
@@ -273,6 +303,11 @@ function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivor
 	if next(survivors) == nil then return false, "EmptySurvivorRoster" end
 	match.RosterUserIds = roster
 	match.SurvivorUserIds = survivors
+	match.MapVersion = matchContext.MapVersion
+	match.RosterRevision = matchContext.RosterRevision
+	match.Phase = matchContext.Phase
+	match.PhaseRevision = matchContext.PhaseRevision
+	match.IsPaused = matchContext.IsPaused == true
 	match.ActiveSurvivorCount = #survivorUserIds
 	match.SurvivorCount = #survivorUserIds
 	return true, nil
@@ -471,6 +506,9 @@ function ObjectiveService:GetOutcomeSnapshot(matchId: string)
 	return {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		RosterRevision = match.RosterRevision,
+		IsPaused = match.IsPaused == true,
 		ExtractionReady = match.ExtractionReady,
 		SurvivorEscapeComplete = match.FinalEscapeComplete,
 		ActiveSurvivorCount = match.ActiveSurvivorCount,
