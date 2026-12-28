@@ -228,4 +228,19 @@ run("confirmed failed players retry individually to the same reserved server", f
 	retryBackend:Destroy()
 end)
 
-print(string.format("MatchBackend transfer attempt self-test: %d/8 passed", passed))
+
+run("arrival identity accepts only the current durable per-player attempt", function()
+	local record = baseRecord()
+	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_A"), true, "current arrival attempt")
+	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_OLD"), false, "stale arrival attempt")
+	record.PlayerTransferAttemptIds["501"] = "LAUNCH_NEW"
+	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_A"), false, "superseded arrival attempt")
+end)
+
+run("missing per-player attempt identity fails closed", function()
+	local record = baseRecord()
+	record.PlayerTransferAttemptIds = nil
+	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_A"), false, "missing attempt map")
+end)
+
+print(string.format("MatchBackend transfer attempt self-test: %d/10 passed", passed))
