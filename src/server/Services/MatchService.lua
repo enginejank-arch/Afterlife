@@ -226,6 +226,7 @@ function MatchService:_snapshot()
 		Outcome = match.Outcome,
 		OutcomeReason = match.OutcomeReason,
 		StartedAt = match.StartedAt,
+		CreatedAt = match.CreatedAt,
 		EndedAt = match.EndedAt,
 		IsPaused = match.IsPaused == true,
 		PausedFromPhase = match.PausedFromPhase,
@@ -579,6 +580,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		MapData = mapData,
 		MatchRecord = matchRecord,
 		StartedAt = nil,
+		CreatedAt = initializedAt,
 		EndedAt = nil,
 		ResultAggregate = nil,
 		RuntimeContext = baseContext,
@@ -745,7 +747,7 @@ function MatchService:_scheduleResultRetry(outcome: string)
 	if not self._resultRetryScheduled then self.PhaseChanged:Fire("ResultFinalizationRetryUnavailable", self:_snapshot()) end
 end
 
-function MatchService:ResolveMatch(outcome: string)
+function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _evaluatedSnapshot: any?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
 	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then return false, "MatchAlreadyClosed" end
@@ -755,11 +757,56 @@ function MatchService:ResolveMatch(outcome: string)
 	end
 	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
 	if self._resolving or self._resultRetryScheduled then return false, "ResolutionPending" end
+	local context = table.clone(self._match.RuntimeContext)
+	context.Phase = self._match.Phase
+	context.PhaseRevision = self._match.PhaseRevision
+	local flags = {
+		DeadlineReached = self._match.DeadlineReached == true,
+		ThreatForfeit = self._match.ThreatForfeit == true,
+		PreStartAborted = self._match.PreStartAborted == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true,
+		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
+		DownedEnabled = self._match.DownedEnabled == true,
+	}
+	local decisionOk, authorizedOutcome, canonicalOutcomeSnapshot, policyReason = pcall(
+		self._outcomes.Evaluate, self._outcomes, context, flags
+	)
+	if not decisionOk or authorizedOutcome ~= outcome or typeof(canonicalOutcomeSnapshot) ~= "table" then
+		return false, policyReason or "OutcomeNotAuthorizedByCanonicalPolicy"
+	end
 	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
-	local ok, resultStatus, _, resultReason = pcall(function()
-		return self._results:FinalizeMatch(self._match.MatchRecord, outcome, self:_snapshot())
+	if self._match.EndedAt == nil then self._match.EndedAt = self:_now() end
+	self._match.OutcomeReason = outcomeReason or policyReason
+	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(self._match.MatchId)
+	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
+	if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
+		or typeof(objectiveSnapshot) ~= "table" then
+		self._resolving = false
+		return false, "TerminalFactsUnavailable"
+	end
+	local matchSnapshot = self:_snapshot()
+	matchSnapshot.ResultDefinitionVersion = canonicalOutcomeSnapshot.ResultDefinitionVersion
+	matchSnapshot.PolicyRevision = canonicalOutcomeSnapshot.PolicyRevision
+	matchSnapshot.SurvivorVictoryPolicyVersion = canonicalOutcomeSnapshot.SurvivorVictoryPolicyVersion
+	matchSnapshot.DisconnectPolicyVersion = canonicalOutcomeSnapshot.DisconnectPolicyVersion
+	local buildOk, terminalSnapshot = pcall(
+		self._resultSnapshotBuilder.Build,
+		self._match.MatchRecord,
+		outcome,
+		matchSnapshot,
+		participantSnapshot,
+		objectiveSnapshot,
+		self._match.OutcomeReason
+	)
+	if not buildOk or typeof(terminalSnapshot) ~= "table" or typeof(terminalSnapshot.Result) ~= "table" then
+		self._resolving = false
+		self.PhaseChanged:Fire("ResultFactsBlocked", self:_snapshot())
+		return false, "TerminalResultFactsInvalid"
+	end
+	local ok, resultStatus, resultAggregate, resultReason = pcall(function()
+		return self._results:FinalizeMatch(self._match.MatchRecord, outcome, terminalSnapshot)
 	end)
 	if not ok or resultStatus == "Pending" or resultStatus == "Unavailable" then
 		self._resolving = false
@@ -771,9 +818,11 @@ function MatchService:ResolveMatch(outcome: string)
 		self.PhaseChanged:Fire("ResultFinalizationBlocked", self:_snapshot())
 		return false, resultReason or resultStatus or "ResultFinalizationRejected"
 	end
-	-- Result and complete RewardPlan are durable before Results phase begins.
-	-- Profile application is independent and can be replayed under a later lease.
+	-- Durable result and reward plan precede the Results phase. Individual
+	-- ParticipantState values remain immutable facts in the result candidate.
 	self._match.Outcome = outcome
+	self._match.OutcomeReason = self._match.OutcomeReason
+	self._match.ResultAggregate = resultAggregate
 	self._pendingOutcome = nil
 	pcall(function() self._rewards:SetActiveMatch(self._match.MatchId) end)
 	task.spawn(function() pcall(function() self._rewards:DeliverPending(self._match.MatchId) end) end)
