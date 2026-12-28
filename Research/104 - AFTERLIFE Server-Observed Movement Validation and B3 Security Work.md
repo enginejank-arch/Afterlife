@@ -23,7 +23,7 @@ Research/56, /69, /89 and the PR #54 source were cross-checked. Research/57 and 
 - Server-only construction; `RunService:IsServer()` is required.
 - A required server-owned `PolicyProvider(player, character)`; no default WalkSpeed or gameplay tuning is invented.
 - A horizontal-plane leaky-bucket evaluator with injected `MaxHorizontalSpeed`, `BurstAllowanceStuds` and `BurstRefillStudsPerSecond`.
-- Configured server sampling interval, maximum sample-gap re-anchoring and maximum exemption duration.
+- Configured server sampling interval, fail-closed maximum observation gap and maximum exemption duration.
 - Finite-number/vector checks; invalid policy or samples fail closed.
 - `IsTrusted` and `GetTrustSnapshot` for gameplay authorization.
 - `GrantExemption` for explicitly authorized, bounded teleports/movement abilities. It must never be exposed through a client remote.
