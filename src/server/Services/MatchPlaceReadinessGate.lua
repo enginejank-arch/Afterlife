@@ -49,6 +49,7 @@ local REQUIRED_MODULES = table.freeze({
 	"ReturnFailurePolicy",
 	"ShutdownCoordinator",
 	"MatchRuntimeService",
+	"MatchStartRetryScheduler",
 })
 
 local function isModuleScript(value: any): boolean
@@ -98,7 +99,13 @@ function Gate.Validate(serviceFolder: any, mapCatalog: any)
 					table.insert(notReadyMapIds, mapId)
 				end
 			end
-			if #readyMapIds == 0 then table.insert(blockers, "NoRuntimeReadyMaps") end
+			if #readyMapIds == 0 then
+				table.insert(blockers, "NoRuntimeReadyMaps")
+			elseif #readyMapIds ~= #mapIds then
+				-- V1 launch scope is the complete five-map catalog. A partial map
+				-- rollout must not pass a gate that is meant to certify the release.
+				table.insert(blockers, "RequiredMapRuntimeReadinessIncomplete")
+			end
 		end
 	end
 
