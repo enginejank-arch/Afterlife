@@ -108,6 +108,31 @@ for _, spec in ipairs(mapSpecs) do
 	expect(initialized, true, spec.Id .. " hazard service initialization")
 	expect(initializeReason, nil, spec.Id .. " hazard initialization reason")
 
+	local function applyCatalogEffect(effectId: string, ability: any, state: string, expiresAt: number)
+		local signature = "THREAT_EFFECT_COVERAGE:" .. effectId
+		local fingerprint = MapHazardService.CreateEffectFingerprint(
+			matchId, spec.Id, mapVersion, ability.EffectDefinitionId,
+			"REGION_TEST", state, expiresAt, signature
+		)
+		return service:ApplyHazard(matchId, {
+			EffectId = effectId,
+			MatchId = matchId,
+			MapId = spec.Id,
+			MapVersion = mapVersion,
+			EffectDefinitionId = ability.EffectDefinitionId,
+			EffectDefinitionVersion = "TEST_1",
+			TargetId = "REGION_TEST",
+			State = state,
+			ExpiresAt = expiresAt,
+			PayloadFingerprint = fingerprint,
+			PayloadSignature = signature,
+			SourceUserId = 1001,
+			PhaseRevision = 1,
+			TargetWalkSpeed = 8,
+			TargetUserIds = {},
+		})
+	end
+
 	local abilities = ThreatAbilityCatalog.GetMapAbilities(spec.Id)
 	for _, ability in ipairs(abilities) do
 		local requiresActiveMapEffect = ability.EffectRoute == "MapHazard" or ability.EffectRoute == "Movement"
@@ -115,41 +140,19 @@ for _, spec in ipairs(mapSpecs) do
 		expect(valid, true, spec.Id .. " " .. ability.AbilityId .. " telegraph definition")
 		expect(validationReason, nil, spec.Id .. " " .. ability.AbilityId .. " effect validation reason")
 		local effectId = "TELEGRAPH_" .. spec.Id .. "_" .. ability.AbilityId
-		local applied, _, applyReason = service:ApplyHazard(matchId, {
-			EffectId = effectId,
-			EffectDefinitionId = ability.EffectDefinitionId,
-			EffectDefinitionVersion = "TEST_1",
-			MapVersion = mapVersion,
-			RegionId = "REGION_TEST",
-			TargetId = "REGION_TEST",
-			SourceUserId = 1001,
-			PhaseRevision = 1,
-			State = "Warning",
-			ExpiresAt = now + 5,
-			PayloadFingerprint = "WARNING_" .. effectId,
-		})
+		local applied, _, applyReason = applyCatalogEffect(effectId, ability, "Warning", now + 5)
 		expect(applied, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " warning application: " .. tostring(applyReason))
 		local cleared, _, clearReason = service:ClearHazard(matchId, effectId, "TestCleanup")
 		expect(cleared, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " warning cleanup: " .. tostring(clearReason))
 
 		if ability.EffectRoute == "MapHazard" then
 			local activeEffectId = "ACTIVE_" .. spec.Id .. "_" .. ability.AbilityId
-			local activeStatus, _, activeReason = service:ApplyHazard(matchId, {
-				EffectId = activeEffectId,
-				EffectDefinitionId = ability.EffectDefinitionId,
-				EffectDefinitionVersion = "TEST_1",
-				MapVersion = mapVersion,
-				RegionId = "REGION_TEST",
-				TargetId = "REGION_TEST",
-				SourceUserId = 1001,
-				PhaseRevision = 1,
-				State = "Active",
-				ExpiresAt = now + 10,
-				PayloadFingerprint = "ACTIVE_" .. activeEffectId,
-				TargetWalkSpeed = 8,
-				TargetUserIds = {},
-			})
+			local activeStatus, _, activeReason = applyCatalogEffect(activeEffectId, ability, "Active", now + 10)
 			expect(activeStatus, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active effect: " .. tostring(activeReason))
+			local paused, pauseReason = service:SetMatchPaused(matchId, true)
+			expect(paused, true, spec.Id .. " " .. ability.AbilityId .. " active adapter pause: " .. tostring(pauseReason))
+			local resumed, resumeReason = service:SetMatchPaused(matchId, false)
+			expect(resumed, true, spec.Id .. " " .. ability.AbilityId .. " active adapter resume: " .. tostring(resumeReason))
 			local activeCleared, _, activeClearReason = service:ClearHazard(matchId, activeEffectId, "TestCleanup")
 			expect(activeCleared, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active cleanup: " .. tostring(activeClearReason))
 		end
