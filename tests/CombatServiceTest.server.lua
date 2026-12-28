@@ -1,0 +1,162 @@
+--!strict
+-- CombatService effect catalog, idempotency, health and revive lifecycle tests.
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local CombatService = require(Services:WaitForChild("CombatService"))
+local SurvivorStateService = require(Services:WaitForChild("SurvivorStateService"))
+
+local now = 100
+local function clock() return now end
+local stateService = SurvivorStateService.new({ Now = clock })
+local context = {
+	MatchId = "match-combat-01",
+	RosterRevision = 5,
+	MapVersion = "HOLLOW-FOREST-V1",
+	PhaseRevision = 2,
+}
+local roster = { 1001, 2001, 2002 }
+local roles = {
+	[1001] = { UserId = 1001, Role = "Threat" },
+	[2001] = { UserId = 2001, Role = "Survivor" },
+	[2002] = { UserId = 2002, Role = "Survivor" },
+}
+local stateConfig = {
+	PolicyVersion = "RS_PARTICIPANT_STATE_V1",
+	DownedEnabled = true,
+	ReconnectEnabled = false,
+}
+assert(stateService:Initialize(context, roster, roles, stateConfig) == "Succeeded", "Survivor state initialization failed")
+
+local definitions = {
+	LIGHT = {
+		EffectDefinitionId = "LIGHT",
+		Version = 1,
+		EffectType = "Damage",
+		Damage = 25,
+		AllowedTargetRoles = { "Survivor" },
+		AllowedParticipantStates = { "Active", "Revived" },
+	},
+	HEAVY = {
+		EffectDefinitionId = "HEAVY",
+		Version = 1,
+		EffectType = "Damage",
+		Damage = 100,
+		AllowedTargetRoles = { "Survivor" },
+		AllowedParticipantStates = { "Active", "Revived" },
+	},
+	SLOW = {
+		EffectDefinitionId = "SLOW",
+		Version = 1,
+		EffectType = "Status",
+		StatusEffect = { StatusId = "Slow", DurationSeconds = 10, StackPolicy = "Replace" },
+		AllowedTargetRoles = { "Survivor" },
+		AllowedParticipantStates = { "Active", "Revived" },
+	},
+}
+local effectCatalog = {
+	Get = function(_self, effectId, version)
+		local definition = definitions[effectId]
+		if definition and definition.Version == version then return definition end
+		return nil
+	end,
+}
+local authorization = {
+	ValidateEffect = function(_self, _context, _target, _source, _definition)
+		return true, nil
+	end,
+}
+local reviveValidator = {
+	Validate = function(_self, _context, _reviver, _targetUserId)
+		return true, nil
+	end,
+}
+local operationCounter = 0
+local combat = CombatService.new({
+	Now = clock,
+	IsPlayer = function(player) return typeof(player) == "table" and player.UserId ~= nil end,
+})
+local combatConfig = {
+	PolicyVersion = "RS_COMBAT_V1",
+	MaxHealth = 100,
+	InitialHealth = 100,
+	MaxDamagePerEffect = 100,
+	MaxStatusEffectsPerPlayer = 4,
+	DownedEnabled = true,
+	ReviveEnabled = true,
+	ReviveDurationSeconds = 5,
+	ReviveHealth = 30,
+	EffectCatalog = effectCatalog,
+	Authorization = authorization,
+	SurvivorStateService = stateService,
+	ReviveValidator = reviveValidator,
+	OperationIdFactory = function()
+		operationCounter += 1
+		return "revive-op-" .. tostring(operationCounter)
+	end,
+}
+assert(combat:Initialize(context, roster, roles, combatConfig) == "Succeeded", "Combat initialization failed")
+
+local function envelope(effectId, definitionId, sourceUserId)
+	return {
+		EffectId = effectId,
+		EffectDefinitionId = definitionId,
+		EffectDefinitionVersion = 1,
+		SourceContext = { SourceType = "ThreatAbility", SourceUserId = sourceUserId or 1001 },
+		MapVersion = context.MapVersion,
+		PhaseRevision = context.PhaseRevision,
+	}
+end
+
+local lightStatus, lightSnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-light-1", "LIGHT"))
+assert(lightStatus == "Succeeded" and lightSnapshot.Health == 75, "Server catalog damage was not applied")
+local duplicateStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-light-1", "LIGHT"))
+assert(duplicateStatus == "AlreadyApplied", "Duplicate effect must be idempotent")
+local changedPayload = envelope("effect-light-1", "LIGHT", 1002)
+local conflictStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, changedPayload)
+assert(conflictStatus == "Conflict", "Changed effect payload must conflict")
+
+local statusStatus, statusSnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-slow-1", "SLOW"))
+assert(statusStatus == "Succeeded" and #statusSnapshot.StatusEffects == 1, "Status effect application failed")
+
+local heavyStatus, heavySnapshot = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, envelope("effect-heavy-1", "HEAVY"))
+assert(heavyStatus == "Succeeded" and heavySnapshot.Health == 0, "Lethal damage did not reach zero health")
+assert(heavySnapshot.ParticipantState.ParticipationState == "Downed", "Lethal damage did not use SurvivorStateService downed transition")
+
+local beginStatus, reviveSnapshot, reviveOperationId = combat:BeginRevive(context.MatchId, { UserId = 2002 }, 2001, "client-revive-1")
+assert(beginStatus == "Succeeded" and reviveOperationId ~= nil and reviveSnapshot.State == "InProgress", "BeginRevive failed")
+local repeatedBegin = combat:BeginRevive(context.MatchId, { UserId = 2002 }, 2001, "client-revive-1")
+assert(repeatedBegin == "AlreadyApplied", "Duplicate revive request must be idempotent")
+local earlyCommit = combat:CommitRevive(context.MatchId, reviveOperationId)
+assert(earlyCommit == "Pending", "Revive must not complete before its configured duration")
+now = now + 6
+local commitStatus, committed = combat:CommitRevive(context.MatchId, reviveOperationId)
+assert(commitStatus == "Succeeded" and committed.State == "Completed" and committed.HealthAfter == 30, "Revive commit failed")
+local duplicateCommit = combat:CommitRevive(context.MatchId, reviveOperationId)
+assert(duplicateCommit == "AlreadyApplied", "Duplicate revive commit must be idempotent")
+
+local heavySecond = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, envelope("effect-heavy-2", "HEAVY"))
+assert(heavySecond == "Succeeded", "Second Survivor should be downed for cancellation test")
+local beginSecond, _, secondOperationId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-2")
+assert(beginSecond == "Succeeded", "Second revive should begin")
+local cancelStatus = combat:CancelRevive(context.MatchId, secondOperationId, "ReviverInterrupted")
+assert(cancelStatus == "Succeeded", "Revive cancellation failed")
+local duplicateCancel = combat:CancelRevive(context.MatchId, secondOperationId, "ReviverInterrupted")
+assert(duplicateCancel == "AlreadyApplied", "Duplicate revive cancellation must be idempotent")
+
+local clientDamageStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, {
+	EffectId = "client-damage",
+	EffectDefinitionId = "LIGHT",
+	EffectDefinitionVersion = 1,
+	SourceContext = { SourceType = "ThreatAbility", SourceUserId = 1001 },
+	MapVersion = context.MapVersion,
+	PhaseRevision = context.PhaseRevision,
+	Damage = 999999,
+})
+assert(clientDamageStatus == "Rejected", "Client-supplied damage magnitude must be rejected")
+
+local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effect-heavy-1")
+assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
+assert(combat:DestroyMatch(context.MatchId, "TestComplete") == true, "Combat match cleanup failed")
+combat:Destroy()
+stateService:Destroy()
+print("CombatService self-test: passed")
