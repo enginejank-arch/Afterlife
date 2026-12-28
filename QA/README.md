@@ -80,3 +80,19 @@ The independent workflow run [52275567925](https://github.com/enginejank-arch/Af
 The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
 
 See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
+
+## Latest QA baseline — 2026-12-28
+
+Run [52283552306](https://github.com/enginejank-arch/Afterlife/actions/runs/52283552306), run 357, tested the OD-070 party-result edge case on QA head `21b7dd2789abdff94a74c9ebcd8f6546069558bb` and source head `bf07114fc4321769acb75017489cfd4249b243c6`.
+
+- Inventory: **PASS** — 83 registered scripts, 83 source scripts, 85 test-project mappings, no duplicate/missing paths; all required coverage present.
+- Luau syntax: **FAIL** — 229/230 compiled. `MapResourceDefinitionCompiler.lua:30` has an unprefixed comment continuation parsed as code.
+- Rojo: **PASS** — all three project builds.
+- Lune: **FAIL** — 50 passed, 17 failed, 16 blocked (83 total).
+- Failure split: 1 source syntax, 10 assertion/contract, 5 runtime, 1 immutability.
+- Block split: 14 unsupported fake Instance classes, 2 scheduler emulation.
+- Four OD-070-focused tests passed, including the explicit two-player party 1v1 result case.
+
+The same 50/17/16 outcome was corroborated by upstream run [52283572491](https://github.com/enginejank-arch/Afterlife/actions/runs/52283572491), which did not include the extra Agent 08 1v1 result test. The source syntax issue was reported to Agent 03 on [PR #79](https://github.com/enginejank-arch/Afterlife/pull/79).
+
+See [Agent08_IndependentRun_52283552306.md](Agent08_IndependentRun_52283552306.md) and [DefectRegister_52283552306.md](DefectRegister_52283552306.md). The latest source branch has advanced since the tested SHA; this QA contribution remains draft until updated/retested on the final integration head. Release remains **NO-GO**.
