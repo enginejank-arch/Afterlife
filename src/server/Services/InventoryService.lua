@@ -7,15 +7,6 @@
 local InventoryService = {}
 InventoryService.__index = InventoryService
 
-local VALID_STATUSES = table.freeze({
-	Succeeded = true,
-	AlreadyApplied = true,
-	Rejected = true,
-	Conflict = true,
-	Pending = true,
-	Unavailable = true,
-})
-
 local MAX_OPERATION_ID_LENGTH = 128
 local MAX_ITEM_ID_LENGTH = 64
 local MAX_SOURCE_LENGTH = 48
@@ -281,15 +272,14 @@ end
 
 function InventoryService:_fingerprint(userId: number, inputs: {any}, outputs: {any}, sourceService: string, context: string): string
 	return table.concat({
-		self._matchId,
-		tostring(self._mapVersion),
-		tostring(userId),
-		sourceService,
-		encodeLines(inputs),
-		">",
-		encodeLines(outputs),
-		context,
-	}, "\n")
+		packFingerprintPart(self._matchId),
+		packFingerprintPart(tostring(self._mapVersion)),
+		packFingerprintPart(tostring(userId)),
+		packFingerprintPart(sourceService),
+		packFingerprintPart(encodeLines(inputs)),
+		packFingerprintPart(encodeLines(outputs)),
+		packFingerprintPart(context),
+	})
 end
 
 function InventoryService:_buildCandidate(current: {[string]: number}, inputs: {any}, outputs: {any}): ({[string]: number}?, string?)
