@@ -305,6 +305,56 @@ local baseTextColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
 local baseBackgroundColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
 local baseBackgroundTransparency: {[Instance]: number} = setmetatable({}, { __mode = "k" })
 
+local THREAT_REASON_MESSAGES = {
+	AbilityOnCooldown = "ABILITY RECHARGING.",
+	InsufficientThreatResource = "NOT ENOUGH THREAT RESOURCE.",
+	MatchPaused = "MATCH PAUSED. ABILITIES ARE DISABLED.",
+	AbilityPhaseNotAllowed = "ABILITY UNAVAILABLE IN THIS MATCH PHASE.",
+	AbilityNotAvailableOnMap = "ABILITY NOT AVAILABLE ON THIS MAP.",
+	ThreatTargetNotInActiveMap = "TARGET MUST BE IN THE CURRENT MAP.",
+	ThreatTargetRoleMismatch = "THAT TARGET CANNOT BE SELECTED.",
+	ThreatTargetSetInvalid = "TARGET NOT AVAILABLE.",
+	InvalidClientAimHint = "CHOOSE A VALID TARGET POINT.",
+	ThreatRoleRequired = "THREAT CONTROLS ARE UNAVAILABLE.",
+	PlayerIsNotActiveThreat = "THREAT CONTROLS ARE UNAVAILABLE.",
+	AbilityValidationPending = "ABILITY REQUEST IS BEING VALIDATED.",
+	TelegraphStartPending = "ABILITY TELEGRAPH IS PREPARING.",
+	EffectCommitPending = "ABILITY EFFECT IS PENDING CONFIRMATION.",
+	EffectCommitOutcomeUnknown = "ABILITY RESULT IS NOT YET CONFIRMED.",
+	ThreatCombatEffectOutcomeUncertain = "ABILITY RESULT IS NOT YET CONFIRMED.",
+	EffectCommitRejected = "ABILITY EFFECT COULD NOT BE COMPLETED.",
+	ThreatTargetResolutionUnavailable = "TARGET VALIDATION IS TEMPORARILY UNAVAILABLE.",
+	ThreatOperationIdUnavailableOrCollision = "REQUEST COULD NOT BE SAFELY SUBMITTED.",
+	AbilityRequestPayloadConflict = "REQUEST CONFLICT. WAIT FOR SERVER STATE.",
+	StaleThreatPhaseRevision = "MATCH PHASE CHANGED. TRY AGAIN.",
+	ThreatAbilityCatalogNotProductionReady = "THREAT ABILITIES ARE TEMPORARILY UNAVAILABLE.",
+	ThreatRuntimeNotReady = "THREAT ABILITIES ARE TEMPORARILY UNAVAILABLE.",
+	ThreatRuntimeSnapshotUnavailable = "THREAT STATE IS TEMPORARILY UNAVAILABLE.",
+	RoleValidationUnavailable = "ROLE STATE IS TEMPORARILY UNAVAILABLE.",
+}
+
+local function formatThreatResult(status: any, reason: any): string
+	if status == "Succeeded" or status == "AlreadyApplied" then return "ABILITY CONFIRMED." end
+	if typeof(reason) == "string" and THREAT_REASON_MESSAGES[reason] ~= nil then
+		return THREAT_REASON_MESSAGES[reason]
+	end
+	if status == "Pending" then return "ABILITY PENDING · WAITING FOR SERVER CONFIRMATION." end
+	if status == "Rejected" then return "ABILITY NOT AVAILABLE. CHECK THE TARGET AND TRY AGAIN." end
+	if status == "Unavailable" then return "THREAT CONTROLS TEMPORARILY UNAVAILABLE." end
+	if status == "Conflict" then return "REQUEST COULD NOT BE RECONCILED. WAIT FOR SERVER STATE." end
+	if status == "NotFound" then return "ABILITY REQUEST IS NO LONGER AVAILABLE." end
+	return "ABILITY STATUS UNKNOWN. WAIT FOR SERVER UPDATE."
+end
+
+local function formatMovementStatus(status: any): string
+	if status == "Succeeded" or status == "AlreadyApplied" then return "CONFIRMED" end
+	if status == "Pending" then return "PENDING" end
+	if status == "Rejected" then return "NOT COMPLETED" end
+	if status == "Unavailable" then return "TEMPORARILY UNAVAILABLE" end
+	if status == "Conflict" then return "NEEDS RECONCILIATION" end
+	return "STATUS UNKNOWN"
+end
+
 local function isTerminalPhase(phase: any): boolean
 	return phase == "Results" or phase == "Returning" or phase == "Closed"
 end
@@ -779,14 +829,13 @@ local function refresh()
 			if typeof(result) ~= "table" then return end
 			if result.RequestId ~= nil and lastRequestId ~= nil and result.RequestId ~= lastRequestId then return end
 			local requestSnapshot = result.Snapshot
-			local detail = if typeof(requestSnapshot) == "table"
-				then tostring(requestSnapshot.State or requestSnapshot.Stage or requestSnapshot.Status or "") else ""
 			local intelSnapshot = typeof(requestSnapshot) == "table" and requestSnapshot.EffectSnapshot or nil
 			local movementSnapshot = typeof(intelSnapshot) == "table" and intelSnapshot.Movement or nil
 			local intelHints = typeof(intelSnapshot) == "table" and intelSnapshot.Hints or nil
 			if typeof(movementSnapshot) == "table" then
+				local movementStatus = result.Status or requestSnapshot.Status
 				statusLabel.Text = "MOVEMENT RESULT · " .. tostring(movementSnapshot.Mode or "MOVE")
-					.. " · " .. tostring(result.Status or requestSnapshot.Status or "PENDING")
+					.. " · " .. formatMovementStatus(movementStatus)
 			elseif typeof(intelHints) == "table" and #intelHints > 0 then
 				local labels = {}
 				for _, hint in ipairs(intelHints) do
@@ -794,9 +843,10 @@ local function refresh()
 				end
 				statusLabel.Text = "COARSE INTEL — " .. table.concat(labels, "; ")
 			else
-				statusLabel.Text = tostring(result.Status or "UNKNOWN")
-					.. (detail ~= "" and (" / " .. detail) or "")
-					.. ": " .. tostring(result.Reason or "No additional detail")
+				statusLabel.Text = formatThreatResult(
+					result.Status or (typeof(requestSnapshot) == "table" and requestSnapshot.Status),
+					result.Reason or (typeof(requestSnapshot) == "table" and requestSnapshot.Reason)
+				)
 			end
 			task.defer(refresh)
 		end)
