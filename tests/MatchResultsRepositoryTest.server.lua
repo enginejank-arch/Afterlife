@@ -23,6 +23,7 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
+	local now = 1000
 	local store = { FailRead = false, FailUpdate = false, CommitThenFail = false, FreshReads = 0 }
 	function store:GetAsync(key, options)
 		if self.FailRead then error("ReadUnavailable") end
@@ -47,7 +48,7 @@ local function fixture()
 		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
 		SchemaVersion = "test-schema-v1",
 		ClaimLeaseSeconds = 30,
-		Clock = function() return 1000 end,
+		Clock = function() return now end,
 		ReturnFailurePolicy = function(failureClass)
 			return failureClass == "Transient"
 		end,
@@ -73,7 +74,7 @@ local function fixture()
 			{ GrantId = "GRANT_202", UserId = 202, PayloadFingerprint = "grant-fp-202", Payload = { Currency = 5 } },
 		},
 	}
-	return repository, store, data, candidate, plan
+	return repository, store, data, candidate, plan, function(value) now = value end
 end
 
 run("finalization atomically stores immutable result plan and grant ledger", function()
@@ -165,6 +166,36 @@ run("return claim and verified arrival complete one participant", function()
 	expect(arrived, "Completed", "arrival")
 	expect(completed.ReturnLedger["101"].State, "Completed", "return state")
 	expect(completed.ReturnLedger["202"].State, "Pending", "other participant independent")
+	repository:Destroy()
+end)
+
+run("expired ambiguous return claim becomes durable recovery-required without relaunch", function()
+	local repository, _, _, candidate, plan, setNow = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	local claimed, aggregate = repository:ClaimReturn(candidate.MatchId, 101, "RETURN_ATTEMPT_1", "WORKER_A", 2)
+	expect(claimed, "Claimed", "claim")
+	local liveStatus = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(liveStatus, "Pending", "live claim status")
+	setNow(1031)
+	local currentStatus, recovered = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(currentStatus, "RecoveryRequired", "expired claim status")
+	expect(recovered.ReturnLedger["101"].State, "RecoveryRequired", "durable recovery state")
+	expect(recovered.ReturnLedger["101"].RecoveryAttemptId, "RETURN_ATTEMPT_1", "recovery attempt identity")
+	local replayStatus, replay = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_1",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", recovered.RecordRevision
+	)
+	expect(replayStatus, "AlreadyRecoveryRequired", "recovery replay")
+	expect(replay.RecordRevision, recovered.RecordRevision, "replay revision unchanged")
+	local reconcileStatus = repository:ReconcileAggregate(candidate.MatchId)
+	expect(reconcileStatus, "Reconciled", "aggregate remains structurally valid")
 	repository:Destroy()
 end)
 
@@ -321,4 +352,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/22 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/23 passed", passed))
