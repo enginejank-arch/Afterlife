@@ -5,6 +5,7 @@
 
 local RoleService = {}
 RoleService.__index = RoleService
+RoleService.BuildAssignments = buildAssignments
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
@@ -24,6 +25,27 @@ local function safeCopy(assignments: any): any
 		}
 	end
 	return result
+end
+
+local function buildAssignments(playerByUserId: any, threatUserId: number, threatRole: string)
+	if typeof(playerByUserId) ~= "table" or playerByUserId[threatUserId] == nil
+		or typeof(threatRole) ~= "string" or threatRole == "" then
+		return nil, "InvalidAssignmentContext"
+	end
+	local assignments = {}
+	for userId, player in pairs(playerByUserId) do
+		if typeof(userId) ~= "number" or userId <= 0 or userId % 1 ~= 0 or player == nil then
+			return nil, "InvalidAssignmentMember"
+		end
+		local role = if userId == threatUserId then "Threat" else "Survivor"
+		assignments[userId] = {
+			UserId = userId,
+			Player = player,
+			Role = role,
+			ThreatRole = if role == "Threat" then threatRole else nil,
+		}
+	end
+	return assignments, nil
 end
 
 local function comparePriority(a: any, b: any): number
@@ -200,16 +222,8 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 		return false, nil, selectionReason or "InvalidThreatSelection"
 	end
 
-	local assignments = {}
-	for _, userId in ipairs(candidateUserIds) do
-		local role = if userId == threatUserId then "Threat" else "Survivor"
-		assignments[userId] = {
-			UserId = userId,
-			Player = playerByUserId[userId],
-			Role = role,
-			ThreatRole = if role == "Threat" then threatRole else nil,
-		}
-	end
+	local assignments, assignmentReason = buildAssignments(playerByUserId, threatUserId, threatRole)
+	if assignments == nil then return false, nil, assignmentReason or "AssignmentBuildFailed" end
 
 	-- Commit the complete in-memory assignment only after the persistent
 	-- fairness selection has been atomically committed.

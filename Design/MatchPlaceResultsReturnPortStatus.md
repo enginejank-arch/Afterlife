@@ -41,9 +41,9 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 31 are present on this branch; these 11 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 32 are present on this branch; these 10 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
-- `ThreatService`, `CombatService`, `SurvivorStateService`
+- `ThreatService`, `CombatService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnFailurePolicy`
@@ -119,3 +119,15 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - The compiled immutable manifest is attached to MapData for runtime consumers.
 - Test seams inject a compiler stub only in structural MapLoader tests; production uses the real compiler.
 - Current manifests remain DesignOnly/RuntimeReady=false, so no map can pass the production compile gate.
+
+
+## SurvivorStateService implementation
+- Adds a roster-scoped, MatchId/UserId participant state machine with explicit state revisions and one match-level snapshot revision.
+- Initializes from the final roster and RoleService assignment map; rejects incomplete, duplicate or role-inconsistent rosters.
+- Tracks Active, Downed, Revived, Escaped, Eliminated, Disconnected and ReconnectPending states; escaped/eliminated participants cannot return to active play.
+- Individual escape is recorded per UserId and remains distinct from final objective completion.
+- Mutations use stable operation IDs and canonical payload fingerprints: duplicate same-payload calls are idempotent; changed payloads conflict.
+- Outcome snapshots derive active/downed/escaped/eliminated/disconnected counts from canonical participant state. MatchService must not keep a duplicate ActiveSurvivorCount.
+- Downed/revive and reconnect are explicit config gates. No numeric bleed-out/revive values or reconnect policy are invented; reconnect requires an injected validator and exact MatchId/TransferId/RosterRevision/MapVersion identity.
+- RoleService now returns an assignment for every final roster member, including any explicitly SurvivorOnly eligibility entries, while only eligible candidates participate in Threat selection. Party membership is not used to exclude a Threat candidate.
+- The service is not yet composed into MatchPlace runtime; its module and tests do not imply live gameplay readiness.
