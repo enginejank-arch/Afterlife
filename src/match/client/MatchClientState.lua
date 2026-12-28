@@ -31,6 +31,11 @@ local function isRevision(value: any): boolean
 		and value > 0 and value % 1 == 0 and value < math.huge
 end
 
+local function isDomainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value >= 0 and value % 1 == 0 and value < math.huge
+end
+
 local function freezeDeep(value: any): any
 	if typeof(value) ~= "table" then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
@@ -66,7 +71,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.Phase)
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
-		or not isRevision(envelope.DomainRevision)
+		or not isDomainRevision(envelope.DomainRevision)
 		or typeof(envelope.Payload) ~= "table"
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
