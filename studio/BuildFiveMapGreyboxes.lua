@@ -858,7 +858,7 @@ local function buildMap(root: Folder, map)
 		local shelterPosition = allocateRegionMarkerPosition(shelterDefinition.region, "Shelter:" .. shelterDefinition.id)
 		local shelter = marker(shelterZones, shelterDefinition.id, shelterPosition, {
 			ZoneId = shelterDefinition.id, RegionId = shelterDefinition.region,
-			AllowedBuildables = table.concat(shelterDefinition.buildables, ","),
+			CandidateAllowedBuildables = table.concat(shelterDefinition.buildables, ","),
 			FootprintBoundsStatus = "TBD_MAP_ASSET", StructureLimitStatus = "TBD_POSITIVE_INTEGER",
 			PlacementValidationImplemented = false, PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype",
 		})
