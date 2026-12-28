@@ -40,13 +40,11 @@ function Worker.new(dependencies: any)
 		"RecoveryPageSizeRequired")
 	assert(isInteger(dependencies.MaxPagesPerPass) and dependencies.MaxPagesPerPass >= 1
 		and dependencies.MaxPagesPerPass <= 20, "RecoveryPageBoundRequired")
-	assert(dependencies.ReturnCoordinator == nil
-		or typeof(dependencies.ReturnCoordinator.RecoverClaimedAttempts) == "function",
+	assert(dependencies.ReturnCoordinator ~= nil, "ReturnCoordinatorRequired")
+	assert(typeof(dependencies.ReturnCoordinator.RecoverClaimedAttempts) == "function",
 		"ClaimedReturnRecoveryContractInvalid")
-	if dependencies.ReturnCoordinator ~= nil then
-		assert(dependencies.ReturnCoordinator._repository == dependencies.Repository,
-			"ReturnCoordinatorMustShareResultRepository")
-	end
+	assert(dependencies.ReturnCoordinator._repository == dependencies.Repository,
+		"ReturnCoordinatorMustShareResultRepository")
 	assert(dependencies.BuildReturnContext == nil
 		or typeof(dependencies.BuildReturnContext) == "function", "ReturnContextFactoryInvalid")
 
@@ -256,7 +254,7 @@ function Worker:RunPass(cursor: string?)
 				end
 			end
 
-			if self._returns ~= nil and aggregate.ReturnObligationsCreatedAt ~= nil then
+			if aggregate.ReturnObligationsCreatedAt ~= nil then
 				local returnStatus, _, returnReason = self._returns:RecoverClaimedAttempts(matchId)
 				if self._destroyed then
 					pageBudgetBlocked = true
@@ -283,7 +281,19 @@ function Worker:RunPass(cursor: string?)
 				-- A fresh server does not possess the old in-memory MatchRecord.
 				-- New return attempts require an injected, owner-approved context
 				-- factory; otherwise only existing claim receipts are reconciled.
-				if typeof(self._buildReturnContext) == "function" then
+				local hasUnclaimedReturnWork = false
+				local hasAnyReturnWork = false
+				for _, returnEntry in pairs(aggregate.ReturnLedger or {}) do
+					if returnEntry.State ~= "Completed" and returnEntry.State ~= "Failed"
+						and returnEntry.State ~= "RecoveryRequired" then
+						hasAnyReturnWork = true
+					end
+					if returnEntry.State == "Pending" or returnEntry.State == "RetryEligible" then
+						hasUnclaimedReturnWork = true
+					end
+				end
+
+				if hasAnyReturnWork and typeof(self._buildReturnContext) == "function" then
 					local contextOk, returnContext = pcall(self._buildReturnContext, aggregate)
 					if self._destroyed then
 						pageBudgetBlocked = true
@@ -295,6 +305,12 @@ function Worker:RunPass(cursor: string?)
 						and returnContext.MatchId == matchId then
 						local dispatchStatus, _, dispatchReason =
 							self._returns:ReconcileReturn(matchId, returnContext)
+						if self._destroyed then
+							pageBudgetBlocked = true
+							passStatus = "Unavailable"
+							passReason = "ServiceUnavailable"
+							break
+						end
 						if dispatchStatus == "RecoveryRequired" then
 							summary.RecoveryRequired += 1
 							passStatus = "RecoveryRequired"
@@ -308,11 +324,17 @@ function Worker:RunPass(cursor: string?)
 								break
 							end
 						end
-					elseif not contextOk then
+					else
 						summary.ReturnsPending += 1
 						if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
-						passReason = "ReturnContextUnavailable"
+						passReason = if contextOk then "ReturnContextInvalid" else "ReturnContextUnavailable"
 					end
+				elseif hasUnclaimedReturnWork then
+					-- Pending/retry-eligible obligations cannot be dispatched without
+					-- the canonical server-side return context and approved destination.
+					summary.ReturnsPending += 1
+					if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
+					passReason = "ReturnContextUnavailable"
 				end
 			end
 		end
