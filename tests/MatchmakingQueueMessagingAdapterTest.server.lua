@@ -86,6 +86,14 @@ run("publishes lock request to exact source JobId topic with worker fencing", fu
 	expect(published[1].Topic, "RS_QLOCK_JOB_TARGET", "target topic")
 	expect(published[1].Payload.WorkerId, "WORKER_A", "worker id")
 	expect(published[1].Payload.Fence, 7, "worker fence")
+	local unlockOk, unlockReason = adapter:PublishUnlockRequest({
+		SourceJobId = "JOB_TARGET", UnlockId = "UNLOCK_B", ReservationId = "RES_B",
+		GroupId = "GROUP_B", ExpectedLobbyRevision = 7, ExpectedGroupRevision = 8,
+		GroupGeneration = 2,
+	})
+	expect(unlockOk, true, "publish unlock")
+	expect(unlockReason, nil, "unlock publish reason")
+	expect(published[2].Topic, "RS_QUNLOCK_JOB_TARGET", "unlock target topic")
 end)
 
 run("valid source lock message calls PartyService and persists fenced acknowledgement", function()
