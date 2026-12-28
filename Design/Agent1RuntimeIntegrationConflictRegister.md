@@ -217,3 +217,14 @@ No production-ready map or complete runtime is claimed.
 **Agent 1 action:** PartyContinuityPolicy now uses version `RS_PARTY_CONTINUITY_V2` and rejects intact-party requeue unless every member has Role == `Survivor`; solo requeue remains independent. MatchmakingPolicy from PR #56 enforces `SurvivorOnly` for premade groups and `ControllerOrSurvivor` for solo groups.
 
 **Owner:** Agent 2 owns ResultValidator/result semantics. A clarification request was posted on PR #66. Agent 1 has not modified ResultValidator; Agent 2 must align the result invariant with OD-067 before this stack is canonical.
+
+
+### C12 — Pending disconnect policy can be permanently suppressed
+
+**File:** `src/server/Services/MatchService.lua`; downstream `MatchOutcomeCoordinator.HandleDisconnect` and `SurvivorStateService`.
+
+**Observed behavior:** Latest Agent 2 MatchService sets `match.DisconnectedUserIds[userId] = true` before calling `MatchOutcomeCoordinator.HandleDisconnect`. That coordinator can return `Pending` when outcome policies, canonical snapshot retrieval or participant persistence are unavailable. MatchService then returns false and sets `InfrastructureRecoveryPending`, but a subsequent HandlePlayerRemoving call short-circuits on DisconnectedUserIds. No pending disconnect record or bounded retry is visible in this path.
+
+**Owner:** Agent 2 owns MatchService outcome policy and disconnect lifecycle. Agent 1 posted a review comment on PR #66 asking for the replay path or a corrected commit point/bounded per-player retry. Agent 1 has not modified this code.
+
+**Status:** Open P0 recovery question. Do not claim disconnect recovery complete until a retry/replay path is verified and tested.
