@@ -366,7 +366,7 @@ local function render()
 	local view = state:GetView()
 	if view.MatchId == nil then
 		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
-		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
 		healthLabel.Text = "CONDITION · WAITING"
 		statusLabel.Text = "STATUS · WAITING"
 		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
