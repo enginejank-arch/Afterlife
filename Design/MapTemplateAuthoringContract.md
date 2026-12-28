@@ -34,6 +34,7 @@ Each map Model must contain:
 | MapVersion | Model attribute, non-empty string | Required; immutable for a published template revision |
 | SurvivorSpawns | Folder of BaseParts | At least one; enough distinct spawn parts for the admitted Survivor roster |
 | ThreatSpawn | BasePart | Required only for EmbodiedMonster; forbidden for EnvironmentController |
+| ControllerAnchor | BasePart | Required only for EnvironmentController; forbidden for EmbodiedMonster |
 | ObjectiveDefinitions | Folder | At least one valid definition; exactly one prerequisite-gated FinalEscape |
 | ObjectivePoints | Folder | Server-resolved stable objective marker IDs; must match definitions |
 | ExtractionPoints | Folder | Server-owned extraction markers; must match the extraction contract |
@@ -51,7 +52,7 @@ The current loader removes server-only folders/markers from the Workspace clone 
 - ObjectiveDefinitions must form a valid acyclic dependency graph with exactly one terminal FinalEscape node that has prerequisites.
 - Every objective definition must resolve to exactly one server-owned ObjectivePoint. Every extraction interaction must resolve to a server-owned ExtractionPoint.
 - Every HazardZone referenced by a threat ability must exist in the same map version. No ability may target arbitrary client-selected geometry.
-- Disaster map manifests must use EnvironmentController mode and must not contain ThreatSpawn. Monster map manifests must use EmbodiedMonster mode and provide ThreatSpawn.
+- Disaster map manifests must use EnvironmentController mode, provide ControllerAnchor, and omit ThreatSpawn. Monster map manifests must use EmbodiedMonster mode, provide ThreatSpawn, and omit ControllerAnchor.
 - Required resources, recipes, shelter behavior, hazard counterplay, protected volumes, streaming boundaries, and objective fallback routes must be authored and validated before RuntimeReady.
 - Do not insert guessed numeric tuning, dummy production IDs, invisible fallback geometry, or empty folders merely to satisfy loader checks.
 - Keep map-specific design and asset provenance in the canonical map dossier. This contract is a loader compatibility boundary, not a substitute for a manifest compiler.
