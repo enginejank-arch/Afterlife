@@ -172,12 +172,35 @@ assert(invalidShelterZoneResult == nil and invalidShelterZoneReason == "ShelterZ
 local invalidShelterBuildable = deepClone(base)
 table.insert(invalidShelterBuildable.Interactions, {
 	InteractionId = "INT_HF_SHELTER_BUILDABLE_BAD", TargetStableId = "HF_SHELTER_CLEARING",
-	IntentType = "ShelterPlace", BuildableId = "KIT_FLOOD_BARRIER", RegionId = "HF_SHELTER_CLEARINGS",
+	IntentType = "ShelterPlace", BuildableId = "KIT_FLOOD_BARRIER",
+	Placement = { ZoneId = "HF_SHELTER_CLEARING" }, RegionId = "HF_SHELTER_CLEARINGS",
 	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 })
 local invalidShelterBuildableResult, invalidShelterBuildableReason = Compiler.CompileManifest(invalidShelterBuildable, definition, { Purpose = "Authoring" })
 assert(invalidShelterBuildableResult == nil and invalidShelterBuildableReason == "ShelterBuildableNotAllowed:INT_HF_SHELTER_BUILDABLE_BAD",
 	"Shelter placement must respect the zone's candidate buildable restriction")
+
+local invalidShelterRegion = deepClone(base)
+table.insert(invalidShelterRegion.Interactions, {
+	InteractionId = "INT_HF_SHELTER_REGION_BAD", TargetStableId = "HF_SHELTER_CLEARING",
+	IntentType = "ShelterPlace", BuildableId = "KIT_CONCEALED_SHELTER",
+	Placement = { ZoneId = "HF_SHELTER_CLEARING" }, RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidShelterRegionResult, invalidShelterRegionReason = Compiler.CompileManifest(invalidShelterRegion, definition, { Purpose = "Authoring" })
+assert(invalidShelterRegionResult == nil and invalidShelterRegionReason == "ShelterZoneRegionMismatch:INT_HF_SHELTER_REGION_BAD",
+	"Shelter placement region must match the canonical zone region")
+
+local invalidShelterPlacementZone = deepClone(base)
+table.insert(invalidShelterPlacementZone.Interactions, {
+	InteractionId = "INT_HF_SHELTER_PLACEMENT_ZONE_BAD", TargetStableId = "HF_SHELTER_CLEARING",
+	IntentType = "ShelterPlace", BuildableId = "KIT_CONCEALED_SHELTER",
+	Placement = { ZoneId = "HF_SHELTER_FOREST_EDGE" }, RegionId = "HF_SHELTER_CLEARINGS",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidShelterPlacementZoneResult, invalidShelterPlacementZoneReason = Compiler.CompileManifest(invalidShelterPlacementZone, definition, { Purpose = "Authoring" })
+assert(invalidShelterPlacementZoneResult == nil and invalidShelterPlacementZoneReason == "ShelterPlacementZoneMismatch:INT_HF_SHELTER_PLACEMENT_ZONE_BAD",
+	"Shelter placement payload must be pinned to the interaction's canonical zone")
 
 local invalidShelterInteraction = deepClone(base)
 table.insert(invalidShelterInteraction.Interactions, {
