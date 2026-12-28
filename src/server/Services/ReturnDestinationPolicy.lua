@@ -62,7 +62,6 @@ function Policy.new(config: any?)
 			or context.ReturnAttemptId ~= entry.ReturnAttemptId
 			or context.DestinationPlaceId ~= self._LobbyPlaceId
 			or context.DestinationPolicyVersion ~= self.Version
-			or entry.TargetDestinationPlaceId ~= self._LobbyPlaceId
 			or entry.TargetDestinationPolicyVersion ~= self.Version
 			or aggregate.ReturnPolicyVersion ~= self.Version
 			or not nonEmpty(context.DestinationJobId) then
