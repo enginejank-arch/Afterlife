@@ -151,6 +151,7 @@ function Policy.CanAppendUnit(match: any, unit: any)
 	end
 
 	local rosterCount = #match.RosterUserIds
+	local existingEligible = match.ThreatEligibleUserIds or {}
 	local nextCount = rosterCount + #unit.UserIds
 	if nextCount > Policy.MaximumMatchPlayers then
 		return false, "WholeUnitDoesNotFit"
@@ -158,7 +159,7 @@ function Policy.CanAppendUnit(match: any, unit: any)
 
 	-- Premade parties are Survivor-only. Until a solo participant is present,
 	-- keep one match slot open so the frozen roster can contain a Threat candidate.
-	local hasThreatCandidate = #match.ThreatEligibleUserIds > 0 or unit.PartyId == nil
+	local hasThreatCandidate = #existingEligible > 0 or unit.PartyId == nil
 	if not hasThreatCandidate and nextCount >= Policy.MaximumMatchPlayers then
 		return false, "ThreatCandidateSlotReserved"
 	end
@@ -207,6 +208,21 @@ function Policy.EvaluateFill(match: any, now: number, expectedGeneration: number
 		return "Invalid", if not hasThreatCandidate then "NoEligibleThreatCandidate" else "MinimumPopulationNotMet"
 	end
 	return "Waiting", nil
+end
+
+function Policy.SortQueueUnits(units: {any})
+	if typeof(units) ~= "table" then return nil, "InvalidQueueUnits" end
+	local ordered = {}
+	for _, unit in ipairs(units) do
+		local valid, reason = Policy.ValidateQueueUnit(unit)
+		if not valid then return nil, reason end
+		table.insert(ordered, unit)
+	end
+	table.sort(ordered, function(a, b)
+		if a.EnqueuedAt == b.EnqueuedAt then return a.UnitId < b.UnitId end
+		return a.EnqueuedAt < b.EnqueuedAt
+	end)
+	return ordered, nil
 end
 
 function Policy.GetQueueAge(unit: any, now: number)
