@@ -90,6 +90,97 @@ local function participantArray(snapshot: any, expectedUserIds: {number})
 	return output
 end
 
+local function individualOutcome(role: string, state: string, teamOutcome: string): string
+	if state == "Escaped" then return "Escaped" end
+	if state == "Eliminated" then return "Eliminated" end
+	if state == "DisconnectedTerminal" then return "Disconnected" end
+	if teamOutcome == "AbortedNoContest" then return "AbortedNoContest" end
+	if role == "Threat" then
+		return if teamOutcome == "ThreatVictory" then "ThreatVictory" else "ThreatDefeat"
+	end
+	return if teamOutcome == "SurvivorVictory" then "Survived" else "Defeated"
+end
+
+local function containsUserId(values: any, userId: number): boolean
+	if typeof(values) ~= "table" then return false end
+	for _, candidate in ipairs(values) do
+		if candidate == userId then return true end
+	end
+	return false
+end
+
+local function buildContributionFacts(participants: {any}, outcome: string,
+	objectiveSnapshot: any, threatSnapshot: any)
+	local objectiveRows = objectiveSnapshot.Objectives
+	if typeof(objectiveRows) ~= "table" then error("ObjectiveContributionFactsRequired") end
+	local threatRequests = threatSnapshot and threatSnapshot.Requests or {}
+	if typeof(threatRequests) ~= "table" then error("ThreatOperationFactsInvalid") end
+
+	local objectivesByUser = {}
+	for _, objective in ipairs(objectiveRows) do
+		if typeof(objective) ~= "table" or not nonEmpty(objective.ObjectiveId)
+			or typeof(objective.ContributorUserIds) ~= "table" then
+			error("InvalidObjectiveContributionFact")
+		end
+		for _, userId in ipairs(objective.ContributorUserIds) do
+			if typeof(userId) ~= "number" or not finite(userId) or userId <= 0 then
+				error("InvalidObjectiveContributor")
+			end
+			local byId = objectivesByUser[userId] or {}
+			byId[objective.ObjectiveId] = objective.ObjectiveType
+			objectivesByUser[userId] = byId
+		end
+	end
+
+	local abilitiesByUser = {}
+	local seenAbilityOperations = {}
+	for _, request in ipairs(threatRequests) do
+		if typeof(request) ~= "table" then error("InvalidThreatOperationFact") end
+		if request.State == "Applied" then
+			if typeof(request.UserId) ~= "number" or not finite(request.UserId)
+				or not nonEmpty(request.AbilityRequestId) then
+				error("InvalidResolvedThreatOperationIdentity")
+			end
+			local operationKey = tostring(request.UserId) .. ":" .. request.AbilityRequestId
+			if not seenAbilityOperations[operationKey] then
+				seenAbilityOperations[operationKey] = true
+				abilitiesByUser[request.UserId] = (abilitiesByUser[request.UserId] or 0) + 1
+			end
+		end
+	end
+
+	for _, participant in ipairs(participants) do
+		local state = participant.ParticipationState or participant.State
+		if not nonEmpty(state) or (participant.Role ~= "Threat" and participant.Role ~= "Survivor") then
+			error("ParticipantOutcomeIdentityMissing")
+		end
+		local contribution = {}
+		local objectiveCount = 0
+		for objectiveId, objectiveType in pairs(objectivesByUser[participant.UserId] or {}) do
+			if (participant.Role == "Threat" and objectiveType == "Threat")
+				or (participant.Role == "Survivor" and objectiveType ~= "Threat") then
+				objectiveCount += 1
+			end
+		end
+		if objectiveCount > 0 then contribution.ObjectiveContributions = objectiveCount end
+
+		local resolvedAbilities = if participant.Role == "Threat" then (abilitiesByUser[participant.UserId] or 0) else 0
+		if resolvedAbilities > 0 then contribution.ThreatAbilitiesResolved = resolvedAbilities end
+		if participant.Role == "Survivor" and state == "Escaped" then
+			contribution.SuccessfulEscapes = 1
+		end
+
+		local eligible = next(contribution) ~= nil and outcome ~= "AbortedNoContest"
+		participant.Outcome = outcome
+		participant.IndividualOutcome = individualOutcome(participant.Role, state, outcome)
+		participant.RewardEligible = eligible
+		participant.RewardEligibilityReason = if eligible
+			then "ValidatedObjectiveOrThreatOperationContribution"
+			else if outcome == "AbortedNoContest" then "PreStartAbortNoOrdinaryReward" else "NoValidatedContribution"
+		participant.ValidatedContribution = contribution
+	end
+end
+
 function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 	participantSnapshot: any, objectiveSnapshot: any, outcomeReason: string?)
 	if typeof(matchRecord) ~= "table" or not nonEmpty(matchRecord.MatchId)
@@ -113,6 +204,8 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 	end
 	if typeof(matchRecord.PartyGroups) ~= "table" then error("AuthoritativePartyGroupSnapshotRequired") end
 	local participants = participantArray(participantSnapshot, matchRecord.RosterUserIds)
+	local threatSnapshot = matchSnapshot.ThreatSnapshot or {}
+	buildContributionFacts(participants, outcome, objectiveSnapshot, threatSnapshot)
 	local result = {
 		MatchId = matchRecord.MatchId,
 		ResultId = resultId,
