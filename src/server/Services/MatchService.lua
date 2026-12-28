@@ -90,6 +90,11 @@ function MatchService.new(dependencies: any)
 	self._resultRetryScheduled = false
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
+	self._returnReadyConnection = self._returns.ReturnReady.Event:Connect(function(matchId)
+		if self._match ~= nil and self._match.MatchId == matchId and self._match.Phase == "Results" then
+			self:_setPhase("Returning")
+		end
+	end)
 	self._returnConnection = self._returns.ReturnCompleted.Event:Connect(function(matchId)
 		if self._match ~= nil and self._match.MatchId == matchId and self._match.Phase == "Returning" then
 			self:_setPhase("Closed")
@@ -545,19 +550,10 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 	elseif phase == "FinalObjective" then
 		self:ResolveMatch("ThreatVictory")
 	elseif phase == "Results" then
-		local resultStatus, aggregate = self._results:GetResult(self._match.MatchId)
-		if resultStatus ~= "Found" or aggregate == nil then
-			self:_schedulePhaseTimer("Results", self._config.MatchTimings.ResultsSeconds)
-			return
-		end
-		local began, _, beginReason = self._returns:BeginReturn(self._match.MatchRecord, aggregate)
-		if not began then
-			-- The coordinator owns retry policy for uncertain obligation writes.
-			-- Keep Results phase until the per-player return obligations are durable.
-			self:_schedulePhaseTimer("Results", self._config.MatchTimings.ResultsSeconds)
-			return
-		end
-		self:_setPhase("Returning")
+		local began = self._returns:BeginReturn(self._match.MatchRecord)
+		if began then self:_setPhase("Returning") end
+		-- When result/return persistence is uncertain, the coordinator's injected
+		-- retry policy fires ReturnReady only after obligations are durable.
 	elseif phase == "Returning" then
 		local returnStatus = self._returns:ReconcileReturn(self._match.MatchId, self._match.MatchRecord)
 		if returnStatus == "Complete" then self:_setPhase("Closed") end
@@ -724,6 +720,10 @@ function MatchService:Destroy()
 		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
 	end
 	self._match = nil
+	if self._returnReadyConnection then
+		self._returnReadyConnection:Disconnect()
+		self._returnReadyConnection = nil
+	end
 	if self._returnConnection then
 		self._returnConnection:Disconnect()
 		self._returnConnection = nil
