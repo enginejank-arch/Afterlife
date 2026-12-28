@@ -452,7 +452,10 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if participantStatus ~= "Found" or participant == nil then
 		return "Rejected", nil, "TargetNotInMatchRoster"
 	end
-	local definitionOk, definition = pcall(function()
+	if participant.PhaseRevision ~= match.PhaseRevision then
+		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
+	end
+	local definitionOk, definition = pcall(function(){
 		return match.EffectCatalog:Get(effectEnvelope.EffectDefinitionId, effectEnvelope.EffectDefinitionVersion)
 	end)
 	if not definitionOk or definition == nil then return "Unavailable", nil, "EffectDefinitionUnavailable" end
@@ -577,6 +580,10 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 		or (reviverState.ParticipationState ~= "Active" and reviverState.ParticipationState ~= "Revived")
 		or targetState.ParticipationState ~= "Downed" then
 		return "Rejected", nil, "ReviveParticipantStateRejected"
+	end
+	if reviverState.PhaseRevision ~= match.PhaseRevision
+		or targetState.PhaseRevision ~= match.PhaseRevision then
+		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
 	end
 	local valid, allowed, reason = pcall(match.ReviveValidator.Validate, match.ReviveValidator,
 		{ MatchId = matchId, MapVersion = match.MapVersion, PhaseRevision = match.PhaseRevision }, reviver, targetUserId)
