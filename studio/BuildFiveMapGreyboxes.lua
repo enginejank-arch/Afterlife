@@ -735,7 +735,9 @@ local function buildMap(root: Folder, map)
 			end
 			if nearest >= 10 and nearest > bestClearance then bestClearance, bestPosition = nearest, candidate end
 		end
-		if bestPosition == nil then error(("NoBoundsClearSemanticMarkerSlot:%s:%s"):format(map.id, regionId .. "/" .. label)) end
+		if bestPosition == nil then
+			error(("NoBoundsClearSemanticMarkerSlot:%s:%s:ClearCandidates=%d:Reserved=%d"):format(map.id, regionId .. "/" .. label, #candidates, #occupied))
+		end
 		registerRegionMarker(regionId, bestPosition, label)
 		return bestPosition
 	end

@@ -257,3 +257,12 @@ A capacity review found that the 72-point perimeter ring can hold at most 16 mar
 The cached search now uses an 8×7 grid of 56 centers spanning each 78×68-stud region floor: X offsets `-35..35` at 10-stud steps and Z offsets `-30..30` at 10-stud steps. Each 8×6×8-stud query volume remains within the floor footprint. Grid centers are at least 10 studs apart, preserving minimum center spacing while increasing theoretical capacity from 16 to 56 before geometry rejection.
 
 **Static geometry arithmetic:** 56 grid candidates; minimum center separation 10 studs; maximum query bounds are 39 studs from the region center on X and 34 on Z, matching the 78×68-stud floor half-extents. This is not a Studio query result. Bounds filtering may still reject too many locations; generation remains fail-closed.
+
+
+## 19. Capacity failure diagnostics and opening-target contract
+
+The marker allocator failure message now includes the number of geometry-bounds-clear candidate cells and the number of semantic markers already reserved in the target region. A Studio log therefore distinguishes a region with zero usable candidates from one whose remaining slots were exhausted by its required spawn/objective/resource/shelter set.
+
+The validator also checks that each map opening objective ID equals the first entry in the expected objective graph and that its opening target region is one of the map canonical regions. This protects the spawn-facing rule from drift between the builder per-map manifest mapping and the validator expected map contract.
+
+No candidate-count result is asserted for actual map geometry until the generator is run inside Roblox Studio.

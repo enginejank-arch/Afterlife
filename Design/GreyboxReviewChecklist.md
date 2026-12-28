@@ -92,3 +92,10 @@
 - [ ] Validate that the facing direction does not expose the entire opening ring to a straight-line Threat charge, pounce or disaster telegraph.
 - [ ] Confirm the opening objective is visually understandable from every spawn position, including low graphics and mobile camera height.
 - [ ] Review spawn-ring crowding, camera obstruction and safe-ground collision in a full 11-Survivor Studio session.
+
+
+## Marker-grid capacity diagnostics
+
+- [ ] Confirm the Studio log reports enough bounds-clear candidate cells for every required marker in each region.
+- [ ] Record ClearCandidates and Reserved values for any NoBoundsClearSemanticMarkerSlot failure; do not reduce the 10-stud separation to make generation pass.
+- [ ] Verify opening-objective identity/region errors are resolved against the canonical objective graph, not by changing the validator expectation.

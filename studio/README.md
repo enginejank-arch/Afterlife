@@ -83,3 +83,8 @@ The greybox generator now allocates all eleven Survivor spawn positions and each
 ## Survivor spawn orientation pass
 
 All eleven prototype Survivor spawn candidates now face the map's first required objective region. Each spawn records the canonical opening ObjectiveId and target RegionId; the Studio validator checks the stored identity and verifies the horizontal LookVector points toward the assigned region center. This is a deterministic orientation aid only. It does not certify the spawn's sightline, concealment, safe-ground clearance, or first-second threat counterplay.
+
+
+## Marker-capacity diagnostics
+
+The per-region 8×7 grid has 56 possible centers before bounds filtering. When allocation fails, the generator now reports both the number of bounds-clear candidates and the number of markers already reserved in that region. The validator also checks that each map opening ObjectiveId is exactly the first objective in its expected graph and that its assigned region belongs to that map. These checks make capacity and target-map errors diagnosable; they do not replace Studio execution.

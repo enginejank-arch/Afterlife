@@ -146,6 +146,12 @@ for mapId, spec in pairs(expected) do
 		fail(mapId, "GreyboxModelMissing")
 		continue
 	end
+	if spec.objectives[1] ~= spec.openingObjectiveId then
+		fail(mapId, "OpeningObjectiveSpecMustMatchFirstObjective:" .. tostring(spec.openingObjectiveId))
+	end
+	if not contains(spec.regions, spec.openingObjectiveRegionId) then
+		fail(mapId, "OpeningObjectiveRegionNotInMap:" .. tostring(spec.openingObjectiveRegionId))
+	end
 	if model:GetAttribute("PrototypeOnly") ~= true or model:GetAttribute("RuntimeReady") ~= false then
 		fail(mapId, "PrototypeReadinessGuardMissing")
 	end
