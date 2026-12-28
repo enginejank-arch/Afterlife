@@ -324,8 +324,11 @@ function MatchService:InitializeMatch(matchRecord: any)
 			or (entry.RoleEligibility ~= "SurvivorOnly" and entry.RoleEligibility ~= "ControllerOrSurvivor") then
 			return false, nil, "InvalidRoster"
 		end
-		if (entry.GroupKind == "Party" and entry.RoleEligibility ~= "SurvivorOnly")
-			or (entry.GroupKind == "Solo" and entry.RoleEligibility ~= "ControllerOrSurvivor") then
+		-- OD-070: GroupKind/PartyId define atomic admission and continuity.
+		-- They never exclude an admitted member from initial Threat selection.
+		-- Accept legacy SurvivorOnly party metadata during transfer migration;
+		-- solo candidates must retain the explicit ControllerOrSurvivor contract.
+		if entry.GroupKind == "Solo" and entry.RoleEligibility ~= "ControllerOrSurvivor" then
 			return false, nil, "InvalidRoleEligibility"
 		end
 		local group = groups[entry.GroupId]
@@ -346,8 +349,11 @@ function MatchService:InitializeMatch(matchRecord: any)
 		end
 		group.MemberCount += 1
 		seen[entry.UserId] = true
-		roleEligibilityByUserId[entry.UserId] = entry.RoleEligibility
-		if entry.RoleEligibility == "ControllerOrSurvivor" then controllerCandidateCount += 1 end
+		-- This is the initial final-roster role assignment. Normalize every
+		-- admitted participant to an eligible candidate; active backfill has a
+		-- separate Survivor-only gate and does not call this initialization path.
+		roleEligibilityByUserId[entry.UserId] = "ControllerOrSurvivor"
+		controllerCandidateCount += 1
 		local player = self._players:GetPlayerByUserId(entry.UserId)
 		if player == nil or player.Parent ~= self._players then
 			return false, nil, "RosterIncomplete"
