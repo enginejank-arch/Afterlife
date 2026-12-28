@@ -10,10 +10,12 @@ function RewardService.new(d: any)
 	assert(d.Players ~= nil, "PlayersRequired")
 	assert(d.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
 	assert(d.HttpService ~= nil, "HttpServiceRequired")
+	assert(typeof(d.ScheduleRetry) == "function", "RewardRetrySchedulerRequired")
 	local self = setmetatable({
 		_repository = d.Repository, _playerData = d.PlayerDataService, _players = d.Players,
 		_profiles = d.ProfileSessionService, _http = d.HttpService,
 		_activeMatchId = nil, _destroyed = false,
+		_scheduleRetry = d.ScheduleRetry, _retryAttempts = {}, _retryScheduled = {},
 	}, RewardService)
 	self._profileConnection = self._profiles.ProfileLoaded.Event:Connect(function()
 		local matchId = self._activeMatchId
@@ -30,6 +32,7 @@ end
 function RewardService:DeliverPending(matchId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
 	if typeof(matchId) ~= "string" or matchId == "" then return "Invalid", nil, "InvalidMatchId" end
+	self._retryScheduled[matchId] = nil
 	local readStatus, aggregate, readReason = self._repository:GetResult(matchId)
 	if readStatus ~= "Found" or aggregate == nil then return readStatus, nil, readReason end
 	local summary = { MatchId = matchId, Applied = 0, Pending = 0, Conflict = 0, SkippedOffline = 0 }
@@ -63,13 +66,28 @@ function RewardService:DeliverPending(matchId: string)
 		if markStatus == "Applied" or markStatus == "AlreadyApplied" then summary.Applied += 1 else summary.Pending += 1 end
 	end
 	if summary.Conflict > 0 then return "RecoveryRequired", summary, nil end
-	if summary.Pending > 0 then return "Pending", summary, nil end
+	if summary.Pending > 0 then
+		if not self._retryScheduled[matchId] then
+			local attempt = (self._retryAttempts[matchId] or 0) + 1
+			self._retryAttempts[matchId] = attempt
+			local scheduledOk, scheduled = pcall(self._scheduleRetry, matchId, attempt, function()
+				self._retryScheduled[matchId] = nil
+				if not self._destroyed then self:DeliverPending(matchId) end
+			end)
+			self._retryScheduled[matchId] = scheduledOk and scheduled == true
+		end
+		return "Pending", summary, nil
+	end
+	self._retryAttempts[matchId] = nil
+	self._retryScheduled[matchId] = nil
 	return "Complete", summary, nil
 end
 function RewardService:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
 	self._activeMatchId = nil
+	table.clear(self._retryAttempts)
+	table.clear(self._retryScheduled)
 	if self._profileConnection then self._profileConnection:Disconnect() end
 	return true
 end
