@@ -30,6 +30,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
 - `match.project.json` — separate Rojo MatchPlace mapping.
+- `Design/MapTemplateAuthoringContract.md` — five-map template hierarchy, server-only markers, and embodied-monster versus environment-controller requirements.
 - `default.project.json` — Rojo mapping for the server source tree.
 
 ## Runtime integration boundary
