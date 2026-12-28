@@ -115,17 +115,11 @@ local function encodeLines(lines: {any}): string
 	return table.concat(parts)
 end
 
-local function safeCopyResult(result: any): any
-	if typeof(result) ~= "table" then return result end
+local function safeCopyResult(value: any): any
+	if typeof(value) ~= "table" then return value end
 	local copy = {}
-	for key, value in pairs(result) do
-		if typeof(value) == "table" then
-			local nested = {}
-			for nestedKey, nestedValue in pairs(value) do nested[nestedKey] = nestedValue end
-			copy[key] = nested
-		else
-			copy[key] = value
-		end
+	for key, nestedValue in pairs(value) do
+		copy[key] = safeCopyResult(nestedValue)
 	end
 	return copy
 end
@@ -162,9 +156,31 @@ function InventoryService.new(dependencies: any)
 	self._matchId = context.MatchId
 	self._mapId = context.MapId
 	self._mapVersion = context.MapVersion
-	self._roster = roster
-	self._catalog = dependencies.ItemCatalog
-	self._rules = rules
+	self._roster = table.freeze(roster)
+
+	local catalogCopy = {}
+	for itemId, definition in pairs(dependencies.ItemCatalog) do
+		assert(typeof(itemId) == "string" and #itemId >= 1 and #itemId <= MAX_ITEM_ID_LENGTH, "InvalidCatalogItemId")
+		assert(typeof(definition) == "table", "InvalidItemDefinition")
+		assert(isInteger(definition.MaxStack) and definition.MaxStack >= 1, "InvalidItemStackLimit")
+		assert(isFiniteNumber(definition.Weight) and definition.Weight >= 0, "InvalidItemWeight")
+		local safeDefinition = {
+			MaxStack = definition.MaxStack,
+			Weight = definition.Weight,
+		}
+		if definition.AllowedMaps ~= nil then
+			assert(typeof(definition.AllowedMaps) == "table", "InvalidItemMapAllowlist")
+			local allowedMaps = {}
+			for mapId, allowed in pairs(definition.AllowedMaps) do
+				assert(typeof(mapId) == "string" and typeof(allowed) == "boolean", "InvalidItemMapAllowlist")
+				if allowed then allowedMaps[mapId] = true end
+			end
+			safeDefinition.AllowedMaps = table.freeze(allowedMaps)
+		end
+		catalogCopy[itemId] = table.freeze(safeDefinition)
+	end
+	self._catalog = table.freeze(catalogCopy)
+	self._rules = table.freeze(table.clone(rules))
 	self._inventories = {}
 	self._transferLedger = {}
 	self._transferLedgerCount = 0
