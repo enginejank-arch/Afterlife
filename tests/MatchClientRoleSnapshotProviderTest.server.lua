@@ -1,7 +1,6 @@
 --!strict
 -- AFTERLIFE | Self-only Match role snapshot provider tests.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Provider = require(Services:WaitForChild("MatchClientRoleSnapshotProvider"))
 
