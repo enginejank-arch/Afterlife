@@ -228,7 +228,7 @@ for mapId, spec in pairs(expected) do
 			or resource:GetAttribute("Quantity") ~= nil then
 			fail(mapId, "PrototypeResourceMustNotClaimRuntimeDefinition:" .. resource.Name)
 		end
-		seenResourceIds[nodeId] = true
+		if typeof(nodeId) == "string" then seenResourceIds[nodeId] = true end
 	end
 	if #resourceSpawns:GetChildren() ~= #spec.resourceNodeIds then fail(mapId, "ResourceNodeMarkerCountMismatch") end
 	for nodeId in pairs(expectedResourceIds) do
@@ -250,7 +250,7 @@ for mapId, spec in pairs(expected) do
 			or shelter:GetAttribute("PlacementValidationImplemented") ~= false then
 			fail(mapId, "InvalidOrNoncanonicalShelterZoneMarker:" .. shelter.Name)
 		end
-		seenShelterIds[zoneId] = true
+		if typeof(zoneId) == "string" then seenShelterIds[zoneId] = true end
 	end
 	if #shelterZones:GetChildren() ~= #spec.shelterZoneIds then fail(mapId, "ShelterZoneMarkerCountMismatch") end
 	for zoneId in pairs(expectedShelterIds) do
