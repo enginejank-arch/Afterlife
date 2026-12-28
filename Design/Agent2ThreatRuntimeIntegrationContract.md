@@ -1,0 +1,81 @@
+# Agent 2 Threat Runtime and Match Completion Integration Contract
+
+**Status:** Source-audited against Agent 2 PR #66 head `41ff995c841e28a9526c097a34ed00cb337d3d84` (2026-12-28).  
+**Scope:** Agent 2-owned services and their boundary with Agent 1's MatchPlace composition.  
+**Authority:** MatchService remains the only match phase/winner owner. This note does not approve gameplay policy or production tuning.
+
+## Integration delta requiring reconciliation
+
+PR #69 currently describes its Agent 2 import as commit `d6897ccff275330d650ea18e6eaf6c3ad864f9c0`. Comparing that commit with the current PR #66 head shows 38 later commits. The delta includes:
+
+- Threat controller identity fencing, multi-target effect reconciliation, and reservation conflict preservation.
+- Explicit approved ability charge lifecycle handling and reconciliation after uncertain effect commits.
+- Individual escape commit ownership in SurvivorStateService and participant phase revision synchronization.
+- Canonical participant/result facts and policy-version fencing; candidate victory/disconnect policies remain rejected by production providers.
+- Match startup readiness gates for approved outcome policy and validated Threat profiles/targets.
+- Reversible Structural Shock hazard ownership and corrected Wildfire environmental hazard routing.
+- Pause/resume propagation across ability telegraphs, combat/revive clocks, objective mutations, survivor escape, map hazards and Wildfire spread.
+- Retry-safe cleanup, immutable result handoff and additional registered regression suites.
+
+**Required action:** Agent 1 must reconcile the latest PR #66 service source and regression tests into its integration branch before declaring constructor compatibility or lifecycle integration complete. Do not cherry-pick blindly: preserve the PR #69 auxiliary-only GameplayRuntimeFactory ownership split and resolve file-level conflicts against current Agent 2 source.
+
+## MatchService construction contract
+
+Agent 1's MatchPlace composition root must construct exactly one MatchService and provide the following dependencies required by `MatchService.new(dependencies)`:
+
+- `Players`, `Config`, `RoleService`, `MapLoader`
+- `MapHazardService`, `WildfireSpreadService`
+- `DisasterEffectCatalog`, `MonsterEffectCatalog`
+- `ObjectiveService`, `RewardService`, `MatchResultsService`, `ReturnToHubCoordinator`
+- `SurvivorStateService`, `CombatService`, `ThreatService`, `MatchOutcomeCoordinator`
+- `SurvivorStateConfigProvider.GetConfig`, `CombatConfigProvider.GetConfig`
+- `ResultSnapshotBuilder.Build`, `OperationIdFactory`
+- `ScheduleDisconnectExpiry`, `ScheduleCleanupRetry`, `ScheduleResultRetry`
+
+Optional or pre-initialization injected adapters/services include `DisasterControllerService`, `MonsterControllerService`, `ObjectiveInteractionAdapter`, `EscapeCoordinator`, `ScheduleDisconnectRecoveryRetry`, and `Clock`. The setters for DisasterControllerService, MonsterControllerService, ObjectiveInteractionAdapter and EscapeCoordinator reject replacement after match initialization.
+
+The MatchService constructor validates configuration and owns authoritative phase transitions, canonical state subscriptions, outcome evaluation, terminal snapshot handoff and result retry. Do not create a second phase owner or independent outcome coordinator in GameplayRuntimeFactory.
+
+## Ownership split with PR #69
+
+- MatchService initializes and owns the core per-match Role, SurvivorState, Combat, Threat, Objective, Hazard, Wildfire, controller, Escape and MatchOutcome graph.
+- Agent 1's GameplayRuntimeFactory owns only the remaining auxiliary Inventory, Resource, Crafting, Shelter and TrustedInteraction graph.
+- GameplayRuntimeFactory must validate the authoritative MatchService snapshot and exact MatchId/MapId/MapVersion/MapVersionBundle/RosterRevision/roster before starting its auxiliary graph.
+- Runtime readiness is not equivalent to module presence. It must represent successful construction, validated policy/configuration, exact map bindings and successful service initialization.
+- Shutdown/unwind must retain retryable cleanup state on any uncertain destroy result.
+
+## Fail-closed policy and production boundaries
+
+The following remain unavailable until the canonical owner decision/configuration is present:
+
+1. **Survivor victory threshold:** `AtLeastOneEscaped` is a candidate, not an approved production algorithm. OD-020 does not itself approve that threshold.
+2. **Disconnect behavior:** policy revision, implementation version and configured grace duration require owner approval.
+3. **Threat ability tuning:** all 21 definitions remain DesignOnly; production resource, cooldown, range, damage, warning and duration values must come from approved map/version-bound profiles.
+4. **Rewards:** amounts, contribution weights and eligibility thresholds require approved definitions and exact fingerprints.
+5. **Map readiness:** all five maps need physical production assets, exact version-pinned authored references, approved profiles, and Studio validation evidence.
+
+Do not use candidate policies or test fixtures as production defaults. Missing or mismatched approval must keep readiness/finalization Pending or Unavailable and prevent match start/result commitment as appropriate.
+
+## Test and evidence status
+
+PR #66 registers 50 server suites and reports all registered source paths present. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
+
+Agent 1's PR #69 reports 63 registered suites with all mapped source paths present, also as source-level evidence only. Re-run the combined suite after reconciling the latest Agent 2 delta; record exact commands, exit codes and artifacts.
+
+## Roblox engineering cross-reference
+
+The current implementation boundaries align with these Roblox Creator Hub requirements:
+
+- Remote requests are untrusted. Validate caller role/state, argument types and bounds, distance/line-of-sight, permission, and server-side rate limits before mutation: https://create.roblox.com/docs/scripting/security/client-server-boundary
+- Client-owned physics can be manipulated and client-triggered touch/interaction events are not proof of a valid hit. Keep gameplay-critical decisions server-side and validate movement/physics claims: https://create.roblox.com/docs/scripting/security/network-ownership
+- RemoteEvents are asynchronous one-way transport; they do not confer authority. Use server-side validation and explicit response/reconciliation for operations with durable effects: https://create.roblox.com/docs/scripting/events/remote
+- Schedule physics-affecting work before simulation and consume post-physics observations after simulation; avoid unnecessary per-frame bindings and measure frame cost: https://create.roblox.com/docs/performance-optimization/microprofiler/task-scheduler
+
+These sources support the security/timing principles; they do not verify that the project has passed runtime tests.
+
+## Open handoffs
+
+- **Agent 1 / PR #69:** reconcile 38-commit Agent 2 delta, verify MatchService constructor dependencies and initialization order, and retain one lifecycle owner.
+- **Agent 3 / PR #63:** deliver physical assets and Studio evidence; manifests alone are not production map readiness.
+- **Agent 4:** bind survivor warning/counterplay UI to approved disclosure data and server snapshots; do not expose hidden target identity or unauthorized intel.
+- **Project owner:** approve the exact victory algorithm, disconnect policy/revision/grace, Threat numeric profiles, reward definition and eligibility rules.
