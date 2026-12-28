@@ -644,6 +644,7 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 				record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
 			end
 		end
+		match.Revision += 1
 		return true, nil
 	end
 	match.IsPaused = false
@@ -666,16 +667,6 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 			end)
 		end
 	end
-	return true, nil
-end
-
-function Service:SetMatchPaused(matchId: string, paused: boolean)
-	if self._destroyed then return false, "ServiceDestroyed" end
-	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
-	local match = self._matches[matchId]
-	if match == nil then return false, "MatchNotInitialized" end
-	if match.IsPaused == paused then return true, nil end
-	match.IsPaused = paused
 	match.Revision += 1
 	return true, nil
 end
