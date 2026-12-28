@@ -43,6 +43,9 @@ assert(conflictingPhaseStatus == "Conflict" and conflictingPhaseReason == "Phase
 	"Same phase revision with a different phase must conflict")
 local stalePhaseStatus, _, stalePhaseReason = service:ApplyMatchPhase(context.MatchId, "Preparation", 1)
 assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevision", "Stale phase revision must conflict")
+local phaseGapStatus, _, phaseGapReason = service:ApplyMatchPhase(context.MatchId, "Results", 4)
+assert(phaseGapStatus == "Conflict" and phaseGapReason == "PhaseRevisionGap",
+	"Skipped phase revisions must conflict")
 local invalidPhaseStatus, _, invalidPhaseReason = service:ApplyMatchPhase(context.MatchId, "Results", 0)
 assert(invalidPhaseStatus == "Rejected" and invalidPhaseReason == "InvalidPhaseContext",
 	"Invalid phase revision must be rejected")
