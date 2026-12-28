@@ -23,6 +23,7 @@ function Service.new(dependencies: any)
 		_config = dependencies.Config,
 		_logger = dependencies.Logger,
 		_connections = {},
+		_retryScheduled = {},
 		_destroyed = false,
 	}, Service)
 	return self
@@ -32,6 +33,15 @@ function Service:_log(eventName: string, detail: any?)
 	if typeof(self._logger) == "function" then
 		task.defer(function() pcall(self._logger, "ReturnRecoveryService", eventName, detail) end)
 	end
+end
+
+function Service:_scheduleRetry(player: any)
+	if player == nil or self._destroyed or self._retryScheduled[player.UserId] then return end
+	self._retryScheduled[player.UserId] = true
+	task.delay(15, function()
+		self._retryScheduled[player.UserId] = nil
+		if not self._destroyed and player.Parent == self._players then self:_recover(player) end
+	end)
 end
 
 function Service:_recover(player: any)
@@ -48,6 +58,7 @@ function Service:_recover(player: any)
 	local matches, indexReason = self._repository:GetPendingReturnMatchIds(player.UserId)
 	if typeof(matches) ~= "table" then
 		self:_log("ReturnIndexReadPending", tostring(indexReason))
+		self:_scheduleRetry(player)
 		return
 	end
 	for _, matchId in ipairs(matches) do
@@ -77,6 +88,7 @@ function Service:_recover(player: any)
 		)
 		if not ok or restored ~= "Restored" then
 			self:_log("ReturnContinuityRecoveryPending", tostring(reason or restored))
+			self:_scheduleRetry(player)
 			continue
 		end
 		local completed, _, completeReason = self._repository:CompleteReturnAtDestination(
@@ -85,6 +97,7 @@ function Service:_recover(player: any)
 		)
 		if completed ~= "Completed" and completed ~= "AlreadyCompleted" then
 			self:_log("ReturnLedgerRecoveryPending", tostring(completeReason or completed))
+			self:_scheduleRetry(player)
 		end
 	end
 end
