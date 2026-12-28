@@ -78,6 +78,9 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
+	if envelope.DomainRevision == previousDomainRevision and self._domainSnapshots[envelope.DomainType] ~= nil then
+		return false, "DuplicateSnapshot"
+	end
 
 	if self._matchId == nil then
 		self._protocolVersion = envelope.ProtocolVersion
