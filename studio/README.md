@@ -73,3 +73,8 @@ ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds remain abs
 The generator places each extraction marker in the explicit `extractionRegion` from its YAML manifest and records the required final objective ID. The validator checks the extraction ID, region, objective, map ThreatId, SurvivalPillar and the exact Warden/Bellman/Breaker Threat start or Tempest/Wildfire EnvironmentController anchor identity.
 
 The validator also reports explicit remaining production blockers for imported production assets, approved objective/resource/shelter/hazard runtime bindings, Threat/EnvironmentController execution, solo critical-path execution, eleven-Survivor/full-roster validation, Studio/human multiplayer evidence and the complete version bundle. A validator pass cannot clear these production blockers.
+
+
+## Semantic marker placement hardening
+
+The greybox generator now allocates all eleven Survivor spawn positions and each map's Threat/controller start using a deterministic perimeter search inside the assigned region. Objective interactions, extraction, resource candidates and shelter candidates then use the same allocator. Each candidate must be clear of collidable greybox geometry and at least 10 studs from already reserved semantic markers. Generation fails closed when no clear slot remains. The Studio validator independently checks RegionVolume containment, solid-geometry overlap and cross-category marker spacing. These prototype checks do not certify avatar traversal, prompt reach, sightlines, map balance or production collision.

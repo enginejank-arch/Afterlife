@@ -208,3 +208,18 @@ Additional static checks passed:
 - Threat start/controller anchor and survival-pillar identity checks are present.
 
 No claim is made that routes are physically traversable, hazard volumes are tuned, spawn positions are safe, objectives are playable, or solo/full-roster matches complete. Roblox Studio execution and human playtests remain outstanding.
+
+
+## 15. Semantic marker placement and spatial integrity pass
+
+The prior generator put every interaction marker at the center of its assigned region. In regions with multiple objectives, prompts could occupy identical coordinates; the extraction point could share the same location. Fixed resource offsets could also crowd the eleven-Survivor opening spawn ring.
+
+The generator now allocates all eleven Survivor spawns and each map's ThreatSpawn/ControllerAnchor through a deterministic 24-candidate perimeter search. Objective interactions are sorted by stable ID and allocated next, followed by extraction, resources and shelters. A candidate must have a clear 8×6×8-stud query volume against collidable greybox geometry and remain at least 10 studs from every already reserved marker. Generation fails closed when no free slot exists.
+
+The Studio validator independently checks:
+- marker center is inside its assigned RegionVolume;
+- the 8×6×8-stud marker volume does not intersect collidable greybox geometry;
+- every semantic marker remains at least 10 studs from other semantic markers in its region;
+- each marker has the expected prototype placement-status attribute.
+
+**Verification classification:** source edits and static source checks only. The generator and validator were not executed in Roblox Studio. These checks do not replace avatar collision review, route traversal, LOS, prompt reach, objective playability, solo 1v1 completion, eleven-Survivor match execution or human playtesting. Every map remains prototype-only and `RuntimeReady=false`.

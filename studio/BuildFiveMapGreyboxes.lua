@@ -686,6 +686,45 @@ local function buildMap(root: Folder, map)
 		setAttributes(hazardVolume, {RegionId = regionId, PrototypeOnly = true})
 	end
 
+	local markerPositionsByRegion: {[string]: {{position: Vector3, label: string}}} = {}
+	local function registerRegionMarker(regionId: string, position: Vector3, label: string)
+		local occupied = markerPositionsByRegion[regionId]
+		if occupied == nil then occupied = {}; markerPositionsByRegion[regionId] = occupied end
+		for _, entry in ipairs(occupied) do
+			local distance = (entry.position - position).Magnitude
+			if distance < 10 then error(("SemanticMarkerSpacingUnder10Studs:%s:%s:%s:%.2f"):format(map.id, label, entry.label, distance)) end
+		end
+		table.insert(occupied, {position = position, label = label})
+	end
+	local function allocateRegionMarkerPosition(regionId: string, label: string): Vector3
+		local center = centers[regionId]
+		if center == nil then error("SemanticMarkerRegionMissing:" .. tostring(regionId)) end
+		local floorTile = geometry:FindFirstChild(regionId .. "_GreyboxFloor")
+		local ground = geometry:FindFirstChild("GreyboxGround")
+		if floorTile == nil or ground == nil then error("SemanticMarkerGroundMissing:" .. tostring(regionId)) end
+		local overlapParams = OverlapParams.new()
+		overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+		overlapParams.FilterDescendantsInstances = {floorTile, ground}
+		overlapParams.RespectCanCollide = true
+		local bestPosition: Vector3? = nil
+		local bestClearance = -1
+		for candidateIndex = 0, 23 do
+			local angle = math.rad(-90 + candidateIndex * 15)
+			local candidate = center + Vector3.new(math.cos(angle) * 32, 2, math.sin(angle) * 28)
+			local overlaps = workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams)
+			if #overlaps == 0 then
+				local nearest = math.huge
+				for _, entry in ipairs(markerPositionsByRegion[regionId] or {}) do
+					nearest = math.min(nearest, (entry.position - candidate).Magnitude)
+				end
+				if nearest >= 10 and nearest > bestClearance then bestClearance, bestPosition = nearest, candidate end
+			end
+		end
+		if bestPosition == nil then error(("NoCollisionFreeSemanticMarkerSlot:%s:%s"):format(map.id, regionId .. "/" .. label)) end
+		registerRegionMarker(regionId, bestPosition, label)
+		return bestPosition
+	end
+
 	-- Provisional links form a readable traversal loop. Final paths require in-Studio traversal review.
 	for index, link in ipairs(map.links) do
 		local a = centers[link[1]]
@@ -698,36 +737,25 @@ local function buildMap(root: Folder, map)
 		setAttributes(road, {PrototypeOnly = true, RouteReviewRequired = true, FromRegionId = link[1], ToRegionId = link[2]})
 	end
 
-	local survivorSpawnOffsets = {
-		Vector3.new(-30, 2, -25),
-		Vector3.new(-10, 2, -30),
-		Vector3.new(10, 2, -30),
-		Vector3.new(30, 2, -25),
-		Vector3.new(32, 2, -5),
-		Vector3.new(32, 2, 18),
-		Vector3.new(10, 2, 30),
-		Vector3.new(-10, 2, 30),
-		Vector3.new(-32, 2, 18),
-		Vector3.new(-32, 2, -5),
-		Vector3.new(0, 2, 18),
-	}
-	if #map.spawns ~= #survivorSpawnOffsets then
-		error("SurvivorSpawnCountMismatch:" .. map.id)
-	end
+	if #map.spawns ~= 11 then error("SurvivorSpawnCountMismatch:" .. map.id) end
 	local region = map.regions[1]
-	for index, spawnName in ipairs(map.spawns) do
-		local spawn = marker(survivorSpawns, spawnName, centers[region[1]] + survivorSpawnOffsets[index], {SpawnRole = "Survivor", PrototypeOnly = true})
+	for _, spawnName in ipairs(map.spawns) do
+		local spawnPosition = allocateRegionMarkerPosition(region[1], "SurvivorSpawn:" .. spawnName)
+		local spawn = marker(survivorSpawns, spawnName, spawnPosition, {SpawnRole = "Survivor", PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
 		spawn.Name = spawnName
 	end
 	if map.threatSpawn then
-		local spawn = marker(model, "ThreatSpawn", centers[map.regions[2][1]] + Vector3.new(0, 2, -18), {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true})
+		local spawnPosition = allocateRegionMarkerPosition(map.regions[2][1], "ThreatSpawn:" .. map.threatSpawn)
+		local spawn = marker(model, "ThreatSpawn", spawnPosition, {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
 		spawn.Name = "ThreatSpawn"
 		addLabel(spawn, map.threatSpawn .. " / PROVISIONAL")
 	else
-		local anchor = marker(model, "ControllerAnchor", centers[map.regions[2][1]] + Vector3.new(0, 4, -18), {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true})
+		local anchorPosition = allocateRegionMarkerPosition(map.regions[2][1], "ControllerAnchor:" .. map.controllerAnchor)
+		local anchor = marker(model, "ControllerAnchor", anchorPosition, {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
 		anchor.Name = "ControllerAnchor"
 		addLabel(anchor, map.controllerAnchor .. " / COMMAND ONLY")
 	end
+
 
 	local definitions, objectivePoints, extractionPoints = addObjectiveDefinitions(model, map)
 	local firstObjectiveId = map.objectives[1][1]
@@ -745,15 +773,15 @@ local function buildMap(root: Folder, map)
 		volume.CanQuery = false
 		setAttributes(volume, {ProtectionKind = protection[1], RegionId = protection[3], PrototypeOnly = true, GameplayProtectionImplemented = false})
 	end
-	for _, child in ipairs(objectivePoints:GetChildren()) do
+	local objectivePointChildren = objectivePoints:GetChildren()
+	table.sort(objectivePointChildren, function(a, b) return a.Name < b.Name end)
+	for _, child in ipairs(objectivePointChildren) do
 		local objectiveId = child:GetAttribute("ObjectiveId")
 		local targetRegionId = child:GetAttribute("RegionId") or (map.objectiveRegions and map.objectiveRegions[objectiveId])
-		local targetCenter = targetRegionId and centers[targetRegionId]
-		if targetCenter == nil then
-			error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId))
-		end
-		child.CFrame = CFrame.new(targetCenter + Vector3.new(0, 2, 0))
+		if targetRegionId == nil or centers[targetRegionId] == nil then error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId)) end
+		child.CFrame = CFrame.new(allocateRegionMarkerPosition(targetRegionId, "Objective:" .. child.Name))
 		child:SetAttribute("ObjectiveRegionId", targetRegionId)
+		child:SetAttribute("MarkerPlacementStatus", "CollisionCheckedPrototype")
 	end
 	local finalObjectiveId
 	for _, objective in ipairs(map.objectives) do
@@ -764,27 +792,24 @@ local function buildMap(root: Folder, map)
 	end
 	if finalObjectiveId == nil then error("FinalEscapeObjectiveMissing:" .. map.id) end
 	local extractionRegionId = map.extractionRegion
-	local extractionCenter = extractionRegionId and centers[extractionRegionId]
-	if extractionCenter == nil then error("ExtractionRegionMissing:" .. map.id .. ":" .. tostring(extractionRegionId)) end
+	if extractionRegionId == nil or centers[extractionRegionId] == nil then error("ExtractionRegionMissing:" .. map.id .. ":" .. tostring(extractionRegionId)) end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
-		child.CFrame = CFrame.new(extractionCenter + Vector3.new(0, 2, 0))
+		child.CFrame = CFrame.new(allocateRegionMarkerPosition(extractionRegionId, "Extraction:" .. child.Name))
+		child:SetAttribute("MarkerPlacementStatus", "CollisionCheckedPrototype")
 		child:SetAttribute("ObjectiveId", finalObjectiveId)
 		child:SetAttribute("RegionId", extractionRegionId)
 	end
 
 	-- Canonical design-manifest resource nodes are represented as prototype-only markers.
 	-- ResourceId, NodeInstanceId, Quantity and respawn policy remain unset until service-owner approval.
-	local resourceCountsByRegion = {}
 	for _, resourceDefinition in ipairs(map.resources or {}) do
 		local nodeId, itemId, regionId = resourceDefinition[1], resourceDefinition[2], resourceDefinition[3]
-		local center = centers[regionId]
-		if center == nil then error("ResourceNodeRegionMissing:" .. tostring(nodeId) .. ":" .. tostring(regionId)) end
-		local regionIndex = (resourceCountsByRegion[regionId] or 0) + 1
-		resourceCountsByRegion[regionId] = regionIndex
-		local offset = Vector3.new(18 + ((regionIndex - 1) % 2) * 8, 2, 12 + math.floor((regionIndex - 1) / 2) * 8)
-		local resource = marker(resourceSpawns, nodeId, center + offset, {
+		if centers[regionId] == nil then error("ResourceNodeRegionMissing:" .. tostring(nodeId) .. ":" .. tostring(regionId)) end
+		local resourcePosition = allocateRegionMarkerPosition(regionId, "Resource:" .. nodeId)
+		local resource = marker(resourceSpawns, nodeId, resourcePosition, {
 			ManifestNodeId = nodeId, ItemId = itemId, RegionId = regionId, PrototypeOnly = true,
 			ResourceIdMappingStatus = "OwnerReviewRequired", QuantityStatus = "Unapproved", RespawnStatus = "Unapproved",
+			MarkerPlacementStatus = "CollisionCheckedPrototype",
 		})
 		resource.Material = Enum.Material.Slate
 		addLabel(resource, nodeId .. " / " .. itemId .. " / PROTOTYPE")
@@ -792,11 +817,12 @@ local function buildMap(root: Folder, map)
 	for _, shelterDefinition in ipairs(map.shelters or {}) do
 		local center = centers[shelterDefinition.region]
 		if center == nil then error("ShelterZoneRegionMissing:" .. tostring(shelterDefinition.id)) end
-		local shelter = marker(shelterZones, shelterDefinition.id, center + Vector3.new(-20, 2, -14), {
+		local shelterPosition = allocateRegionMarkerPosition(shelterDefinition.region, "Shelter:" .. shelterDefinition.id)
+		local shelter = marker(shelterZones, shelterDefinition.id, shelterPosition, {
 			ZoneId = shelterDefinition.id, RegionId = shelterDefinition.region,
 			AllowedBuildables = table.concat(shelterDefinition.buildables, ","),
 			FootprintBoundsStatus = "TBD_MAP_ASSET", StructureLimitStatus = "TBD_POSITIVE_INTEGER",
-			PlacementValidationImplemented = false, PrototypeOnly = true,
+			PlacementValidationImplemented = false, PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype",
 		})
 		shelter.Transparency = 0.55
 		addLabel(shelter, shelterDefinition.id .. " / FOOTPRINT TBD")
