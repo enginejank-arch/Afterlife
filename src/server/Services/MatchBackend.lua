@@ -734,7 +734,7 @@ function MatchBackend:PrepareCompositeMatch(matchId: string, request: any)
 	end
 	if not MapCatalog.IsKnown(request.MapId) then return false, nil, "InvalidMapId" end
 	if not MapCatalog.IsRuntimeReady(request.MapId) then return false, nil, "MapNotRuntimeReady" end
-	if not validCompositeId(request.MatchConfigVersion) then return false, nil, "InvalidMatchConfigVersion" end
+	if not validCompositeId(request.MatchConfigVersion) or request.MatchConfigVersion ~= self._config.MatchConfigVersion then return false, nil, "InvalidMatchConfigVersion" end
 	local groups, roster, seenGroups, seenUsers = {}, {}, {}, {}
 	local total, hasControllerCandidate = 0, false
 	for _, source in ipairs(request.Groups) do
