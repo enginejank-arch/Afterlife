@@ -1158,8 +1158,19 @@ function MatchService:_attemptDisconnectRequest(userId: number, request: any)
 		return false, request.LastReason
 	end
 
-	if typeof(detail) ~= "table" or detail.UserId ~= userId
-		or detail.DisconnectId ~= request.DisconnectId then
+	local resultIdentityMatches = typeof(detail) == "table"
+		and detail.UserId == userId
+		and detail.DisconnectId == request.DisconnectId
+		and detail.OccurredAt == request.OccurredAt
+		and detail.PolicyRevision == request.PolicyRevision
+	if resultIdentityMatches then
+		if action == "AbortPreStart" then
+			resultIdentityMatches = detail.GraceDeadline == nil
+		else
+			resultIdentityMatches = detail.GraceDeadline == request.GraceDeadline
+		end
+	end
+	if not resultIdentityMatches then
 		request.LastReason = "DisconnectRecoveryResultIdentityMismatch"
 		match.InfrastructureRecoveryPending = true
 		self:_scheduleDisconnectRecoveryRetry()
