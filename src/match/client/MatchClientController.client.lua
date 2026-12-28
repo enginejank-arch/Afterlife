@@ -386,7 +386,7 @@ local function render()
 			then string.upper(survivorPayload.Role) else "WAITING"
 		conditionLabel.Text = "ROLE · " .. roleLabel .. "  |  " .. string.upper(survivorPayload.ParticipationState)
 	else
-		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
 	end
 
 	local combatSnapshot = state:GetDomainSnapshot("Combat")
