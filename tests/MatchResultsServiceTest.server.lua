@@ -69,5 +69,27 @@ if repeatedStatus ~= "AlreadyFinalized"
 	or repeated.Result.ResultFingerprint ~= aggregate.Result.ResultFingerprint then
 	error("Result finalization is not deterministic")
 end
+local failureCapture = nil
+local failureRepository = {}
+function failureRepository:FinalizeResult(result, plan, operationId, _expectedRevision)
+	failureCapture = { Result = result, Plan = plan, OperationId = operationId }
+	return "Finalized", { RecordRevision = 1, Result = result, RewardPlan = plan }, nil
+end
+local failureService = MatchResultsService.new({
+	Repository = failureRepository, RewardPolicy = RewardPolicy,
+	HttpService = { GenerateGUID = function() return "UNUSED" end },
+	Clock = function() return 600 end,
+})
+local failureStatus, failureAggregate = failureService:FinalizeAdmissionFailure({
+	MatchId = "MATCH_FAILED", TransferId = "TRANSFER_FAILED", RecordRevision = 3,
+	RosterUserIds = { 2001, 2002, 2003, 2004 },
+	MapId = "HollowForest", MapVersion = "MAP_V1", MatchConfigVersion = "MATCH_CONFIG_V1",
+}, "MapTemplateMissing")
+if failureStatus ~= "Finalized" or failureAggregate.Result.Outcome ~= "InvalidMatch"
+	or #failureAggregate.RewardPlan.Grants ~= 0
+	or failureAggregate.Result.Participants[1].Role ~= "Unassigned" then
+	error("Admission failure must create a zero-grant InvalidMatch result")
+end
+failureService:Destroy()
 service:Destroy()
-print("MatchResultsService self-test: 5/5 passed")
+print("MatchResultsService self-test: 6/6 passed")
