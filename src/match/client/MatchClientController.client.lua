@@ -8,7 +8,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local MatchClientState = require(script.Parent:WaitForChild("MatchClientState"))
+local MatchClientSettings = require(script.Parent:WaitForChild("MatchClientSettings"))
 local state = MatchClientState.new()
+local settings = MatchClientSettings.new()
+local UserInputService = game:GetService("UserInputService")
 
 local REMOTE_NAMES = table.freeze({
 	MatchSnapshot = "MatchSnapshot",
@@ -51,7 +54,7 @@ local title = Instance.new("TextLabel")
 title.Name = "MapTitle"
 title.BackgroundTransparency = 1
 title.Position = UDim2.fromOffset(14, 10)
-title.Size = UDim2.new(1, -28, 0, 24)
+title.Size = UDim2.new(1, -122, 0, 24)
 title.Font = Enum.Font.GothamSemibold
 title.TextSize = 16
 title.TextColor3 = Color3.fromRGB(235, 239, 243)
@@ -83,13 +86,137 @@ detail.TextXAlignment = Enum.TextXAlignment.Left
 detail.Text = "Waiting for authoritative server snapshot"
 detail.Parent = panel
 
+local settingsButton = Instance.new("TextButton")
+settingsButton.Name = "AccessibilitySettingsButton"
+settingsButton.AnchorPoint = Vector2.new(1, 0)
+settingsButton.Position = UDim2.new(1, -10, 0, 10)
+settingsButton.Size = UDim2.fromOffset(96, 28)
+settingsButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+settingsButton.BorderSizePixel = 0
+settingsButton.Font = Enum.Font.GothamSemibold
+settingsButton.TextSize = 10
+settingsButton.TextColor3 = Color3.fromRGB(235, 239, 243)
+settingsButton.Text = "ACCESSIBILITY"
+settingsButton.Parent = panel
+local settingsButtonCorner = Instance.new("UICorner")
+settingsButtonCorner.CornerRadius = UDim.new(0, 5)
+settingsButtonCorner.Parent = settingsButton
+
+local settingsPanel = Instance.new("Frame")
+settingsPanel.Name = "AccessibilitySettings"
+settingsPanel.Position = UDim2.fromOffset(18, 116)
+settingsPanel.Size = UDim2.fromOffset(300, 246)
+settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
+settingsPanel.BackgroundTransparency = 0.04
+settingsPanel.BorderSizePixel = 0
+settingsPanel.Visible = false
+settingsPanel.Parent = gui
+local settingsCorner = Instance.new("UICorner")
+settingsCorner.CornerRadius = UDim.new(0, 8)
+settingsCorner.Parent = settingsPanel
+local settingsStroke = Instance.new("UIStroke")
+settingsStroke.Color = Color3.fromRGB(83, 101, 119)
+settingsStroke.Parent = settingsPanel
+
+local settingsTitle = Instance.new("TextLabel")
+settingsTitle.BackgroundTransparency = 1
+settingsTitle.Position = UDim2.fromOffset(14, 8)
+settingsTitle.Size = UDim2.new(1, -28, 0, 24)
+settingsTitle.Font = Enum.Font.GothamSemibold
+settingsTitle.TextSize = 14
+settingsTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
+settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+settingsTitle.Text = "ACCESSIBILITY"
+settingsTitle.Parent = settingsPanel
+
+local settingsList = Instance.new("UIListLayout")
+settingsList.Padding = UDim.new(0, 5)
+settingsList.SortOrder = Enum.SortOrder.LayoutOrder
+settingsList.Parent = settingsPanel
+
+local settingsPadding = Instance.new("UIPadding")
+settingsPadding.PaddingTop = UDim.new(0, 38)
+settingsPadding.PaddingBottom = UDim.new(0, 10)
+settingsPadding.PaddingLeft = UDim.new(0, 12)
+settingsPadding.PaddingRight = UDim.new(0, 12)
+settingsPadding.Parent = settingsPanel
+
+local settingButtons = {}
+local settingRows = {
+	{ Key = "TextScale", Label = "Text size" },
+	{ Key = "HighContrast", Label = "High contrast" },
+	{ Key = "Captions", Label = "Captions" },
+	{ Key = "ReducedMotion", Label = "Reduced motion" },
+	{ Key = "LowEffects", Label = "Low effects" },
+}
+local function settingLabel(key: string, label: string): string
+	local value = settings:Get(key)
+	if key == "TextScale" then return string.format("%s  ·  %d%%", label, math.floor(value * 100 + 0.5)) end
+	return string.format("%s  ·  %s", label, if value then "ON" else "OFF")
+end
+for index, row in ipairs(settingRows) do
+	local button = Instance.new("TextButton")
+	button.Name = row.Key
+	button.LayoutOrder = index
+	button.Size = UDim2.new(1, 0, 0, 34)
+	button.BackgroundColor3 = Color3.fromRGB(36, 47, 60)
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.Gotham
+	button.TextSize = 12
+	button.TextColor3 = Color3.fromRGB(235, 239, 243)
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	button.Text = "  " .. settingLabel(row.Key, row.Label)
+	button.Parent = settingsPanel
+	local rowCorner = Instance.new("UICorner")
+	rowCorner.CornerRadius = UDim.new(0, 5)
+	rowCorner.Parent = button
+	button.Activated:Connect(function()
+		if row.Key == "TextScale" then
+			settings:CycleTextScale()
+		else
+			settings:Set(row.Key, not settings:Get(row.Key))
+		end
+	end)
+	settingButtons[row.Key] = { Button = button, Label = row.Label }
+end
+
+settingsButton.Activated:Connect(function()
+	settingsPanel.Visible = not settingsPanel.Visible
+end)
+
+local function refreshSettings()
+	local contrast = settings:Get("HighContrast")
+	panel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	local scale = settings:Get("TextScale")
+	title.TextSize = math.floor(16 * scale)
+	phase.TextSize = math.floor(13 * scale)
+	detail.TextSize = math.floor(11 * scale)
+	for key, item in pairs(settingButtons) do
+		item.Button.Text = "  " .. settingLabel(key, item.Label)
+		item.Button.TextSize = math.floor(12 * scale)
+	end
+end
+settings:GetChangedSignal():Connect(refreshSettings)
+refreshSettings()
+
+local function inputLabel(): string
+	local preferred = UserInputService.PreferredInput
+	if preferred == Enum.PreferredInput.Touch then return "TOUCH" end
+	if preferred == Enum.PreferredInput.Gamepad then return "GAMEPAD" end
+	return "KEYBOARD / MOUSE"
+end
+
 local function render()
 	local view = state:GetView()
 	if view.MatchId == nil then return end
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
-	detail.Text = string.format("Phase revision %d  |  Map %s", view.PhaseRevision, view.MapVersion or "—")
+	detail.Text = string.format("%s  |  PHASE REV %d  |  MAP %s",
+		inputLabel(), view.PhaseRevision, view.MapVersion or "—")
 end
+
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
 
 local function bindRemote(remote: Instance)
 	if not remote:IsA("RemoteEvent") then return end
