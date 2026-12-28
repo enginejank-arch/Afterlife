@@ -92,6 +92,34 @@ ok, reason = emptyPublisher:PublishAll(player)
 expect(not ok and reason == "NoDomainsRegistered", "reject empty snapshot provider registry")
 emptyPublisher:Destroy()
 
+local partialSnapshotCalls = {}
+local partialPublisher = MatchSnapshotPublisher.new({
+	ProtocolVersion = "1",
+	MatchSnapshotRemote = {
+		FireClient = function(_, target, envelope)
+			table.insert(partialSnapshotCalls, { Player = target, Envelope = envelope })
+		end,
+	},
+	MatchNotificationRemote = notificationRemote,
+	GetPlayerMatchContext = function() return context end,
+	HttpService = http,
+	Clock = function() return 123 end,
+})
+partialPublisher:RegisterDomain("AUnavailable", {
+	GetSafeSnapshot = function() return nil end,
+})
+partialPublisher:RegisterDomain("ZAvailable", {
+	GetSafeSnapshot = function()
+		return { SnapshotType = "Available", DomainRevision = 1, Payload = { Ready = true } }
+	end,
+})
+ok, reason = partialPublisher:PublishAll(player)
+expect(not ok and string.find(reason, "AUnavailable:SafeSnapshotUnavailable", 1, true) ~= nil,
+	"report unavailable optional provider without claiming full success")
+expect(#partialSnapshotCalls == 1 and partialSnapshotCalls[1].Envelope.DomainType == "ZAvailable",
+	"continue publishing independent domains after one provider is unavailable")
+partialPublisher:Destroy()
+
 local spatialProvider = {
 	GetSafeSnapshot = function()
 		return {
