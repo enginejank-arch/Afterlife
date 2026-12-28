@@ -546,6 +546,7 @@ local function buildMap(root: Folder, map)
 		addLabel(tile, label)
 		local landmarkBase = landmark(geometry, landmarkKind, center)
 		landmarkBase.Name = regionId .. "_LandmarkBase"
+		setAttributes(landmarkBase, {RegionId = regionId, LandmarkKind = landmarkKind, PrototypeOnly = true})
 		local regionFolder = makeFolder(regions, regionId)
 		setAttributes(regionFolder, {RegionId = regionId, Purpose = label, PrototypeOnly = true})
 		local volume = makePart(regionFolder, "RegionVolume", Vector3.new(82, 48, 72), CFrame.new(center + Vector3.new(0, 22, 0)), Enum.Material.ForceField, BLOCKOUT_COLOR)
