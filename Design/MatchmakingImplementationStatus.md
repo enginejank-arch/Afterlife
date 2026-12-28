@@ -53,3 +53,8 @@ F. Execute Luau checks, Studio contract tests, multi-server races, worker restar
 Implementation stack: [PR #10](https://github.com/enginejank-arch/Afterlife/pull/10) durable queue foundation; [PR #15](https://github.com/enginejank-arch/Afterlife/pull/15) party-aware admission; this OD-069 increment is stacked on PR #15. The canonical vault source is synchronized separately.
 
 A 1–24 social lobby must not be silently treated as a single 2–12 match roster. PartyService now derives intact 2–3 member party and solo queue units. The remaining public-matchmaking blockers are worker orchestration, cross-server source locking, durable subset-roster transfer and MatchPlace admission/runtime integration.
+
+
+## Cross-branch decision conflict
+
+Open PR #32 claims OD-070 party-member Threat eligibility. The canonical vault register contains no OD-070 and OD-067 still defines premade parties as Survivor-only. This implementation branch follows the canonical register; do not merge the PR #32 role-eligibility change until the Project Owner records/resolves OD-070. The no-player-role-choice condition from OD-069 is independent and remains binding.
