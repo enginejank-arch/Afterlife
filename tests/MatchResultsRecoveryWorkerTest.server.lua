@@ -40,13 +40,13 @@ function repository:ReconcileAggregate(matchId)
 	return "Reconciled", { MatchId = matchId }, nil
 end
 
-local rewards = {}
+local rewards = { _repository = repository }
 function rewards:DeliverPending(matchId)
 	rewardCalls[matchId] = (rewardCalls[matchId] or 0) + 1
 	return "Complete", { MatchId = matchId }, nil
 end
 
-local returns = {}
+local returns = { _repository = repository }
 function returns:RecoverClaimedAttempts(matchId)
 	returnClaimCalls[matchId] = (returnClaimCalls[matchId] or 0) + 1
 	return "Reconciled", { MatchId = matchId }, nil
@@ -84,6 +84,18 @@ local second = callbacks[2]
 second()
 assert(rewardCalls.MATCH_C == 1, "second page result must be dispatched")
 assert(#callbacks == 3 and scheduledCursors[3] == nil, "completed scan must schedule a fresh full sweep")
+
+local mismatchedRepository = {}
+local mismatchOk = pcall(function()
+	Worker.new({
+		Repository = mismatchedRepository,
+		RewardService = rewards,
+		ScheduleNextPass = function() return true end,
+		PageSize = 2,
+		MaxPagesPerPass = 1,
+	})
+end)
+assert(not mismatchOk, "worker must reject a competing result repository instance")
 
 worker:Destroy()
 local stopped, stoppedSummary, stoppedReason = worker:RunPass(nil)
