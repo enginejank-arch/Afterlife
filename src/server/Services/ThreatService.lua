@@ -436,31 +436,35 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 	local record = match.Requests[abilityRequestId]
 	if record == nil then return "NotFound", nil, "AbilityRequestNotFound" end
 	if record.State == "RecoveryPending" then
-		local ok, status, effectSnapshot, reason = pcall(
-			match.Runtime.GetEffectStatus, match.Runtime, match.MatchId, record.EffectId
-		)
-		if ok and status == "Found" and typeof(effectSnapshot) == "table" then
-			if effectSnapshot.Status == "Succeeded" or effectSnapshot.Status == "AlreadyApplied" then
-				record.State = "Applied"
-				record.EffectSnapshot = effectSnapshot.Snapshot
-				record.CompletedAt = self._now()
-				record.Reason = nil
-			elseif effectSnapshot.Status == "Rejected" or effectSnapshot.Status == "Conflict" then
-				record.State = "Rejected"
-				record.Reason = effectSnapshot.Reason or "EffectCommitRejected"
+		if record.Stage == "Validation" or record.Stage == "Telegraph" then
+			return self:_advanceRequest(match, record)
+		elseif record.Stage == "EffectCommit" then
+			local ok, status, effectRecord, reason = pcall(
+				match.Runtime.GetEffectStatus, match.Runtime, match.MatchId, record.EffectId
+			)
+			if ok and status == "Found" and typeof(effectRecord) == "table" then
+				if effectRecord.Status == "Succeeded" or effectRecord.Status == "AlreadyApplied" then
+					record.State = "Applied"
+					record.EffectSnapshot = effectRecord.Snapshot
+					record.CompletedAt = self._now()
+					record.Reason = nil
+				elseif effectRecord.Status == "Rejected" or effectRecord.Status == "Conflict" then
+					record.State = "Rejected"
+					record.Reason = effectRecord.Reason or "EffectCommitRejected"
+				end
+			elseif ok and status == "NotFound" then
+				-- Retry only with the same server EffectId; the executor must deduplicate it.
+				self:_commitRequest(match, record)
+			else
+				record.Reason = reason or "EffectOutcomeStillUnknown"
 			end
-		elseif ok and status == "NotFound" and record.Reservation ~= nil then
-			-- Re-submit only the same server EffectId; the runtime must deduplicate it.
-			self:_commitRequest(match, record)
-		else
-			record.Reason = reason or "EffectOutcomeStillUnknown"
 		end
+	elseif record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) and self._now() >= record.TelegraphEndsAt then
+		self:_commitRequest(match, record)
 	end
 	local status = if record.State == "Applied" then "Succeeded"
 		elseif record.State == "Rejected" or record.State == "Cancelled" then "Rejected"
-		elseif record.State == "RecoveryPending" or record.State == "Telegraphing"
-			or record.State == "ResourceReserved" or record.State == "EffectCommitted" then "Pending"
-		else "Found"
+		else "Pending"
 	return status, self:_requestSnapshot(record), record.Reason
 end
 
