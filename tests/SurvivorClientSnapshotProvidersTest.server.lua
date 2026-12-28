@@ -81,6 +81,38 @@ expect(combat.Payload.UserId == nil and combat.Payload.PolicyVersion == nil,
 	"omit combat identity and policy fields")
 expect(#combatCalls == 1 and combatCalls[1].Player == player,
 	"query combat state using invoking player")
+expect(combat.Payload.StatusEffects[1].SourceEffectId == nil,
+	"copy only approved status presentation fields")
+
+dependencies.CombatService.GetParticipantCombatSnapshot = function()
+	return "Found", {
+		Health = math.huge, MaxHealth = 100, StatusEffects = {},
+		ParticipationState = "Active", ParticipantStateRevision = 4,
+		ParticipantPhaseRevision = 3, CombatRevision = 10, PhaseRevision = 3,
+	}
+end
+expect(providers.Combat:GetSafeSnapshot(player, context) == nil,
+	"reject non-finite combat health")
+
+dependencies.CombatService.GetParticipantCombatSnapshot = function()
+	return "Found", {
+		Health = 40, MaxHealth = 100, StatusEffects = { { StatusId = "Slow", RemainingSeconds = 0 } },
+		ParticipationState = "Active", ParticipantStateRevision = 4,
+		ParticipantPhaseRevision = 3, CombatRevision = 10, PhaseRevision = 3,
+	}
+end
+expect(providers.Combat:GetSafeSnapshot(player, context) == nil,
+	"reject expired or malformed status presentation")
+
+dependencies.CombatService.GetParticipantCombatSnapshot = function()
+	return "Found", {
+		Health = 40, MaxHealth = 100, StatusEffects = {},
+		ParticipationState = "InventedState", ParticipantStateRevision = 4,
+		ParticipantPhaseRevision = 3, CombatRevision = 10, PhaseRevision = 3,
+	}
+end
+expect(providers.Combat:GetSafeSnapshot(player, context) == nil,
+	"reject unknown participation state")
 local inventory = providers.Inventory:GetSafeSnapshot(player, context)
 expect(inventory ~= nil and inventory.SnapshotType == "SelfInventory" and inventory.DomainRevision == 6,
 	"build self inventory snapshot")
