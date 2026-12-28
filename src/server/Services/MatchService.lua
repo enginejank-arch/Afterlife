@@ -1222,11 +1222,18 @@ function MatchService:_startDisconnectRecovery(userId: number, player: any)
 	end
 	if match.DisconnectedUserIds[userId] == true then
 		local existingEvent = match.DisconnectEvents[userId]
-		if existingEvent ~= nil and existingEvent.ExpiryScheduled ~= true then
+		if existingEvent ~= nil and existingEvent.ExpiryCompleted ~= true
+			and existingEvent.ExpiryScheduled ~= true then
 			local scheduled, reason = self:_scheduleDisconnectExpiry(
 				userId, existingEvent.DisconnectId, existingEvent.GraceDeadline
 			)
 			existingEvent.ExpiryScheduled = scheduled == true
+			if not scheduled then
+				match.DisconnectRecoveryPending = true
+				self:_scheduleDisconnectRecoveryRetry()
+			else
+				self:_refreshDisconnectRecoveryFlags()
+			end
 			return scheduled, reason
 		end
 		return true, nil
