@@ -233,6 +233,10 @@
         "MatchSnapshotPublisherLifecycleAdapterTest": {
           "$className": "Script",
           "$path": "tests/MatchSnapshotPublisherLifecycleAdapterTest.server.lua"
+        },
+        "MatchRuntimePublicationPreparationTest": {
+          "$className": "Script",
+          "$path": "tests/MatchRuntimePublicationPreparationTest.server.lua"
         }
       }
     },
