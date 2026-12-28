@@ -153,3 +153,12 @@ Agent 1 was notified on PR #69. These are composition/provider blockers, not per
 ## Client phase-transition graph enforcement — 2026-12-28
 
 MatchClientState now mirrors the current MatchService ALLOWED_TRANSITIONS graph. Snapshots and notifications reject backward/unreachable phase changes and phase-revision conflicts; forward jumps are accepted only when a legal path exists and the PhaseRevision delta is at least the minimum number of transitions on that path. This permits recovery from skipped intermediate notifications without accepting impossible transitions. MatchClientStateTest now covers a legal Active→FinalObjective forward skip, invalid Active→Preparation rollback, terminal Results notification, unknown phases and revision fencing. Keep this graph synchronized with MatchService when server transitions change.
+
+
+## Current client/provider state — 2026-12-28 10:14Z
+
+- Added `MatchClientRoleSnapshotProvider`: it verifies the invoking Player against the pinned match roster and RoleService, then projects only `Payload.OwnRole` with `DomainRevision = RosterRevision`. Its test covers Survivor/Threat self-projection, non-roster rejection, missing pinned context and unsupported roles. Agent 1 must register it as the `Match` domain.
+- The latest PR #69 MatchSnapshotPublisher now includes `Phase` and `ServerTimestamp` on notifications. PR #71 imports the same provider-based publisher and adds explicit regression assertions for those fields.
+- MatchClientState now mirrors MatchService.ALLOWED_TRANSITIONS and validates both snapshots and notifications. It permits only legal forward paths with sufficient revision delta, rejecting backward/unreachable phases and same-revision conflicts.
+- The test project now registers 36 unique test paths. GitHub Actions run [#251](https://github.com/enginejank-arch/Afterlife/actions/runs/52273620750) passed three Rojo builds, compiled 109 Luau files and validated all 36 paths. Tests were not executed in TestEZ/Studio.
+- PR #69 remains blocked by unconstructed required services in MatchPlaceBootstrap, missing remote provisioning, missing provider/bridge registration, missing Match provider registration, ObjectiveService:SetRoster's missing fourth baseContext argument, and the missing ThreatController project mapping. Agent 1 has the consolidated handoff on PR #69.
