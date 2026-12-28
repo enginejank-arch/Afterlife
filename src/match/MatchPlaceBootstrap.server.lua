@@ -83,10 +83,12 @@ local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
 		end
 	end
+	-- Stop the admission producer first, then unwind the per-match runtime
+	-- while its publication publisher and profile dependencies are still alive.
 	destroyOwned(arrivalService, "MatchArrivalService")
 	destroyOwned(monetizationService, "MonetizationService")
-	destroyOwned(matchSnapshotPublisher, "MatchSnapshotPublisher")
 	destroyOwned(matchRuntimeService, "MatchRuntimeService")
+	destroyOwned(matchSnapshotPublisher, "MatchSnapshotPublisher")
 	destroyOwned(profileSessionService, "ProfileSessionService")
 	destroyOwned(gameplayRuntimeService, "GameplayRuntimeService")
 	destroyOwned(matchService, "MatchService")
