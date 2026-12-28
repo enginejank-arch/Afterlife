@@ -76,8 +76,10 @@ local function isDescendantOf(value: any, ancestor: any): boolean
 	if typeof(value) ~= "Instance" and typeof(value) ~= "table" then return false end
 	if typeof(value.IsDescendantOf) == "function" then
 		local ok, result = pcall(value.IsDescendantOf, value, ancestor)
-		if ok then return result == true end
+		if ok and result == true then return true end
 	end
+	-- Test doubles and partially hydrated server instances can report false
+	-- through IsDescendantOf; the authoritative Parent chain remains decisive.
 	local current = value.Parent
 	local visited = {}
 	while current ~= nil and not visited[current] do
