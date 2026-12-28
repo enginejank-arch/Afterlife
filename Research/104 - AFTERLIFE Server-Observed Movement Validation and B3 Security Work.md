@@ -4,6 +4,7 @@
 **Status:** First source implementation authored; integration and execution remain blocked.  
 **Scope:** Backward security lane B3, prerequisite for trusted gameplay interactions.  
 **Code branch:** `codex/afterlife-movement-validator-b3`  
+**Draft PR:** [#57](https://github.com/enginejank-arch/Afterlife/pull/57)  
 **Upstream:** PR #54 head `19ecc92682764a1573bbdc2dd1c9cfa6f857736d`.
 
 ## 1. Research findings cross-referenced with project source
@@ -32,7 +33,7 @@ Research/56, /69, /89 and the PR #54 source were cross-checked. Research/57 and 
 - A synchronous `OnViolation` hook. The hook may neutralize movement, but trust remains false until the authorized recovery path explicitly resets the player.
 - Cleanup of player state and RunService connections.
 
-The pure `EvaluateSample` function is covered by seven authored deterministic cases in `tests/MovementValidatorTest.server.lua`.
+The pure `EvaluateSample` function is covered by eight authored deterministic cases in `tests/MovementValidatorTest.server.lua`.
 
 ## 3. Explicit limitations and tuning gates
 
