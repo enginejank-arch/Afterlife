@@ -480,7 +480,7 @@ function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
 			if typeof(definition) ~= "table" or typeof(definition.Clear) ~= "function" then
 				return false, "HazardCleanupDefinitionUnavailable:" .. effectId
 			end
-			if region == nil or typeof(region) ~= "Instance" or region.Parent == nil then
+			if region == nil or not self._isInstance(region) or region.Parent == nil then
 				return false, "HazardCleanupRegionUnavailable:" .. effect.RegionId
 			end
 			local clearOk, clearResult = pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
