@@ -169,6 +169,7 @@ local ok, startupError = pcall(function()
 			MonetizationService = monetizationService,
 			MatchArrivalService = arrivalService,
 		},
+		AdmissionProducerName = "MatchArrivalService",
 		RequiredServiceNames = {
 			"MatchService",
 			"MatchRuntimeService",
