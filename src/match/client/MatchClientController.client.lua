@@ -1377,7 +1377,7 @@ local function inputLabel(): string
 	return "KEYBOARD / MOUSE"
 end
 
-local remoteStatus = "MATCH CONNECTION UNAVAILABLE · REJOIN IF IT PERSISTS"
+local remoteStatus = "CONNECTION UNAVAILABLE · REJOIN IF STUCK"
 local boundRemotes = {}
 
 local function isFiniteNumber(value: any): boolean
