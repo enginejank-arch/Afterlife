@@ -6,8 +6,15 @@ local Diagnostics = require(Services:WaitForChild("PerformanceDiagnostics"))
 
 local previousEnabled = Diagnostics.Enabled
 Diagnostics.Reset()
-Diagnostics.Enabled = true
+Diagnostics.Enabled = false
 
+local passthrough = Diagnostics.Measure("Tests.DisabledPassthrough", function()
+	return "unmeasured"
+end)
+assert(passthrough == "unmeasured", "Disabled Measure must preserve callback results")
+assert(next(Diagnostics.GetSnapshot().Metrics) == nil, "Disabled Measure must not record samples")
+
+Diagnostics.Enabled = true
 local first, second = Diagnostics.Measure("Tests.MultiReturn", function()
 	return "preserved", 42
 end)
@@ -28,6 +35,13 @@ assert(measured ~= nil and measured.Count == 1 and measured.SampleCount == 1, "S
 assert(measured.P95Ms >= 0 and measured.MaxMs >= measured.LastMs, "Duration percentiles must be valid")
 assert(failed ~= nil and failed.Count == 1, "Failed duration must also be recorded")
 assert(snapshot.Counters["Tests.Counter"] == 3, "Counters must aggregate values")
+
+for _ = 1, 125 do
+	Diagnostics.Measure("Tests.BoundedRing", function() end)
+end
+local ringMetric = Diagnostics.GetSnapshot().Metrics["Tests.BoundedRing"]
+assert(ringMetric ~= nil and ringMetric.Count == 125, "Ring metric must track total operation count")
+assert(ringMetric.SampleCount == 120, "Timing samples must stay within the bounded ring capacity")
 
 Diagnostics.Reset()
 Diagnostics.Enabled = previousEnabled
