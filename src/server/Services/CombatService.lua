@@ -389,6 +389,7 @@ function Service:_matchSnapshot(match: any): any
 		MatchId = match.MatchId,
 		RosterRevision = match.RosterRevision,
 		MapVersion = match.MapVersion,
+		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		Revision = match.Revision,
 		Participants = participants,
