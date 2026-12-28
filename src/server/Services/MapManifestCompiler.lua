@@ -43,7 +43,7 @@ local function freezeDeep(value: any): any
 	return table.freeze(value)
 end
 
-local function compileObjectives(manifest: any, regions: {[string]: boolean})
+local function compileObjectives(manifest: any)
 	if typeof(manifest.RequiredObjectives) ~= "table" or #manifest.RequiredObjectives == 0
 		or typeof(manifest.OptionalObjectives) ~= "table" then
 		return nil, "ObjectiveCollectionsMissing"
@@ -57,8 +57,7 @@ local function compileObjectives(manifest: any, regions: {[string]: boolean})
 			end
 			local dependencies = copyStringArray(node.Dependencies, true)
 			if dependencies == nil then return false, "InvalidObjectiveDependencies:" .. node.ObjectiveId end
-			if not isPositiveInteger(node.RequiredPlayers) or node.RequiredPlayers > 11
-				or not isPositiveInteger(node.RequiredProgress) then
+			if node.RequiredPlayers ~= 1 or not isPositiveInteger(node.RequiredProgress) then
 				return false, "InvalidObjectiveTuning:" .. node.ObjectiveId
 			end
 			local objectiveType = node.ObjectiveType
@@ -68,6 +67,8 @@ local function compileObjectives(manifest: any, regions: {[string]: boolean})
 			if objectiveType == "FinalEscape" then
 				finalCount += 1
 				if isOptional then return false, "FinalEscapeCannotBeOptional" end
+			elseif not isOptional and objectiveType == "OptionalObjective" then
+				return false, "RequiredObjectiveMarkedOptional:" .. node.ObjectiveId
 			end
 			local compiled = {
 				ObjectiveId = node.ObjectiveId,
@@ -92,12 +93,15 @@ local function compileObjectives(manifest: any, regions: {[string]: boolean})
 	if finalCount ~= 1 then return nil, "ExactlyOneFinalEscapeRequired" end
 	if manifest.ExtractionReadinessObjectiveId ~= manifest.RequiredObjectives[#manifest.RequiredObjectives].ObjectiveId
 		or byId[manifest.ExtractionReadinessObjectiveId] == nil
-		or byId[manifest.ExtractionReadinessObjectiveId].ObjectiveType ~= "FinalEscape" then
+		or byId[manifest.ExtractionReadinessObjectiveId].ObjectiveType ~= "FinalEscape"
+		or #byId[manifest.ExtractionReadinessObjectiveId].Dependencies == 0 then
 		return nil, "ExtractionReadinessObjectiveMismatch"
 	end
+	local finalEscapeId = manifest.ExtractionReadinessObjectiveId
 	for _, objective in ipairs(objectives) do
 		for _, dependencyId in ipairs(objective.Dependencies) do
 			if byId[dependencyId] == nil then return nil, "UnknownObjectiveDependency:" .. dependencyId end
+			if dependencyId == finalEscapeId then return nil, "ObjectiveDependsOnFinalEscape" end
 			if not objective.IsOptional and not requiredIds[dependencyId] then
 				return nil, "RequiredObjectiveDependsOnOptional:" .. objective.ObjectiveId
 			end
@@ -139,6 +143,9 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			return nil, "InvalidOrDuplicateRecord:" .. idKey
 		end
 		seen[record[idKey]] = true
+		if idKey == "HazardId" and (typeof(record.HazardType) ~= "string" or record.HazardType == "") then
+			return nil, "HazardTypeMissing:" .. record[idKey]
+		end
 		local compiled = table.clone(record)
 		if itemIdsRequired then
 			local itemIds = copyStringArray(record.ItemIds)
@@ -174,7 +181,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 
 	local regions, regionSet, regionReason = compileRegions(manifest)
 	if regions == nil then return nil, regionReason end
-	local objectives, objectiveReason = compileObjectives(manifest, regionSet)
+	local objectives, objectiveReason = compileObjectives(manifest)
 	if objectives == nil then return nil, objectiveReason end
 	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false)
 	if hazardZones == nil then return nil, hazardReason end
