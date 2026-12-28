@@ -17,6 +17,7 @@ map:
   displayName: "The Forgotten Valley"
   theme: "Flood-damaged mountain town"
   threatArchetypeId: TEMPEST
+  pillar: Disaster
   controllerMode: EnvironmentController
   survivalPillar: DisasterSurvival
   mapModelName: "ForgottenValley"
