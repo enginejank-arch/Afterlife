@@ -197,6 +197,12 @@ function ShelterService.GetNonReconcileStatus(status: string): string?
 	return nil
 end
 
+function ShelterService.GetNonReconcileRepairStatus(status: string): string?
+	if status == "Succeeded" then return "AlreadyApplied" end
+	if status == "Rejected" or status == "Conflict" then return status end
+	return nil
+end
+
 function ShelterService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.RunService ~= nil, "RunServiceRequired")
@@ -1373,6 +1379,13 @@ function ShelterService:_applyRepairState(operation: any): (string, any?, string
 		operation.Reason = "RepairMutationLockLost"
 		return "Pending", self:_repairSnapshot(operation), operation.Reason
 	end
+	if structure.Model == nil or typeof(structure.Model) ~= "Instance"
+		or structure.Model.Parent == nil then
+		operation.Status = "Pending"
+		operation.StructureStatus = "Unavailable"
+		operation.Reason = "RepairStructureModelUnavailable"
+		return "Pending", self:_repairSnapshot(operation), operation.Reason
+	end
 	if structure.Revision ~= operation.PreviousRevision then
 		operation.Status = "Pending"
 		operation.StructureStatus = "Conflict"
@@ -1487,11 +1500,11 @@ function ShelterService:_applyRepairInventory(operation: any, player: Player): (
 end
 
 function ShelterService:_reconcileRepair(operation: any): (string, any?, string?)
-	if operation.Status == "Succeeded" then
-		return "AlreadyApplied", self:_structureSnapshot(operation.StructureId), nil
-	end
-	if operation.Status == "Rejected" or operation.Status == "Conflict" then
-		return operation.Status, self:_repairSnapshot(operation), operation.Reason
+	local terminalStatus = ShelterService.GetNonReconcileRepairStatus(operation.Status)
+	if terminalStatus ~= nil then
+		local result = if terminalStatus == "AlreadyApplied"
+			then self:_structureSnapshot(operation.StructureId) else self:_repairSnapshot(operation)
+		return terminalStatus, result, operation.Reason
 	end
 	if operation.Status == "CompensationRequired" then
 		return self:_applyRepairCompensation(operation)
@@ -1545,6 +1558,9 @@ function ShelterService:RepairStructure(player: any, structureId: string, reques
 	if previousId ~= nil then
 		local existing = self._repairsByOperationId[previousId]
 		if existing == nil then return "Unavailable", nil, "RepairOperationRecordMissing" end
+		if existing.StructureId ~= structureId then
+			return "Conflict", self:_repairSnapshot(existing), "RepairRequestPayloadConflict"
+		end
 		return self:_reconcileRepair(existing)
 	end
 
@@ -1596,8 +1612,11 @@ function ShelterService:RepairStructure(player: any, structureId: string, reques
 	local latestRequests = self._repairRequestsByPlayer[player.UserId]
 	if latestRequests ~= nil and latestRequests[requestId] ~= nil then
 		local existing = self._repairsByOperationId[latestRequests[requestId]]
-		if existing ~= nil then return self:_reconcileRepair(existing) end
-		return "Unavailable", nil, "RepairOperationRecordMissing"
+		if existing == nil then return "Unavailable", nil, "RepairOperationRecordMissing" end
+		if existing.StructureId ~= structureId then
+			return "Conflict", self:_repairSnapshot(existing), "RepairRequestPayloadConflict"
+		end
+		return self:_reconcileRepair(existing)
 	end
 	local count = self._repairCounts[player.UserId] or 0
 	if count >= self._policy.MaxRepairOperationsPerPlayer then
@@ -1711,7 +1730,26 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 			return "Rejected", self:_structureSnapshot(structureId),
 				if sourceOk then tostring(sourceReason or "DamageSourceNotAuthorized") else "DamageSourceValidationError"
 		end
-		local newHealth = math.max(0, record.Health - amount)
+
+		-- Source validation may yield. Re-read the global effect ledger and the
+		-- structure lock before creating a Pending operation or calculating health.
+		local raced = self._damageByEffectId[effectId]
+		if raced ~= nil then
+			if raced.Fingerprint ~= fingerprint then
+				return "Conflict", self:_structureSnapshot(structureId), "DamageEffectPayloadConflict"
+			end
+			if raced.StructureId ~= structureId then
+				return "Conflict", self:_structureSnapshot(structureId), "DamageEffectStructureConflict"
+			end
+			if raced.Status == "Succeeded" then
+				return "AlreadyApplied", self:_structureSnapshot(structureId), nil
+			end
+			previous = raced
+		else
+			if record.MutationInProgress ~= nil or record.PendingDamageEffectId ~= nil then
+				return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+			end
+			local newHealth = math.max(0, record.Health - amount)
 		previous = {
 			StructureId = structureId,
 			MatchId = record.MatchId,
@@ -1722,10 +1760,14 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 			NewRevision = record.Revision + 1,
 			DamageType = damageType,
 		}
-		record.PendingDamageEffectId = effectId
-		self._damageByEffectId[effectId] = previous
+			record.PendingDamageEffectId = effectId
+			self._damageByEffectId[effectId] = previous
+		end
 	end
 
+	if previous.Status == "Succeeded" then
+		return "AlreadyApplied", self:_structureSnapshot(structureId), nil
+	end
 	if record.MutationInProgress ~= nil and record.MutationInProgress ~= effectId then
 		return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 	end
