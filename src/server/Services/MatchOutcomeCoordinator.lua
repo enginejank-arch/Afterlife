@@ -74,6 +74,14 @@ function Coordinator:_policies(context: any)
 	if status ~= "Found" or typeof(policies) ~= "table" then
 		return nil, reason or "OwnerApprovedOutcomePoliciesRequired"
 	end
+	-- A non-candidate configuration string is not sufficient: the executable
+	-- policy implementation and its immutable version must also match exactly.
+	if policies.SurvivorVictoryPolicyVersion ~= self._victoryPolicy.Version then
+		return nil, "SurvivorVictoryPolicyImplementationMismatch"
+	end
+	if policies.DisconnectPolicyVersion ~= self._disconnectPolicy.Version then
+		return nil, "DisconnectPolicyImplementationMismatch"
+	end
 	return policies, nil
 end
 
@@ -151,62 +159,105 @@ function Coordinator:Evaluate(matchContext: any, flags: any?)
 	return "Pending", snapshot, "UnknownSurvivorVictoryDecision"
 end
 
-function Coordinator:HandleDisconnect(matchContext: any, player: any)
+function Coordinator:HandleDisconnect(matchContext: any, player: any, disconnectRequest: any?)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	if typeof(matchContext) ~= "table" or typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return "Rejected", nil, "InvalidDisconnectContext"
 	end
+
+	-- MatchService creates this request once and retains it through bounded
+	-- recovery. Retrying must never mint a new disconnect ID or move its
+	-- occurrence timestamp / grace deadline forward.
+	local request = disconnectRequest
+	if request == nil then
+		local occurredAt = self._now()
+		if not finite(occurredAt) then return "Unavailable", nil, "DisconnectClockUnavailable" end
+		local disconnectId = self._operationIdFactory(matchContext.MatchId, player.UserId, "Disconnect")
+		if not nonEmpty(disconnectId) then return "Unavailable", nil, "DisconnectOperationIdentityUnavailable" end
+		request = {
+			UserId = player.UserId,
+			DisconnectId = disconnectId,
+			OccurredAt = occurredAt,
+			GraceDeadline = nil,
+		}
+	end
+	if typeof(request) ~= "table" or request.UserId ~= player.UserId
+		or not nonEmpty(request.DisconnectId) or not finite(request.OccurredAt) then
+		return "Rejected", nil, "InvalidDisconnectRetryIdentity"
+	end
+
 	local policies, policyReason = self:_policies(matchContext)
-	if policies == nil then return "Pending", nil, policyReason end
-	local now = self._now()
-	if not finite(now) then return "Unavailable", nil, "DisconnectClockUnavailable" end
-	local disconnectId = self._operationIdFactory(matchContext.MatchId, player.UserId, "Disconnect")
-	if not nonEmpty(disconnectId) then return "Unavailable", nil, "DisconnectOperationIdentityUnavailable" end
-	local graceDeadline = now + policies.DisconnectGraceSeconds
+	if policies == nil then return "Pending", request, policyReason end
+	if request.PolicyRevision == nil then
+		request.PolicyRevision = policies.PolicyRevision
+	elseif request.PolicyRevision ~= policies.PolicyRevision then
+		return "Pending", request, "DisconnectPolicyRevisionChanged"
+	end
+	local configuredDeadline = request.OccurredAt + policies.DisconnectGraceSeconds
+	if not finite(configuredDeadline) or configuredDeadline < request.OccurredAt then
+		return "Pending", request, "DisconnectGraceDeadlineInvalid"
+	end
+	if request.GraceDeadline == nil then
+		request.GraceDeadline = configuredDeadline
+	elseif not finite(request.GraceDeadline) or request.GraceDeadline < request.OccurredAt then
+		return "Rejected", request, "DisconnectGraceDeadlineInvalid"
+	elseif request.GraceDeadline ~= configuredDeadline then
+		return "Pending", request, "DisconnectGraceDeadlineChanged"
+	end
+
 	local snapshotStatus, snapshot, snapshotReason = self:GetCanonicalSnapshot(matchContext)
 	if snapshotStatus ~= "Found" or snapshot == nil then
-		return "Pending", nil, snapshotReason or "DisconnectSnapshotUnavailable"
+		return "Pending", request, snapshotReason or "DisconnectSnapshotUnavailable"
 	end
 	local event = {
 		Type = "Disconnect",
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		UserId = player.UserId,
-		DisconnectId = disconnectId,
-		OccurredAt = now,
-		GraceDeadline = graceDeadline,
+		DisconnectId = request.DisconnectId,
+		OccurredAt = request.OccurredAt,
+		GraceDeadline = request.GraceDeadline,
 		MapVersion = matchContext.MapVersion,
 	}
 	local ok, action, participantState, matchState, policyDeadline, reason = pcall(
 		self._disconnectPolicy.Evaluate, snapshot, event, policies.DisconnectPolicyVersion
 	)
-	if not ok then return "Pending", nil, "DisconnectPolicyUnavailable" end
-	if action == "RejectStaleEvent" then return "Rejected", nil, reason or "DisconnectEventRejected" end
-	if action == "RecoveryPending" then return "Pending", nil, reason or "DisconnectRecoveryPending" end
-	local effectiveDeadline = policyDeadline or now
+	if not ok then return "Pending", request, "DisconnectPolicyUnavailable" end
+	if action == "RejectStaleEvent" then return "Rejected", request, reason or "DisconnectEventRejected" end
+	if action == "RecoveryPending" then return "Pending", request, reason or "DisconnectRecoveryPending" end
+	local effectiveDeadline = policyDeadline or request.GraceDeadline
+	if effectiveDeadline ~= request.GraceDeadline then
+		return "Rejected", request, "DisconnectPolicyChangedGraceDeadline"
+	end
 	local pendingStatus, pendingSnapshot, pendingReason = self._participants:MarkDisconnectedPending(
-		matchContext.MatchId, player.UserId, disconnectId, effectiveDeadline
+		matchContext.MatchId, player.UserId, request.DisconnectId, effectiveDeadline
 	)
 	if pendingStatus ~= "Succeeded" and pendingStatus ~= "AlreadyApplied" then
-		return "Pending", nil, pendingReason or "DisconnectParticipantTransitionPending"
+		return "Pending", request, pendingReason or "DisconnectParticipantTransitionPending"
 	end
 	if action == "AbortPreStart" then
 		local terminalStatus, terminalSnapshot, terminalReason = self._participants:MarkDisconnectedTerminal(
-			matchContext.MatchId, player.UserId, disconnectId, effectiveDeadline, disconnectId .. ":prestart-terminal"
+			matchContext.MatchId, player.UserId, request.DisconnectId, effectiveDeadline,
+			request.DisconnectId .. ":prestart-terminal"
 		)
 		if terminalStatus ~= "Succeeded" and terminalStatus ~= "AlreadyApplied" then
-			return "Pending", nil, terminalReason or "PreStartDisconnectTerminalPending"
+			return "Pending", request, terminalReason or "PreStartDisconnectTerminalPending"
 		end
 		return action, {
-			DisconnectId = disconnectId,
+			UserId = player.UserId,
+			DisconnectId = request.DisconnectId,
+			OccurredAt = request.OccurredAt,
 			GraceDeadline = nil,
 			MatchState = matchState,
 			ParticipantSnapshot = terminalSnapshot,
 		}, reason
 	end
 	return action, {
-		DisconnectId = disconnectId,
-		GraceDeadline = policyDeadline,
+		UserId = player.UserId,
+		DisconnectId = request.DisconnectId,
+		OccurredAt = request.OccurredAt,
+		GraceDeadline = request.GraceDeadline,
+		PolicyRevision = request.PolicyRevision,
 		ParticipantState = participantState,
 		MatchState = matchState,
 		ParticipantSnapshot = pendingSnapshot,
