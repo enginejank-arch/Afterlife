@@ -90,6 +90,12 @@
         "ThreatAbilityCatalogTest": {
           "$path": "tests/ThreatAbilityCatalogTest.server.lua"
         },
+        "ThreatAbilityRuntimeTest": {
+          "$path": "tests/ThreatAbilityRuntimeTest.server.lua"
+        },
+        "ThreatMovementServiceTest": {
+          "$path": "tests/ThreatMovementServiceTest.server.lua"
+        },
         "ThreatServiceTest": {
           "$path": "tests/ThreatServiceTest.server.lua"
         },
