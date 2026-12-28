@@ -1,5 +1,5 @@
 --!strict
--- RUIN SEASON | Owner-approved self-only Survivor and Combat snapshot projections.
+-- RUIN SEASON | Service-owned self-only Survivor and Combat snapshot projections.
 -- The providers deliberately expose only the invoking player's own state.
 
 local Providers = {}
@@ -17,13 +17,15 @@ function Providers.new(dependencies: any)
 	assert(typeof(dependencies.CombatService) == "table", "CombatServiceRequired")
 	assert(typeof(dependencies.CombatService.GetParticipantCombatSnapshot) == "function",
 		"GetParticipantCombatSnapshotRequired")
+	assert(dependencies.IsPlayer == nil or typeof(dependencies.IsPlayer) == "function", "IsPlayerInvalid")
 	local isPlayer = dependencies.IsPlayer or function(player)
 		return typeof(player) == "Instance" and player:IsA("Player")
 	end
 
 	local survivorProvider = {}
 	function survivorProvider:GetSafeSnapshot(player: Player, matchContext: any)
-		if not isPlayer(player) or typeof(matchContext) ~= "table" then return nil end
+		if not isPlayer(player) or not validRevision(player.UserId)
+			or typeof(matchContext) ~= "table" then return nil end
 		local status, participant = dependencies.SurvivorStateService:GetParticipantSnapshot(
 			matchContext.MatchId, player.UserId
 		)
