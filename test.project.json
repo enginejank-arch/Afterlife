@@ -86,6 +86,12 @@
         },
         "CombatServiceTest": {
           "$path": "tests/CombatServiceTest.server.lua"
+        },
+        "DisconnectPolicyTest": {
+          "$path": "tests/DisconnectPolicyTest.server.lua"
+        },
+        "SurvivorVictoryPolicyTest": {
+          "$path": "tests/SurvivorVictoryPolicyTest.server.lua"
         }
       }
     }
