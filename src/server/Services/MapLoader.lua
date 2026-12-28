@@ -30,6 +30,34 @@ local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
 	return true
 end
 
+local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedZones) ~= "table" or #expectedZones == 0 then return false end
+	local expected, found = {}, {}
+	for _, zone in ipairs(expectedZones) do
+		if typeof(zone) ~= "table" or typeof(zone.ZoneId) ~= "string" or zone.ZoneId == ""
+			or typeof(zone.RegionId) ~= "string" or zone.RegionId == ""
+			or typeof(zone.CandidateAllowedBuildables) ~= "table" or #zone.CandidateAllowedBuildables == 0
+			or expected[zone.ZoneId] then return false end
+		expected[zone.ZoneId] = {
+			RegionId = zone.RegionId,
+			CandidateAllowedBuildables = table.concat(zone.CandidateAllowedBuildables, ","),
+		}
+	end
+	for _, marker in ipairs(folder:GetChildren()) do
+		if not marker:IsA("BasePart") then return false end
+		local zoneId = marker:GetAttribute("ZoneId")
+		local definition = expected[zoneId]
+		if typeof(zoneId) ~= "string" or marker.Name ~= zoneId or definition == nil or found[zoneId]
+			or marker:GetAttribute("RegionId") ~= definition.RegionId
+			or marker:GetAttribute("CandidateAllowedBuildables") ~= definition.CandidateAllowedBuildables then
+			return false
+		end
+		found[zoneId] = true
+	end
+	for zoneId in pairs(expected) do if not found[zoneId] then return false end end
+	return #folder:GetChildren() == #expectedZones
+end
+
 local function hasStableThreatAbilityIds(folder: Instance, expectedIds: any): boolean
 	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
 	local expected, found = {}, {}
@@ -202,6 +230,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
 		or not hasStableResourceNodeIds(resourceSpawns, compiledManifest.ResourceNodeIds)
 		or shelterZones == nil or not shelterZones:IsA("Folder")
+		or not hasStableShelterZoneMarkers(shelterZones, compiledManifest.ShelterZones)
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
 		or hazardZones == nil or not hazardZones:IsA("Folder")
 		or not hasStableHazardRegionVolumes(hazardZones, compiledManifest.Regions) or #hazardZones:GetChildren() == 0
