@@ -37,15 +37,25 @@ local function fixture(participantCount: number?)
 		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
 		local entry = aggregate.ReturnLedger[tostring(userId)]
 		if entry.State == "Completed" then return "Completed", aggregate, nil end
-		if entry.State == "Claimed" then return "AlreadyClaimed", aggregate, nil end
+		if entry.State == "Claimed" or entry.State == "TeleportRequested" then return "AlreadyClaimed", aggregate, nil end
 		entry.State = "Claimed"; entry.ReturnAttemptId = attemptId; entry.ClaimIdentity = claimId
 		entry.AttemptCount += 1; aggregate.RecordRevision += 1
 		return "Claimed", aggregate, nil
 	end
+	function repository:MarkReturnTeleportRequested(_, userId, attemptId, claimId, _expectedRevision)
+		local entry = aggregate.ReturnLedger[tostring(userId)]
+		if entry.ReturnAttemptId ~= attemptId or entry.ClaimIdentity ~= claimId then return "Conflict", nil, "ClaimMismatch" end
+		if entry.State == "TeleportRequested" then return "AlreadyRequested", aggregate, nil end
+		entry.State = "TeleportRequested"; entry.TeleportRequestedAt = 1
+		aggregate.RecordRevision += 1
+		return "Requested", aggregate, nil
+	end
 	function repository:RecordReturnArrival(_, userId, attemptId, context, expectedRevision)
 		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
 		local entry = aggregate.ReturnLedger[tostring(userId)]
-		if entry.ReturnAttemptId ~= attemptId or context.ReturnAttemptId ~= attemptId then return "Conflict", nil, "ReturnAttemptMismatch" end
+		if entry.ReturnAttemptId ~= attemptId or context.ReturnAttemptId ~= attemptId
+			or entry.ClaimIdentity ~= context.ClaimIdentity
+			or context.DestinationPolicyVersion ~= entry.TargetDestinationPolicyVersion then return "Conflict", nil, "ReturnAttemptMismatch" end
 		if entry.State == "Completed" then return "AlreadyCompleted", aggregate, nil end
 		entry.State = "Completed"; entry.DestinationPlaceId = context.DestinationPlaceId
 		entry.DestinationJobId = context.DestinationJobId; aggregate.RecordRevision += 1
@@ -108,7 +118,8 @@ run("verified arrival completes only its participant obligation", function()
 	local attempt = aggregate.ReturnLedger["1"].ReturnAttemptId
 	local status = service:HandleVerifiedArrival({
 		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:1", UserId = 1,
-		ReturnAttemptId = attempt, DestinationPlaceId = 2001, DestinationJobId = "LOBBY_JOB",
+		ReturnAttemptId = attempt, ClaimIdentity = aggregate.ReturnLedger["1"].ClaimIdentity,
+		DestinationPolicyVersion = "POLICY_1", DestinationPlaceId = 2001, DestinationJobId = "LOBBY_JOB",
 	})
 	expect(status, "Completed", "arrival")
 	expect(aggregate.ReturnLedger["1"].State, "Completed", "player one")
@@ -125,13 +136,15 @@ run("return completion event fires only after every participant arrives", functi
 	service:BeginReturn({ MatchId = "M1" }, aggregate)
 	local a1 = aggregate.ReturnLedger["1"].ReturnAttemptId
 	service:HandleVerifiedArrival({ MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:1", UserId = 1,
-		ReturnAttemptId = a1, DestinationPlaceId = 2001, DestinationJobId = "JOB" })
+		ReturnAttemptId = a1, ClaimIdentity = aggregate.ReturnLedger["1"].ClaimIdentity,
+		DestinationPolicyVersion = "POLICY_1", DestinationPlaceId = 2001, DestinationJobId = "JOB" })
 	-- Bring the second participant online only after the first arrival.
 	players.Available[2] = { UserId = 2, Parent = true }
 	service:ReconcileReturn("M1")
 	local a2New = aggregate.ReturnLedger["2"].ReturnAttemptId
 	service:HandleVerifiedArrival({ MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:2", UserId = 2,
-		ReturnAttemptId = a2New, DestinationPlaceId = 2002, DestinationJobId = "JOB" })
+		ReturnAttemptId = a2New, ClaimIdentity = aggregate.ReturnLedger["2"].ClaimIdentity,
+		DestinationPolicyVersion = "POLICY_1", DestinationPlaceId = 2002, DestinationJobId = "JOB" })
 	expect(completed, 1, "completion event count")
 	service:Destroy()
 end)
