@@ -77,6 +77,24 @@ function Coordinator:_policies(context: any)
 	return policies, nil
 end
 
+function Coordinator:GetReadiness(matchContext: any)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId) then
+		return false, "InvalidOutcomeMatchContext"
+	end
+	local policies, reason = self:_policies(matchContext)
+	if policies == nil then return false, reason or "OwnerApprovedOutcomePoliciesRequired" end
+	local stateReady, stateReason = self._participants:GetReadiness(matchContext.MatchId)
+	if stateReady ~= true then return false, stateReason or "SurvivorStateNotReady" end
+	local objectiveOk, objectiveSnapshot = pcall(
+		self._objectives.GetOutcomeSnapshot, self._objectives, matchContext.MatchId
+	)
+	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
+		return false, "ObjectiveOutcomeSnapshotUnavailable"
+	end
+	return true, nil
+end
+
 function Coordinator:GetCanonicalSnapshot(matchContext: any, flags: any?)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId) then
