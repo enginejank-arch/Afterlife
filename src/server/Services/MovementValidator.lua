@@ -252,12 +252,27 @@ function MovementValidator:_samplePlayer(player: Player, now: number)
 	local elapsed = now - state.LastSampleAt
 	if not isFiniteNumber(elapsed) or elapsed <= 0 then return end
 	if elapsed > self._maxSampleGap then
-		-- A server hitch or long scheduling pause is not evidence of cheating.
-		-- Re-anchor and start a fresh budget rather than judging a large delta.
-		state.LastTrustedPosition = root.Position
-		state.LastTrustedCFrame = root.CFrame
-		state.LastSampleAt = now
-		state.RemainingBurstAllowance = policy.BurstAllowanceStuds
+		-- An unobserved interval is not safe evidence of legitimate movement.
+		-- Mark trust unavailable and let a server-owned recovery path verify/re-anchor.
+		local delta = root.Position - state.LastTrustedPosition
+		local horizontalDistance = Vector3.new(delta.X, 0, delta.Z).Magnitude
+		self:_reportViolation(player, state, {
+			Reason = "MovementObservationGapExceeded",
+			UserId = player.UserId,
+			MatchId = policy.MatchId,
+			HorizontalDistance = horizontalDistance,
+			VerticalDelta = delta.Y,
+			ElapsedSeconds = elapsed,
+			ObservedHorizontalSpeed = horizontalDistance / elapsed,
+			MaxHorizontalSpeed = policy.MaxHorizontalSpeed,
+			AllowedHorizontalDistance = policy.MaxHorizontalSpeed * elapsed
+				+ math.min(policy.BurstAllowanceStuds,
+					state.RemainingBurstAllowance + policy.BurstRefillStudsPerSecond * elapsed),
+			LastTrustedPosition = state.LastTrustedPosition,
+			LastTrustedCFrame = state.LastTrustedCFrame,
+			ObservedPosition = root.Position,
+			ObservedCFrame = root.CFrame,
+		})
 		return
 	end
 
