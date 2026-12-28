@@ -55,12 +55,15 @@ local arrivalService = nil
 local profileSessionService = nil
 local monetizationService = nil
 
-local function cleanup(remainingSeconds: number?): (boolean, string?)
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 	local failures = {}
 	local function destroyOwned(service: any, name: string)
 		if service == nil then return end
 		local ok, result, reason = pcall(function()
-			if service == playerDataService then return service:Destroy(remainingSeconds) end
+			if service == playerDataService then
+				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
+				return service:Destroy(remaining)
+			end
 			return service:Destroy()
 		end)
 		if not ok then
@@ -88,8 +91,8 @@ local ok, startupError = pcall(function()
 		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 		Clock = os.clock,
 	})
-	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(remainingSeconds)
-		return cleanup(remainingSeconds)
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(getRemainingSeconds)
+		return cleanup(getRemainingSeconds)
 	end)
 	if not drainRegistered then error("MatchPlace shutdown drain registration failed: " .. tostring(drainReason)) end
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
