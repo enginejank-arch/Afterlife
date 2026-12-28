@@ -55,6 +55,7 @@ function Providers.new(dependencies: any)
 			DomainRevision = participant.StateRevision,
 			Payload = {
 				Role = participant.Role,
+				Role = participant.Role,
 				ParticipationState = participant.ParticipationState,
 				StateRevision = participant.StateRevision,
 				PhaseRevision = participant.PhaseRevision,
