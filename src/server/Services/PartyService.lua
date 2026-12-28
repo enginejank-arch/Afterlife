@@ -316,7 +316,9 @@ function PartyService:_groupSnapshot(groupKind: string, group: any, soloUserId: 
 		GroupRevision = groupRevision,
 		RoleEligibility = roleEligibility,
 		LobbyId = lobby.Id,
-		LobbyRevision = lobby.Revision,
+		-- Preserve the lobby revision captured at queue admission. Later social
+		-- lobby changes must not make durable cancellation address a different ticket.
+		LobbyRevision = group.QueueLobbyRevision or lobby.Revision,
 		MapId = lobby.MapId,
 		SourcePlaceId = self._sourcePlaceId,
 		SourceJobId = self._sourceJobId,

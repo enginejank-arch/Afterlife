@@ -19,6 +19,14 @@ local CLIENT_REASONS = table.freeze({
 	PartyInviteRequired = true,
 	PartyInviteExpired = true,
 	PartySizeInvalid = true,
+	AlreadyQueued = true,
+	NotQueued = true,
+	QueueCapacityReached = true,
+	QueueAlreadyReserved = true,
+	QueuePersistencePending = true,
+	QueueCancelPending = true,
+	QueueConflict = true,
+	MapNotRuntimeReady = true,
 	PartyMemberNotInLobby = true,
 	TargetNotInLobby = true,
 	NotInLobby = true,
@@ -79,6 +87,7 @@ function WaitingRoomServer.new(dependencies: any)
 	assert(dependencies.ReplicatedStorage ~= nil, "ReplicatedStorageRequired")
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.PartyService ~= nil, "PartyServiceRequired")
+	assert(dependencies.QueueAdmissionService ~= nil, "QueueAdmissionServiceRequired")
 	assert(dependencies.MatchCoordinator ~= nil, "MatchCoordinatorRequired")
 	assert(dependencies.MapVoteService ~= nil, "MapVoteServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
@@ -89,6 +98,7 @@ function WaitingRoomServer.new(dependencies: any)
 	self._replicatedStorage = dependencies.ReplicatedStorage
 	self._lobbies = dependencies.LobbyService
 	self._parties = dependencies.PartyService
+	self._queueAdmission = dependencies.QueueAdmissionService
 	self._coordinator = dependencies.MatchCoordinator
 	self._mapVotes = dependencies.MapVoteService
 	self._profileSessions = dependencies.ProfileSessionService
@@ -163,6 +173,8 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		LeaveParty = { Action = true },
 		GetPartySnapshot = { Action = true },
 		GetLobbyPartySnapshot = { Action = true },
+		QueueGroup = { Action = true },
+		UnqueueGroup = { Action = true },
 		JoinLobby = { Action = true, LobbyId = true },
 		JoinPrivateLobby = { Action = true, LobbyId = true },
 		LeaveLobby = { Action = true },
@@ -226,6 +238,12 @@ function WaitingRoomServer:_handle(player: any, request: any)
 			if lobbyId == nil then return response(false, nil, "NotInLobby") end
 			local snapshot, reason = self._parties:GetLobbySnapshot(lobbyId)
 			return response(snapshot ~= nil, snapshot, reason)
+		elseif action == "QueueGroup" then
+			local success, snapshot, reason = self._queueAdmission:Enqueue(player)
+			return response(success == true, snapshot, reason)
+		elseif action == "UnqueueGroup" then
+			local success, snapshot, reason = self._queueAdmission:Cancel(player)
+			return response(success == true, snapshot, reason)
 		elseif action == "JoinLobby" then
 			if typeof(request.LobbyId) ~= "string" or #request.LobbyId > 48 then
 				return response(false, nil, "InvalidLobbyId")

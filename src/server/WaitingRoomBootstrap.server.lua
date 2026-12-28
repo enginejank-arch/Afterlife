@@ -15,6 +15,8 @@ local Services = script.Parent:WaitForChild("Services")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
 local PartyServiceModule = require(Services:WaitForChild("PartyService"))
+local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
+local MatchmakingQueueAdmissionServiceModule = require(Services:WaitForChild("MatchmakingQueueAdmissionService"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -95,6 +97,22 @@ local ok, startupError = pcall(function()
 		WallClock = os.time,
 	})
 	table.insert(owned, partyService)
+
+	local queueRepository = MatchmakingQueueRepositoryModule.new({
+		DataStoreService = DataStoreService,
+		Config = Config,
+		Clock = os.time,
+		IsMapRuntimeReady = MapCatalog.IsRuntimeReady,
+	})
+	table.insert(owned, queueRepository)
+
+	local queueAdmissionService = MatchmakingQueueAdmissionServiceModule.new({
+		Players = Players,
+		LobbyService = lobbyService,
+		PartyService = partyService,
+		Repository = queueRepository,
+	})
+	table.insert(owned, queueAdmissionService)
 
 	local mapVoteService = MapVoteServiceModule.new({
 		Players = Players,
@@ -182,6 +200,7 @@ local ok, startupError = pcall(function()
 		ReplicatedStorage = ReplicatedStorage,
 		LobbyService = lobbyService,
 		PartyService = partyService,
+		QueueAdmissionService = queueAdmissionService,
 		MatchCoordinator = coordinator,
 		MapVoteService = mapVoteService,
 		ProfileSessionService = profileSessionService,
