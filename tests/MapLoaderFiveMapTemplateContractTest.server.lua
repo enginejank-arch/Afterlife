@@ -190,4 +190,4 @@ run("version bundle mismatch is rejected", function()
 	world:Destroy()
 end)
 
-print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/9 passed", passed))
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/10 passed", passed))
