@@ -36,6 +36,8 @@ function AudioCueService.new(dependencies: any)
 	self._clock = dependencies.Clock or os.clock
 	self._folder = nil
 	self._remote = nil
+	self._ownsFolder = false
+	self._ownsRemote = false
 	self._seenEvents = {}
 	self._lastCueByUser = {}
 	self._started = false
@@ -51,6 +53,7 @@ function AudioCueService:Start(): (boolean, string?)
 		folder = Instance.new("Folder")
 		folder.Name = "RuinSeasonAudioRemotes"
 		folder.Parent = self._replicatedStorage
+		self._ownsFolder = true
 	end
 	if not folder:IsA("Folder") then return false, "AudioRemoteFolderConflict" end
 	local remote = folder:FindFirstChild("SemanticCue")
@@ -58,6 +61,7 @@ function AudioCueService:Start(): (boolean, string?)
 		remote = Instance.new("RemoteEvent")
 		remote.Name = "SemanticCue"
 		remote.Parent = folder
+		self._ownsRemote = true
 	end
 	if not remote:IsA("RemoteEvent") then return false, "AudioRemoteConflict" end
 	self._folder = folder
@@ -85,6 +89,20 @@ function AudioCueService:PublishToPlayer(player: Player, cueId: string, eventId:
 	if not validString(eventId, MAX_EVENT_ID_LENGTH) then return false, "InvalidEventId" end
 	local definition = AudioCueCatalog.Get(cueId)
 	if definition == nil then return false, "UnknownCue" end
+	if not ({ HollowForest = true, RookeryFairgrounds = true, AshglassFoundry = true, ForgottenValley = true, CinderlineRidge = true })[self._mapId] then return false, "InvalidMapId" end
+	local mapPrefixes = {
+		HollowForest = { "Map.HollowForest.", "Threat.Warden." },
+		RookeryFairgrounds = { "Map.RookeryFairgrounds.", "Threat.Bellman." },
+		AshglassFoundry = { "Map.AshglassFoundry.", "Threat.Breaker." },
+		ForgottenValley = { "Map.ForgottenValley.", "Disaster.Tempest." },
+		CinderlineRidge = { "Map.CinderlineRidge.", "Disaster.Wildfire." },
+	}
+	local mapSpecific = string.sub(cueId, 1, 4) == "Map." or string.sub(cueId, 1, 7) == "Threat." or string.sub(cueId, 1, 9) == "Disaster."
+	if mapSpecific then
+		local allowed = false
+		for _, prefix in ipairs(mapPrefixes[self._mapId]) do if string.sub(cueId, 1, #prefix) == prefix then allowed = true; break end end
+		if not allowed and cueId ~= "Disaster.Hazard.Expired" and cueId ~= "Disaster.Infrastructure.Restored" then return false, "CueMapMismatch" end
+	end
 	if typeof(options) ~= "table" and options ~= nil then return false, "InvalidOptions" end
 	local settings = options or {}
 	local intensity = settings.Intensity or "Calm"
@@ -126,6 +144,7 @@ end
 
 function AudioCueService:PublishToPlayers(players: {Player}, cueId: string, eventId: string, options: any?): (number, {string})
 	if typeof(players) ~= "table" then return 0, { "InvalidRecipients" } end
+	if not validString(eventId, MAX_EVENT_ID_LENGTH) then return 0, { "InvalidEventId" } end
 	local delivered = 0
 	local failures = {}
 	for index, player in ipairs(players) do
@@ -142,8 +161,8 @@ function AudioCueService:Destroy()
 	self._started = false
 	self._seenEvents = {}
 	self._lastCueByUser = {}
-	if self._remote ~= nil and self._remote.Parent ~= nil then self._remote:Destroy() end
-	if self._folder ~= nil and self._folder.Parent ~= nil and #self._folder:GetChildren() == 0 then self._folder:Destroy() end
+	if self._ownsRemote and self._remote ~= nil and self._remote.Parent ~= nil then self._remote:Destroy() end
+	if self._ownsFolder and self._folder ~= nil and self._folder.Parent ~= nil and #self._folder:GetChildren() == 0 then self._folder:Destroy() end
 	self._remote = nil
 	self._folder = nil
 	return true
