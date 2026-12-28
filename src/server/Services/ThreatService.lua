@@ -223,6 +223,7 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 		RequestsByClientId = {},
 		Destroyed = false,
 		IsPaused = false,
+		PausePending = false,
 		InitializeFingerprint = fingerprint,
 		CreatedAt = now,
 		Revision = 1,
@@ -633,21 +634,53 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
 	local match = self._matches[matchId]
 	if match == nil then return false, "MatchNotInitialized" end
-	if match.IsPaused == paused then return true, nil end
+	if match.IsPaused == paused and match.PausePending ~= true then return true, nil end
 	local now = self._now()
 	if not isFinite(now) then return false, "ThreatClockUnavailable" end
+
 	if paused then
-		match.IsPaused = true
-		for _, record in pairs(match.Requests) do
-			if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) then
-				record.PausedTelegraphRemaining = math.max(0, record.TelegraphEndsAt - now)
-				record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+		if match.IsPaused ~= true then
+			match.IsPaused = true
+			for _, record in pairs(match.Requests) do
+				if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) then
+					record.PausedTelegraphRemaining = math.max(0, record.TelegraphEndsAt - now)
+					record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+				end
 			end
 		end
+		local runtimeOk, runtimePaused, runtimeReason = pcall(
+			self._runtime.SetMatchPaused, self._runtime, matchId, true
+		)
+		if not runtimeOk or runtimePaused ~= true then
+			match.PausePending = true
+			match.Revision += 1
+			return false, runtimeReason or runtimePaused or "ThreatRuntimePausePending"
+		end
+		match.PausePending = false
 		match.Revision += 1
 		return true, nil
 	end
+
+	-- Never unfreeze the request/telegraph layer until the injected ability runtime
+	-- confirms that resource, cooldown and embodied movement clocks have resumed.
+	if match.IsPaused ~= true then return true, nil end
+	if match.PausePending == true then
+		local ensured, ensuredPaused, ensureReason = pcall(
+			self._runtime.SetMatchPaused, self._runtime, matchId, true
+		)
+		if not ensured or ensuredPaused ~= true then
+			return false, ensureReason or ensuredPaused or "ThreatRuntimePauseReconcilePending"
+		end
+	end
+	local runtimeOk, runtimeResumed, runtimeReason = pcall(
+		self._runtime.SetMatchPaused, self._runtime, matchId, false
+	)
+	if not runtimeOk or runtimeResumed ~= true then
+		match.PausePending = true
+		return false, runtimeReason or runtimeResumed or "ThreatRuntimeResumePending"
+	end
 	match.IsPaused = false
+	match.PausePending = false
 	for _, record in pairs(match.Requests) do
 		if record.State == "Telegraphing" and record.PausedTelegraphRemaining ~= nil then
 			local remaining = record.PausedTelegraphRemaining
@@ -660,6 +693,7 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 				local currentMatch = self._matches[matchId]
 				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
 				if currentMatch ~= nil and currentMatch.IsPaused ~= true
+					and currentMatch.PausePending ~= true
 					and currentRecord ~= nil and currentRecord.State == "Telegraphing"
 					and currentRecord.TelegraphGeneration == generation then
 					self:_commitRequest(currentMatch, currentRecord)
