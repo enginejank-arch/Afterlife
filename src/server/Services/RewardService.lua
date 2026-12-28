@@ -166,8 +166,16 @@ function RewardService:_deliverGrant(matchId: string, grant: any, aggregate: any
 		local scheduled, scheduleReason = self:_schedule(matchId, grantId)
 		return "Pending", claimed or aggregate, scheduleReason or (if scheduled then "GrantClaimHeldByAnotherWorker" else "RewardRetryUnavailable")
 	end
+	if claimStatus == "Conflict" and claimReason == "RevisionMismatch" then
+		local scheduled, scheduleReason = self:_schedule(matchId, grantId)
+		return "Pending", claimed or aggregate, scheduleReason or "RewardAggregateRevisionChanged"
+	end
+	if claimStatus == "Pending" or claimStatus == "Unavailable" then
+		local scheduled, scheduleReason = self:_schedule(matchId, grantId)
+		return "Pending", claimed or aggregate, scheduleReason or claimReason or "RewardClaimPersistencePending"
+	end
 	if claimStatus ~= "Claimed" or typeof(claimed) ~= "table" then
-		return "Pending", claimed or aggregate, claimReason or claimStatus or "RewardClaimPending"
+		return "Conflict", claimed or aggregate, claimReason or claimStatus or "RewardClaimRejected"
 	end
 	local claimedEntry = claimed.GrantDeliveryLedger and claimed.GrantDeliveryLedger[grantId]
 	if typeof(claimedEntry) ~= "table" or claimedEntry.ClaimIdentity ~= claimIdentity
