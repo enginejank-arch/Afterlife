@@ -105,7 +105,11 @@ settingsButtonCorner.Parent = settingsButton
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
 settingsPanel.Position = UDim2.fromOffset(18, 116)
-settingsPanel.Size = UDim2.fromOffset(300, 246)
+settingsPanel.Size = UDim2.new(1, -36, 0, 246)
+local settingsSizeConstraint = Instance.new("UISizeConstraint")
+settingsSizeConstraint.MinSize = Vector2.new(220, 246)
+settingsSizeConstraint.MaxSize = Vector2.new(320, 246)
+settingsSizeConstraint.Parent = settingsPanel
 settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 settingsPanel.BackgroundTransparency = 0.04
 settingsPanel.BorderSizePixel = 0
@@ -120,13 +124,14 @@ settingsStroke.Parent = settingsPanel
 
 local settingsTitle = Instance.new("TextLabel")
 settingsTitle.BackgroundTransparency = 1
+settingsTitle.LayoutOrder = 0
 settingsTitle.Position = UDim2.fromOffset(14, 8)
 settingsTitle.Size = UDim2.new(1, -28, 0, 24)
 settingsTitle.Font = Enum.Font.GothamSemibold
 settingsTitle.TextSize = 14
 settingsTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
-settingsTitle.Text = "ACCESSIBILITY"
+settingsTitle.Text = "ACCESSIBILITY PREFERENCES"
 settingsTitle.Parent = settingsPanel
 
 local settingsList = Instance.new("UIListLayout")
@@ -135,7 +140,7 @@ settingsList.SortOrder = Enum.SortOrder.LayoutOrder
 settingsList.Parent = settingsPanel
 
 local settingsPadding = Instance.new("UIPadding")
-settingsPadding.PaddingTop = UDim.new(0, 38)
+settingsPadding.PaddingTop = UDim.new(0, 8)
 settingsPadding.PaddingBottom = UDim.new(0, 10)
 settingsPadding.PaddingLeft = UDim.new(0, 12)
 settingsPadding.PaddingRight = UDim.new(0, 12)
