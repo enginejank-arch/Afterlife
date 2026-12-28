@@ -206,3 +206,8 @@ GitHub Actions run [#372](https://github.com/enginejank-arch/Afterlife/actions/r
 - The Threat client polls snapshot RemoteFunctions only after the local Match HUD receives the server-projected OwnRole=Threat attribute; Survivors no longer issue repeated Threat snapshot requests. This is a presentation optimization only; the server still validates role and every request.
 - Gamepad focus starts in Threat controls, target-selection focus moves to the cancel control, and navigation links back to the shared accessibility settings button. The Threat HUD hides while the shared accessibility settings overlay is open.
 - Roblox research cross-reference: PreferredTextSize is handled natively by Roblox (the UI uses TextSize rather than TextScaled); PreferredInput includes Gamepad and MicroGamepad; CoreUISafeInsets remain enabled via IgnoreGuiInset=false; RemoteFunction calls yield, so role-gating avoids needless polling by non-Threat clients.
+
+
+## Preferred text size and measured layout — 2026-12-28
+
+The Survivor HUD now measures wrapped summary labels with TextService:GetTextSize and relayouts their heights/positions when text or session accessibility scale changes. Threat and terminal Results/Returning states use compact role/phase surfaces. The text measurement follows Roblox's PreferredTextSize guidance instead of assuming a fixed one-line height. See [Research/114](../Research/114%20-%20Roblox%20Client%20UX,%20Accessibility,%20Input,%20Networking%20and%20Performance.md) for the official Creator Hub references.
