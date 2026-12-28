@@ -857,6 +857,7 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 					if operation.Status == "Pending" then
 						return "Pending", nil, "ThreatCombatEffectOutcomeUncertain"
 					end
+					if operation.Status == "Unknown" then reservation.CombatOperations[userId] = nil end
 					return "NotFound", nil, reason
 				end
 				if status ~= "Found" or typeof(recordSnapshot) ~= "table" then
