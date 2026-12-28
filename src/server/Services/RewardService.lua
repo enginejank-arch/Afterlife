@@ -281,6 +281,40 @@ function RewardService:DeliverPending(matchId: string)
 	return status, summary, reason
 end
 
+function RewardService:OnProfileLoaded(player: any)
+	if self._destroyed or player == nil or player.Parent ~= self._players then
+		return "Unavailable", nil, "ProfileSessionUnavailable"
+	end
+	local attempted = 0
+	local pending = 0
+	for matchId in pairs(self._activeMatches) do
+		local readStatus, aggregate = self._repository:GetResult(matchId)
+		if readStatus == "Found" and typeof(aggregate) == "table"
+			and aggregate.RewardPlan and typeof(aggregate.RewardPlan.Grants) == "table" then
+			local hasGrant = false
+			for _, grant in ipairs(aggregate.RewardPlan.Grants) do
+				if grant.UserId == player.UserId then
+					local entry = aggregate.GrantDeliveryLedger
+						and aggregate.GrantDeliveryLedger[grant.GrantId]
+					if typeof(entry) == "table" and entry.State ~= "Applied" then
+						hasGrant = true
+						break
+					end
+				end
+			end
+			if hasGrant then
+				attempted += 1
+				local status = self:DeliverPending(matchId)
+				if status ~= "Complete" then pending += 1 end
+			end
+		end
+	end
+	return if pending > 0 then "Pending" else "Reconciled", {
+		AttemptedMatches = attempted,
+		PendingMatches = pending,
+	}, nil
+end
+
 function RewardService:GetStatus(matchId: string, grantId: string?)
 	if not nonEmpty(matchId) then return nil end
 	if grantId ~= nil then
