@@ -102,12 +102,17 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or typeof(profile.AllowedRegionIds) ~= "table" or #profile.AllowedRegionIds == 0 then
 		return false, "ThreatTelegraphOrTargetProfileMissing"
 	end
-	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement"
-		or profile.EffectRoute == "Shelter" then
+	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
 		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
 			or not nonEmpty(profile.EffectDefinitionVersion) then
 			return false, "ThreatMapEffectProfileMissing"
 		end
+	if definition.AbilityId == "HF_ROOT_SNARE" then
+		local parameters = profile.EffectParameters
+		if typeof(parameters) ~= "table" or not positive(parameters.TargetWalkSpeed) then
+			return false, "ThreatRootSnareTuningMissing"
+		end
+	end
 	elseif profile.EffectRoute == "Combat" then
 		if not nonEmpty(profile.CombatEffectDefinitionId)
 			or not nonEmpty(profile.CombatEffectDefinitionVersion)
@@ -455,7 +460,8 @@ function Runtime:_applyMapEffect(context: any, player: any, definition: any, res
 	if not finite(now) then return "Unavailable", nil, "ThreatWallClockUnavailable" end
 	local expiresAt = now + profile.ActiveSeconds
 	local signature = table.concat({ tostring(player.UserId), definition.AbilityId,
-		reservation.Target.RegionId, reservation.AbilityRequestId }, "|")
+		reservation.Target.RegionId, reservation.AbilityRequestId,
+		stableEncode(profile.EffectParameters or {}) }, "|")
 	local fingerprint = self._hazards.CreateEffectFingerprint(
 		context.MatchId, context.MapId, context.MapVersion,
 		profile.EffectDefinitionId, reservation.Target.RegionId,
@@ -474,6 +480,8 @@ function Runtime:_applyMapEffect(context: any, player: any, definition: any, res
 		PayloadSignature = signature,
 		SourceUserId = player.UserId,
 		TargetUserIds = reservation.Target.TargetUserIds,
+		TargetWalkSpeed = profile.EffectParameters and profile.EffectParameters.TargetWalkSpeed or nil,
+		EffectParameters = profile.EffectParameters,
 	})
 end
 
@@ -574,8 +582,7 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 	end
 	local profile = reservation.Profile
 	local status, snapshot, reason
-	if definition.EffectRoute == "MapHazard" or definition.EffectRoute == "Movement"
-		or definition.EffectRoute == "Shelter" then
+	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
 		status, snapshot, reason = self:_applyMapEffect(context, player, definition, reservation)
 	elseif definition.EffectRoute == "Combat" then
 		status, snapshot, reason = self:_applyCombatEffect(context, player, definition, reservation)
@@ -612,8 +619,7 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 		if candidate.EffectId == effectId then reservation = candidate break end
 	end
 	if reservation == nil then return "NotFound", nil, "ThreatEffectNotFound" end
-	if reservation.Profile.EffectRoute == "MapHazard" or reservation.Profile.EffectRoute == "Movement"
-		or reservation.Profile.EffectRoute == "Shelter" then
+	if reservation.Profile.EffectRoute == "MapHazard" or reservation.Profile.EffectRoute == "Movement" then
 		local status, snapshot, reason = self._hazards:GetHazardStatus(matchId, effectId)
 		if status == "Succeeded" or status == "AlreadyApplied" then
 			local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
