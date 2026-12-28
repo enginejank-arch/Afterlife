@@ -216,7 +216,7 @@ run("unknown or excessive contribution metrics fail closed", function()
 	expect(status, "Pending", "status")
 	expect(reason, "UnconfiguredContributionMetric:UnapprovedMetric", "reason")
 	local excessive = result()
-	excessive.Participants[2].ValidatedContribution = { ObjectivesCompleted = 99 }
+	excessive.Participants[2].ValidatedContribution = { ObjectiveContributions = 99 }
 	local status2, _, reason2 = policy():Calculate(excessive, "TEST_REWARD_DEFINITION_V1")
 	expect(status2, "Pending", "excessive status")
 	expect(reason2, "ContributionMetricOutOfRange:ObjectivesCompleted", "excessive reason")
