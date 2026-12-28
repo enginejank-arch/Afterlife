@@ -653,7 +653,9 @@ function Repository:MarkReturnRecoveryRequired(
 end
 
 function Repository:ReconcileAggregate(matchId: string)
-	local status, aggregate, reason = self:GetResult(matchId)
+	-- Recovery validation must inspect the current backend record, not a local
+	-- GetAsync cache entry left by an earlier page scan or worker pass.
+	local status, aggregate, reason = self:GetResultFresh(matchId)
 	if status == "Pending" or status == "Unavailable" then return "Pending", nil, reason end
 	if status == "NotFound" then return "NotFound", nil, nil end
 	if status ~= "Found" or aggregate == nil then return "RecoveryRequired", nil, reason or status end
