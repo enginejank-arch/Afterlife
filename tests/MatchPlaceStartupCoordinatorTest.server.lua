@@ -48,6 +48,7 @@ local missingCoordinator = Coordinator.new({
 		MatchArrivalService = makeService("MatchArrivalService", missingEvents),
 	},
 	RequiredServiceNames = REQUIRED,
+	AdmissionProducerName = "MatchArrivalService",
 	StartOrder = ORDER,
 })
 local missingStarted, missingReason = missingCoordinator:Start()
@@ -109,5 +110,15 @@ local failedStarted, failedReason = failedCoordinator:Start()
 expect(not failedStarted, "service start failure blocks admission")
 expect(string.find(failedReason, "StartupServiceRejected:MonetizationService", 1, true) == 1, "failed startup service is named")
 expect(#failedEvents == 4 and failedEvents[4] == "start:MonetizationService", "MatchArrivalService never starts after consumer failure")
+
+local invalidOrderOk = pcall(function()
+	Coordinator.new({
+		Services = {},
+		RequiredServiceNames = {},
+		AdmissionProducerName = "MatchArrivalService",
+		StartOrder = { "MatchArrivalService", "ProfileSessionService" },
+	})
+end)
+expect(not invalidOrderOk, "admission producer must be last in the startup order")
 
 print("MatchPlaceStartupCoordinatorTest: passed")
