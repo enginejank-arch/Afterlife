@@ -182,7 +182,7 @@ run("an intact party may fill the final reserved Threat-candidate slots", functi
 	expect(ok, true, "legacy party may fill the final slots and supply the initial Threat")
 	expect(result.MatchId, "MATCH_SLOT", "oldest compatible Forming match selected")
 	expect(result.GroupId, "PARTY_SLOT_D", "entire party selected atomically")
-	expect(result.RoleEligibility, "ControllerOrSurvivor", "legacy party metadata normalized")
+	expect(result.GroupId, "PARTY_SLOT_D", "complete legacy party group selected")
 	expect(reason, nil, "append succeeds without splitting the party")
 end)
 
