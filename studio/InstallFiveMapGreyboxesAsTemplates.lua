@@ -30,6 +30,17 @@ local REQUIRED_FOLDERS = {
 	"ExtractionPoints",
 }
 
+local expectedMapIds = {}
+for _, mapId in ipairs(MAP_IDS) do expectedMapIds[mapId] = true end
+local seenSourceIds = {}
+for _, child in ipairs(sourceRoot:GetChildren()) do
+	assert(child:IsA("Model"), "UnexpectedGreyboxRootChild:" .. child.Name)
+	assert(expectedMapIds[child.Name], "UnexpectedGreyboxMap:" .. child.Name)
+	assert(not seenSourceIds[child.Name], "DuplicateGreyboxMap:" .. child.Name)
+	seenSourceIds[child.Name] = true
+end
+assert(#sourceRoot:GetChildren() == #MAP_IDS, "CanonicalFiveGreyboxSetMismatch")
+
 local targetRoot = ServerStorage:FindFirstChild("RuinedSeasonMaps")
 if targetRoot == nil then
 	targetRoot = Instance.new("Folder")
@@ -37,6 +48,10 @@ if targetRoot == nil then
 	targetRoot.Parent = ServerStorage
 end
 assert(targetRoot:IsA("Folder"), "RuinedSeasonMapsMustBeFolder")
+for _, child in ipairs(targetRoot:GetChildren()) do
+	assert(expectedMapIds[child.Name], "UnexpectedExistingMapTemplate:" .. child.Name)
+	assert(child:IsA("Model"), "ExistingTemplateMustBeModel:" .. child.Name)
+end
 
 local sources = {}
 for _, mapId in ipairs(MAP_IDS) do
