@@ -418,7 +418,7 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	if typeof(definition) ~= "table" or typeof(definition.Clear) ~= "function" then
 		return "Unavailable", nil, "HazardCleanupDefinitionUnavailable:" .. tostring(effect.EffectDefinitionId)
 	end
-	if region == nil or typeof(region) ~= "Instance" or region.Parent == nil then
+	if region == nil or not self._isInstance(region) or region.Parent == nil then
 		return "Unavailable", nil, "HazardCleanupRegionUnavailable:" .. tostring(effect.RegionId)
 	end
 	local clearOk, clearResult, clearReason = pcall(definition.Clear, region, effect.UndoState, reasonCode)
