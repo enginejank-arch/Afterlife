@@ -149,7 +149,7 @@ local DEFINITIONS = {
 	ability("CinderlineRidge", "WILDFIRE", "EnvironmentController", "CR_FALLING_TIMBER",
 		"Falling Timber", "Create a localized falling-tree or timber hazard.",
 		"Activate a reversible falling-timber hazard in an eligible zone.", "Audible creak, falling-leaf cue and marked danger footprint.",
-		"Evacuate the footprint or use a protected alternate route.", "Shelter", "GroundZone"),
+		"Evacuate the footprint or use a protected alternate route.", "MapHazard", "GroundZone"),
 }
 
 local EFFECT_DEFINITION_IDS = {
