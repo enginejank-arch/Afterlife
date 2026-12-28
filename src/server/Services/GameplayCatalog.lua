@@ -233,6 +233,7 @@ function Catalog.CompileInventoryDefinitions(approval: any)
 			StackLimit = tuning.StackLimit,
 			Weight = tuning.Weight,
 			MaxTransactionQuantity = tuning.MaxTransactionQuantity,
+			AllowedMaps = table.clone(candidate.AllowedMaps),
 			Usable = tuning.Usable == true,
 		}
 	end
