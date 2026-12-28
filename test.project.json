@@ -21,6 +21,9 @@
         "MatchPlaceReadinessGateTest": {
           "$path": "tests/MatchPlaceReadinessGateTest.server.lua"
         },
+        "ObjectiveInteractionAdapterTest": {
+          "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
+        },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
         },
