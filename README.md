@@ -22,6 +22,8 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
 - `src/server/Services/MatchSnapshotPublisher.lua` — server-created, version-fenced match snapshots/phase notifications with per-recipient role projection; composition-root wiring remains pending.
+- `src/match/client/MatchClientState.lua` — revision-fenced client state with defensive domain payload access.
+- `src/match/client/MatchClientController.client.lua` — MatchPlace HUD presentation of map, phase and recipient-only role.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
 - `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
