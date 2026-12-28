@@ -113,6 +113,9 @@
         },
         "RewardServiceTest": {
           "$path": "tests/RewardServiceTest.server.lua"
+        },
+        "ThreatAbilityPairingTest": {
+          "$path": "tests/ThreatAbilityPairingTest.server.lua"
         }
       }
     }
