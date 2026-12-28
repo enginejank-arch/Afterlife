@@ -14,6 +14,7 @@ local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MatchPlaceReadinessGate = require(Services:WaitForChild("MatchPlaceReadinessGate"))
 local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
+local MatchPlaceRuntimeCompositionModule = require(Services:WaitForChild("MatchPlaceRuntimeComposition"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchArrivalServiceModule = require(Services:WaitForChild("MatchArrivalService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
@@ -52,6 +53,7 @@ runtimeLock.Parent = ServerScriptService
 
 local backend = nil
 local matchRecordRepository = nil
+local runtimeComposition = nil
 local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
@@ -74,6 +76,7 @@ local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
 		end
 	end
+	destroyOwned(runtimeComposition, "MatchPlaceRuntimeComposition")
 	destroyOwned(monetizationService, "MonetizationService")
 	destroyOwned(profileSessionService, "ProfileSessionService")
 	destroyOwned(arrivalService, "MatchArrivalService")
@@ -136,9 +139,6 @@ local ok, startupError = pcall(function()
 		Mode = "Match",
 		MatchArrivalService = arrivalService,
 	})
-	local profilesStarted, profileStartReason = profileSessionService:Start()
-	if not profilesStarted then error("Player profile sessions failed: " .. tostring(profileStartReason)) end
-
 	monetizationService = MonetizationServiceModule.new({
 		MarketplaceService = MarketplaceService,
 		HttpService = HttpService,
@@ -149,11 +149,29 @@ local ok, startupError = pcall(function()
 		ProductCatalog = MonetizationCatalog.DeveloperProducts,
 		GamePassCatalog = MonetizationCatalog.GamePasses,
 	})
-	local monetizationStarted, monetizationStartReason = monetizationService:Start()
-	if not monetizationStarted then error("Monetization service failed: " .. tostring(monetizationStartReason)) end
-
-	local started, startReason = arrivalService:Start()
-	if not started then error("Match arrival service failed: " .. tostring(startReason)) end
+	local runtimeConfig = Config.MatchPlaceRuntime
+	if typeof(runtimeConfig) ~= "table" or typeof(runtimeConfig.BuildServiceGraph) ~= "function" then
+		error("MatchPlaceRuntimeGraphBuilderRequired")
+	end
+	runtimeComposition = MatchPlaceRuntimeCompositionModule.new({
+		BuildServiceGraph = runtimeConfig.BuildServiceGraph,
+		Config = Config,
+		Players = Players,
+		TeleportService = TeleportService,
+		HttpService = HttpService,
+		DataStoreService = DataStoreService,
+		ServerStorage = ServerStorage,
+		Workspace = Workspace,
+		ReplicatedStorage = ReplicatedStorage,
+		MatchRecordRepository = matchRecordRepository,
+		MatchBackend = backend,
+		PlayerDataService = playerDataService,
+		MatchArrivalService = arrivalService,
+		ProfileSessionService = profileSessionService,
+		MonetizationService = monetizationService,
+	})
+	local compositionStarted, compositionReason = runtimeComposition:Start()
+	if not compositionStarted then error("MatchPlaceRuntimeStartupFailed:" .. tostring(compositionReason)) end
 end)
 
 if not ok then
