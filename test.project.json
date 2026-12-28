@@ -98,6 +98,9 @@
         },
         "MatchClientSettingsTest": {
           "$path": "tests/MatchClientSettingsTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
         }
       }
     },
