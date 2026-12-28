@@ -9,6 +9,12 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local function candidateVersion(value: string): boolean
+	local upper = string.upper(value)
+	return string.find(upper, "CANDIDATE", 1, true) ~= nil
+		or string.find(upper, "PROVISIONAL", 1, true) ~= nil
+end
+
 function Provider.new(configuration: any)
 	assert(typeof(configuration) == "table", "SurvivorStateConfigurationRequired")
 	return setmetatable({ _configuration = table.freeze(table.clone(configuration)), _destroyed = false }, Provider)
@@ -18,7 +24,7 @@ function Provider:GetConfig(matchContext: any)
 	if self._destroyed then return "Unavailable", nil, "ProviderDestroyed" end
 	local config = self._configuration
 	if config.ApprovalStatus ~= "Approved" or not nonEmpty(config.PolicyVersion)
-		or typeof(config.DownedEnabled) ~= "boolean" or typeof(config.ReconnectEnabled) ~= "boolean"
+		or candidateVersion(config.PolicyVersion) or typeof(config.DownedEnabled) ~= "boolean" or typeof(config.ReconnectEnabled) ~= "boolean"
 		or (config.ReconnectEnabled and typeof(config.RejoinValidator) ~= "function")
 		or typeof(config.OperationIdFactory) ~= "function" then
 		return "Unavailable", nil, "OwnerApprovedSurvivorStatePolicyRequired"
