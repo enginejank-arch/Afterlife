@@ -289,11 +289,14 @@ function Resolver:ResolveTarget(context: any, player: any, definition: any, aimH
 		if #targetPlayers == 0 then return nil, "NoEligibleThreatTargets" end
 		if #targetPlayers > profile.MaxTargets then return nil, "ThreatTargetLimitExceeded" end
 	end
+	local targetUserIds = {}
+	for _, candidate in ipairs(targetPlayers) do table.insert(targetUserIds, candidate.UserId) end
 	return {
 		RegionId = selectedId,
 		RegionInstance = selectedRegion,
 		Position = selectedCenter,
 		TargetPlayers = targetPlayers,
+		TargetUserIds = targetUserIds,
 		TargetingMode = definition.TargetingMode,
 		TargetFingerprint = context.MapId .. ":" .. selectedId .. ":" .. table.concat(
 			(function()
