@@ -48,6 +48,7 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	table.sort(participantKeys)
 	local participantCount = #participantKeys
 	local seen = {}
+	local participantByUserId = {}
 	local threatCount = 0
 	local survivorCount = 0
 	for expectedIndex, key in ipairs(participantKeys) do
@@ -57,6 +58,7 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 			or participant.UserId <= 0 then return false, "InvalidResultParticipant" end
 		if seen[participant.UserId] then return false, "DuplicateResultParticipant" end
 		seen[participant.UserId] = true
+		participantByUserId[participant.UserId] = participant
 		if participant.Role == "Threat" then
 			threatCount += 1
 		elseif participant.Role == "Survivor" then
@@ -138,6 +140,15 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 				or not localMembers[expected.LeaderUserId] then
 				return false, "InvalidResultPartyGroup"
 			end
+			-- OD-067 defines premade parties as intact Survivor groups. Solo
+			-- queue candidates may receive either role, but a party member may
+			-- never be selected as the match's Threat Controller.
+			for userId in pairs(localMembers) do
+				local participant = participantByUserId[userId]
+				if participant == nil or participant.Role ~= "Survivor" then
+					return false, "ThreatRoleCannotJoinPremadeSurvivorParty"
+				end
+			end
 		elseif expected.GroupKind == "Solo" then
 			if expected.PartyId ~= nil or memberCount ~= 1
 				or expected.LeaderUserId ~= expectedMembers[1]
@@ -151,8 +162,8 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	for userId in pairs(seen) do
 		if assignedMembers[userId] == nil then return false, "ResultPartyGroupSnapshotIncomplete" end
 	end
-	-- No role restriction is applied to group membership: any party member may
-	-- be the single Threat Controller while the rest of that party are Survivors.
+	-- Solo groups may contain the Threat Controller; OD-067 premade parties are
+	-- Survivor-only and are preserved intact through the result snapshot.
 	return true, nil
 end
 
