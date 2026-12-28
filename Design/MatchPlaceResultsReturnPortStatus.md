@@ -41,7 +41,7 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 38 are present on this branch; these 4 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 41 are present on this branch; this 1 remains absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
@@ -64,7 +64,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the return-failure-policy branch, 4 required modules remain missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the bounded-retry-schedulers branch, 1 required module remains missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -176,3 +176,17 @@ The facade closes one structural readiness requirement. The MatchPlace runtime c
 - Adds 8 deterministic tests and registers the suite.
 
 This satisfies the pure function interface required by MatchResultsRepository once the evaluator is constructed from the approved rule catalog. The repository/return coordinator still require their complete runtime composition and platform verification.
+
+
+## Bounded retry scheduler implementation
+
+- Adds one BoundedRetryScheduler core and the three required ResultRetryScheduler, RewardRetryScheduler and ReturnRetryScheduler adapters.
+- Every scheduler requires an explicit policy version, positive interval and positive maximum retry callback count. No delay or attempt ceiling is defaulted.
+- Result adapter matches MatchService's `ScheduleResultRetry(matchId, outcome, callback)` shape and prevents a conflicting pending outcome.
+- Return adapter matches ReturnToHubCoordinator's `ScheduleRetry(matchId, attempt, callback)` shape.
+- Reward adapter schedules independently by MatchId + GrantId and exposes attempt-scoped status/cancel methods.
+- The core deduplicates active schedules, rejects stale attempt numbers, restores attempt state when timer creation fails, suppresses callbacks after cancellation/destruction, and records callback errors without crashing the scheduler.
+- Exposes bound callback functions for injection into service constructors.
+- Adds 9 deterministic tests with an injected timer queue; no wall-clock sleeps are used.
+
+The production configuration sections for result, reward and return retry policy are not yet approved/populated. These modules validate and enforce supplied policy only; MatchPlace runtime composition must continue to fail closed until exact configs are supplied. No provisional TransferRecovery or RewardRecovery values are silently reused.
