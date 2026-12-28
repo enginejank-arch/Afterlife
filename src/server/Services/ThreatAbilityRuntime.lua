@@ -806,8 +806,16 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
 	local record = match.Effects[effectId]
-	if record ~= nil and record.Status == "Succeeded" then
-		return "Found", { Status = record.Status, Snapshot = record.Snapshot }, nil
+	if record ~= nil and (record.Status == "Succeeded"
+		or record.Status == "Rejected" or record.Status == "Conflict") then
+		-- These are terminal/identity outcomes already recorded for this exact
+		-- EffectId. Do not fall through to route-specific "not found" handling:
+		-- that would replay a deterministic rejection as a fresh mutation.
+		return "Found", {
+			Status = record.Status,
+			Snapshot = record.Snapshot,
+			Reason = record.Reason,
+		}, nil
 	end
 	local reservation = nil
 	for _, candidate in pairs(match.Reservations) do
