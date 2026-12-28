@@ -514,6 +514,11 @@ function MatchService:InitializeMatch(matchRecord: any)
 		cleanupRuntime("ThreatControllerInitializationFailed")
 		return false, nil, controllerReason or "ThreatControllerInitializationFailed"
 	end
+	local controllerStarted, controllerStartReason = activeController:Start()
+	if not controllerStarted then
+		cleanupRuntime("ThreatControllerStartupFailed")
+		return false, nil, controllerStartReason or "ThreatControllerStartupFailed"
+	end
 
 	local playersByUserId = {}
 	for _, player in ipairs(players) do playersByUserId[player.UserId] = player end
@@ -671,6 +676,11 @@ function MatchService:StartMatch()
 		{ Name = "SurvivorStateService", Call = function() return self._participants:GetReadiness(matchId) end },
 		{ Name = "CombatService", Call = function() return self._combat:GetReadiness(matchId) end },
 		{ Name = "ThreatService", Call = function() return self._threats:GetReadiness(matchId) end },
+		{ Name = "ThreatController", Call = function()
+			local controller = if self._match.ControllerMode == "EnvironmentController"
+				then self._disasterController else self._monsterController
+			return controller:GetReadiness(matchId)
+		end },
 		{ Name = "MapHazardService", Call = function() return self._hazards:GetReadiness(matchId) end },
 		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
 	}
