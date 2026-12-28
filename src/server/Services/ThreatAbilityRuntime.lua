@@ -107,6 +107,16 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 			or not nonEmpty(profile.EffectDefinitionVersion) then
 			return false, "ThreatMapEffectProfileMissing"
 		end
+	if definition.AbilityId == "HF_POUNCE" or definition.AbilityId == "AF_RIPPER_CHARGE" then
+		local movement = profile.MovementParameters
+		local expectedMode = if definition.AbilityId == "HF_POUNCE" then "Pounce" else "Charge"
+		if typeof(movement) ~= "table" or movement.Mode ~= expectedMode
+			or not positive(movement.Speed) or not positive(movement.MaxTravelStuds)
+			or not nonNegative(movement.VerticalSpeed)
+			or (movement.DirectionMode ~= "Horizontal" and movement.DirectionMode ~= "Full3D") then
+			return false, "ThreatEmbodiedMovementProfileMissing"
+		end
+	end
 	if definition.AbilityId == "HF_ROOT_SNARE" then
 		local parameters = profile.EffectParameters
 		if typeof(parameters) ~= "table" or not positive(parameters.TargetWalkSpeed) then
@@ -138,6 +148,7 @@ function Runtime.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
 	assert(dependencies.CombatService ~= nil, "CombatServiceRequired")
+	assert(dependencies.MovementService ~= nil, "ThreatMovementServiceRequired")
 	assert(typeof(dependencies.AbilityConfigProvider) == "table", "AbilityConfigProviderRequired")
 	assert(typeof(dependencies.AbilityConfigProvider.GetAbilityProfile) == "function", "GetAbilityProfileRequired")
 	assert(typeof(dependencies.AbilityConfigProvider.GetResourcePolicy) == "function", "GetResourcePolicyRequired")
@@ -151,6 +162,7 @@ function Runtime.new(dependencies: any)
 		_roles = dependencies.RoleService,
 		_hazards = dependencies.MapHazardService,
 		_combat = dependencies.CombatService,
+		_movement = dependencies.MovementService,
 		_config = dependencies.AbilityConfigProvider,
 		_targets = dependencies.TargetResolver,
 		_now = dependencies.Now,
@@ -279,6 +291,12 @@ function Runtime:ValidateMapReadiness(context: any, definitions: {any})
 	end
 	local targetReady, targetReason = self._targets:ValidateMapContext(context, profiles)
 	if targetReady ~= true then return false, targetReason or "ThreatTargetMapNotReady" end
+	if context.ControllerMode == "EmbodiedHunter" then
+		local movementInitialized, _, movementInitReason = self._movement:InitializeMatch(context, context.MapContext)
+		if movementInitialized ~= true then return false, movementInitReason or "ThreatMovementInitializationFailed" end
+		local movementReady, movementReason = self._movement:GetReadiness(context.MatchId)
+		if movementReady ~= true then return false, movementReason or "ThreatMovementServiceNotReady" end
+	end
 	local hazardReady, hazardReason = self._hazards:GetReadiness(context.MatchId)
 	if hazardReady ~= true then return false, hazardReason or "MapHazardServiceNotReady" end
 	local combatReady, combatReason = self._combat:GetReadiness(context.MatchId)
