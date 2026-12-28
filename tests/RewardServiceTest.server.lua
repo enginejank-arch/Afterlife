@@ -259,7 +259,7 @@ run("unclassified profile failure keeps claim until lease expiry before replay",
 	f.Service:SetActiveMatch("MATCH_1")
 	local status, _, reason = f.Service:DeliverPending("MATCH_1")
 	expect(status, "Pending", "status")
-	expect(reason, "UnexpectedProfileOutcome", "reason")
+	expect(reason, "RewardDeliveryPending", "ambiguous delivery remains pending")
 	local entry = f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId]
 	expect(entry.State, "Claimed", "ambiguous claim retained")
 	expect(entry.ClaimIdentity, "CLAIM_ID_1", "claim identity retained")
