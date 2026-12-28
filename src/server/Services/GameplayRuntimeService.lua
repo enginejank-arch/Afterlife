@@ -10,10 +10,15 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
-local function destroyPartial(runtime: any)
-	if typeof(runtime) == "table" and typeof(runtime.Destroy) == "function" then
-		pcall(function() runtime:Destroy() end)
+local function destroyPartial(runtime: any): (boolean, string?)
+	if typeof(runtime) ~= "table" or typeof(runtime.Destroy) ~= "function" then
+		return true, nil
 	end
+	local ok, destroyed, reason = pcall(function() return runtime:Destroy() end)
+	if not ok or destroyed == false then
+		return false, tostring(reason or destroyed or "PartialRuntimeDestroyUnconfirmed")
+	end
+	return true, nil
 end
 
 function Service.new(dependencies: any)
@@ -61,7 +66,10 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 	if not factoryOk or typeof(runtime) ~= "table"
 		or typeof(runtime.Start) ~= "function"
 		or typeof(runtime.Destroy) ~= "function" then
-		destroyPartial(runtime)
+		local cleaned, cleanupReason = destroyPartial(runtime)
+		if not cleaned then
+			return false, nil, tostring(factoryReason or "GameplayRuntimeFactoryFailed") .. ";Cleanup:" .. tostring(cleanupReason)
+		end
 		return false, nil, factoryReason or "GameplayRuntimeFactoryFailed"
 	end
 
@@ -69,7 +77,10 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		return runtime:Start()
 	end)
 	if not startOk or started ~= true then
-		destroyPartial(runtime)
+		local cleaned, cleanupReason = destroyPartial(runtime)
+		if not cleaned then
+			return false, nil, tostring(startReason or readiness or "GameplayRuntimeStartFailed") .. ";Cleanup:" .. tostring(cleanupReason)
+		end
 		return false, nil, startReason or readiness or "GameplayRuntimeStartFailed"
 	end
 
