@@ -1,5 +1,5 @@
 --!strict
--- Party continuity is identity-based and independent of assigned match role.
+-- Party continuity preserves OD-067 Survivor-only premade parties; solo requeue remains independent.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Policy = require(Services:WaitForChild("PartyContinuityPolicy"))
@@ -49,7 +49,13 @@ local partySnapshot = {
 	},
 }
 local partyApproved, partyReason = Policy.ValidateRequeue({ UserId = 1001 }, result, partySnapshot, aggregate, { 1001, 1002 })
-assert(partyApproved == true and partyReason == nil, "Party continuity must permit party member as Threat with other member as Survivor")
+assert(partyApproved == false and partyReason == "PartyContinuitySurvivorsOnly", "A party containing the Threat Controller must not be requeued as a premade Survivor party")
+
+local survivorResult = table.clone(result)
+survivorResult.Participants = table.clone(result.Participants)
+survivorResult.Participants[1] = { UserId = 1001, Role = "Survivor" }
+local survivorPartyApproved, survivorPartyReason = Policy.ValidateRequeue({ UserId = 1001 }, survivorResult, partySnapshot, aggregate, { 1001, 1002 })
+assert(survivorPartyApproved == true and survivorPartyReason == nil, "An intact all-Survivor party may requeue after every member returns")
 
 local wrongGeneration = table.clone(partySnapshot)
 wrongGeneration.Generation = 4
@@ -71,7 +77,7 @@ local returnApproved = Policy.ValidateRequeue({ UserId = 1001 }, result, partySn
 assert(returnApproved == false, "Requeue must wait for every party member's verified return")
 
 local soloApproved, soloReason = Policy.ValidateRequeue({ UserId = 1003 }, result, nil, aggregate, { 1003 })
-assert(soloApproved == true and soloReason == nil, "Unchanged solo group should be eligible")
+assert(soloApproved == true and soloReason == nil, "An unchanged solo Threat or Survivor may independently requeue")
 
 local soloAsParty = Policy.ValidateRequeue({ UserId = 1003 }, result, partySnapshot, aggregate, { 1003 })
 assert(soloAsParty == false, "A player cannot form a new party after match and claim continuity")
