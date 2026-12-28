@@ -179,3 +179,18 @@ No production-ready map or complete runtime is claimed.
 **Safest reconciliation:** Agent 1 to reconcile one canonical return attempt record and scheduler interface against the existing durable result/return contracts. Add the missing backend reconciliation method only after defining its durable/ambiguous outcome semantics; implement arrival validation on the approved destination policy boundary; align retry key/attempt types without creating a parallel retry service. Preserve bounded retries and idempotent completion. Agent 2 owns match completion policy; Agent 1 owns composition and adapter wiring.
 
 **Status:** P0 composition blocker. No speculative return policy or PlaceId values have been added.
+
+
+### C9 — Unsupported OD-070 claim in party-continuity PR #32
+
+**Source:** PR #32, head `510bda2d865aefd7ba7022af30d57ab0e0520a05`, base `874b35b86c0ddb2922689d86fcd0ad2b9dcf469b`.
+
+**Claim:** PR #32 describes its PartyGroups/MemberGeneration/ResultValidator/RequeueCoordinator work as an owner-approved OD-070 contract.
+
+**Design-authority check:** The current canonical Obsidian owner-decision register contains approved decisions through OD-069; a vault search did not locate an approved OD-070 entry. The PR claim is therefore unsupported by the authoritative vault. The owner has already approved OD-065, OD-067 and OD-068; those remain binding.
+
+**Affected files/consumers:** MatchCoordinator, MatchBackend, MatchRecordRepository, ResultValidator, PartyContinuityPolicy, RequeueCoordinator, MatchArrivalService and result/return ledgers.
+
+**Required action:** PR #32 owner must provide the exact approved vault decision path and commit or revise the OD-070 claim. Until that happens, Agent 1 will not import the additional PartyGroups/MemberGeneration schema or treat any new behavior as OD-070-authorized. Existing party continuity work will be reconciled against OD-065/067/068 without discarding useful implementation.
+
+**Coordination:** A clarification comment was posted on PR #32. No owner decision has been fabricated or added to the vault.
