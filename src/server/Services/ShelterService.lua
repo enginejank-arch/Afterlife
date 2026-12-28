@@ -199,6 +199,8 @@ end
 
 function ShelterService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(dependencies.RunService ~= nil, "RunServiceRequired")
+	assert(dependencies.RunService:IsServer() == true, "ServerOnly")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
@@ -236,6 +238,7 @@ function ShelterService.new(dependencies: any)
 		"InvalidMaxRevisionRetries")
 
 	local self = setmetatable({}, ShelterService)
+	self._runService = dependencies.RunService
 	self._players = dependencies.Players
 	self._http = dependencies.HttpService
 	self._mapLoader = dependencies.MapLoader
@@ -860,6 +863,7 @@ function ShelterService:_completeStructure(reservation: any, structureModel: any
 			Revision = 1,
 			DamageEffectCount = 0,
 			MutationInProgress = nil,
+			PendingDamageEffectId = nil,
 			State = "Active",
 			DamageEffects = {},
 		}
@@ -1237,6 +1241,9 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 			return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 		end
 	else
+		if record.PendingDamageEffectId ~= nil then
+			return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
+		end
 		if record.DamageEffectCount >= MAX_DAMAGE_EFFECTS_PER_STRUCTURE then
 			return "Unavailable", self:_structureSnapshot(structureId), "DamageEffectLedgerFull"
 		end
@@ -1263,6 +1270,7 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 			NewRevision = record.Revision + 1,
 			DamageType = damageType,
 		}
+		record.PendingDamageEffectId = effectId
 		self._damageByEffectId[effectId] = previous
 	end
 
@@ -1300,6 +1308,7 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 	record.State = previous.NewState
 	record.DamageEffects[effectId] = fingerprint
 	record.DamageEffectCount += 1
+	record.PendingDamageEffectId = nil
 	previous.Status = "Succeeded"
 	previous.Reason = nil
 	if record.State == "Destroyed" and self._structureBySlot[record.PlacementSlotKey] == record.StructureId then
