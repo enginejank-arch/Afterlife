@@ -74,3 +74,13 @@
 - [ ] Prototype resource markers do not claim approved ResourceId, NodeInstanceId, Quantity or respawn behavior.
 - [ ] Prototype shelter markers do not claim approved footprint bounds, structure limits or placement validation.
 - [ ] Runtime service-owner crosswalk approvals are recorded before production promotion.
+
+
+## Objective interaction binding checks
+
+- [ ] Each manifest interactionId has exactly one ObjectivePoints marker with the same pointId/MarkerId.
+- [ ] Marker ObjectiveId and RegionId match the manifest point record and approved objective graph.
+- [ ] AllowedRoles, AllowedPhases and ActionType match the manifest.
+- [ ] A ProximityPrompt exists but remains disabled in prototype builds.
+- [ ] ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds remain absent until approved server catalog values exist.
+- [ ] FinalEscape is represented only by its extraction marker and remains owned by EscapeCoordinator.
