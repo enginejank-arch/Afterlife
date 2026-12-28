@@ -180,7 +180,8 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 		return self:_reject(player, requestId, "ThreatRoleRequired")
 	end
 	local matchSnapshot = self._matches:GetMatchSnapshot()
-	if matchSnapshot == nil or matchSnapshot.MatchId ~= matchId or matchSnapshot.MapId ~= context.MapId then
+	if matchSnapshot == nil or matchSnapshot.MatchId ~= matchId or matchSnapshot.MapId ~= context.MapId
+		or matchSnapshot.ResolutionPending == true then
 		return self:_reject(player, requestId, "MatchContextMismatch")
 	end
 	local ability = context.Abilities[abilityId]
@@ -239,7 +240,7 @@ function DisasterControllerService:RequestAbility(player: Player, abilityId: str
 		local current = self._matchContexts[matchId]
 		if self._destroyed or current == nil or current.Pending[requestId] ~= effectId then return end
 		local latestMatch = self._matches:GetMatchSnapshot()
-		if latestMatch == nil or latestMatch.MatchId ~= matchId
+		if latestMatch == nil or latestMatch.MatchId ~= matchId or latestMatch.ResolutionPending == true
 			or not contains(ability.AllowedPhases, latestMatch.Phase) then
 			current.Pending[requestId] = nil
 			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "MatchPhaseChangedDuringWarning" }
