@@ -68,6 +68,9 @@
         },
         "PartyContinuityPolicyTest": {
           "$path": "tests/PartyContinuityPolicyTest.server.lua"
+        },
+        "MatchBackendPartyGroupsTest": {
+          "$path": "tests/MatchBackendPartyGroupsTest.server.lua"
         }
       }
     }
