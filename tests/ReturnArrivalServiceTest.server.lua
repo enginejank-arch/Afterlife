@@ -33,6 +33,7 @@ local function fixture()
 	end
 	local player = { UserId = 10 }
 	local players = {}
+	player.Parent = players
 	function players:GetPlayerByUserId(userId) return if userId == 10 then player else nil end
 	local policy = { Version = "POLICY_1", Approved = true }
 	function policy.ValidateArrival(context, entry, current)
