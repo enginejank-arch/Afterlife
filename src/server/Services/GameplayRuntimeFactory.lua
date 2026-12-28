@@ -102,6 +102,8 @@ function Factory.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
+	assert(dependencies.HttpService ~= nil and typeof(dependencies.HttpService.GenerateGUID) == "function", "HttpServiceRequired")
+	assert(typeof(dependencies.Clock) == "function", "ApprovedMonotonicClockRequired")
 	assert(dependencies.MatchService ~= nil and typeof(dependencies.MatchService.GetMatchSnapshot) == "function",
 		"MatchServiceRequired")
 	return setmetatable({
@@ -116,7 +118,7 @@ function Factory.new(dependencies: any)
 		_hazards = dependencies.MapHazardService,
 		_objectives = dependencies.ObjectiveService,
 		_matchService = dependencies.MatchService,
-		_clock = dependencies.Clock or os.clock,
+		_clock = dependencies.Clock,
 		_logger = dependencies.Logger,
 		_destroyed = false,
 	}, Factory)
@@ -134,7 +136,6 @@ function Factory:_getBindings(matchRecord: any, snapshot: any, mapData: any)
 	if typeof(bindings.GameplayCatalogApproval) ~= "table"
 		or typeof(bindings.InventoryRules) ~= "table"
 		or typeof(bindings.InitialInventories) ~= "table"
-		or typeof(bindings.InventoryRules) ~= "table"
 		or typeof(bindings.ValidateResourceCollector) ~= "function"
 		or typeof(bindings.Crafting) ~= "table"
 		or typeof(bindings.Shelter) ~= "table"
