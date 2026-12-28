@@ -516,7 +516,7 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
 	local record = match.Requests[abilityRequestId]
 	if record == nil then return "NotFound", nil, "AbilityRequestNotFound" end
-	if record.State == "RecoveryPending" then
+	if record.State == "RecoveryPending" or record.State == "EffectCommitted" then
 		if record.Stage == "Cleanup" then
 			local cleaned, cleanupReason = self:_cancelRequest(match, record, record.CancelReasonCode or "CleanupRetry")
 			if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
@@ -637,11 +637,12 @@ function Service:DestroyMatch(matchId: string, reasonCode: string?)
 	for _, record in pairs(match.Requests) do
 		local effectOutcomeUncertain = record.Stage == "EffectCommit"
 			and (record.State == "EffectCommitted" or record.State == "RecoveryPending")
-		if not effectOutcomeUncertain and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled" then
-			pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, reasonCode or "MatchDestroyed")
-			if record.Reservation ~= nil then
-				pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, reasonCode or "MatchDestroyed")
-			end
+		if effectOutcomeUncertain then
+			local status, _, reason = self:GetAbilityRequestStatus(matchId, record.AbilityRequestId)
+			if status == "Pending" then return false, reason or "ThreatEffectOutcomePending" end
+		elseif record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled" then
+			local cleaned, cleanupReason = self:_cancelRequest(match, record, reasonCode or "MatchDestroyed")
+			if not cleaned then return false, cleanupReason or "ThreatCleanupPending" end
 		end
 	end
 	self._matches[matchId] = nil
@@ -649,10 +650,16 @@ function Service:DestroyMatch(matchId: string, reasonCode: string?)
 end
 
 function Service:Destroy()
-	if self._destroyed then return true end
+	if self._destroyed then return true, nil end
+	local matchIds = {}
+	for matchId in pairs(self._matches) do table.insert(matchIds, matchId) end
+	table.sort(matchIds)
+	for _, matchId in ipairs(matchIds) do
+		local destroyed, reason = self:DestroyMatch(matchId, "ServiceDestroyed")
+		if not destroyed then return false, reason or "ThreatServiceCleanupPending" end
+	end
 	self._destroyed = true
-	for matchId in pairs(self._matches) do self:DestroyMatch(matchId, "ServiceDestroyed") end
-	return true
+	return true, nil
 end
 
 return Service
