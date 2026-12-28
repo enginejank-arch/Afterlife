@@ -1,0 +1,158 @@
+# Agent 1 Runtime Integration Conflict Register
+
+Review date: 2026-12-28
+Owner: Agent 1 — Forward Implementation & Runtime Integration
+Status: Active; several P0 interface decisions remain blocked.
+
+This register records source-verified conflicts discovered while integrating the MatchPlace startup lifecycle, Threat runtime and gameplay domain modules. It does not authorize new owner decisions or external configuration. Obsidian remains the design authority; GitHub source and PR heads remain the executable evidence.
+
+## Active PR and branch evidence
+
+| Workstream | PR | Head branch | Observed responsibility | Integration treatment |
+|---|---:|---|---|---|
+| MatchPlace lifecycle | #67 | codex/afterlife-policy-results-port-v1 | MatchPlaceStartupCoordinator, GameplayRuntimeService, MatchRuntimeService lifecycle and bootstrap fail-closed gate | Parent integration stack |
+| Threat and match behavior | #66 | codex/agent2-threat-runtime-match-completion | ThreatAbilityRuntime, ability profiles/target resolution, ThreatMovementService, Combat/Survivor state providers, MatchService and outcome-related modules | Selected Agent 2 modules imported; owner review required |
+| Gameplay catalog and resource compiler | #59 | codex/implementation-objective-interaction-matchplace-v1 | GameplayCatalog, MapResourceDefinitionCompiler, ResourceService schema and gameplay tests | Catalog/compiler and ResourceService imported; owner review required |
+| Five-map physical content | #63 | agent3/five-map-production-content | Physical map authoring, validation and production assets | No map assets copied or promoted; interface questions posted to owner |
+| Agent 1 map readiness hardening | #68 | codex/agent1-five-map-catalog-readiness-20261228 | Exact canonical five-map set and runtime readiness gate | Separate draft PR stacked on #59 |
+| Agent 1 per-match factory integration | pending PR | codex/agent1-gameplay-runtime-factory-20261228 | Per-match gameplay graph factory and cross-workstream interface reconciliation | Current branch; intended child of #67 |
+
+The branches above are separate PR heads. Do not infer that one is an ancestor of another except where the PR base explicitly establishes it. The Agent 1 integration branch is based on PR #67's head and selectively ports files from #66 and #59.
+
+## Conflict register
+
+### C1 — Durable transfer identity does not carry pinned map/roster identity
+
+**Competing source:** PR #67 MatchPlace lifecycle and its parent MatchBackend implementation; the intended runtime factory requires pinned identity.
+
+**Files:**
+- `src/server/Services/MatchBackend.lua`
+- `src/server/Services/MatchRecordRepository.lua`
+- `src/server/Services/MatchArrivalService.lua`
+- `src/server/Services/MatchService.lua`
+- `src/server/Services/GameplayRuntimeFactory.lua`
+
+**Observed source behavior:**
+- MatchBackend's prepared record stores MapId and roster but not MapVersion, MapVersionBundle or RosterRevision.
+- GetMatchRecord returns MapId and roster but not the missing identity fields.
+- TeleportData currently contains MatchId and LobbyId only.
+- MatchService snapshots expose MapVersion after loading but do not expose a durable roster revision or pinned bundle.
+- The factory therefore rejects records without MapVersion, MapVersionBundle and positive RosterRevision. It does not reconstruct these from current MapCatalog state.
+
+**Vault authority:**
+- OD-001–OD-007 approve transfer ownership/safety principles, but the exact new transfer schema/API tuple remains pending owner approval.
+- The current contract preserves the Phase A store/key/schema and prohibits an unapproved migration or second transfer schema.
+- Per-player PlayerTransferAttemptId, monotonic arrival facts and LaunchUnknown semantics are design requirements under reconciliation, not authorization to improvise a new schema.
+
+**Downstream consumers:** MatchArrivalService, MatchRuntimeService, MatchService, MapLoader, GameplayRuntimeFactory, all five map version bundles.
+
+**Required owner decision:** Approve the exact durable MatchRecord/transfer tuple and migration/compatibility strategy before adding MapVersion, MapVersionBundle, RosterRevision, TransferId, LaunchAttemptId or PlayerTransferAttemptId fields. Until then, the runtime factory fails closed.
+
+**Safest sequence:** finalize approved MatchBackend/MatchRecordRepository API → add durable tuple with compatible schema dispatch → propagate it through GetMatchRecord and TeleportData → validate in MatchArrivalService → validate again in MatchService/GameplayRuntimeFactory → add stale/duplicate/late arrival tests.
+
+### C2 — MapLoader source folders versus active map clone
+
+**Files:**
+- `src/server/Services/MapLoader.lua`
+- `src/server/Services/MapResourceDefinitionCompiler.lua`
+- `src/server/Services/ResourceService.lua`
+- `src/server/Services/ThreatMovementService.lua`
+
+**Conflict:** MapLoader intentionally retains ResourceSpawns and ProtectedVolumes from the immutable ServerStorage template while deleting those folders from the active clone. ResourceService clones authored resource nodes from the source ResourceSpawns folder into the active map. MapResourceDefinitionCompiler requires ResourceSpawns to be a descendant of mapContext.Model.
+
+**Reconciliation:** GameplayRuntimeFactory compiles resource definitions against MapLoader:GetTemplate(mapId), then initializes ResourceService against the loaded map context. MapLoader now validates the exact manifest ProtectedVolumes stable IDs and exposes the server-only folder to runtime services.
+
+**Downstream consumers:** resource node compiler/service, ThreatMovementService and map production validators.
+
+**Remaining owner dependency:** Agent 3 must author exact ProtectedVolumes folders and IDs for the required maps and confirm their use on EnvironmentController maps. No prototype map is promoted.
+
+### C3 — Interaction manifest is not produced by the current manifest compiler
+
+**Files:**
+- `src/server/Services/MapManifestCompiler.lua`
+- `src/server/Services/TrustedInteractionAdapter.lua`
+- `src/server/Services/GameplayRuntimeFactory.lua`
+
+**Conflict:** TrustedInteractionAdapter.Initialize requires manifest.Interactions entries with actual Instance references under the active map clone. MapManifestCompiler currently compiles objectives, hazards, resources, shelters, protected volumes, spawn candidates and ThreatAbilities, but does not emit Interactions.
+
+**Reconciliation:** GameplayRuntimeFactory requires an explicit ResolveInteractionManifest binding. The binding must map Agent 3's stable authored interaction marker IDs to actual instances in the active map clone. The factory will not synthesize marker locations or accept client-provided world instances.
+
+**Required owner coordination:** Agent 3 must provide the stable marker/instance crosswalk; Agent 1 must own the runtime adapter and validate the resolved references. Until this is provided, interaction runtime initialization fails closed.
+
+### C4 — Combat revive validator shape mismatch
+
+**Files:**
+- `src/server/Services/CombatConfigProvider.lua`
+- `src/server/Services/CombatService.lua`
+- `src/server/Services/GameplayRuntimeFactory.lua`
+
+**Conflict:** CombatConfigProvider validates and returns ReviveValidator as a function, while CombatService.Initialize requires a validator object exposing Validate.
+
+**Reconciliation:** The factory adapts the returned function into the exact consumer object at the composition boundary. No revive duration, health or tuning values are introduced. Agent 2 should confirm the canonical contract before the adapter is considered final.
+
+### C5 — Outcome coordinator is not yet the MatchService outcome authority
+
+**Files:**
+- `src/server/Services/MatchService.lua`
+- `src/server/Services/MatchOutcomeCoordinator.lua`
+- `src/server/Services/MatchOutcomePolicyProvider.lua`
+- `src/server/Services/SurvivorStateService.lua`
+- `src/server/Services/SurvivorVictoryPolicy.lua`
+- `src/server/Services/DisconnectPolicy.lua`
+
+**Conflict:** MatchOutcomeCoordinator and policy modules are present in Agent 2's branch, but the currently imported MatchService still evaluates outcomes using legacy ActiveSurvivorCount and ObjectiveService snapshots. The coordinator is not yet wired as the canonical outcome path.
+
+**Owner:** Agent 2 owns outcome policy and match completion behavior. Agent 1 will not independently replace lifecycle policy. Agent 2 must define the final MatchService integration and initialization order; Agent 1 will construct and inject it.
+
+### C6 — Runtime factory versus bootstrap composition root
+
+**Files:**
+- `src/match/MatchPlaceBootstrap.server.lua`
+- `src/server/Services/MatchPlaceStartupCoordinator.lua`
+- `src/server/Services/GameplayRuntimeService.lua`
+- `src/server/Services/GameplayRuntimeFactory.lua`
+
+**Conflict:** MatchPlaceStartupCoordinator correctly fails closed, but MatchPlaceBootstrap still does not construct the core MatchService, results/reward/return services, MatchSnapshotPublisher or GameplayRuntimeService. GameplayRuntimeFactory now implements the per-match graph boundary but is not yet wired from the bootstrap.
+
+**Required sequence:** construct core services in dependency order with owner-approved bindings → construct GameplayRuntimeFactory using those exact instances → inject Factory:CreateRuntime into GameplayRuntimeService → construct MatchRuntimeService and publisher → subscribe consumers → start MatchRuntimeService → start MatchArrivalService last.
+
+**Blocker:** production reward, return, map and gameplay configuration remains absent or unapproved. Do not fabricate PlaceIds, DataStore policy, gameplay tuning or catalog approval.
+
+### C7 — Five-map launch readiness
+
+**Files:**
+- `src/server/Services/MatchPlaceReadinessGate.lua`
+- `src/server/Services/MapLoader.lua`
+- `src/server/Services/MapCatalog.lua`
+- `src/server/Services/MapManifestCompiler.lua`
+- `src/server/Services/GameplayCatalog.lua`
+- `src/server/Services/ThreatAbilityCatalog.lua`
+
+**Conflict:** module presence and greybox/manifest existence do not make a map production-ready. GameplayCatalog and ThreatAbilityCatalog remain design-only and their numeric tuning is unapproved. MapCatalog version bundles and physical content remain incomplete.
+
+**Reconciliation:** MatchPlaceReadinessGate requires exactly the canonical five MapIds and all five runtime-ready; unexpected prototype maps, missing maps and partial readiness block startup. The factory independently checks the exact durable MapVersionBundle and approved gameplay catalog before constructing services.
+
+## Current integration branch
+
+The branch contains:
+- Agent 2 Threat runtime and config provider modules needed by the per-match factory.
+- Agent 2 outcome-related modules, pending canonical MatchService integration by Agent 2.
+- Agent 2 ProtectedVolumes MapLoader validation.
+- Agent 3-facing GameplayCatalog and MapResourceDefinitionCompiler modules from PR #59.
+- ResourceService and tests from the PR #59 schema branch.
+- GameplayRuntimeFactory with explicit injected configuration and reverse-order cleanup.
+- MatchPlaceReadinessGate requiring the exact five-map catalog, all five maps runtime-ready and all required gameplay modules.
+- 50 test suites registered in test.project.json; all mapped test paths exist.
+
+## Verification state
+
+- Authored: yes.
+- Registered: 50 test suites.
+- Static source review: performed.
+- JSON project mapping parse: passed.
+- Test execution: not performed; no Luau/TestEZ runner or GitHub Actions workflow was available on the inspected branch.
+- Roblox Studio verification: not performed.
+- Multiplayer verification: not performed.
+- Human playtesting: not performed.
+
+No production-ready map or complete runtime is claimed.
