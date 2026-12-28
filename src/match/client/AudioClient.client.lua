@@ -11,6 +11,7 @@ local shared = ReplicatedStorage:WaitForChild("RuinSeasonShared")
 local audio = shared:WaitForChild("Audio")
 local AudioCueCatalog = require(audio:WaitForChild("AudioCueCatalog"))
 local AudioMixPolicy = require(audio:WaitForChild("AudioMixPolicy"))
+local AudioVoiceBudget = require(audio:WaitForChild("AudioVoiceBudget"))
 local remoteFolder = ReplicatedStorage:WaitForChild("RuinSeasonAudioRemotes")
 local cueRemote = remoteFolder:WaitForChild("SemanticCue") :: RemoteEvent
 
@@ -36,7 +37,8 @@ layout.Padding = UDim.new(0, 5)
 layout.Parent = captionStack
 
 local liveCaptions: {[string]: TextLabel} = {}
-local activeSounds: {Sound} = {}
+local activeSounds: {[string]: Sound} = {}
+local voiceBudget = AudioVoiceBudget.new()
 local seenEvents: {[string]: number} = {}
 local MAX_CAPTIONS = 3
 local CAPTION_SECONDS = 4.5
@@ -102,23 +104,37 @@ local function showCaption(eventId: string, text: string, priority: number)
 	end)
 end
 
-local function playCue(cueId: string, definition: {[string]: any}, mix: {[string]: number})
+local function playCue(eventId: string, cueId: string, definition: {[string]: any}, mix: {[string]: number})
 	local assetId = definition.AssetId
 	if not validString(assetId, 64) or not string.match(assetId, "^rbxassetid://[1-9]%d*$") then return end
-	local bus = definition.Bus
-	local busGain = mix[bus] or 0
+	local accepted, _, evictedEventId = voiceBudget:Commit({
+		EventId = eventId,
+		CueId = cueId,
+		Bus = definition.Bus,
+		Priority = definition.Priority or 1,
+		DurationSeconds = definition.MaxDurationSeconds or 30,
+	}, os.clock())
+	if not accepted then return end
+	if evictedEventId ~= nil then
+		local evicted = activeSounds[evictedEventId]
+		if evicted ~= nil then
+			activeSounds[evictedEventId] = nil
+			evicted:Stop()
+			evicted:Destroy()
+		end
+	end
+	local busGain = mix[definition.Bus] or 0
 	local sound = Instance.new("Sound")
-	sound.Name = "RuinSeasonCue"
+	sound.Name = "RuinSeasonCue_" .. string.gsub(cueId, "[^%w_]", "_")
 	sound.SoundId = assetId
 	sound.Volume = math.clamp((definition.BaseVolume or 1) * busGain * (mix.Master or 1), 0, 1)
 	sound.Parent = SoundService
-	table.insert(activeSounds, sound)
+	activeSounds[eventId] = sound
 	local connection
 	connection = sound.Ended:Connect(function()
 		if connection then connection:Disconnect() end
-		for index, active in ipairs(activeSounds) do
-			if active == sound then table.remove(activeSounds, index); break end
-		end
+		if activeSounds[eventId] == sound then activeSounds[eventId] = nil end
+		voiceBudget:Release(eventId)
 		sound:Destroy()
 	end)
 	SoundService:PlayLocalSound(sound)
@@ -154,12 +170,16 @@ cueRemote.OnClientEvent:Connect(function(payload: any)
 		end
 		showCaption(payload.EventId, caption, definition.Priority or 1)
 	end
-	playCue(payload.CueId, definition, currentMix())
+	playCue(payload.EventId, payload.CueId, definition, currentMix())
 end)
 
 script.Destroying:Connect(function()
-	for _, sound in ipairs(activeSounds) do if sound.Parent ~= nil then sound:Destroy() end end
+	for eventId, sound in pairs(activeSounds) do
+		voiceBudget:Release(eventId)
+		if sound.Parent ~= nil then sound:Destroy() end
+	end
 	table.clear(activeSounds)
+	voiceBudget:Destroy()
 	for _, label in pairs(liveCaptions) do if label.Parent ~= nil then label:Destroy() end end
 	table.clear(liveCaptions)
 end)
