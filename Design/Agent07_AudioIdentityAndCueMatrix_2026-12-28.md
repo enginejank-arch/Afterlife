@@ -151,8 +151,8 @@ No final instrumentation, tempo, key, duration, stem count or loop length is fix
 
 ### Implemented in this branch
 
-- Shared semantic catalog in `src/shared/Audio/AudioCueCatalog.lua` (81 semantic cues).\n- Proposed five-map AbilityId/phase mapping in `src/shared/Audio/AudioAbilityCueMap.lua`; it does not define timing or authorize gameplay events.
-- Pure adaptive mix policy in `src/shared/Audio/AudioMixPolicy.lua`.
+- Shared semantic catalog in `src/shared/Audio/AudioCueCatalog.lua` (81 semantic cues).\n- Proposed five-map AbilityId/phase mapping in `src/shared/Audio/AudioAbilityCueMap.lua` for 21 map-dossier abilities; it does not define timing or authorize gameplay events.
+- Pure adaptive mix policy in `src/shared/Audio/AudioMixPolicy.lua`.\n- Priority-aware bounded voice budget in `src/shared/Audio/AudioVoiceBudget.lua`, consumed by the client when an approved asset is available.
 - Server-authorized relay in `src/server/Services/AudioCueService.lua`.
 - Client presentation in `src/match/client/AudioClient.client.lua` (source authored; not mapped to StarterPlayerScripts yet).
 - Shared modules are mapped into MatchPlace and the test place.
