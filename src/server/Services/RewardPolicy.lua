@@ -100,10 +100,10 @@ local function buildParticipantGrant(config: any, result: any, participant: any)
 	if typeof(participant.RewardEligible) ~= "boolean" then
 		return nil, "RewardEligibilityNotAuthoritative"
 	end
-	if participant.RewardEligible == false then return nil, "Ineligible" end
 	if not nonEmpty(participant.RewardEligibilityReason) then
 		return nil, "RewardEligibilityReasonRequired"
 	end
+	if participant.RewardEligible == false then return nil, "Ineligible" end
 
 	local outcomeRules = config.OutcomeBonusesByRole[role]
 	local outcomeBonus = outcomeRules[participant.Outcome]
@@ -185,8 +185,34 @@ function Policy:Calculate(finalizedResult: any, rewardDefinitionVersion: string)
 		return "Conflict", nil, "RewardDefinitionVersionMismatch"
 	end
 
+	local participantCount = #finalizedResult.Participants
+	if participantCount < 2 or participantCount > 12 then
+		return "Rejected", nil, "InvalidRewardRosterSize"
+	end
 	local planGrants = {}
 	local seen = {}
+	local threatCount = 0
+	local survivorCount = 0
+	for index = 1, participantCount do
+		local participant = finalizedResult.Participants[index]
+		if typeof(participant) ~= "table" or not isFinite(participant.UserId)
+			or participant.UserId <= 0 or participant.UserId % 1 ~= 0 or seen[participant.UserId] then
+			return "Rejected", nil, "InvalidOrDuplicateRewardParticipant"
+		end
+		seen[participant.UserId] = true
+		if participant.Role == "Threat" then
+			threatCount += 1
+		elseif participant.Role == "Survivor" then
+			survivorCount += 1
+		else
+			return "Rejected", nil, "InvalidRewardParticipantRole"
+		end
+	end
+	if threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then
+		return "Rejected", nil, "InvalidRewardRoster"
+	end
+
+	table.clear(seen)
 	if finalizedResult.ReachedActive == true then
 		for _, participant in ipairs(finalizedResult.Participants) do
 			if typeof(participant) ~= "table" or not isFinite(participant.UserId)
@@ -204,7 +230,8 @@ function Policy:Calculate(finalizedResult: any, rewardDefinitionVersion: string)
 			if not payloadFingerprintOk or not nonEmpty(payloadFingerprint) then
 				return "Unavailable", nil, "RewardPayloadFingerprintUnavailable"
 			end
-			table.insert(planGrants, {
+			table.freeze(payload)
+			table.insert(planGrants, table.freeze({
 				GrantId = grantId,
 				UserId = participant.UserId,
 				RewardDefinitionVersion = self._config.Version,
@@ -213,7 +240,7 @@ function Policy:Calculate(finalizedResult: any, rewardDefinitionVersion: string)
 				EligibilityReason = participant.RewardEligibilityReason,
 				ResultId = finalizedResult.ResultId,
 				ResultRevision = finalizedResult.ResultRevision,
-			})
+			}))
 		end
 	elseif finalizedResult.ReachedActive == false then
 		-- Pre-start abort/no-contest: no ordinary rewards and no invented consolation.
@@ -236,7 +263,7 @@ function Policy:Calculate(finalizedResult: any, rewardDefinitionVersion: string)
 		ResultId = finalizedResult.ResultId,
 		ResultRevision = finalizedResult.ResultRevision,
 		ResultFingerprint = finalizedResult.ResultFingerprint,
-		Grants = planGrants,
+		Grants = table.freeze(planGrants),
 	}
 	local fingerprintOk, planFingerprint = pcall(self._fingerprint, planEnvelope)
 	if not fingerprintOk or not nonEmpty(planFingerprint) then
