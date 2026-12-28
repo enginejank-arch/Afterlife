@@ -17,9 +17,10 @@ local matchSnapshot = {
 	ControllerMode = "EmbodiedHunter",
 	StartedAt = 100,
 	EndedAt = 220,
+	ReachedActive = true,
 	ResultDefinitionVersion = "RS_RESULT_V1_TEST",
 	PolicyRevision = "RS_POLICY_TEST",
-	SurvivorVictoryPolicyVersion = "RS_SVP_AT_LEAST_ONE_ESCAPED_V1",
+	SurvivorVictoryPolicyVersion = "RS_SVP_AT_LEAST_ONE_ESCAPED_CANDIDATE_V1",
 	DisconnectPolicyVersion = "RS_DISCONNECT_V1_TEST",
 	ThreatSnapshot = {
 		Requests = {
@@ -39,7 +40,7 @@ local participantSnapshot = {
 local objectiveSnapshot = {
 	Outcome = { ExtractionReady = true },
 	Objectives = {
-		{ ObjectiveId = "S_01", ObjectiveType = "Survivor", ContributorUserIds = { 2001, 2001 } },
+		{ ObjectiveId = "S_01", ObjectiveType = "Primary", ContributorUserIds = { 2001, 2001 } },
 		{ ObjectiveId = "T_01", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
 	},
 }
