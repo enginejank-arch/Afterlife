@@ -22,7 +22,7 @@ end
 function store:ListKeysAsync(prefix, pageSize, cursor, excludeDeleted)
 	assert(prefix == "RESULT:", "wrong result key prefix")
 	assert(pageSize == 2, "wrong page size")
-	assert(excludeDeleted == false, "deleted-key behavior must remain explicit")
+	assert(excludeDeleted == true, "deleted result keys must not be rediscovered")
 	listCalls += 1
 	lastCursor = cursor
 	local first = if cursor == "" then 1 else tonumber(cursor)
