@@ -21,6 +21,7 @@ function RewardService.new(dependencies: any)
 	self._http = dependencies.HttpService
 	self._logger = dependencies.Logger
 	self._connections = {}
+	self._retryScheduled = {}
 	self._destroyed = false
 	return self
 end
@@ -29,6 +30,16 @@ function RewardService:_log(eventName: string, details: any?)
 	if typeof(self._logger) == "function" then
 		task.defer(function() pcall(self._logger, "RewardService", eventName, details) end)
 	end
+end
+
+function RewardService:_scheduleRetry(matchId: string, userId: number)
+	local key = matchId .. ":" .. tostring(userId)
+	if self._retryScheduled[key] or self._destroyed then return end
+	self._retryScheduled[key] = true
+	task.delay(65, function()
+		self._retryScheduled[key] = nil
+		if not self._destroyed then self:DispatchPendingGrants(matchId) end
+	end)
 end
 
 function RewardService:Start()
@@ -81,7 +92,12 @@ function RewardService:DispatchPendingGrants(matchId: string)
 			matchId, grantId, claimIdentity, current.RecordRevision
 		)
 		if claimStatus ~= "Claimed" or claim == nil then
-			if claimStatus ~= "Applied" then pending += 1 end
+			if claimStatus ~= "Applied" then
+				pending += 1
+				if claimStatus == "AlreadyClaimed" or claimStatus == "Pending" then
+					self:_scheduleRetry(matchId, entry.UserId)
+				end
+			end
 			continue
 		end
 		local grant = claim.Grant
@@ -95,6 +111,7 @@ function RewardService:DispatchPendingGrants(matchId: string)
 				)
 			else
 				pending += 1
+				self:_scheduleRetry(matchId, grant.UserId)
 				self:_log("GrantApplyPending", { MatchId = matchId, GrantId = grantId, Reason = applyReason })
 			end
 			continue
@@ -106,6 +123,7 @@ function RewardService:DispatchPendingGrants(matchId: string)
 		)
 		if marked ~= "Applied" and marked ~= "AlreadyApplied" then
 			pending += 1
+			self:_scheduleRetry(matchId, grant.UserId)
 			self:_log("GrantLedgerAcknowledgementPending", { MatchId = matchId, GrantId = grantId, Reason = markReason })
 		end
 	end
