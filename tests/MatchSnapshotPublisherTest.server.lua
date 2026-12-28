@@ -47,6 +47,13 @@ local provider = {
 		}
 	end,
 	ProjectSafeNotification = function(_, _, _, raw)
+		if raw == "unsafe-objective-change" then
+			return {
+				EventType = "ObjectiveChanged",
+				DomainRevision = 9,
+				Payload = { Node = Instance.new("Part") },
+			}
+		end
 		if raw ~= "safe-objective-change" then return nil end
 		return {
 			EventType = "ObjectiveChanged",
@@ -73,6 +80,16 @@ expect(not ok and reason == "MatchContextUnavailable", "deny player without matc
 ok, reason = publisher:PublishDomain(player, "ThreatPositions")
 expect(not ok and reason == "DomainUnavailable", "deny unregistered domain")
 
+local badProvider = {
+	GetSafeSnapshot = function()
+		return { SnapshotType = "Unsafe", DomainRevision = 1, Payload = { Object = Instance.new("Part") } }
+	end,
+}
+ok, reason = publisher:RegisterDomain("BadDomain", badProvider)
+expect(ok, "register bad provider for payload validation")
+ok, reason = publisher:PublishDomain(player, "BadDomain")
+expect(not ok and reason == "UnsafeSnapshotPayload", "reject Instances in snapshot payload")
+
 ok, reason = publisher:PublishNotification(player, "Objectives", "safe-objective-change")
 expect(ok and #notificationCalls == 1, "publish safe notification")
 local notification = notificationCalls[1].Envelope
@@ -83,6 +100,8 @@ ok, reason = publisher:PublishNotification(player, "ThreatPositions", "raw-threa
 expect(not ok and reason == "DomainUnavailable", "deny unregistered notification domain")
 ok, reason = publisher:PublishNotification(player, "Objectives", "unapproved-raw-state")
 expect(not ok and reason == "InvalidNotificationProjection", "reject unsafe notification projection")
+ok, reason = publisher:PublishNotification(player, "Objectives", "unsafe-objective-change")
+expect(not ok and reason == "UnsafeNotificationPayload", "reject Instances in notification payload")
 
 expect(publisher:Destroy(), "destroy publisher")
 ok, reason = publisher:PublishDomain(player, "Objectives")
