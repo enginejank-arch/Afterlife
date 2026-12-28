@@ -62,7 +62,7 @@ function Policy.Evaluate(snapshot: any, disconnectEvent: any, policyVersion: str
 		or disconnectEvent.MatchId ~= snapshot.MatchId
 		or (disconnectEvent.RosterRevision ~= nil
 			and disconnectEvent.RosterRevision ~= snapshot.RosterRevision)
-		or (snapshot.PolicyVersion ~= nil and snapshot.PolicyVersion ~= policyVersion) then
+		or (snapshot.DisconnectPolicyVersion ~= nil and snapshot.DisconnectPolicyVersion ~= policyVersion) then
 		return rejected("InvalidOrStalePolicyContext", nil)
 	end
 
