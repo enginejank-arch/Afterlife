@@ -102,6 +102,22 @@ function Service:GetReadiness(matchId: string)
 	return self._active.Readiness, nil
 end
 
+function Service:GetService(matchId: string, serviceName: string)
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	if self._active == nil or self._active.MatchId ~= matchId then
+		return nil, "GameplayRuntimeMatchMismatch"
+	end
+	local runtime = self._active.Runtime
+	if typeof(runtime.GetService) ~= "function" then
+		return nil, "RuntimeServiceLookupUnavailable"
+	end
+	local ok, service, reason = pcall(function()
+		return runtime:GetService(serviceName)
+	end)
+	if not ok then return nil, "RuntimeServiceLookupFailed" end
+	return service, reason
+end
+
 function Service:DestroyMatch(matchId: string)
 	if self._active == nil then return true, nil end
 	if self._active.MatchId ~= matchId then return false, "GameplayRuntimeMatchMismatch" end
