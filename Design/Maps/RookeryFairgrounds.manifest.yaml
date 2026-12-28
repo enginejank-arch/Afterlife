@@ -302,6 +302,34 @@ threat:
     telegraphAndCounterplayRequired: true
     noVoiceRequiredCounterplay: true
     noPermanentExactLocationReveal: true
+hazardZones:
+  - hazardId: RF_RESONANCE_MIDWAY
+    regionId: RF_MIDWAY
+    hazardType: SoundField
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: RF_MIRROR_LURE_FIELD
+    regionId: RF_MIRROR_PAVILION
+    hazardType: DecoyField
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+threatAbilities:
+  - abilityId: RF_TOLLING_BELL
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: RF_MIRROR_LURE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: RF_RIDE_REVERSAL
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: RF_SHOWTIME
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
 accessibility:
   criticalCuesHaveVisualEquivalent: true
   criticalCuesHaveAudioEquivalent: true
