@@ -517,10 +517,11 @@ function Repository:ReconcileAggregate(matchId: string)
 		or aggregate.SchemaVersion ~= self._schemaVersion then
 		return "RecoveryRequired", nil, "AggregateShapeInvalid"
 	end
-	local validGrantStates = { Pending = true, Claimed = true, Applied = true, Conflict = true, RecoveryRequired = true }
+	local validGrantStates = { Pending = true, Claimed = true, Applying = true, Applied = true, Conflict = true, RecoveryRequired = true }
 	local validReturnStates = {
-		Pending = true, Claimed = true, RetryEligible = true, Completed = true,
-		Failed = true, Disconnected = true, RecoveryRequired = true,
+		Pending = true, Claimed = true, RetryEligible = true, TeleportRequested = true,
+		ArrivalVerified = true, Completed = true, Failed = true, Disconnected = true,
+		RecoveryRequired = true,
 	}
 	local grantCount, appliedCount, pendingGrantCount = 0, 0, 0
 	local plannedGrantIds = {}
@@ -544,6 +545,7 @@ function Repository:ReconcileAggregate(matchId: string)
 		returnCount += 1
 		if not participants[entry.UserId] or userKey ~= tostring(entry.UserId) or not nonEmpty(entry.ReturnId)
 			or entry.MatchId ~= matchId or entry.ResultId ~= aggregate.Result.ResultId
+			or entry.TargetDestinationPolicyVersion ~= aggregate.ReturnPolicyVersion
 			or not validReturnStates[entry.State] then
 			return "RecoveryRequired", nil, "ReturnLedgerMismatch"
 		end
