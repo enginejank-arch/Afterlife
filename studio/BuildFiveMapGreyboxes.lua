@@ -264,7 +264,7 @@ local maps = {
 			{"HF_SHELTER_CLEARINGS","HF_FACILITY_EXTERIOR"},{"HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY"},
 		},
 		spawns = { "HF_SURVIVOR_SPAWN_01", "HF_SURVIVOR_SPAWN_02", "HF_SURVIVOR_SPAWN_03", "HF_SURVIVOR_SPAWN_04", "HF_SURVIVOR_SPAWN_05", "HF_SURVIVOR_SPAWN_06", "HF_SURVIVOR_SPAWN_07", "HF_SURVIVOR_SPAWN_08", "HF_SURVIVOR_SPAWN_09", "HF_SURVIVOR_SPAWN_10", "HF_SURVIVOR_SPAWN_11" },
-		threatSpawn = "HF_WARDEN_START_DEN", extraction = "HF_EXTRACTION_MARKER_01",
+		threatSpawn = "HF_WARDEN_START_DEN", extraction = "HF_EXTRACTION_MARKER_01", extractionRegion = "HF_EXTRACTION_CORRIDOR",
 		objectives = {
 			{"HF_DISCOVER_ACCESS","Discover facility access","Primary",""},
 			{"HF_RESTORE_FACILITY","Restore facility systems","Primary","HF_DISCOVER_ACCESS"},
@@ -324,7 +324,7 @@ local maps = {
 			{"FV_RESIDENTIAL_DISTRICT","FV_UNDERGROUND_SHELTER"},{"FV_UNDERGROUND_SHELTER","FV_FLOOD_CORRIDOR"},
 		},
 		spawns = { "FV_SURVIVOR_SPAWN_01", "FV_SURVIVOR_SPAWN_02", "FV_SURVIVOR_SPAWN_03", "FV_SURVIVOR_SPAWN_04", "FV_SURVIVOR_SPAWN_05", "FV_SURVIVOR_SPAWN_06", "FV_SURVIVOR_SPAWN_07", "FV_SURVIVOR_SPAWN_08", "FV_SURVIVOR_SPAWN_09", "FV_SURVIVOR_SPAWN_10", "FV_SURVIVOR_SPAWN_11" },
-		controllerAnchor = "FV_CONTROLLER_ANCHOR", extraction = "FV_EXTRACTION_MARKER_01",
+		controllerAnchor = "FV_CONTROLLER_ANCHOR", extraction = "FV_EXTRACTION_MARKER_01", extractionRegion = "FV_MOUNTAIN_EVAC_ROUTE",
 		objectives = {
 			{"FV_RESTORE_POWER","Restore emergency power","Primary",""},
 			{"FV_RESTORE_COMMS","Restore emergency communications","Primary","FV_RESTORE_POWER"},
@@ -387,7 +387,7 @@ local maps = {
 			{"RF_MIDWAY","RF_MAINTENANCE_TUNNEL"},{"RF_MAINTENANCE_TUNNEL","RF_SERVICE_YARD"},
 		},
 		spawns = { "RF_SURVIVOR_SPAWN_01", "RF_SURVIVOR_SPAWN_02", "RF_SURVIVOR_SPAWN_03", "RF_SURVIVOR_SPAWN_04", "RF_SURVIVOR_SPAWN_05", "RF_SURVIVOR_SPAWN_06", "RF_SURVIVOR_SPAWN_07", "RF_SURVIVOR_SPAWN_08", "RF_SURVIVOR_SPAWN_09", "RF_SURVIVOR_SPAWN_10", "RF_SURVIVOR_SPAWN_11" },
-		threatSpawn = "RF_BELLMAN_START_SERVICE", extraction = "RF_EXTRACTION_MARKER_01",
+		threatSpawn = "RF_BELLMAN_START_SERVICE", extraction = "RF_EXTRACTION_MARKER_01", extractionRegion = "RF_MIDWAY",
 		objectives = {
 			{"RF_FIND_MAINTENANCE_ACCESS","Find maintenance access","Primary",""},
 			{"RF_RESTORE_FAIR_POWER","Restore essential fairground power","Primary","RF_FIND_MAINTENANCE_ACCESS"},
@@ -449,7 +449,7 @@ local maps = {
 			{"AF_RECEIVING_YARD","AF_BREAK_ROOM_SHELTER"},{"AF_BREAK_ROOM_SHELTER","AF_SHIPPING_BAY"},
 		},
 		spawns = { "AF_SURVIVOR_SPAWN_01", "AF_SURVIVOR_SPAWN_02", "AF_SURVIVOR_SPAWN_03", "AF_SURVIVOR_SPAWN_04", "AF_SURVIVOR_SPAWN_05", "AF_SURVIVOR_SPAWN_06", "AF_SURVIVOR_SPAWN_07", "AF_SURVIVOR_SPAWN_08", "AF_SURVIVOR_SPAWN_09", "AF_SURVIVOR_SPAWN_10", "AF_SURVIVOR_SPAWN_11" },
-		threatSpawn = "AF_BREAKER_START_FURNACE", extraction = "AF_EXTRACTION_MARKER_01",
+		threatSpawn = "AF_BREAKER_START_FURNACE", extraction = "AF_EXTRACTION_MARKER_01", extractionRegion = "AF_BREAK_ROOM_SHELTER",
 		objectives = {
 			{"AF_LOCATE_CONTROL_STATION","Locate the control station","Primary",""},
 			{"AF_STABILIZE_FURNACE","Stabilize the primary furnace","Primary","AF_LOCATE_CONTROL_STATION"},
@@ -511,7 +511,7 @@ local maps = {
 			{"CR_RANGER_STATION","CR_CAMPGROUND_SHELTER"},{"CR_CAMPGROUND_SHELTER","CR_QUARRY"},
 		},
 		spawns = { "CR_SURVIVOR_SPAWN_01", "CR_SURVIVOR_SPAWN_02", "CR_SURVIVOR_SPAWN_03", "CR_SURVIVOR_SPAWN_04", "CR_SURVIVOR_SPAWN_05", "CR_SURVIVOR_SPAWN_06", "CR_SURVIVOR_SPAWN_07", "CR_SURVIVOR_SPAWN_08", "CR_SURVIVOR_SPAWN_09", "CR_SURVIVOR_SPAWN_10", "CR_SURVIVOR_SPAWN_11" },
-		controllerAnchor = "CR_CONTROLLER_ANCHOR", extraction = "CR_EXTRACTION_MARKER_01",
+		controllerAnchor = "CR_CONTROLLER_ANCHOR", extraction = "CR_EXTRACTION_MARKER_01", extractionRegion = "CR_LOOKOUT",
 		objectives = {
 			{"CR_RESTORE_WATER_PUMP","Restore the water suppression system","Primary",""},
 			{"CR_ESTABLISH_FIREBREAK","Establish the firebreak","Primary","CR_RESTORE_WATER_PUMP"},
@@ -763,9 +763,9 @@ local function buildMap(root: Folder, map)
 		end
 	end
 	if finalObjectiveId == nil then error("FinalEscapeObjectiveMissing:" .. map.id) end
-	local extractionRegionId = map.objectiveRegions[finalObjectiveId]
+	local extractionRegionId = map.extractionRegion
 	local extractionCenter = extractionRegionId and centers[extractionRegionId]
-	if extractionCenter == nil then error("FinalEscapeRegionMissing:" .. map.id .. ":" .. tostring(finalObjectiveId)) end
+	if extractionCenter == nil then error("ExtractionRegionMissing:" .. map.id .. ":" .. tostring(extractionRegionId)) end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
 		child.CFrame = CFrame.new(extractionCenter + Vector3.new(0, 2, 0))
 		child:SetAttribute("ObjectiveId", finalObjectiveId)
