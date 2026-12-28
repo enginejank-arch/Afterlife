@@ -309,6 +309,39 @@ threat:
     telegraphAndCounterplayRequired: true
     noVoiceRequiredCounterplay: true
     noUnavoidableGlobalWipe: true
+hazardZones:
+  - hazardId: CR_RANGER_FUEL_ZONE
+    regionId: CR_RANGER_STATION
+    hazardType: FuelRegion
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: CR_QUARRY_FUEL_ZONE
+    regionId: CR_QUARRY
+    hazardType: FuelRegion
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: CR_RIDGE_FIREBREAK
+    regionId: CR_NORTH_FIREBREAK
+    hazardType: Firebreak
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+threatAbilities:
+  - abilityId: CR_WIND_SHIFT
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: CR_SPOT_FIRE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: CR_SMOKE_SURGE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: CR_FALLING_TIMBER
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
 accessibility:
   criticalCuesHaveVisualEquivalent: true
   criticalCuesHaveAudioEquivalent: true
