@@ -136,11 +136,18 @@ run("reservation cannot commit before every source group lock is acknowledged", 
 		GroupIds = { "SOLO_A", "SOLO_B" },
 	})
 	expect(begun, true, "begin reservation")
+	local renewed = repository:RenewWorkerLease(lease.OwnerId, lease.Fence, 31)
+	expect(renewed, true, "lease renewed for lock-gate assertion")
+	now = reservation.CreatedAt + 30
+	local incompleteRoster = {
+		rosterEntry(reservation.SelectedGroups[1], reservation.SelectedGroups[1].Members[1]),
+		rosterEntry(reservation.SelectedGroups[2], reservation.SelectedGroups[2].Members[1]),
+	}
 	local premature, _, prematureReason = repository:CommitReservation(
-		lease.OwnerId, lease.Fence, reservation.ReservationId, {}
+		lease.OwnerId, lease.Fence, reservation.ReservationId, incompleteRoster
 	)
-	expect(premature, false, "premature commit")
-	expect(prematureReason, "ReservationNotReadyOrInvalidRoster", "premature reason")
+	expect(premature, false, "commit rejected before every source group lock is acknowledged")
+	expect(prematureReason, "ReservationNotReadyOrInvalidRoster", "missing lock acknowledgement reason")
 end)
 
 run("exact group locks and frozen party metadata permit a valid 1v1 commit", function()
