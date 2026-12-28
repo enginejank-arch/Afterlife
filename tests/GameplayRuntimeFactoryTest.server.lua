@@ -19,6 +19,7 @@ local function fixture()
 		MapVersion = "MAP_V1",
 		Phase = "Lobby",
 		PhaseRevision = 1,
+		RosterRevision = 1,
 		ThreatUserId = 100,
 		RosterUserIds = { 100, 200 },
 		Assignments = {
