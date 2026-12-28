@@ -219,7 +219,8 @@ function MonsterControllerService:RequestAbility(player: Player, abilityId: stri
 		return self:_reject(player, requestId, "ThreatRoleRequired")
 	end
 	local matchSnapshot = self._matches:GetMatchSnapshot()
-	if matchSnapshot == nil or matchSnapshot.MatchId ~= matchId or matchSnapshot.MapId ~= context.MapId then
+	if matchSnapshot == nil or matchSnapshot.MatchId ~= matchId or matchSnapshot.MapId ~= context.MapId
+		or matchSnapshot.ResolutionPending == true then
 		return self:_reject(player, requestId, "MatchContextMismatch")
 	end
 	local ability = context.Abilities[abilityId]
@@ -287,7 +288,8 @@ function MonsterControllerService:RequestAbility(player: Player, abilityId: stri
 		local current = self._contexts[matchId]
 		if self._destroyed or current == nil or current.Pending[requestId] ~= effectId then return end
 		local latest = self._matches:GetMatchSnapshot()
-		if latest == nil or latest.MatchId ~= matchId or not contains(ability.AllowedPhases, latest.Phase) then
+		if latest == nil or latest.MatchId ~= matchId or latest.ResolutionPending == true
+			or not contains(ability.AllowedPhases, latest.Phase) then
 			current.Pending[requestId] = nil
 			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "MatchPhaseChangedDuringWarning" }
 			self._ledger[ledgerKey].Result = rejected
