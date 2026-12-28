@@ -14,7 +14,24 @@ assert(typeof(cinderlineEffects.WILDFIRE_FALLING_TIMBER.Pause) == "function"
 
 local now = 10
 local calls = { Pause = 0, Resume = 0, FailResumeOnce = false }
-local service = MapHazardService.new({ Clock = function() return now end })
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		return { Disconnect = function()
+			for i, candidate in ipairs(listeners) do
+				if candidate == callback then table.remove(listeners, i) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
+end
+local service = MapHazardService.new({ Clock = function() return now end, CreateSignal = newSignal })
 local zones = Instance.new("Folder")
 zones.Name = "HazardZones"
 local region = Instance.new("Folder")
