@@ -46,7 +46,7 @@ The current structural gate lists 40 required modules. 28 are present on this br
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `ReturnDestinationPolicy`, `PartyContinuityPolicy`, `ReturnFailurePolicy`
+- `PartyContinuityPolicy`, `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
 - `MatchResultsStoreProvider`
 
@@ -68,7 +68,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 13 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 12 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
