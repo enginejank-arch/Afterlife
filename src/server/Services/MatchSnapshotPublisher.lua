@@ -26,6 +26,11 @@ local function revision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local function domainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value and value >= 0
+		and value % 1 == 0 and value < math.huge
+end
+
 local SAFE_VALUE_TYPES = table.freeze({
 	Vector2 = true,
 	Vector3 = true,
@@ -136,7 +141,7 @@ function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string
 	local ok, projection = pcall(provider.GetSafeSnapshot, provider, player, context)
 	if not ok or typeof(projection) ~= "table"
 		or not nonEmpty(projection.SnapshotType)
-		or not revision(projection.DomainRevision)
+		or not domainRevision(projection.DomainRevision)
 		or typeof(projection.Payload) ~= "table" then
 		return false, "SafeSnapshotUnavailable"
 	end
