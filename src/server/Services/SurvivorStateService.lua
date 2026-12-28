@@ -279,7 +279,9 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	match.Phase = phase
 	match.PhaseRevision = phaseRevision
 	match.StateRevision += 1
-	return "Succeeded", self:_outcomeSnapshot(match), nil
+	local snapshot = self:_outcomeSnapshot(match)
+	self.StateChanged:Fire(matchId, nil, snapshot, "PhaseChanged")
+	return "Succeeded", snapshot, nil
 end
 
 function Service:GetParticipantSnapshot(matchId: string, userId: number)
@@ -363,6 +365,7 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	end
 	local snapshot = self:_participantSnapshot(match, participant)
 	match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
+	self.StateChanged:Fire(matchId, userId, snapshot, operationType)
 	return "Succeeded", snapshot, nil
 end
 
@@ -575,6 +578,7 @@ function Service:Destroy()
 	if self._destroyed then return true, nil end
 	self._destroyed = true
 	table.clear(self._matches)
+	self.StateChanged:Destroy()
 	return true, nil
 end
 
