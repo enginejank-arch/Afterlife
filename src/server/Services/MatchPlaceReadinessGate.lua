@@ -20,7 +20,12 @@ local REQUIRED_MODULES = table.freeze({
 	"CraftingService",
 	"ShelterService",
 	"ThreatAbilityCatalog",
+	"ThreatAbilityConfigProvider",
+	"ThreatAbilityRuntime",
+	"ThreatAbilityTargetResolver",
 	"ThreatService",
+	"GameplayCatalog",
+	"MapResourceDefinitionCompiler",
 	"CombatService",
 	"SurvivorStateService",
 	"MonsterControllerService",
@@ -50,6 +55,8 @@ local REQUIRED_MODULES = table.freeze({
 	"ShutdownCoordinator",
 	"MatchRuntimeService",
 	"MatchStartRetryScheduler",
+	"MatchRemoteProvisioner",
+	"MatchSnapshotPublisher",
 })
 
 local function isModuleScript(value: any): boolean
