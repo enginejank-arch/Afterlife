@@ -9,6 +9,7 @@ local function validRevision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local VALID_ROLES = table.freeze({ Threat = true, Survivor = true })
 local VALID_PARTICIPATION_STATES = table.freeze({
 	Active = true,
 	Downed = true,
@@ -45,6 +46,7 @@ function Providers.new(dependencies: any)
 			matchContext.MatchId, player.UserId
 		)
 		if status ~= "Found" or typeof(participant) ~= "table"
+			or not VALID_ROLES[participant.Role]
 			or not VALID_PARTICIPATION_STATES[participant.ParticipationState]
 			or participant.PhaseRevision ~= matchContext.PhaseRevision
 			or not validRevision(participant.StateRevision) then
