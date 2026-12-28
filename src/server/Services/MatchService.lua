@@ -1074,7 +1074,9 @@ function MatchService:_scheduleDisconnectRecoveryRetry()
 	local hasOutstanding = next(match.PendingDisconnectRequests or {}) ~= nil
 	if not hasOutstanding then
 		for _, event in pairs(match.DisconnectEvents or {}) do
-			if event.ExpiryCompleted ~= true and event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+			if event.GraceExpiryPending == true
+				or (event.Role == "Threat" and match.PausePropagationPending == true)
+				or (event.ExpiryCompleted ~= true and event.ExpiryScheduled ~= true and finite(event.GraceDeadline)) then
 				hasOutstanding = true
 				break
 			end
@@ -1263,7 +1265,18 @@ function MatchService:RetryPendingDisconnects()
 	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
 	local match = self._match
 	if self._disconnectRecoveryProcessing == true then return false, "DisconnectRecoveryAlreadyRunning" end
-	if next(match.PendingDisconnectRequests or {}) == nil then
+	local hasWork = next(match.PendingDisconnectRequests or {}) ~= nil
+	if not hasWork then
+		for _, event in pairs(match.DisconnectEvents or {}) do
+			if event.GraceExpiryPending == true
+				or (event.Role == "Threat" and match.PausePropagationPending == true)
+				or (event.ExpiryCompleted ~= true and event.ExpiryScheduled ~= true and finite(event.GraceDeadline)) then
+				hasWork = true
+				break
+			end
+		end
+	end
+	if not hasWork then
 		self:_refreshDisconnectRecoveryFlags()
 		return true, nil
 	end
@@ -1380,6 +1393,20 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 		self:_refreshDisconnectRecoveryFlags()
 		return self:EvaluateMatchOutcome()
 	elseif action == "Rejected" then
+		if reason == "StaleOrEarlyGraceExpiry" then
+			-- Timers may fire before the authoritative clock boundary. Re-arm
+			-- the same disconnect/deadline; an early callback is not completion.
+			local rescheduled, scheduleReason = self:_scheduleDisconnectExpiry(
+				userId, disconnectId, graceDeadline
+			)
+			if rescheduled then
+				event.ExpiryScheduled = true
+				event.GraceExpiryPending = false
+				self:_refreshDisconnectRecoveryFlags()
+				return false, reason
+			end
+			return keepPending(scheduleReason or "DisconnectExpiryReschedulePending")
+		end
 		event.ExpiryCompleted = true
 		self:_refreshDisconnectRecoveryFlags()
 		return false, reason or "DisconnectExpiryRejected"
