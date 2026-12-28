@@ -101,6 +101,9 @@
         },
         "ReturnFailurePolicyTest": {
           "$path": "tests/ReturnFailurePolicyTest.server.lua"
+        },
+        "RetrySchedulersTest": {
+          "$path": "tests/RetrySchedulersTest.server.lua"
         }
       }
     }
