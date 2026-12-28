@@ -156,3 +156,26 @@ The branch is PR [#69](https://github.com/enginejank-arch/Afterlife/pull/69), dr
 - Human playtesting: not performed.
 
 No production-ready map or complete runtime is claimed.
+
+
+### C8 — Results/return constructors and retry interfaces are not mutually constructible
+
+**Files:**
+- `src/server/Services/ReturnDestinationPolicy.lua`
+- `src/server/Services/ReturnTransferBackend.lua`
+- `src/server/Services/ReturnArrivalService.lua`
+- `src/server/Services/ReturnToHubCoordinator.lua`
+- `src/server/Services/ReturnRetryScheduler.lua`
+- `src/server/Services/MatchService.lua`
+
+**Observed mismatches:**
+- ReturnToHubCoordinator.new requires TransferBackend.ReconcileReturnAttempt, but ReturnTransferBackend currently exposes LaunchReturn/GetAttemptStatus/OnTeleportInitFailed/Destroy and has no ReconcileReturnAttempt method.
+- ReturnArrivalService.new requires DestinationPolicy.ValidateArrival, while ReturnDestinationPolicy currently exposes ResolveDestination and does not implement ValidateArrival.
+- ReturnArrivalService passes a per-player user ID and return-attempt identity to ScheduleRetry; ReturnRetryScheduler.GetCallback exposes the match-scoped (matchId, numeric attempt, callback) signature. The argument types and retry key are incompatible.
+- MatchService construction depends on ReturnToHubCoordinator, so this interface mismatch blocks the full MatchService graph even when the individual modules are present.
+
+**Downstream consumers:** MatchService, MatchPlaceStartupCoordinator, return-arrival handling, result completion and shutdown.
+
+**Safest reconciliation:** Agent 1 to reconcile one canonical return attempt record and scheduler interface against the existing durable result/return contracts. Add the missing backend reconciliation method only after defining its durable/ambiguous outcome semantics; implement arrival validation on the approved destination policy boundary; align retry key/attempt types without creating a parallel retry service. Preserve bounded retries and idempotent completion. Agent 2 owns match completion policy; Agent 1 owns composition and adapter wiring.
+
+**Status:** P0 composition blocker. No speculative return policy or PlaceId values have been added.
