@@ -102,6 +102,7 @@ function MatchService.new(dependencies: any)
 	self._operationIdFactory = dependencies.OperationIdFactory
 	self._disconnectExpiryScheduler = dependencies.ScheduleDisconnectExpiry
 	self._cleanupRetryScheduler = dependencies.ScheduleCleanupRetry
+	self._disconnectRecoveryScheduler = dependencies.ScheduleDisconnectRecoveryRetry or dependencies.ScheduleCleanupRetry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -232,6 +233,8 @@ function MatchService:_snapshot()
 		EndedAt = match.EndedAt,
 		IsPaused = match.IsPaused == true,
 		PausePropagationPending = match.PausePropagationPending == true,
+		DisconnectRecoveryPending = match.DisconnectRecoveryPending == true,
+		DisconnectRecoveryRetryExhausted = match.DisconnectRecoveryRetryExhausted == true,
 		ReachedActive = match.ReachedActive == true,
 		PausedFromPhase = match.PausedFromPhase,
 		PausedRemainingSeconds = match.PausedRemainingSeconds,
@@ -590,6 +593,12 @@ function MatchService:InitializeMatch(matchRecord: any)
 		ActiveSurvivorCount = activeSurvivorCount,
 		DisconnectedUserIds = {},
 		DisconnectEvents = {},
+		PendingDisconnectRequests = {},
+		DisconnectRecoveryPending = false,
+		DisconnectRecoveryRetryScheduled = false,
+		DisconnectRecoveryRetryExhausted = false,
+		DisconnectRecoveryAttempts = 0,
+		DisconnectRecoveryPreviousInfrastructurePending = nil,
 		MapData = mapData,
 		MatchRecord = matchRecord,
 		StartedAt = nil,
@@ -744,7 +753,8 @@ function MatchService:EvaluateMatchOutcome()
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
 		PreStartAborted = self._match.PreStartAborted == true,
-		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true or self._match.PausePropagationPending == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true
+			or self._match.PausePropagationPending == true or self._match.DisconnectRecoveryPending == true,
 		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
 		DownedEnabled = self._match.DownedEnabled == true,
 	}
@@ -1025,6 +1035,205 @@ function MatchService:_resumeAfterThreatRejoin()
 	return true, nil
 end
 
+function MatchService:_refreshDisconnectRecoveryFlags()
+	local match = self._match
+	if match == nil then return end
+	local hasPending = next(match.PendingDisconnectRequests or {}) ~= nil
+	match.DisconnectRecoveryPending = hasPending
+	if hasPending then
+		match.InfrastructureRecoveryPending = true
+	else
+		match.InfrastructureRecoveryRetryPending = false
+		match.InfrastructureRecoveryPending = match.DisconnectRecoveryPreviousInfrastructurePending == true
+			or match.PausePropagationPending == true
+			or match.InfrastructureTerminalFailure == true
+		match.DisconnectRecoveryPreviousInfrastructurePending = nil
+	end
+end
+
+function MatchService:_scheduleDisconnectRecoveryRetry()
+	local match = self._match
+	if match == nil or self._destroyed then return false, "MatchNotInitialized" end
+	if next(match.PendingDisconnectRequests or {}) == nil then
+		self:_refreshDisconnectRecoveryFlags()
+		return true, nil
+	end
+	if match.DisconnectRecoveryRetryScheduled == true then return true, nil end
+	local attempt = (match.DisconnectRecoveryAttempts or 0) + 1
+	local matchId = match.MatchId
+	local key = "disconnect-recovery:" .. matchId
+	local ok, scheduled, reason = pcall(
+		self._disconnectRecoveryScheduler,
+		key,
+		attempt,
+		function()
+			if self._destroyed or self._match == nil or self._match.MatchId ~= matchId then return end
+			self._match.DisconnectRecoveryRetryScheduled = false
+			self:RetryPendingDisconnects()
+		end
+	)
+	if not ok or scheduled ~= true then
+		match.DisconnectRecoveryRetryExhausted = reason == "RetryAttemptsExhausted"
+		match.InfrastructureRecoveryPending = true
+		self.PhaseChanged:Fire("DisconnectRecoveryRetryUnavailable", self:_snapshot())
+		return false, reason or "DisconnectRecoveryRetryUnavailable"
+	end
+	match.DisconnectRecoveryAttempts = attempt
+	match.DisconnectRecoveryRetryScheduled = true
+	match.DisconnectRecoveryRetryExhausted = false
+	return true, nil
+end
+
+function MatchService:_attemptDisconnectRequest(userId: number, request: any)
+	local match = self._match
+	if match == nil or typeof(request) ~= "table" or request.UserId ~= userId
+		or request.MatchId ~= match.MatchId then
+		return false, "DisconnectRecoveryRequestInvalid"
+	end
+	local player = request.Player
+	if player == nil then return false, "DisconnectRecoveryPlayerMissing" end
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
+	local callOk, action, detail, reason = pcall(
+		self._outcomes.HandleDisconnect, self._outcomes, context, player, request
+	)
+	if not callOk or action == "Pending" or action == "RecoveryPending" or action == "Unavailable" then
+		request.LastReason = if callOk then (reason or action) else "DisconnectPolicyUnavailable"
+		request.LastAttemptAt = self:_now()
+		match.InfrastructureRecoveryPending = true
+		self:_scheduleDisconnectRecoveryRetry()
+		self.PhaseChanged:Fire("DisconnectRecoveryPending", self:_snapshot())
+		return false, request.LastReason
+	end
+	if action == "Rejected" then
+		request.LastReason = reason or "DisconnectEventRejected"
+		match.InfrastructureRecoveryPending = true
+		self:_scheduleDisconnectRecoveryRetry()
+		return false, request.LastReason
+	end
+
+	if typeof(detail) ~= "table" or detail.UserId ~= userId
+		or detail.DisconnectId ~= request.DisconnectId then
+		request.LastReason = "DisconnectRecoveryResultIdentityMismatch"
+		match.InfrastructureRecoveryPending = true
+		self:_scheduleDisconnectRecoveryRetry()
+		return false, request.LastReason
+	end
+
+	match.PendingDisconnectRequests[userId] = nil
+	match.DisconnectedUserIds[userId] = true
+	request.Player = nil
+	self:_refreshDisconnectRecoveryFlags()
+
+	if action == "AbortPreStart" then
+		match.PreStartAborted = true
+		match.EndedAt = self:_now()
+		return self:ResolveMatch("AbortedNoContest", reason, detail)
+	elseif action == "PauseMatch" or action == "MarkDisconnectedPending" then
+		local event = {
+			DisconnectId = detail.DisconnectId,
+			OccurredAt = detail.OccurredAt,
+			GraceDeadline = detail.GraceDeadline,
+			Role = match.Assignments[userId].Role,
+			ExpiryScheduled = false,
+		}
+		match.DisconnectEvents[userId] = event
+		if action == "PauseMatch" then
+			local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
+			if not paused then
+				match.InfrastructureRecoveryPending = true
+				self.PhaseChanged:Fire("ThreatDisconnectPausePending", self:_snapshot())
+				return false, pauseReason or "ThreatDisconnectPausePending"
+			end
+		end
+		local scheduled, scheduleReason = self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
+		event.ExpiryScheduled = scheduled == true
+		if not scheduled then return false, scheduleReason or "DisconnectExpirySchedulingPending" end
+		return true, nil
+	end
+
+	request.LastReason = "UnexpectedDisconnectAction:" .. tostring(action)
+	match.InfrastructureRecoveryPending = true
+	return false, request.LastReason
+end
+
+function MatchService:_startDisconnectRecovery(userId: number, player: any)
+	local match = self._match
+	if match == nil or match.Assignments[userId] == nil then return true, nil end
+	local participantStatus, participant = self._participants:GetParticipantSnapshot(match.MatchId, userId)
+	if participantStatus == "Found" and participant ~= nil then
+		if participant.ParticipationState == "Escaped" or participant.ParticipationState == "Eliminated"
+			or participant.ParticipationState == "DisconnectedTerminal" then
+			return true, nil
+		end
+	end
+	if match.DisconnectedUserIds[userId] == true then
+		local existingEvent = match.DisconnectEvents[userId]
+		if existingEvent ~= nil and existingEvent.ExpiryScheduled ~= true then
+			local scheduled, reason = self:_scheduleDisconnectExpiry(
+				userId, existingEvent.DisconnectId, existingEvent.GraceDeadline
+			)
+			existingEvent.ExpiryScheduled = scheduled == true
+			return scheduled, reason
+		end
+		return true, nil
+	end
+	local request = match.PendingDisconnectRequests[userId]
+	if request == nil then
+		local occurredAt = self:_now()
+		local disconnectId = self._operationIdFactory(match.MatchId, userId, "Disconnect")
+		if not nonEmpty(disconnectId) or not finite(occurredAt) then
+			match.InfrastructureRecoveryPending = true
+			return false, "DisconnectOperationIdentityUnavailable"
+		end
+		if next(match.PendingDisconnectRequests) == nil then
+			match.DisconnectRecoveryPreviousInfrastructurePending = match.InfrastructureRecoveryPending == true
+		end
+		request = {
+			MatchId = match.MatchId,
+			UserId = userId,
+			Player = player,
+			DisconnectId = disconnectId,
+			OccurredAt = occurredAt,
+			GraceDeadline = nil,
+		}
+		match.PendingDisconnectRequests[userId] = request
+		match.DisconnectRecoveryPending = true
+		match.InfrastructureRecoveryPending = true
+	else
+		request.Player = player or request.Player
+	end
+	return self:_attemptDisconnectRequest(userId, request)
+end
+
+function MatchService:RetryPendingDisconnects()
+	if self._destroyed or self._match == nil then return false, "MatchNotInitialized" end
+	local match = self._match
+	if self._disconnectRecoveryProcessing == true then return false, "DisconnectRecoveryAlreadyRunning" end
+	if next(match.PendingDisconnectRequests or {}) == nil then
+		self:_refreshDisconnectRecoveryFlags()
+		return true, nil
+	end
+	self._disconnectRecoveryProcessing = true
+	local userIds = {}
+	for userId in pairs(match.PendingDisconnectRequests) do table.insert(userIds, userId) end
+	table.sort(userIds)
+	local failures = {}
+	for _, userId in ipairs(userIds) do
+		local request = match.PendingDisconnectRequests[userId]
+		if request ~= nil then
+			local ok, reason = self:_attemptDisconnectRequest(userId, request)
+			if not ok then table.insert(failures, tostring(reason)) end
+		end
+	end
+	self._disconnectRecoveryProcessing = false
+	self:_refreshDisconnectRecoveryFlags()
+	if #failures > 0 then return false, table.concat(failures, "|") end
+	return next(match.PendingDisconnectRequests) == nil, nil
+end
+
 function MatchService:_scheduleDisconnectExpiry(userId: number, disconnectId: string, graceDeadline: number)
 	local matchId = self._match.MatchId
 	local ok, scheduled = pcall(
@@ -1068,7 +1277,8 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	local flags = {
 		DeadlineReached = match.DeadlineReached == true,
 		ThreatForfeit = match.ThreatForfeit == true,
-		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true or match.PausePropagationPending == true,
+		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true
+			or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true,
 		DownedEnabled = match.DownedEnabled == true,
 	}
 	local ok, action, detail, reason = pcall(
@@ -1123,54 +1333,10 @@ function MatchService:HandlePlayerRemoving(player: any)
 	if match.Phase == "Results" or match.Phase == "Returning" or match.Phase == "Closed" then
 		return true, nil
 	end
-	local participantStatus, participant = self._participants:GetParticipantSnapshot(match.MatchId, userId)
-	if participantStatus == "Found" and participant ~= nil then
-		if participant.ParticipationState == "Escaped" or participant.ParticipationState == "Eliminated"
-			or participant.ParticipationState == "DisconnectedTerminal" then
-			return true, nil
-		end
-	end
-	if match.DisconnectedUserIds[userId] then return true, nil end
-	match.DisconnectedUserIds[userId] = true
-	local context = table.clone(match.RuntimeContext)
-	context.Phase = match.Phase
-	context.PhaseRevision = match.PhaseRevision
-	local ok, action, detail, reason = pcall(
-		self._outcomes.HandleDisconnect, self._outcomes, context, player
-	)
-	if not ok then
-		match.InfrastructureRecoveryPending = true
-		return false, "DisconnectPolicyUnavailable"
-	end
-	if action == "AbortPreStart" then
-		match.PreStartAborted = true
-		match.EndedAt = self:_now()
-		return self:ResolveMatch("AbortedNoContest", reason, detail)
-	elseif action == "PauseMatch" then
-		match.DisconnectEvents[userId] = {
-			DisconnectId = detail.DisconnectId,
-			GraceDeadline = detail.GraceDeadline,
-			Role = "Threat",
-		}
-		local paused, pauseReason = self:_pauseForThreatDisconnect(detail.DisconnectId, detail.GraceDeadline)
-		local scheduled, scheduleReason = self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
-		if not paused then
-			match.InfrastructureRecoveryPending = true
-			return false, pauseReason or "ThreatDisconnectPausePending"
-		end
-		return scheduled, scheduleReason
-	elseif action == "MarkDisconnectedPending" then
-		match.DisconnectEvents[userId] = {
-			DisconnectId = detail.DisconnectId,
-			GraceDeadline = detail.GraceDeadline,
-			Role = match.Assignments[userId].Role,
-		}
-		return self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
-	elseif action == "RecoveryPending" or action == "Pending" then
-		match.InfrastructureRecoveryPending = true
-		return false, reason or "DisconnectRecoveryPending"
-	end
-	return false, reason or "DisconnectPolicyRejected"
+	-- Do not commit the duplicate-disconnect marker until canonical participant
+	-- state and the policy decision are accepted. Pending recovery keeps the
+	-- exact request so a later attempt cannot mint a new ID/deadline.
+	return self:_startDisconnectRecovery(userId, player)
 end
 
 function MatchService:GetPhase()
