@@ -21,7 +21,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
 - `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
-- `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
+- `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.\n- `src/server/Services/ObjectiveInteractionAdapter.lua` — match-scoped server ProximityPrompt boundary with marker policy validation, phase/role/range/LOS checks, cooldown and token-bucket limits; final escape remains with EscapeCoordinator.
 - `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
 - `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
@@ -41,7 +41,7 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 ## Runtime integration boundary
 
-The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, MatchService bootstrap integration, objective interaction adapters, and progression/level rules.
+The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. The objective interaction adapter now exists and is hardened, but remains source-only until authored map templates and the full MatchPlace composition are ready. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller lifecycle integration, inventory/resources/crafting/shelters composition, MatchRuntimeService/MatchService bootstrap integration, client experience, and progression/level rules.
 
 LobbyService itself does not reserve servers or teleport players. MatchBackend owns transfer records and TeleportAsync; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. Reward orchestration and persistent profile primitives exist, but approved reward formulas, progression rules, product IDs, and the complete gameplay integration remain unimplemented.
 
@@ -391,3 +391,16 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 **Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
 
 **Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
+
+
+## Objective interaction adapter implementation increment — 2026-12-27
+
+Branch: `codex/implementation-objective-interaction-matchplace-v1`, stacked on the MatchPlace composition contract.
+
+- Hardened the existing `ObjectiveInteractionAdapter` to match MatchService's `Initialize` / `DestroyMatch` lifecycle.
+- Added server-authored marker descriptor validation, MapId/MapVersion/ObjectiveGraphVersion pinning, role and phase allowlists, live player/character checks, bounded server-side distance and line-of-sight checks, per-objective cooldowns and per-player token-bucket rate limiting.
+- Progress amount and operation GUID are generated/read only on the server. FinalEscape remains owned by EscapeCoordinator.
+- Added `tests/ObjectiveInteractionAdapterTest.server.lua` with 11 deterministic descriptor cases and registered it in `test.project.json`.
+- Cross-referenced Research/56, 69, 89, 99 and 100; see [Research/102](Research/102%20-%20AFTERLIFE%20Objective%20Interaction%20Adapter%20Implementation%20and%20Server%20Trust-Boundary%20Re-Audit.md).
+
+**Verification:** source committed; tests authored/registered but not executed; no Luau parser/type analysis, Studio runtime, multiplayer, published place or deployment verification is claimed. Map templates remain absent and all production map readiness flags remain false.
