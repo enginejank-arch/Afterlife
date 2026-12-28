@@ -142,7 +142,7 @@ for _, child in ipairs(root:GetChildren()) do
         modelCount += 1
     end
 end
-if modelCount ~= mapCount then
+if modelCount ~= mapCount or #root:GetChildren() ~= mapCount then
     fail("UnexpectedNonModelOrExtraRootChildCount")
 end
 
