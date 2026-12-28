@@ -19,10 +19,12 @@ local aggregates = {
 	MATCH_B = {
 		MatchId = "MATCH_B",
 		ReturnObligationsCreatedAt = 100,
+		ReturnLedger = { ["101"] = { UserId = 101, State = "Claimed" } },
 	},
 	MATCH_C = {
 		MatchId = "MATCH_C",
-		ReturnObligationsCreatedAt = nil,
+		ReturnObligationsCreatedAt = 100,
+		ReturnLedger = { ["101"] = { UserId = 101, State = "Pending" } },
 	},
 }
 local repository = {}
@@ -50,6 +52,7 @@ end
 local returns = { _repository = repository }
 function returns:RecoverClaimedAttempts(matchId)
 	returnClaimCalls[matchId] = (returnClaimCalls[matchId] or 0) + 1
+	if matchId == "MATCH_B" then return "Pending", { MatchId = matchId }, "ReturnLaunchUncertain" end
 	return "Reconciled", { MatchId = matchId }, nil
 end
 function returns:ReconcileReturn()
@@ -82,13 +85,14 @@ assert(returnClaimCalls.MATCH_A == nil, "matches without return obligations need
 assert(returnClaimCalls.MATCH_B == 1, "existing claimed return obligations must be reconciled")
 assert(returnDispatchCalls == 0, "worker must not launch new returns without an approved context factory")
 assert(#callbacks == 2 and scheduledCursors[2] == "NEXT_PAGE", "bounded pass must schedule exact continuation")
-assert(scheduledReasons[2] == "ContinueResultKeyScan", "page continuation scheduling reason")
+assert(scheduledReasons[2] == "RetryPendingResultRecovery", "unresolved return claim uses pending recovery cadence")
 
 local second = callbacks[2]
 second()
 assert(rewardCalls.MATCH_C == 1, "second page result must be dispatched")
+assert(returnClaimCalls.MATCH_C == 1, "pending return obligations must be discovered")
 assert(#callbacks == 3 and scheduledCursors[3] == nil, "completed scan must schedule a fresh full sweep")
-assert(scheduledReasons[3] == "NextFullReconciliationSweep", "full sweep scheduling reason")
+assert(scheduledReasons[3] == "RetryPendingResultRecovery", "unclaimed return obligation uses pending recovery cadence")
 
 local budgetCallbacks = {}
 local budgetCursors = {}
@@ -106,12 +110,15 @@ function budgetRepository:ReconcileAggregate()
 	error("budget-exhausted reads must stop before aggregate reconciliation")
 end
 local budgetRewards = { _repository = budgetRepository }
+local budgetReturns = { _repository = budgetRepository }
+function budgetReturns:RecoverClaimedAttempts() return "Reconciled", {}, nil end
 function budgetRewards:DeliverPending()
 	error("budget-exhausted reads must stop before reward dispatch")
 end
 local budgetWorker = Worker.new({
 	Repository = budgetRepository,
 	RewardService = budgetRewards,
+	ReturnCoordinator = budgetReturns,
 	ScheduleNextPass = function(cursor, reason, callback)
 		table.insert(budgetCursors, cursor)
 		table.insert(budgetReasons, reason)
@@ -159,6 +166,8 @@ function shutdownRepository:ReconcileAggregate()
 end
 local shutdownRewardCalls = 0
 local shutdownRewards = { _repository = shutdownRepository }
+local shutdownReturns = { _repository = shutdownRepository }
+function shutdownReturns:RecoverClaimedAttempts() return "Reconciled", {}, nil end
 function shutdownRewards:DeliverPending()
 	shutdownRewardCalls += 1
 	return "Complete", {}, nil
@@ -166,6 +175,7 @@ end
 local shutdownWorker = Worker.new({
 	Repository = shutdownRepository,
 	RewardService = shutdownRewards,
+	ReturnCoordinator = shutdownReturns,
 	ScheduleNextPass = function() return true end,
 	PageSize = 1,
 	MaxPagesPerPass = 1,
