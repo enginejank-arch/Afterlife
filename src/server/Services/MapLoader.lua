@@ -64,6 +64,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
+	local controllerAnchor = template:FindFirstChild("ControllerAnchor")
 	local objectiveDefinitions = template:FindFirstChild("ObjectiveDefinitions")
 	local objectivePoints = template:FindFirstChild("ObjectivePoints")
 	local extractionPoints = template:FindFirstChild("ExtractionPoints")
@@ -72,7 +73,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
 		or countBaseParts(survivorSpawns) < 1
 		or (controllerMode == "EmbodiedMonster" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
-		or (controllerMode == "EnvironmentController" and threatSpawn ~= nil)
+		or (controllerMode == "EnvironmentController" and (threatSpawn ~= nil or controllerAnchor == nil or not controllerAnchor:IsA("BasePart")))
+		or (controllerMode == "EmbodiedMonster" and controllerAnchor ~= nil)
 		or (controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
 		or objectivePoints == nil or not objectivePoints:IsA("Folder")
@@ -90,6 +92,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
 		"ThreatSpawn",
+		"ControllerAnchor",
 		"ObjectiveDefinitions",
 		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
@@ -110,6 +113,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
+		ControllerAnchor = controllerAnchor,
 		ObjectiveDefinitions = objectiveDefinitions,
 		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
 		ExtractionPoints = clone:FindFirstChild("ExtractionPoints"),
