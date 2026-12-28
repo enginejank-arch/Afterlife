@@ -117,8 +117,14 @@ assert(stalePhaseStatus == "Conflict" and stalePhaseReason == "StalePhaseRevisio
 
 local driftPhaseStatus = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
 assert(driftPhaseStatus == "Succeeded", "Combat phase should advance before Survivor phase fan-out")
-local driftEffectEnvelope = envelope("phase-drift-effect", "LIGHT")
-driftEffectEnvelope.PhaseRevision = 3
+local driftEffectEnvelope = {
+	EffectId = "phase-drift-effect",
+	EffectDefinitionId = "LIGHT",
+	EffectDefinitionVersion = 1,
+	SourceContext = { SourceType = "ThreatAbility", SourceUserId = 1001 },
+	MapVersion = context.MapVersion,
+	PhaseRevision = 3,
+}
 local driftEffectStatus, _, driftEffectReason =
 	combat:ApplyEffect(context.MatchId, { UserId = 2001 }, driftEffectEnvelope)
 assert(driftEffectStatus == "Unavailable" and driftEffectReason == "ParticipantPhaseRevisionMismatch",
