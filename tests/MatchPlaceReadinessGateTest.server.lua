@@ -74,4 +74,18 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+
+run("result builders and versioned return/retry policies remain startup gates", function()
+	local folder, catalog, modules = fixture({ "HollowForest" })
+	for _, name in ipairs({ "ResultBuilder", "ResultValidator", "ResultRetryScheduler", "RewardRetryScheduler",
+		"ReturnDestinationPolicy", "ReturnContinuityPolicy", "ReturnRetryScheduler" }) do
+		modules[name] = nil
+	end
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(#report.MissingModules, 7, "missing policy dependency count")
+	expect(report.MissingModules[1], "ResultBuilder", "first gate")
+	expect(report.MissingModules[7], "ReturnRetryScheduler", "last gate")
+end)
+
+print(string.format("MatchPlaceReadinessGate self-test: %d/6 passed", passed))
