@@ -146,3 +146,19 @@ The IDs below are transcribed from the current Obsidian map specifications. They
 - Keep the exact objective branch dependencies above; all required work must be sequentially completable by one Survivor.
 - The final node in each graph represents extraction readiness only. Individual escape remains a separate per-player server transition.
 - Map dimensions, coordinates, progress thresholds, cooldowns, warning/active durations, resource yields, health, costs, and all other numeric tuning remain unapproved/TBD.
+
+
+## Studio greybox prototype output
+
+The repository includes a manual Studio-only generator at `studio/BuildFiveMapGreyboxes.lua` and a structural validator at `studio/ValidateFiveMapGreyboxes.lua`.
+
+- The generator creates five models under `Workspace/AfterlifeGreyboxMaps`; it replaces only that prototype folder when rerun.
+- Region landmarks, route links, candidate spawns, controller anchors/spawns, objective definition stubs, objective marker stubs, extraction markers, hazard volumes, resource candidates, shelter candidates and ability-definition stubs are generated from the V1 map identity crosswalk.
+- Objective dependency IDs are preserved from the canonical map specifications. Every generated required objective is tagged for one-player completion.
+- The geometry coordinates, sizes, route links, landmark dimensions and marker placements are provisional greybox authoring values, not approved map dimensions or balance.
+- The generator is not mapped by either runtime Rojo project and never writes into ServerStorage. Objective prompts are disabled; ability definitions omit approved effect IDs and numeric timing; resource/shelter values remain TBD.
+- Every generated model carries `PrototypeOnly=true`, `RuntimeReady=false`, `ManifestStatus=DesignOnly`, `MapVersion="TBD"` and `NumericTuningApproved=false`.
+- MapLoader independently rejects catalog entries that are not runtime-ready and rejects any template marked PrototypeOnly.
+- The Studio validator checks map/region/objective/ability IDs, controller mode, marker references, final-escape separation, objective dependency references and graph acyclicity. It does not certify collision, path connectivity, traversal, accessibility, performance or gameplay.
+
+**Promotion gate:** review and revise the greyboxes in Studio, complete one-Survivor traversal and counterplay tests, author the full approved manifest and numeric tuning, then create production map templates in ServerStorage. Never flip RuntimeReady on a generated prototype.
