@@ -10,6 +10,12 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local function versionValue(value: any): boolean
+	if typeof(value) == "string" then return value ~= "" end
+	return typeof(value) == "number" and value == value and value > 0
+		and value < math.huge and value > -math.huge
+end
+
 local function revision(value: any): boolean
 	return typeof(value) == "number" and value == value and value > 0
 		and value % 1 == 0 and value < math.huge
@@ -19,7 +25,7 @@ local function validContext(context: any): boolean
 	return typeof(context) == "table"
 		and nonEmpty(context.MatchId)
 		and nonEmpty(context.MapId)
-		and nonEmpty(context.MapVersion)
+		and versionValue(context.MapVersion)
 		and nonEmpty(context.MatchConfigVersion)
 		and nonEmpty(context.Phase)
 		and revision(context.PhaseRevision)
