@@ -199,6 +199,26 @@ interactions:
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
 
+  - interactionId: INT_FV_RESCUE
+    actionType: Interact
+    objectiveId: FV_RESCUE_SURVIVORS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_FV_BEACON
+    actionType: Interact
+    objectiveId: FV_RESTORE_BEACONS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
 objectivePoints:
   - pointId: INT_FV_POWER_PANEL
     objectiveId: FV_RESTORE_POWER
@@ -217,6 +237,16 @@ objectivePoints:
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_EVAC_STAGING
     objectiveId: FV_STAGE_EVACUATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_FV_RESCUE
+    objectiveId: FV_RESCUE_SURVIVORS
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_FV_BEACON
+    objectiveId: FV_RESTORE_BEACONS
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
