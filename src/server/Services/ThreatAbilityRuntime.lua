@@ -870,6 +870,13 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 				elseif recordSnapshot.Status == "Rejected" then
 					operation.Status = "Rejected"
 					operation.Reason = recordSnapshot.Reason
+					if movementSnapshot == nil then
+						local hasPartialOperation = false
+						for _, prior in pairs(reservation.CombatOperations) do
+							if prior.Status == "Pending" or prior.Status == "Succeeded" then hasPartialOperation = true break end
+						end
+						reservation.PartialCommit = hasPartialOperation
+					end
 					if movementSnapshot ~= nil then
 						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
 					else
