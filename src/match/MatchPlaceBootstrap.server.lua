@@ -141,8 +141,6 @@ local ok, startupError = pcall(function()
 
 	local started, startReason = arrivalService:Start()
 	if not started then error("Match arrival service failed: " .. tostring(startReason)) end
-	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
-	if not shutdownStarted then error("MatchPlace shutdown coordinator failed: " .. tostring(shutdownReason)) end
 end)
 
 if not ok then
