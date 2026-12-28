@@ -178,3 +178,19 @@ After shared settings, Threat HUD input/accessibility changes and server-confirm
 Target selection now temporarily suppresses the Survivor HUD while the Threat target overlay is active, preventing overlapping client panels from intercepting touch/mouse world selection. The Threat HUD shows a dedicated prompt and 44px cancel control; touch can cancel by tapping the target button/cancel control, keyboard can cancel with Escape, and gamepad can cancel with ButtonB. Gamepad/keyboard center-ray targeting bypasses UI hit-testing while touch/mouse rejects any visible GUI hit. Target raycast failure is reported in the visible prompt. This remains client-side aim feedback; server validation remains authoritative.
 
 GitHub Actions run [#176](https://github.com/enginejank-arch/Afterlife/actions/runs/52271963469) passed on the latest code head: three Rojo builds, 107 Luau files compiled and 35 registered test paths validated. No runtime input/device behavior is claimed.
+
+
+## Latest Agent 1 publisher contract reconciliation — 2026-12-28
+
+Re-fetched the latest PR #69 publisher. Its API now exposes `RegisterDomain`, `PublishDomain(player, domainType)` and `PublishAll(player)`, matching the restored SurvivorClientPublicationBridge. PR #71 now carries this exact publisher/test implementation. Agent 4 also corrected the notification envelope to include the required `Phase` and `ServerTimestamp` fields; MatchClientState rejects notifications missing either field, and MatchSnapshotPublisherTest now asserts them.
+
+The publisher no longer creates its own remote folder. MatchRemoteProvisioner.GetOrCreate creates the canonical `ReplicatedStorage/RuinedSeasonRemotes` folder and the MatchSnapshot/MatchNotification/Status remotes; the MatchPlace composition root must call it and inject the resulting remotes.
+
+Remaining PR #69 blockers confirmed against source:
+- MatchPlaceBootstrap still declares `matchSnapshotPublisher = nil` and never assigns it; other required runtime service locals are also unassigned. MatchPlaceStartupCoordinator:Start rejects nil RequiredServiceNames, so this graph fails before admission.
+- No SurvivorClientSnapshotProviders/SurvivorClientPublicationBridge construction or RegisterDomain calls exist. PublishAll returns NoDomainsRegistered until providers are registered.
+- No self-only Match domain provider exists. The client role reveal requires Match.Payload.OwnRole for the invoking player; MatchService:GetMatchSnapshot is not a per-player safe provider.
+- MatchService still calls ObjectiveService:SetRoster with three arguments, while Agent 2's current PR #66 requires the fourth pinned baseContext argument.
+- PR #69 match.project.json still lacks the explicit ThreatController mapping now present in PR #71.
+
+Agent 1 was notified on PR #69. These are composition/provider blockers, not permission for Agent 4 to invent another server protocol.
