@@ -137,6 +137,7 @@ local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilit
 assert(telegraphStatus == "Pending" and telegraphSnapshot.State == "Telegraphing", "Telegraph should remain pending")
 local phaseStatus = service:ApplyMatchPhase(context.MatchId, "Results", 2)
 assert(phaseStatus == "Succeeded", "Phase transition failed")
+runtime.CancelFailOnce = true
 local pendingCleanupStatus, pendingCleanupSnapshot = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
 assert(pendingCleanupStatus == "Pending" and pendingCleanupSnapshot.Stage == "Cleanup", "Failed telegraph cleanup must remain pending")
 local cancelledStatus = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
