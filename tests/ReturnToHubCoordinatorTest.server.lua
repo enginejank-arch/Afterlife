@@ -65,7 +65,7 @@ local function fixture(participantCount: number?)
 	function backend:ReconcileReturnAttempt(context) calls.Reconcile += 1; return calls.ReconcileStatus or "Unknown" end
 	local http = { nextId = 0 }
 	function http:GenerateGUID(_) self.nextId += 1; return "ID_" .. tostring(self.nextId) end
-	local policy = { Version = "POLICY_1" }
+	local policy = { Version = "POLICY_1", Deterministic = true }
 	function policy:ResolveDestination(_, participant)
 		if self.BlockedUserId == participant.UserId then return { Approved = false }, "OwnerPolicyRequired" end
 		return { Approved = true, PolicyVersion = self.Version, DestinationPlaceId = 2000 + participant.UserId }, nil
