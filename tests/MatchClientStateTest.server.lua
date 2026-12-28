@@ -46,6 +46,12 @@ expect(accepted and reason == nil, "accept initial snapshot")
 expect(state:GetView().Phase == "Active", "publish phase from server")
 local objectiveSnapshot = state:GetDomainSnapshot("Match")
 expect(objectiveSnapshot ~= nil and objectiveSnapshot.SnapshotType == "MatchPhase", "expose opaque safe snapshot for presentation")
+local frozenPayloadState = MatchClientState.new()
+local nestedPayload = { Nested = { Value = 7 } }
+frozenPayloadState:ApplySnapshot(snapshot({ DomainType = "Frozen", Payload = nestedPayload }))
+local frozenSnapshot = frozenPayloadState:GetDomainSnapshot("Frozen")
+expect(table.isfrozen(frozenSnapshot.Payload) and table.isfrozen(frozenSnapshot.Payload.Nested),
+	"freeze nested client snapshot payloads")
 
 local phaseRefreshState = MatchClientState.new()
 phaseRefreshState:ApplySnapshot(snapshot())
@@ -82,6 +88,8 @@ accepted, reason = state:ApplyNotification({
 })
 expect(accepted, "accept fresh notification")
 expect(state:GetView().LastNotification.EventType == "ObjectiveChanged", "retain safe notification type")
+expect(table.isfrozen(state:GetView().LastNotification.Payload),
+	"freeze client notification payloads")
 accepted, reason = state:ApplySnapshot(snapshot({
 	SnapshotType = "ObjectiveSummary", DomainType = "Objectives", DomainRevision = 3,
 	Payload = { Completed = 1, Required = 4 },
