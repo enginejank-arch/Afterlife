@@ -42,9 +42,9 @@ Branch: `agent-8/performance-baseline-objective-index`.
 ### Opt-in diagnostics
 
 Added `src/server/Services/PerformanceDiagnostics.lua`:
-- Disabled by default. No diagnostic work is performed by Measure/Increment until explicitly enabled.
+- Disabled by default. No clocks, sample writes or MicroProfiler labels are collected while disabled. Objective progress, public lobby enumeration and notification fan-out bypass profiling callback creation when disabled; map clone/cleanup is infrequent and uses a no-timing pass-through.
 - `Measure(label, callback)` uses `os.clock()`, preserves multiple return values, rethrows callback errors and emits a MicroProfiler label through `debug.profilebegin/profileend` where available.
-- Maintains a bounded 120-sample ring per label and returns count, average, p50, p95, max and last duration.
+- Maintains a bounded 120-sample ring per label. Count, average and max are cumulative since Reset; p50/p95 are calculated from the most recent retained sample window.
 - `Increment(name, amount)` maintains opt-in event counters.
 - `GetDataStoreBudgetSnapshot(DataStoreService)` reads live StandardRead/Write/List/Remove and OrderedRead/Write/List/Remove budgets. This is a budget observation, not a DataStore operation.
 - `Reset()` clears counters and samples.
@@ -63,8 +63,13 @@ To inspect timings and the live DataStore request budget:
 ```lua
 local DataStoreService = game:GetService("DataStoreService")
 local snapshot = Diagnostics.GetSnapshot()
-print(snapshot)
-print(Diagnostics.GetDataStoreBudgetSnapshot(DataStoreService))
+for label, metric in pairs(snapshot.Metrics) do
+    print(label, metric.Count, metric.P50Ms, metric.P95Ms, metric.MaxMs)
+end
+local budgets = Diagnostics.GetDataStoreBudgetSnapshot(DataStoreService)
+for requestType, budget in pairs(budgets.Budgets) do
+    print(requestType, budget)
+end
 ```
 
 Disable with `Diagnostics.Enabled = false`. Keep it disabled in normal production until the instrumentation overhead has been profiled and an operator-facing access path has been approved.
