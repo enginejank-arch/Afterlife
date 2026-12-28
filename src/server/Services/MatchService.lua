@@ -193,6 +193,25 @@ function MatchService:SetEscapeCoordinator(coordinator: any)
 	return true, nil
 end
 
+function MatchService:_wildfireReadiness()
+	local match = self._match
+	if match == nil then return false, nil, "MatchNotInitialized" end
+	if match.MapId ~= "CinderlineRidge" then
+		return true, { Applicable = false, PendingSpreadCount = 0, RecoveryErrorCount = 0 }, nil
+	end
+	if typeof(self._wildfire) ~= "table" or typeof(self._wildfire.GetReadiness) ~= "function" then
+		return false, nil, "WildfireReadinessApiMissing"
+	end
+	local ok, ready, snapshot, reason = pcall(
+		self._wildfire.GetReadiness,
+		self._wildfire,
+		match.MatchId
+	)
+	if not ok then return false, nil, "WildfireReadinessCallFailed" end
+	if ready ~= true then return false, snapshot, reason or "WildfireRecoveryRequired" end
+	return true, snapshot, nil
+end
+
 function MatchService:_now(): number
 	return self._clock()
 end
@@ -207,6 +226,7 @@ function MatchService:_snapshot()
 	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
 	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
 	local threatSnapshot = self._threats:GetThreatSnapshot(match.MatchId)
+	local wildfireReady, wildfireReadiness, wildfireReason = self:_wildfireReadiness()
 	local escapedUserIds = {}
 	local activeSurvivorCount = 0
 	if participantStatus == "Found" and participantSnapshot ~= nil then
@@ -258,6 +278,9 @@ function MatchService:_snapshot()
 		ParticipantSnapshotStatus = participantStatus,
 		ObjectiveSnapshot = objectiveSnapshot,
 		ThreatSnapshot = threatSnapshot,
+		WildfireReadiness = wildfireReadiness,
+		WildfireRecoveryPending = wildfireReady ~= true,
+		WildfireRecoveryReason = wildfireReason,
 		ResultAggregate = match.ResultAggregate,
 	}
 end
@@ -555,7 +578,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 	end
 	table.sort(survivorUserIds)
 	local rosterSet, rosterReason = self._objectives:SetRoster(
-		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds
+		matchRecord.MatchId, matchRecord.RosterUserIds, survivorUserIds, baseContext
 	)
 	if not rosterSet then
 		cleanupRuntime("ObjectiveRosterFailed")
@@ -615,6 +638,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		CreatedAt = initializedAt,
 		EndedAt = nil,
 		ResultAggregate = nil,
+		FinalizationIntentPending = false,
 		RuntimeContext = baseContext,
 		DownedEnabled = stateConfig.DownedEnabled == true,
 	}
@@ -713,6 +737,11 @@ function MatchService:StartMatch()
 			local snapshot, reason = self._hazards:GetReadiness(matchId)
 			return typeof(snapshot) == "table" and snapshot.PendingEffectCount == 0, reason
 		end },
+		{ Name = "WildfireSpreadService", Call = function()
+			if self._match.MapId ~= "CinderlineRidge" then return true, nil end
+			local ready, _, reason = self:_wildfireReadiness()
+			return ready, reason
+		end },
 		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
 	}
 	for _, check in ipairs(checks) do
@@ -758,12 +787,14 @@ function MatchService:EvaluateMatchOutcome()
 	context.Phase = self._match.Phase
 	context.PhaseRevision = self._match.PhaseRevision
 	context.IsPaused = self._match.IsPaused == true
+	local wildfireReady = self:_wildfireReadiness()
 	local flags = {
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
 		PreStartAborted = self._match.PreStartAborted == true,
 		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true
-			or self._match.PausePropagationPending == true or self._match.DisconnectRecoveryPending == true,
+			or self._match.PausePropagationPending == true or self._match.DisconnectRecoveryPending == true
+			or wildfireReady ~= true,
 		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
 		DownedEnabled = self._match.DownedEnabled == true,
 	}
@@ -784,11 +815,162 @@ function MatchService:_scheduleResultRetry(outcome: string)
 	local ok, scheduled = pcall(self._scheduleResultRetryPolicy, matchId, outcome, function()
 		self._resultRetryScheduled = false
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
-			or self._pendingOutcome ~= outcome then return end
-		self:ResolveMatch(outcome)
+			or (self._pendingOutcome ~= outcome and self._match.Outcome ~= outcome) then return end
+		if self._match.FinalizationIntentPending == true then
+			self:ResumePendingFinalization()
+		else
+			self:ResolveMatch(outcome)
+		end
 	end)
 	self._resultRetryScheduled = ok and scheduled == true
 	if not self._resultRetryScheduled then self.PhaseChanged:Fire("ResultFinalizationRetryUnavailable", self:_snapshot()) end
+end
+
+function MatchService:ResumePendingFinalization()
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._match == nil then return false, "MatchNotInitialized" end
+	local match = self._match
+	if match.Outcome ~= nil then
+		match.FinalizationIntentPending = false
+		self._pendingOutcome = nil
+		return self:ResolveMatch(match.Outcome)
+	end
+	if typeof(self._results.GetFinalizationIntent) ~= "function"
+		or typeof(self._results.ResumeFinalization) ~= "function" then
+		return false, "DurableFinalizationRecoveryApiMissing"
+	end
+	if self._resolving then return false, "ResolutionPending" end
+
+	local intentReadOk, intentStatus, intent, intentReason = pcall(
+		self._results.GetFinalizationIntent,
+		self._results,
+		match.MatchId
+	)
+	if not intentReadOk then
+		match.FinalizationIntentPending = true
+		return false, "FinalizationIntentReadFailed"
+	end
+	if intentStatus == "NotFound" then
+		match.FinalizationIntentPending = false
+		if match.TerminalSnapshot ~= nil and nonEmpty(match.PendingOutcome) then
+			return self:ResolveMatch(match.PendingOutcome)
+		end
+		return true, "NotFound"
+	end
+	local candidate = nil
+	local existingAggregate = nil
+	if intentStatus == "Found" and typeof(intent) == "table" then
+		candidate = intent.Candidate
+	elseif intentStatus == "AlreadyFinalized" and typeof(intent) == "table" then
+		existingAggregate = intent
+		candidate = intent.Result
+	elseif intentStatus == "Pending" or intentStatus == "Unavailable" then
+		match.FinalizationIntentPending = true
+		return false, intentReason or "FinalizationIntentReadPending"
+	else
+		match.FinalizationIntentPending = true
+		return false, intentReason or intentStatus or "FinalizationIntentRecoveryRequired"
+	end
+	if typeof(candidate) ~= "table" or not nonEmpty(candidate.Outcome) then
+		match.FinalizationIntentPending = true
+		return false, "StoredFinalizationCandidateMissing"
+	end
+
+	local context = table.clone(match.RuntimeContext)
+	context.Phase = match.Phase
+	context.PhaseRevision = match.PhaseRevision
+	context.IsPaused = match.IsPaused == true
+	if typeof(self._outcomes.ValidateStoredCandidate) ~= "function" then
+		return false, "StoredOutcomePolicyValidatorMissing"
+	end
+	if existingAggregate == nil then
+		local policyCallOk, policyOk, policyReason = pcall(
+			self._outcomes.ValidateStoredCandidate,
+			self._outcomes,
+			context,
+			candidate
+		)
+		if not policyCallOk or policyOk ~= true then
+			match.FinalizationIntentPending = true
+			local reason = if policyCallOk then policyReason else "StoredOutcomePolicyValidationFailed"
+			self.PhaseChanged:Fire("StoredFinalizationPolicyBlocked:" .. tostring(reason), self:_snapshot())
+			return false, reason or "StoredFinalizationPolicyBlocked"
+		end
+	else
+		-- A fully finalized aggregate is already immutable and was committed
+		-- under its approved policy revision. Do not strand its result/rewards
+		-- merely because the live policy register has since advanced.
+		if candidate.MatchId ~= match.RuntimeContext.MatchId
+			or candidate.MapId ~= match.RuntimeContext.MapId
+			or candidate.MapVersion ~= match.RuntimeContext.MapVersion
+			or candidate.RosterRevision ~= match.RuntimeContext.RosterRevision then
+			match.FinalizationIntentPending = true
+			return false, "FinalizedResultRuntimeIdentityMismatch"
+		end
+	end
+
+	self._resolving = true
+	self:_stopTimer()
+	local paused, pauseReason = self:_setGameplayPaused(true)
+	if not paused then
+		match.InfrastructureRecoveryPending = true
+		match.FinalizationIntentPending = true
+		self._resolving = false
+		self:_scheduleResultRetry(candidate.Outcome)
+		return false, pauseReason or "GameplayPauseForFinalizationRecoveryPending"
+	end
+	match.IsPaused = true
+	match.InfrastructureRecoveryPending = false
+	match.EndedAt = candidate.EndedAt
+	match.PendingOutcome = candidate.Outcome
+	match.OutcomeReason = candidate.OutcomeReason
+	self._pendingOutcome = candidate.Outcome
+
+	local resultStatus, resultAggregate, resultReason
+	if existingAggregate ~= nil then
+		resultStatus, resultAggregate, resultReason = "AlreadyFinalized", existingAggregate, nil
+	else
+		local ok, status, aggregate, reason = pcall(
+			self._results.ResumeFinalization,
+			self._results,
+			match.MatchRecord
+		)
+		if not ok then
+			resultStatus, resultAggregate, resultReason = "Pending", nil, "FinalizationResumeCallFailed"
+		else
+			resultStatus, resultAggregate, resultReason = status, aggregate, reason
+		end
+	end
+	if resultStatus == "Pending" or resultStatus == "Unavailable" then
+		match.FinalizationIntentPending = true
+		self._resolving = false
+		self:_scheduleResultRetry(candidate.Outcome)
+		self.PhaseChanged:Fire("StoredFinalizationPending", self:_snapshot())
+		return false, resultReason or "FinalizationResumePending"
+	end
+	if resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized"
+		or typeof(resultAggregate) ~= "table" or typeof(resultAggregate.Result) ~= "table" then
+		match.FinalizationIntentPending = true
+		self._resolving = false
+		self.PhaseChanged:Fire("StoredFinalizationBlocked:" .. tostring(resultReason or resultStatus), self:_snapshot())
+		return false, resultReason or resultStatus or "StoredFinalizationRejected"
+	end
+
+	if resultAggregate.Result.ResultFingerprint ~= candidate.ResultFingerprint
+		or resultAggregate.Result.Outcome ~= candidate.Outcome then
+		match.FinalizationIntentPending = true
+		self._resolving = false
+		return false, "RecoveredFinalResultIdentityMismatch"
+	end
+	match.Outcome = candidate.Outcome
+	match.ResultAggregate = resultAggregate
+	match.PendingOutcome = nil
+	match.FinalizationIntentPending = false
+	match.RewardHandoffPending = true
+	match.ResultTransitionPending = true
+	self._pendingOutcome = nil
+	self._resolving = false
+	return self:ResolveMatch(candidate.Outcome)
 end
 
 function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _evaluatedSnapshot: any?)
@@ -832,12 +1014,14 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 		context.Phase = match.Phase
 		context.PhaseRevision = match.PhaseRevision
 		context.IsPaused = match.IsPaused == true
+		local wildfireReady = self:_wildfireReadiness()
 		local flags = {
 			DeadlineReached = match.DeadlineReached == true,
 			ThreatForfeit = match.ThreatForfeit == true,
 			PreStartAborted = match.PreStartAborted == true,
 			InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true
-				or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true,
+				or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true
+				or wildfireReady ~= true,
 			InfrastructureTerminalFailure = match.InfrastructureTerminalFailure == true,
 			DownedEnabled = match.DownedEnabled == true,
 		}
@@ -912,6 +1096,13 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 		return self._results:FinalizeMatch(match.MatchRecord, outcome, match.TerminalSnapshot)
 	end)
 	if not ok or resultStatus == "Pending" or resultStatus == "Unavailable" then
+		local intentStatus = "Unavailable"
+		if typeof(self._results.GetFinalizationIntent) == "function" then
+			local intentReadOk, status = pcall(self._results.GetFinalizationIntent, self._results, match.MatchId)
+			if intentReadOk then intentStatus = status end
+		end
+		match.FinalizationIntentPending = intentStatus == "Found"
+			or intentStatus == "Pending" or intentStatus == "Unavailable"
 		self._resolving = false
 		self:_scheduleResultRetry(outcome)
 		return false, resultReason or resultStatus or "ResultPersistencePending"
@@ -927,6 +1118,7 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	match.Outcome = outcome
 	match.ResultAggregate = resultAggregate
 	match.PendingOutcome = nil
+	match.FinalizationIntentPending = false
 	self._pendingOutcome = nil
 	local activationOk, activated, activationReason = pcall(
 		self._rewards.SetActiveMatch, self._rewards, match.MatchId
