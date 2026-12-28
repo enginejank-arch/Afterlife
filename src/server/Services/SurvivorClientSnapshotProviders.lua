@@ -54,6 +54,7 @@ function Providers.new(dependencies: any)
 		)
 		if status ~= "Found" or typeof(combat) ~= "table"
 			or combat.PhaseRevision ~= matchContext.PhaseRevision
+			or combat.ParticipantPhaseRevision ~= matchContext.PhaseRevision
 			or not validRevision(combat.CombatRevision) then
 			return nil
 		end
@@ -66,6 +67,7 @@ function Providers.new(dependencies: any)
 				StatusEffects = combat.StatusEffects,
 				ParticipationState = combat.ParticipationState,
 				ParticipantStateRevision = combat.ParticipantStateRevision,
+				ParticipantPhaseRevision = combat.ParticipantPhaseRevision,
 				CombatRevision = combat.CombatRevision,
 				PhaseRevision = combat.PhaseRevision,
 			},
