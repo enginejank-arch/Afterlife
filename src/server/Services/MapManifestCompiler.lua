@@ -149,6 +149,12 @@ local function compileRegions(manifest: any)
 	return regions, regionSet, nil
 end
 
+local function compileResourceNodeIds(source: any)
+	local ids = copyStringArray(source)
+	if ids == nil or #ids == 0 then return nil, "ResourceNodeManifestMissing" end
+	return ids, nil
+end
+
 local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?, purpose: string)
 	local count = denseArrayLength(source)
 	if count == nil then return nil, "InvalidCollection:" .. idKey end
@@ -352,6 +358,8 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 	if hazardZones == nil then return nil, hazardReason end
 	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true, purpose)
 	if resources == nil then return nil, resourceReason end
+	local resourceNodeIds, resourceNodeReason = compileResourceNodeIds(manifest.ResourceNodeIds)
+	if resourceNodeIds == nil then return nil, resourceNodeReason end
 	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose)
 	if shelters == nil then return nil, shelterReason end
 	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose)
@@ -395,6 +403,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 		InteractionCount = interactionCount,
 		HazardZones = hazardZones,
 		Resources = resources,
+		ResourceNodeIds = resourceNodeIds,
 		ShelterZones = shelters,
 		ThreatAbilities = threatAbilities,
 		ExtractionMarkerId = manifest.ExtractionMarkerId,
