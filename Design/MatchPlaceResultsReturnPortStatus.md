@@ -80,3 +80,5 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - PlayerProfileSessionService now only disconnects lifecycle listeners during Destroy. PlayerDataService is the single owner that releases all active profile leases, avoiding duplicate release attempts and swallowed failures.
 - Both LobbyPlace and MatchPlace pass the global remaining budget into PlayerDataService.
 - Adds PlayerDataServiceShutdownTest for release failure, queue pending, repeated Destroy and successful completion.
+
+- Shutdown drain callbacks receive a live remaining-budget provider, so cleanup services obtain the current global time remaining at the moment their drain begins rather than using a stale snapshot from the start of shutdown.
