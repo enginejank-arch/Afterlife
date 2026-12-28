@@ -71,6 +71,7 @@ local REQUIRED_MODULES = table.freeze({
 	"MatchPhaseSnapshotProvider",
 	"MatchPlaceClientRuntime",
 	"MatchPlaceRuntimeComposition",
+	"MatchGameplayRuntimeCoordinator",
 })
 
 local function isModuleScript(value: any): boolean
