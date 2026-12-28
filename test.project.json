@@ -99,6 +99,9 @@
         "ThreatAbilityRuntimeTest": {
           "$path": "tests/ThreatAbilityRuntimeTest.server.lua"
         },
+        "ThreatAbilityAllRoutesTest": {
+          "$path": "tests/ThreatAbilityAllRoutesTest.server.lua"
+        },
         "ThreatMovementServiceTest": {
           "$path": "tests/ThreatMovementServiceTest.server.lua"
         },
