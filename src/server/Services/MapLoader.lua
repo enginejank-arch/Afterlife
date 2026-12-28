@@ -60,6 +60,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	if mapDefinition == nil then return false, nil, "InvalidMap" end
 	local controllerMode = mapDefinition.ControllerMode
 	local mapVersion = template:GetAttribute("MapVersion")
+	if typeof(mapVersion) ~= "string" or mapVersion == "" or mapVersion ~= mapDefinition.MapVersion then
+		return false, nil, "MapVersionMismatch"
+	end
 	local hazardZones = template:FindFirstChild("HazardZones")
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
@@ -107,6 +110,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		MatchId = matchId,
 		MapId = mapId,
 		MapVersion = mapVersion,
+		VersionBundle = MapCatalog.GetVersionBundle(mapId),
 		ControllerMode = controllerMode,
 		HazardZones = clone:FindFirstChild("HazardZones"),
 		ThreatAbilityDefinitions = threatAbilityDefinitions,
