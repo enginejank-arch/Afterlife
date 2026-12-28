@@ -339,7 +339,7 @@ local function falseCall()
 		if sound ~= nil and sound.Parent ~= nil then sound:Play() end
 	end
 	return staged("FalseCall",
-		function(region)
+		function(region, envelope)
 			local sound = findRequired(region, "FalseCallSound")
 			if not sound:IsA("Sound") then error("FalseCallSoundMustBeSound") end
 			local snapshot = { Sound = sound }
@@ -372,7 +372,7 @@ local function resonancePulse()
 		end
 	end
 	return staged("ResonancePulse",
-		function(region)
+		function(region, envelope)
 			local folder = findRequired(region, "ResonanceNodes")
 			local snapshot = {}
 			for _, instance in ipairs(folder:GetDescendants()) do
