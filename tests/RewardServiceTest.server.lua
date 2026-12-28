@@ -271,7 +271,7 @@ run("unclassified profile failure keeps claim until lease expiry before replay",
 	f.Scheduled[f.Grant.GrantId] = nil
 	callback()
 	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].State, "Applied", "replayed ledger")
-	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].ClaimIdentity, nil, "completed claim cleared")
+	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].ClaimIdentity, "CLAIM_ID_2", "completed claim identity retained for audit")
 	expect(f.PlayerData.Calls, 2, "profile apply attempts")
 end)
 
