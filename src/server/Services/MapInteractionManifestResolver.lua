@@ -103,6 +103,25 @@ local function indexShelterZones(folder: any, expectedZones: any)
 			or expected[zone.ZoneId] then
 			return nil, "InvalidShelterZoneDefinition"
 		end
+		local candidateSet = {}
+		for _, buildableId in ipairs(zone.CandidateAllowedBuildables) do
+			if not validToken(buildableId, 128) or candidateSet[buildableId] then
+				return nil, "InvalidShelterZoneDefinition"
+			end
+			candidateSet[buildableId] = true
+		end
+		if zone.AllowedBuildables ~= nil then
+			if typeof(zone.AllowedBuildables) ~= "table" or #zone.AllowedBuildables == 0 then
+				return nil, "InvalidShelterZoneDefinition"
+			end
+			local approvedSet = {}
+			for _, buildableId in ipairs(zone.AllowedBuildables) do
+				if not validToken(buildableId, 128) or approvedSet[buildableId] or not candidateSet[buildableId] then
+					return nil, "InvalidShelterZoneDefinition"
+				end
+				approvedSet[buildableId] = true
+			end
+		end
 		expected[zone.ZoneId] = zone
 	end
 	for _, marker in ipairs(folder:GetChildren()) do
