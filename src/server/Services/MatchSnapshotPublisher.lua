@@ -124,6 +124,16 @@ function MatchSnapshotPublisher:RegisterDomain(domainType: string, provider: any
 	return true, nil
 end
 
+function MatchSnapshotPublisher:UnregisterDomain(domainType: string, provider: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if not nonEmpty(domainType) then return false, "InvalidDomainType" end
+	local current = self._providers[domainType]
+	if current == nil then return true, nil end
+	if provider ~= nil and current ~= provider then return false, "DomainProviderMismatch" end
+	self._providers[domainType] = nil
+	return true, nil
+end
+
 function MatchSnapshotPublisher:_contextFor(player: Player)
 	if self._destroyed or player == nil then return nil, "ServiceUnavailable" end
 	local ok, context = pcall(self._getContext, player)
