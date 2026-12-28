@@ -57,11 +57,13 @@ function Provider.new(dependencies: any)
 		and typeof(dependencies.RoleService.IsSurvivor) == "function",
 		"SurvivorRoleServiceRequired")
 	assert(dependencies.IsPlayer == nil or typeof(dependencies.IsPlayer) == "function", "IsPlayerInvalid")
+	assert(dependencies.MatchId == nil or nonEmpty(dependencies.MatchId, 128), "MatchIdInvalid")
 
 	local self = setmetatable({}, Provider)
 	self._objectives = dependencies.ObjectiveService
 	self._roles = dependencies.RoleService
 	self._isPlayer = dependencies.IsPlayer or isPlayerInstance
+	self._matchId = dependencies.MatchId
 	self._revisions = {}
 	self._visibleObjectiveIds = {}
 	self._destroyed = false
@@ -71,8 +73,8 @@ function Provider.new(dependencies: any)
 		matchId: any,
 		objective: any
 	)
-		if self._destroyed or not nonEmpty(matchId, 128)
-			or typeof(objective) ~= "table"
+		if self._destroyed or self._matchId == nil or matchId ~= self._matchId
+			or not nonEmpty(matchId, 128) or typeof(objective) ~= "table"
 			or not SURVIVOR_OBJECTIVE_TYPES[objective.ObjectiveType]
 			or not nonEmpty(objective.ObjectiveId, 64) then
 			return
@@ -102,6 +104,8 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	local roleOk, isSurvivor = pcall(self._roles.IsSurvivor, self._roles, player)
 	if not roleOk or typeof(isSurvivor) ~= "boolean" then return nil end
 	local matchId = matchContext.MatchId
+	if self._matchId == nil then self._matchId = matchId end
+	if self._matchId ~= matchId then return nil end
 	local domainRevision = self._revisions[matchId] or 0
 	if not validDomainRevision(domainRevision) then return nil end
 
@@ -187,9 +191,10 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 end
 
 function Provider:DestroyMatch(matchId: string)
-	if not nonEmpty(matchId, 128) then return false end
+	if not nonEmpty(matchId, 128) or self._matchId ~= matchId then return false end
 	self._revisions[matchId] = nil
 	self._visibleObjectiveIds[matchId] = nil
+	self._matchId = nil
 	return true
 end
 
