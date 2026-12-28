@@ -7,6 +7,26 @@ Backend.__index = Backend
 
 local function nonEmpty(value: any): boolean return typeof(value) == "string" and value ~= "" end
 
+function Backend:_recordFailureWithRetry(matchId: string, userId: number, attemptId: string, claimIdentity: string, failureClass: string)
+	for attempt = 1, 6 do
+		if self._destroyed then return false end
+		local status, aggregate = self._repository:GetResult(matchId)
+		if status == "Found" and aggregate ~= nil then
+			local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
+			if entry == nil or entry.ReturnAttemptId ~= attemptId or entry.ClaimIdentity ~= claimIdentity
+				or entry.State == "Completed" or entry.State == "RetryEligible" or entry.State == "Failed" then
+				return true
+			end
+			local recorded = self._repository:RecordReturnFailure(
+				matchId, userId, attemptId, failureClass, aggregate.RecordRevision
+			)
+			if recorded == "RetryEligible" or recorded == "Failed" then return true end
+		end
+		task.wait(math.min(8, 0.5 * (2 ^ (attempt - 1))))
+	end
+	return false
+end
+
 function Backend.new(dependencies: any)
 	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -26,11 +46,9 @@ function Backend.new(dependencies: any)
 		if not ok or typeof(data) ~= "table" or not nonEmpty(data.MatchId)
 			or not nonEmpty(data.ReturnAttemptId) or not nonEmpty(data.ClaimIdentity) or data.UserId ~= player.UserId then return end
 		task.spawn(function()
-			local status, aggregate = self._repository:GetResult(data.MatchId)
-			if status ~= "Found" or aggregate == nil then return end
-			self._repository:RecordReturnFailure(
+			self:_recordFailureWithRetry(
 				data.MatchId, player.UserId, data.ReturnAttemptId,
-				"TeleportInitFailed", aggregate.RecordRevision
+				data.ClaimIdentity, "TeleportInitFailed"
 			)
 		end)
 	end)
@@ -70,7 +88,14 @@ function Backend:LaunchReturn(player: any, payload: any)
 			or string.find(message, "not authorized", 1, true) ~= nil
 			or string.find(message, "incompatible", 1, true) ~= nil
 			or string.find(message, "players empty", 1, true) ~= nil
-		return "Failed", if permanent then "PermanentTeleportFailure" else "TransientTeleportFailure"
+		local failureClass = if permanent then "PermanentTeleportFailure" else "TransientTeleportFailure"
+		task.spawn(function()
+			self:_recordFailureWithRetry(
+				payload.MatchId, player.UserId, payload.ReturnAttemptId,
+				payload.ClaimIdentity, failureClass
+			)
+		end)
+		return "Pending", "ReturnFailureRecordPending"
 	end
 	return "Accepted", nil
 end
