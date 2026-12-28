@@ -199,6 +199,24 @@ run("expired ambiguous return claim becomes durable recovery-required without re
 	repository:Destroy()
 end)
 
+run("invalid return claim lease is durably flagged as corruption", function()
+	local repository, _, _, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	local claimed, aggregate = repository:ClaimReturn(candidate.MatchId, 101, "RETURN_ATTEMPT_BAD_LEASE", "WORKER_A", 2)
+	expect(claimed, "Claimed", "claim")
+	local entry = aggregate.ReturnLedger["101"]
+	entry.ClaimUntil = nil
+	local status, recovered, reason = repository:MarkReturnRecoveryRequired(
+		candidate.MatchId, 101, "RETURN_ATTEMPT_BAD_LEASE",
+		"ReturnAttemptSnapshotUnavailableAfterClaimExpiry", aggregate.RecordRevision
+	)
+	expect(status, "RecoveryRequired", "invalid lease status")
+	expect(reason, "ReturnClaimLeaseInvalid", "invalid lease reason")
+	expect(recovered.ReturnLedger["101"].RecoveryReasonCode, "ReturnClaimLeaseInvalid", "durable corruption reason")
+	repository:Destroy()
+end)
+
 run("return failure uses injected retry policy rather than a default", function()
 	local repository, _, _, candidate, plan = fixture()
 	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
@@ -352,4 +370,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/23 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/24 passed", passed))
