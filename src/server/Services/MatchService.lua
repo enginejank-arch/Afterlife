@@ -163,6 +163,7 @@ function MatchService:_snapshot()
 		MatchConfigVersion = match.MatchConfigVersion,
 		StartedAt = match.StartedAt,
 		EndedAt = match.EndedAt,
+		ResolutionPending = match.ResolutionPending == true,
 		Phase = match.Phase,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
@@ -650,6 +651,7 @@ function MatchService:ResolveMatch(outcome: string)
 	end
 	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
 	self._pendingOutcome = outcome
+	self._match.ResolutionPending = true
 	self._resolving = true
 	self:_stopTimer()
 	self._match.EndedAt = self._match.EndedAt or self:_now()
@@ -665,6 +667,7 @@ function MatchService:ResolveMatch(outcome: string)
 	end
 
 	self._match.Outcome = outcome
+	self._match.ResolutionPending = false
 	self._pendingOutcome = nil
 	self._rewardAttempts = 0
 	local transitioned, phaseReason = self:_setPhase("Results")
@@ -690,7 +693,7 @@ function MatchService:HandlePlayerRemoving(player: any)
 	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
 		return true, nil
 	end
-	if self._match.Outcome ~= nil or self._match.Phase == "Results"
+	if self._match.ResolutionPending or self._match.Outcome ~= nil or self._match.Phase == "Results"
 		or self._match.Phase == "Returning" or self._match.Phase == "Closed" then
 		return true, nil
 	end
