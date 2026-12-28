@@ -143,13 +143,15 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 				or not localMembers[expected.LeaderUserId] then
 				return false, "InvalidResultPartyGroup"
 			end
-			-- OD-067 defines premade parties as intact Survivor groups. Solo
-			-- queue candidates may receive either role, but a party member may
-			-- never be selected as the match's Threat Controller.
+			-- OD-070: preserve complete PartyGroups, but do not infer role
+			-- eligibility from group identity. The overall result invariant
+			-- above already requires exactly one Threat and 1-11 Survivors;
+			-- the Threat may be any member of this admitted intact party.
 			for userId in pairs(localMembers) do
 				local participant = participantByUserId[userId]
-				if participant == nil or participant.Role ~= "Survivor" then
-					return false, "ThreatRoleCannotJoinPremadeSurvivorParty"
+				if participant == nil
+					or (participant.Role ~= "Threat" and participant.Role ~= "Survivor") then
+					return false, "InvalidResultPartyMemberRole"
 				end
 			end
 		elseif expected.GroupKind == "Solo" then
