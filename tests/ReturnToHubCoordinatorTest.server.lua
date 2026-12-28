@@ -185,6 +185,20 @@ run("expired attempt missing after restart is durably flagged without relaunch",
 	service:Destroy()
 end)
 
+run("restart recovery reconciles claimed attempts without launching new returns", function()
+	local service, aggregate, _, _, calls = fixture()
+	service:BeginReturn({ MatchId = "M1" }, aggregate)
+	local attempt = aggregate.ReturnLedger["1"].ReturnAttemptId
+	calls.AttemptStatus = "NotFound"
+	local status, summary = service:RecoverClaimedAttempts("M1")
+	expect(status, "RecoveryRequired", "recovery status")
+	expect(summary.Failed, 1, "failed count")
+	expect(aggregate.ReturnLedger["1"].State, "RecoveryRequired", "durable return state")
+	expect(aggregate.ReturnLedger["1"].RecoveryAttemptId, attempt, "exact attempt identity")
+	expect(calls.Launch, 1, "no duplicate transport launch")
+	service:Destroy()
+end)
+
 run("asynchronous teleport failure is passed through durable return failure policy", function()
 	local service, aggregate, _, _, calls = fixture()
 	service:BeginReturn({ MatchId = "M1" }, aggregate)
@@ -196,4 +210,4 @@ run("asynchronous teleport failure is passed through durable return failure poli
 	service:Destroy()
 end)
 
-print(string.format("ReturnToHubCoordinator self-test: %d/8 passed", passed))
+print(string.format("ReturnToHubCoordinator self-test: %d/9 passed", passed))
