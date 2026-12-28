@@ -159,8 +159,14 @@ local spatialProvider = {
 ok, reason = publisher:RegisterDomain("PublicMap", spatialProvider)
 expect(ok, "register public map provider")
 ok, reason = publisher:PublishDomain(player, "PublicMap")
-expect(ok and snapshotCalls[#snapshotCalls].Envelope.Payload.Position == Vector3.new(10, 20, 30),
-	"allow safe immutable spatial value types")
+expect(ok, "publish safe immutable spatial values: " .. tostring(reason)
+	.. "; vectorType=" .. typeof(Vector3.new(10, 20, 30))
+	.. "; colorType=" .. typeof(Color3.fromRGB(20, 30, 40)))
+local spatialPayload = snapshotCalls[#snapshotCalls].Envelope.Payload
+expect(spatialPayload.Position.X == 10 and spatialPayload.Position.Y == 20 and spatialPayload.Position.Z == 30,
+	"preserve vector components")
+expect(spatialPayload.Color.R > 0 and spatialPayload.Color.G > 0 and spatialPayload.Color.B > 0,
+	"preserve color components")
 
 local badProvider = {
 	GetSafeSnapshot = function()
