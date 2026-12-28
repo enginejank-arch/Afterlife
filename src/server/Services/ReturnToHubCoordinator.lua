@@ -88,7 +88,7 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 	if entry.State == "Failed" or entry.State == "RecoveryRequired" then return entry.State, entry.LastFailureClass end
 	if entry.State == "Claimed" then
 		local statusOk, attemptStatus, attemptSnapshot = pcall(function()
-			return self._backend:GetAttemptStatus(entry.ReturnId, entry.ReturnAttemptId)
+			return self._backend:ReconcileReturnAttempt(entry.ReturnId, entry.ReturnAttemptId)
 		end)
 		if statusOk and attemptStatus == "Found" and attemptSnapshot ~= nil
 			and attemptSnapshot.State == "LaunchFailed" and nonEmpty(attemptSnapshot.FailureClass) then
