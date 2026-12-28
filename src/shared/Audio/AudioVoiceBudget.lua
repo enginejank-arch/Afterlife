@@ -113,7 +113,8 @@ function VoiceBudget:Evaluate(request: any, now: number): (boolean, string?, str
 
 	local candidate = if busFull then self:_lowest(request.Bus) else self:_lowest(nil)
 	if candidate == nil or request.Priority <= candidate.Priority then
-		return false, if busFull then "BusCapacity" else "TotalCapacity", nil
+		local capacityReason = if busFull then "BusCapacity" else "TotalCapacity"
+		return false, capacityReason, nil
 	end
 	return true, "PreemptLowerPriority", candidate.EventId
 end
