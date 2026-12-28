@@ -294,6 +294,9 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 		if match.Phase ~= phase then return "Conflict", nil, "PhaseRevisionConflict" end
 		return "AlreadyApplied", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision, Revision = match.Revision }, nil
 	end
+	if phaseRevision ~= match.PhaseRevision + 1 then
+		return "Conflict", nil, "PhaseRevisionGap"
+	end
 	local previousPhase = match.Phase
 	if previousPhase ~= phase and not ACTIVE_COMBAT_PHASES[phase] then
 		local hasActiveRevive = false
@@ -628,6 +631,25 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	if record.State == "Cancelled" then return "Rejected", freezeDeep(safeCopy(record)), "ReviveCancelled" end
 	if not ACTIVE_COMBAT_PHASES[match.Phase] then
 		return "Rejected", freezeDeep(safeCopy(record)), "RevivePhaseNotActive"
+	end
+	local reviverStatus, reviverState = match.SurvivorStateService:GetParticipantSnapshot(
+		matchId, record.ReviverUserId
+	)
+	local targetStatus, targetState = match.SurvivorStateService:GetParticipantSnapshot(
+		matchId, record.TargetUserId
+	)
+	if reviverStatus ~= "Found" or targetStatus ~= "Found"
+		or reviverState == nil or targetState == nil then
+		return "Rejected", freezeDeep(safeCopy(record)), "ReviveParticipantStateRejected"
+	end
+	if reviverState.PhaseRevision ~= match.PhaseRevision
+		or targetState.PhaseRevision ~= match.PhaseRevision then
+		return "Unavailable", freezeDeep(safeCopy(record)), "ParticipantPhaseRevisionMismatch"
+	end
+	if reviverState.Role ~= "Survivor" or targetState.Role ~= "Survivor"
+		or (reviverState.ParticipationState ~= "Active" and reviverState.ParticipationState ~= "Revived")
+		or targetState.ParticipationState ~= "Downed" then
+		return "Rejected", freezeDeep(safeCopy(record)), "ReviveParticipantStateRejected"
 	end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
