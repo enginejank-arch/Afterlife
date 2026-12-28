@@ -424,3 +424,8 @@ These modules are present and registered on the feature branch; they are not pro
 ## MatchPlace startup composition gate — 2026-12-28
 
 Added `MatchPlaceStartupCoordinator` and wired MatchPlaceBootstrap to fail closed until the full gameplay/results/reward/return service graph is constructed. MatchArrivalService is explicitly required to be last in the startup order, after ProfileSessionService, MatchRuntimeService, MatchSnapshotPublisher and MonetizationService; the coordinator rejects any other order. The current graph is still incomplete, so startup intentionally reports missing composition dependencies rather than admitting players into an unhandled match. See [Research/111](Research/111%20-%20AFTERLIFE%20MatchPlace%20Startup%20Composition%20Gate%20and%20Admission%20Ordering.md).
+
+
+## Per-match gameplay runtime ownership — 2026-12-28
+
+Added `GameplayRuntimeService` as the owner of the per-match gameplay graph. MatchRuntimeService now requires that graph to initialize successfully after MatchService loads the map and before StartMatch; departures during graph initialization are queued and reconciled. The actual CreateRuntime factory remains an integration blocker, so MatchPlaceBootstrap continues to fail closed. See [Research/112](Research/112%20-%20AFTERLIFE%20Per-Match%20Gameplay%20Runtime%20Ownership%20and%20Admission%20Barrier.md).
