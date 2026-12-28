@@ -271,16 +271,23 @@ function Runtime:SetMatchPaused(matchId: string, paused: boolean)
 	end
 	local pausedAt = match.PausedAt
 	if not finite(pausedAt) or now < pausedAt then return false, "ThreatPauseClockInvalid" end
+	local pausedDuration = now - pausedAt
+	-- Validate and stage every cooldown before unfreezing movement. A malformed
+	-- ledger must never leave the embodied controller moving while this runtime
+	-- still reports IsPaused=true.
+	local adjustedCooldowns = {}
+	for cooldownKey, untilAt in pairs(match.Cooldowns) do
+		if not finite(untilAt) then return false, "ThreatCooldownClockInvalid" end
+		local adjusted = if untilAt > pausedAt then untilAt + pausedDuration else untilAt
+		if not finite(adjusted) then return false, "ThreatCooldownClockOverflow" end
+		adjustedCooldowns[cooldownKey] = adjusted
+	end
 	if match.ControllerMode == "EmbodiedHunter" then
 		local movementResumed, movementReason = self._movement:SetMatchPaused(matchId, false)
 		if movementResumed ~= true then return false, movementReason or "ThreatMovementResumePending" end
 	end
-	local pausedDuration = now - pausedAt
-	for cooldownKey, untilAt in pairs(match.Cooldowns) do
-		if not finite(untilAt) then return false, "ThreatCooldownClockInvalid" end
-		if untilAt > pausedAt then
-			match.Cooldowns[cooldownKey] = untilAt + pausedDuration
-		end
+	for cooldownKey, adjusted in pairs(adjustedCooldowns) do
+		match.Cooldowns[cooldownKey] = adjusted
 	end
 	match.LastRegeneratedAt = now
 	match.PausedAt = nil
