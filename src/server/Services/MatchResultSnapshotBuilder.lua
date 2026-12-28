@@ -104,7 +104,9 @@ local function collectObjectiveContributions(objectiveSnapshot: any, participant
 	local seenObjectiveIds = {}
 	for _, objective in ipairs(objectiveSnapshot.Objectives) do
 		if typeof(objective) ~= "table" or not nonEmpty(objective.ObjectiveId)
-			or (objective.ObjectiveType ~= "Survivor" and objective.ObjectiveType ~= "Threat")
+			or (objective.ObjectiveType ~= "Primary" and objective.ObjectiveType ~= "Secondary"
+				and objective.ObjectiveType ~= "Preparation" and objective.ObjectiveType ~= "FinalEscape"
+				and objective.ObjectiveType ~= "Threat" and objective.ObjectiveType ~= "Survivor")
 			or typeof(objective.ContributorUserIds) ~= "table" then
 			error("InvalidObjectiveContributionFact")
 		end
@@ -119,7 +121,8 @@ local function collectObjectiveContributions(objectiveSnapshot: any, participant
 			if not localContributors[userId] then
 				localContributors[userId] = true
 				local rows = byUser[userId] or {}
-				rows[objective.ObjectiveId] = objective.ObjectiveType
+				local contributorSide = if objective.ObjectiveType == "Threat" then "Threat" else "Survivor"
+				rows[objective.ObjectiveId] = contributorSide
 				byUser[userId] = rows
 			end
 		end
