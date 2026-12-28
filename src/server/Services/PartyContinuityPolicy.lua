@@ -113,8 +113,12 @@ function Policy.ValidateRequeue(player: any, result: any, partySnapshot: any, ag
 	for _, userId in ipairs(requestedIds) do
 		local participant = participants[userId]
 		if participant == nil then return false, "PartyRosterDoesNotMatchResult" end
-		if expectedKind == "Party" and participant.Role ~= "Survivor" then
-			return false, "PartyContinuitySurvivorsOnly"
+		-- OD-070: party identity is an atomic continuity boundary, not a
+		-- role restriction. A returning party may include the prior Threat
+		-- Controller; all members must still match the same result group and
+		-- have completed their verified individual return.
+		if participant.Role ~= "Threat" and participant.Role ~= "Survivor" then
+			return false, "InvalidPartyContinuityRole"
 		end
 		local returnEntry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(userId)]
 		if returnEntry == nil or returnEntry.State ~= "Completed" then
