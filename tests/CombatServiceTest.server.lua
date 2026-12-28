@@ -142,6 +142,8 @@ local cancelStatus = combat:CancelRevive(context.MatchId, secondOperationId, "Re
 assert(cancelStatus == "Succeeded", "Revive cancellation failed")
 local duplicateCancel = combat:CancelRevive(context.MatchId, secondOperationId, "ReviverInterrupted")
 assert(duplicateCancel == "AlreadyApplied", "Duplicate revive cancellation must be idempotent")
+local conflictingCancel = combat:CancelRevive(context.MatchId, secondOperationId, "DifferentReason")
+assert(conflictingCancel == "Conflict", "Changed revive cancellation payload must conflict")
 
 local clientDamageStatus = combat:ApplyEffect(context.MatchId, { UserId = 2001 }, {
 	EffectId = "client-damage",
