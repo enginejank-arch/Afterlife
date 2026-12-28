@@ -69,6 +69,7 @@ local REQUIRED_MODULES = table.freeze({
 	"MatchRuntimeService",
 	"MatchSnapshotPublisher",
 	"MatchPlaceStartupCoordinator",
+	"GameplayRuntimeFactory",
 	"GameplayRuntimeService",
 })
 
