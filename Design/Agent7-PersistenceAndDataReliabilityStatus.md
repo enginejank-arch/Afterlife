@@ -193,5 +193,6 @@ The work order is not complete until these are resolved:
 - PR #19 is the result/reward/return integration source; its durable RewardService is restored into this branch.
 - PR #26 is the MatchPlace results/return port and the base of this stacked change.
 - PR #29 is a separate profile shutdown/failure-propagation effort. It needs Agent 1's lifecycle coordination before integration.
+- `Research/114 - AFTERLIFE Persistence Reliability Implementation Transaction Recovery and Failure Injection Update.md` is the numbered vault/research record for this implementation and its remaining reliability gates.
 
 This branch does not merge or rewrite those PRs. The next merge target is the MatchPlace port branch; production/main integration remains dependent on the open approval and verification gates above.
