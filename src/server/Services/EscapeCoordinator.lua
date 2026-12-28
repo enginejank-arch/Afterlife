@@ -11,6 +11,9 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
+local DEFAULT_RATE_CAPACITY = 6
+local DEFAULT_RATE_REFILL_PER_SECOND = 2
+
 function EscapeCoordinator.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -21,14 +24,31 @@ function EscapeCoordinator.new(dependencies: any)
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	local self = setmetatable({}, EscapeCoordinator)
 	self._players = dependencies.Players
+	self._isPlayer = dependencies.IsPlayer or function(player)
+		return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == self._players
+	end
 	self._objectives = dependencies.ObjectiveService
 	self._participants = dependencies.SurvivorStateService
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._http = dependencies.HttpService
+	self._movementValidator = dependencies.MovementValidator
 	self._clock = dependencies.MonotonicClock or os.clock
+	self._rateCapacity = if finite(dependencies.RateCapacity) and dependencies.RateCapacity >= 1
+		then dependencies.RateCapacity else DEFAULT_RATE_CAPACITY
+	self._rateRefillPerSecond = if finite(dependencies.RateRefillPerSecond)
+		and dependencies.RateRefillPerSecond > 0 then dependencies.RateRefillPerSecond
+		else DEFAULT_RATE_REFILL_PER_SECOND
 	self._matchContexts = {}
 	self._destroyed = false
+	local playerRemoving = self._players.PlayerRemoving
+	if playerRemoving ~= nil and typeof(playerRemoving.Connect) == "function" then
+		self._playerRemovingConnection = playerRemoving:Connect(function(player)
+			for _, context in pairs(self._matchContexts) do
+				context.RateLimit[player.UserId] = nil
+			end
+		end)
+	end
 	self.EscapeChanged = Instance.new("BindableEvent")
 	return self
 end
@@ -54,7 +74,8 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		local prompt = marker:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if typeof(markerId) ~= "string" or markerId == "" or #markerId > 64
 			or not finite(cooldownSeconds) or cooldownSeconds < 0 or prompt == nil
-			or markers[markerId] ~= nil then
+			or marker.Anchored ~= true or marker.CanQuery ~= true
+			or not prompt.Enabled or markers[markerId] ~= nil then
 			return false, nil, "InvalidExtractionMarkerDefinition"
 		end
 		markers[markerId] = { Part = marker, Prompt = prompt, CooldownSeconds = cooldownSeconds }
@@ -70,6 +91,7 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		Markers = markers,
 		Connections = connections,
 		Cooldowns = cooldowns,
+		RateLimit = {},
 		IsPaused = false,
 	}
 	return true, { MatchId = matchContext.MatchId, MarkerCount = (function()
@@ -77,6 +99,33 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 		for _ in pairs(markers) do count += 1 end
 		return count
 	end)() }, nil
+end
+
+function EscapeCoordinator:_consumeRateLimit(context: any, userId: number, now: number): boolean
+	local bucket = context.RateLimit[userId]
+	if bucket == nil then
+		context.RateLimit[userId] = {
+			Tokens = self._rateCapacity - 1,
+			UpdatedAt = now,
+		}
+		return true
+	end
+	local elapsed = math.max(0, now - bucket.UpdatedAt)
+	bucket.Tokens = math.min(self._rateCapacity,
+		bucket.Tokens + elapsed * self._rateRefillPerSecond)
+	bucket.UpdatedAt = now
+	if bucket.Tokens < 1 then return false end
+	bucket.Tokens -= 1
+	return true
+end
+
+function EscapeCoordinator:SetMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if movementValidator ~= nil and typeof(movementValidator.IsTrusted) ~= "function" then
+		return false, "MovementTrustMethodRequired"
+	end
+	self._movementValidator = movementValidator
+	return true, nil
 end
 
 function EscapeCoordinator:SetMatchPaused(matchId: string, paused: boolean)
@@ -90,18 +139,31 @@ end
 
 function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
+	if not self._isPlayer(player) or player.Parent ~= self._players
 		or typeof(matchId) ~= "string" or typeof(markerId) ~= "string" then
 		return "Rejected", nil, "InvalidEscapeRequest"
 	end
 	local context = self._matchContexts[matchId]
 	if context == nil then return "Rejected", nil, "EscapeNotInitialized" end
 	if context.IsPaused == true then return "Rejected", nil, "MatchPaused" end
+	local now = self._clock()
+	if not finite(now) then return "Unavailable", nil, "EscapeClockUnavailable" end
+	if not self:_consumeRateLimit(context, player.UserId, now) then
+		return "Rejected", nil, "RateLimited"
+	end
+	if self._movementValidator == nil or typeof(self._movementValidator.IsTrusted) ~= "function" then
+		return "Unavailable", nil, "MovementValidatorUnavailable"
+	end
+	local movementCallOk, movementTrusted, movementReason = pcall(
+		self._movementValidator.IsTrusted, self._movementValidator, player
+	)
+	if not movementCallOk then return "Unavailable", nil, "MovementValidationUnavailable" end
+	if movementTrusted ~= true then return "Rejected", nil, movementReason or "MovementUntrusted" end
 	if self._roles:GetPlayerMatchId(player) ~= matchId or not self._roles:IsSurvivor(player) then
 		return "Rejected", nil, "SurvivorRoleRequired"
 	end
 	local match = self._matches:GetMatchSnapshot()
-	if match == nil or match.MatchId ~= matchId
+	if match == nil or match.MatchId ~= matchId or match.MapVersion ~= context.MapVersion
 		or (match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective") then
 		return "Rejected", nil, "InvalidMatchPhase"
 	end
@@ -117,7 +179,10 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 		return "Rejected", participant, "ParticipantNotEligibleToEscape"
 	end
 	local marker = context.Markers[markerId]
-	if marker == nil or marker.Part.Parent == nil then return "Rejected", nil, "ExtractionMarkerUnavailable" end
+	if marker == nil or marker.Part.Parent == nil or not marker.Part.Anchored
+		or not marker.Part.CanQuery or not marker.Prompt.Enabled then
+		return "Rejected", nil, "ExtractionMarkerUnavailable"
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -136,7 +201,6 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	end
 
 	local cooldownKey = tostring(player.UserId) .. ":" .. markerId
-	local now = self._clock()
 	if now < (context.Cooldowns[cooldownKey] or 0) then return "Rejected", nil, "ExtractionOnCooldown" end
 	local operationId = self._http:GenerateGUID(false)
 	local status, snapshot, reason = self._participants:MarkEscaped(matchId, player.UserId, operationId, {
@@ -155,6 +219,7 @@ function EscapeCoordinator:DestroyMatch(matchId: string)
 	if context == nil then return true, nil end
 	for _, connection in ipairs(context.Connections) do connection:Disconnect() end
 	table.clear(context.Cooldowns)
+	table.clear(context.RateLimit)
 	self._matchContexts[matchId] = nil
 	return true, nil
 end
@@ -162,6 +227,11 @@ end
 function EscapeCoordinator:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
+	self._movementValidator = nil
+	if self._playerRemovingConnection ~= nil then
+		self._playerRemovingConnection:Disconnect()
+		self._playerRemovingConnection = nil
+	end
 	for matchId in pairs(self._matchContexts) do self:DestroyMatch(matchId) end
 	self.EscapeChanged:Destroy()
 	return true
