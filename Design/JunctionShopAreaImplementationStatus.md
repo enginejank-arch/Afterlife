@@ -25,6 +25,13 @@ This increment owns only the lobby-side physical area, placement, generated grey
 2. Otherwise, the service uses `JunctionLobbySpawn`, the first SpawnLocation, or a Model named `Junction`, offsetting the storefront away from the arrival point.
 3. If none exists, a warning is emitted and world origin is used as a temporary greybox fallback.
 
+## Placement safety update
+
+- Explicit `JunctionShopAreaAnchor` tags are accepted only when the tagged BasePart is inside the injected Workspace.
+- Named lobby spawn, SpawnLocation and Junction model remain reviewed greybox fallbacks.
+- If no safe placement source exists, the service defers physical storefront generation; the persistent lobby Shop navigation remains available.
+- Adds a server self-test for missing-anchor deferral, explicit-anchor generation, counter tagging and generated-area teardown.
+
 ## Verification
 
-Static source inspection only. No Luau compiler/type checker, Roblox Studio session, runtime interaction, device test, 24-player crowd review, publish or deployment has been performed. Final anchor placement and geometry review require the actual Junction greybox.
+Static source inspection and authored self-test only. No Luau compiler/type checker, Roblox Studio session, runtime interaction, device test, 24-player crowd review, publish or deployment has been performed. Final anchor placement and geometry review require the actual Junction greybox.
