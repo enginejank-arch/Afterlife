@@ -219,6 +219,9 @@ for index, row in ipairs(settingRows) do
 	settingButtons[row.Key] = { Button = button, Label = row.Label }
 end
 
+settingsCloseButton.NextSelectionDown = settingButtons.TextScale.Button
+settingButtons.TextScale.Button.NextSelectionUp = settingsCloseButton
+
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
 	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
