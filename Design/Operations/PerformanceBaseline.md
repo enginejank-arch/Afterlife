@@ -100,16 +100,35 @@ This changes completion propagation from repeated whole-graph scans to work prop
 |---|---|---|---|---|
 | P0 | MatchPlace lifecycle | Complete gameplay graph is not composed by the current MatchPlace bootstrap. | A true match-scale performance baseline cannot be recorded. | Agent 1: wire runtime first; then rerun this plan. |
 | P0 | Map content | MapLoader supports two map IDs; templates/assets are not tracked in the mapped project. | Five-map load/clone/cleanup profile is blocked. | Agent 3: reconcile five approved content combinations with authored templates and versions. |
+| P1 | Escape prompt cleanup | EscapeCoordinator now disconnects prompt connections on partial initialization failure. Its normal `DestroyMatch` path disconnects all match prompt connections, but the current MatchService cleanup path does not call this method because the coordinator is not injected/composed there. | Once integrated, completed/aborted matches could retain prompt event connections unless the owning lifecycle calls DestroyMatch. | Partial-initialization leak fixed on this branch. Agent 1 must wire EscapeCoordinator cleanup into successful and aborted match teardown and add a lifecycle test. |
 | P1 | Objective dependency completion | Old implementation rechecked all objectives for each completion. | Cost grew with all graph nodes/edges for each objective completion. | Optimized on this branch with reverse adjacency and remaining counts. |
 | P1 | Objective interaction ledger | Old implementation recounted processed IDs and contributors on each valid interaction. | Repeated table traversal under interaction load. | Optimized on this branch with incremental counts; dedupe/caps retained. |
-| P1 | Lobby discovery | GetPublicSnapshots scans every in-process lobby, copies each public/open snapshot and sorts results. | Cost grows with the total local lobby registry; registry is not shown to be bounded by a global cap. | Instrumented only. Do not introduce a global index/cache until stale-entry and mutation semantics are tested. |
-| P1 | Lobby notification fan-out | Same snapshot is sent to each connected member using one FireClient per recipient. | CPU and replicated payload cost scale with member count × snapshot size. | Instrumented only. Agent 1 owns lobby integration; any delta protocol must retain revision/resync semantics. |
-| P1 | Persistence lease renewal | One renewal task per loaded player; periodic UpdateAsync can align across players. | Burst pressure may consume DataStore budgets and cause retry overlap. | Agent 7 owns persistence. Budget API added; no persistence scheduling/retry changes made here. |
+| P1 | Lobby discovery and retention | GetPublicSnapshots scans every in-process lobby, copies public/open snapshots and sorts results. Closed lobby records remain in `_lobbies`; `CompleteTransfer` retains member entries containing Player references, and no removal/retention policy was found. `_completedTransfers` also retains idempotency tombstones. | Both browse CPU and retained memory can grow with historical lobby volume; Player Instances can remain referenced after a lobby is closed. | Scan count instrumented. Agent 1 must design bounded terminal-record/tombstone retention with a transfer-recovery horizon and regression tests; do not prune blindly. |
+| P1 | Lobby notification fan-out | Same snapshot is sent to each connected member using one FireClient per recipient; a deferred callback is scheduled for each LobbyChanged subscriber delivery. | CPU and replicated payload cost scale with member count × snapshot size × update rate. | Instrumented only. Agent 1 owns lobby integration; any delta protocol must retain revision/resync semantics. |
+| P1 | Coordinator terminal-state retention | MatchCoordinator retains `_prepared[key]` and `_snapshots[key]` for accepted starts; successful transfer completion does not remove those entries. They are only cleared when the coordinator is destroyed. | Completed-match prepared records/snapshots can accumulate for a long-running lobby server. | Agent 1 to define terminal cleanup after durable completion while preserving pending/unknown transfer recovery state. |
+| P0 | Shutdown persistence drain | ProfileSessionService and PlayerDataService release loaded profiles sequentially. Each PlayerDataService `_update` can retry 3 times with deterministic 1s and 2s waits, excluding DataStore call latency. With 12 profiles this is already 36s of retry wait in the worst alignment before network time, beyond Roblox's 30s BindToClose wait. | A shutdown may outlive the platform close window, leaving leases to expire and/or pending profile obligations unresolved. | Agent 7: establish one bounded shutdown drain/deadline and per-user queue ownership; safely bound concurrency without releasing stale leases or abandoning idempotent writes. Roblox shutdown window is 30s; see official DataModel guidance. |
+| P1 | Persistence lease renewal | One renewal task per loaded player; periodic UpdateAsync can align across players. Wait is fixed at lease/3 (default 40s for a 120s lease) with no jitter. | Simultaneous joins can synchronize renewals and create DataStore budget bursts. | Agent 7 owns persistence. Budget API added; no persistence scheduling/retry changes made here. |
+| P1 | Role history reads | RoleHistoryStore.GetSnapshot performs sequential GetAsync calls for each candidate, with up to 3 attempts per user. | At the current provisional 12-candidate source ceiling, match role assignment may serially issue as many as 36 reads, increasing start latency and budget pressure. | Agent 1/7 to measure and consider bounded concurrency/batching only after request budgets and compare-and-commit semantics are preserved. |
 | P1 | Transfer reconciliation | Bounded polling tasks wait 5 seconds between attempts. | Concurrent unresolved operations can produce background request bursts. | Agent 1 owns transfer lifecycle; measure in a fault-injection load test before changing retry semantics. |
 | P2 | Client performance | Client production mapping/runtime is absent. | Rendering, UI, effects, device-tier and input-latency costs remain unmeasured. | Agent 4 owns client presentation. |
 | P2 | Multi-server queue | No MemoryStoreService or MessagingService use found in the active source. | No current cross-server queue workload to tune; don't add these services solely as speculative optimization. | Revisit only if product architecture adopts cross-server matchmaking. |
 
-## 5. Initial performance budgets (proposed, not measured)
+## 5. Memory, asynchronous work and shutdown audit
+
+| Area | Static observation | Risk / owner action |
+|---|---|---|
+| Lobby terminal records | Closed lobby records and completed-transfer idempotency keys are retained in LobbyService; closed lobby Members still hold Player references. | Design bounded cleanup with an explicit recovery/tombstone retention horizon; Agent 1 owns this. |
+| Coordinator records | MatchCoordinator keeps prepared match records and snapshots after successful transfer; maps are cleared only at service destruction. | Clear only after durable transfer completion and watcher exit; preserve ambiguous/pending attempts. Agent 1 owns this. |
+| Profile release | Destroy paths release profiles sequentially; a 3-attempt `_update` may sleep 1s + 2s per profile. | Potentially exceeds Roblox's 30-second BindToClose window at current provisional roster size. A single bounded drain is P0 for Agent 7. |
+| Profile heartbeat | One renewable task per loaded player waits a fixed lease/3 interval. | Consider deterministic stagger/jitter and expose renewal latency/failure counters; retain generation fencing and lease recovery. Agent 7 owns this. |
+| Role assignment store | Candidate history records are read serially, up to 3 GetAsync attempts per candidate. | Measure at peak candidate count; avoid uncontrolled parallelism that exhausts the per-server budget. Agent 1/7 own this. |
+| Arrival/transfer retry workers | MatchArrival, MatchRuntime and MatchCoordinator use bounded delays and per-operation guards; MatchService phase timers use match/phase generations. | No active per-frame loop observed. Instrument queue/watcher counts and ensure cleanup cancels or invalidates scheduled callbacks. |
+| Remote request buckets | WaitingRoomServer removes a player's rate-limit bucket during PlayerRemoving. | No per-player rate-bucket retention issue observed. Keep this cleanup. |
+| Spatial queries | EscapeCoordinator performs one server Raycast per extraction attempt after membership/role/phase/range checks. | Event-triggered rather than a recurring spatial polling loop. Profile under concurrent extraction attempts after integration. |
+
+Roblox documents that BindToClose callbacks execute in parallel and the server waits at most 30 seconds. The current sequential profile release path can independently consume more than that window through retry waits alone at high roster occupancy. See https://create.roblox.com/docs/reference/engine/classes/DataModel.
+
+## 6. Initial performance budgets (proposed, not measured)
 
 These are engineering gates to start a Studio/device profiling cycle. They are not Roblox platform guarantees, not current observations and not release approvals. Tune after the first representative map and full runtime are available.
 
@@ -127,7 +146,7 @@ These are engineering gates to start a Studio/device profiling cycle. They are n
 
 A 60 FPS target corresponds to 16.67 ms per client frame. The server script budget above is a proposed share of server frame work and must be validated against physics, replication, engine work and player-count load. Do not infer server performance from a client FPS number.
 
-## 6. Test and profiling protocol
+## 7. Test and profiling protocol
 
 1. Pin the Git commit, Rojo project mapping, Roblox engine version, place ID, map ID/version and test configuration.
 2. Confirm the complete MatchPlace runtime and selected map assets are actually composed. Record any disabled/missing subsystems.
@@ -141,14 +160,14 @@ A 60 FPS target corresponds to 16.67 ms per client frame. The server script budg
 10. Compare baseline and optimized branch under identical inputs. Preserve all functional tests for duplicate interactions, role authorization, objective completion, dependency unlock, match recovery and cleanup.
 11. Archive raw traces, device matrix, exact build commit, test scripts, sample counts and percentile calculations before marking any budget as passed.
 
-## 7. Test harnesses added
+## 8. Test harnesses added
 
 - `tests/PerformanceDiagnosticsTest.server.lua`: verifies multi-return preservation, error propagation, bounded sample statistics and counter aggregation.
 - `tests/ObjectiveServicePerformanceTest.server.lua`: builds a 128-objective dependency chain plus a 64-child fan-out graph and checks completion propagation, duplicate interaction rejection, the 256-per-player ledger cap, the snapshot count and timing counters.
 
 These tests are committed source only. They have **not** been executed in Roblox Studio in this work session. The current Rojo project mappings do not map `tests/`; QA/automation integration is a required follow-up with Agent 5. The objective stress test requires one connected Studio test player.
 
-## 8. Roblox platform guidance checked
+## 9. Roblox platform guidance checked
 
 - MicroProfiler supports frame-task inspection and server recordings. Use it to identify spikes and distinguish script work from physics/replication/rendering: https://create.roblox.com/docs/performance-optimization/microprofiler
 - Script Profiler records CPU time from running scripts and can profile the server: https://create.roblox.com/docs/studio/optimization/scriptprofiler
@@ -160,17 +179,17 @@ These tests are committed source only. They have **not** been executed in Roblox
 
 Platform documentation describes tools/constraints. It is not a measured result for this game.
 
-## 9. Handoffs and unresolved work
+## 10. Handoffs and unresolved work
 
-- **Agent 1 — integration:** complete MatchPlace composition, expose the actual runtime workload and ensure cleanup/BindToClose ordering; then run end-to-end profiling.
+- **Agent 1 — integration:** complete MatchPlace composition, expose the actual runtime workload, bound LobbyService closed-record/tombstone and MatchCoordinator prepared/snapshot retention, and call EscapeCoordinator:DestroyMatch during successful and aborted teardown; then run end-to-end profiling.
 - **Agent 2 — Threat gameplay:** provide bounded ability/effect scheduling, counters for concurrent active effects, and deterministic stress scenarios for peak overlap; preserve effect idempotency and server validation.
 - **Agent 3 — map content:** deliver all approved map templates and exact map/version identifiers; report part/instance counts, collision/physics profile, lighting/terrain/effect density and cleanup ownership per map.
 - **Agent 4 — client presentation:** add client-side frame/UI/effect instrumentation, device-tier matrix, network payload/revision handling and client MicroProfiler captures.
 - **Agent 5 — QA/release:** include the new test files in the executable test mapping and run them in Studio/CI; archive raw reports with pinned commit identifiers.
-- **Agent 7 — persistence:** instrument UpdateAsync calls and retry outcomes using the supplied diagnostics without changing ordered-write, lease fencing, idempotency or shutdown guarantees.
+- **Agent 7 — persistence:** instrument UpdateAsync latency/retry outcomes and lease renewal; resolve sequential shutdown release against the 30-second BindToClose deadline; preserve ordered-write, lease fencing, idempotency and durable recovery guarantees.
 - **Release/operations:** add production dashboards/alerts for server frame time, memory, disconnects, remote traffic, DataStore budget/error rates and match lifecycle failure rates before a public load claim.
 
-## 10. Completion criteria
+## 11. Completion criteria
 
 Agent 8 is complete only when:
 - all active maps and the full lifecycle have a pinned performance trace;
