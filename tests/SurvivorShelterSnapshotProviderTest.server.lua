@@ -86,6 +86,15 @@ structureChanged:Fire("StructureDamaged", {
 local unaffected = provider:GetSafeSnapshot(survivorA, context)
 expect(unaffected ~= nil and unaffected.DomainRevision == 0,
 	"do not advance another player's shelter revision")
+local ownerUpdated = provider:GetSafeSnapshot(survivorB, context)
+expect(ownerUpdated ~= nil and ownerUpdated.DomainRevision == 1,
+	"advance the changed structure owner's private revision")
+structureChanged:Fire("StructureDamaged", {
+	MatchId = "other-match", OwnerUserId = 1001, RegionId = "forest",
+})
+local wrongMatchIgnored = provider:GetSafeSnapshot(survivorA, context)
+expect(wrongMatchIgnored ~= nil and wrongMatchIgnored.DomainRevision == 0,
+	"ignore shelter events from a different match")
 structureChanged:Fire("StructureRepaired", {
 	MatchId = "match-1", OwnerUserId = 1001, RegionId = "forest",
 })
