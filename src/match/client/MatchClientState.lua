@@ -31,6 +31,12 @@ local function isRevision(value: any): boolean
 		and value > 0 and value % 1 == 0 and value < math.huge
 end
 
+local function freezeDeep(value: any): any
+	if typeof(value) ~= "table" then return value end
+	for _, child in pairs(value) do freezeDeep(child) end
+	return table.freeze(value)
+end
+
 function MatchClientState.new()
 	return setmetatable({
 		_protocolVersion = nil,
@@ -110,7 +116,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		SnapshotType = envelope.SnapshotType,
 		DomainRevision = envelope.DomainRevision,
 		ServerTimestamp = envelope.ServerTimestamp,
-		Payload = envelope.Payload,
+		Payload = freezeDeep(envelope.Payload),
 	}
 	return true, nil
 end
@@ -152,7 +158,7 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		DomainRevision = envelope.DomainRevision,
 		EventId = envelope.EventId,
 		EventType = envelope.EventType,
-		Payload = envelope.Payload,
+		Payload = freezeDeep(envelope.Payload),
 		OperationId = envelope.OperationId,
 	}
 	return true, nil
