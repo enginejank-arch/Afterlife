@@ -62,7 +62,7 @@ local function fixture(participantCount: number?)
 	local calls = { Launch = 0, Reconcile = 0, Scheduled = 0 }
 	local backend = {}
 	function backend:LaunchReturn(player, context) calls.Launch += 1; calls.LastContext = context; return "Accepted", nil end
-	function backend:ReconcileReturnAttempt(context) calls.Reconcile += 1; return calls.ReconcileStatus or "Unknown" end
+	function backend:ReconcileReturnAttempt(context) calls.Reconcile += 1; return calls.ReconcileStatus or "Unknown", calls.ReconcileFailureClass end
 	local http = { nextId = 0 }
 	function http:GenerateGUID(_) self.nextId += 1; return "ID_" .. tostring(self.nextId) end
 	local policy = { Version = "POLICY_1", Deterministic = true }
@@ -149,4 +149,16 @@ run("one unapproved destination does not block another participant's return", fu
 	service:Destroy()
 end)
 
-print(string.format("ReturnToHubCoordinator self-test: %d/6 passed", passed))
+
+run("asynchronous teleport failure is passed through durable return failure policy", function()
+	local service, aggregate, _, _, calls = fixture()
+	service:BeginReturn({ MatchId = "M1" }, aggregate)
+	calls.ReconcileStatus = "NotLaunched"
+	calls.ReconcileFailureClass = "TRANSIENT_TELEPORT_FAILURE"
+	service:ReconcileReturn("M1")
+	expect(aggregate.ReturnLedger["1"].State, "RetryEligible", "failure policy state")
+	expect(calls.Launch, 1, "no immediate duplicate launch")
+	service:Destroy()
+end)
+
+print(string.format("ReturnToHubCoordinator self-test: %d/7 passed", passed))
