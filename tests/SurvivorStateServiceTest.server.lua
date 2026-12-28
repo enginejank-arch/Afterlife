@@ -48,7 +48,8 @@ assert(invalidPhaseStatus == "Rejected" and invalidPhaseReason == "InvalidPhaseC
 local advancedPhaseStatus = service:ApplyMatchPhase(context.MatchId, "Active", 3)
 assert(advancedPhaseStatus == "Succeeded", "Higher phase revision must apply")
 local _, phaseParticipant = service:GetParticipantSnapshot(context.MatchId, 2001)
-assert(phaseParticipant.PhaseRevision == 3, "Phase revision must propagate to participants")
+assert(phaseParticipant.PhaseRevision == 3 and phaseParticipant.StateRevision == 2,
+	"Phase revision and participant state revision must advance together")
 local phaseReplay = service:ApplyMatchPhase(context.MatchId, "Active", 3)
 assert(phaseReplay == "AlreadyApplied", "Phase transition replay must be idempotent")
 local conflictingContext = table.clone(context)
