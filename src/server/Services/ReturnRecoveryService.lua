@@ -66,6 +66,10 @@ function Service:_recover(player: any)
 		if status ~= "Found" or aggregate == nil then continue end
 		local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(player.UserId)]
 		if entry == nil then continue end
+		if entry.State == "Failed" or entry.State == "RecoveryRequired" then
+			self:_log("ReturnRequiresManualRecovery", { MatchId = matchId, UserId = player.UserId })
+			continue
+		end
 		if entry.State == "Completed" then
 			self._repository:CompleteReturnAtDestination(
 				matchId, player.UserId, game.PlaceId,
