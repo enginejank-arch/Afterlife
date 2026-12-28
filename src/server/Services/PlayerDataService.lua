@@ -122,6 +122,36 @@ local function safeProfile(profile: any)
 	}
 end
 
+local function normalizedRewardPayload(grant: any)
+	local payload = {
+		Currency = grant.Currency or 0,
+		Experience = grant.Experience or 0,
+		CosmeticId = grant.CosmeticId,
+		Stats = {},
+	}
+	for statName, amount in pairs(grant.Stats or {}) do
+		payload.Stats[statName] = amount
+	end
+	return payload
+end
+
+local function sameRewardPayload(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table"
+		or left.Currency ~= right.Currency
+		or left.Experience ~= right.Experience
+		or left.CosmeticId ~= right.CosmeticId
+		or typeof(left.Stats) ~= "table" or typeof(right.Stats) ~= "table" then
+		return false
+	end
+	for statName, amount in pairs(left.Stats) do
+		if right.Stats[statName] ~= amount then return false end
+	end
+	for statName, amount in pairs(right.Stats) do
+		if left.Stats[statName] ~= amount then return false end
+	end
+	return true
+end
+
 local function userKey(userId: number): string
 	return "U_" .. tostring(userId)
 end
@@ -534,12 +564,18 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 		return false, "InvalidRewardGrant"
 	end
 	local now = self:_now()
+	local payload = normalizedRewardPayload(grant)
 	local transactionConflict = false
 	local profile, reason = self:_updateOwnedSession(userId, function(current)
 		transactionConflict = false
 		local existing = current.RewardTransactions[transactionId]
 		if existing ~= nil then
-			if existing.Type ~= "Reward" then transactionConflict = true end
+			-- A reused transaction ID must identify the exact same profile delta.
+			-- Legacy tombstones without payload evidence are ambiguous and fail closed.
+			if typeof(existing) ~= "table" or existing.Type ~= "Reward"
+				or not sameRewardPayload(existing.Payload, payload) then
+				transactionConflict = true
+			end
 			return current
 		end
 		current.Currency += grant.Currency or 0
@@ -552,7 +588,11 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 		if typeof(grant.CosmeticId) == "string" and grant.CosmeticId ~= "" then
 			current.OwnedCosmetics[grant.CosmeticId] = true
 		end
-		current.RewardTransactions[transactionId] = { Type = "Reward", AppliedAt = now }
+		current.RewardTransactions[transactionId] = {
+			Type = "Reward",
+			Payload = payload,
+			AppliedAt = now,
+		}
 		current.Revision += 1
 		current.LastUpdatedAt = now
 		return current
