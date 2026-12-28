@@ -109,6 +109,9 @@ local service = ThreatService.new({
 })
 assert(service:Initialize(context, { Manifest = manifest }, roles, { Purpose = "Production" }) == "Succeeded",
 	"ThreatService initialization failed")
+local initializedThreatSnapshot = service:GetThreatSnapshot(context.MatchId)
+assert(initializedThreatSnapshot ~= nil and initializedThreatSnapshot.RosterRevision == context.RosterRevision,
+	"Threat outcome snapshot must retain the exact initialized roster revision")
 
 local player = { UserId = 1001 }
 local abilityId = manifest.ThreatAbilities[1]
