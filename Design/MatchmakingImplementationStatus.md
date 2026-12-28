@@ -41,12 +41,13 @@
 
 ## Next source milestones
 
-A. Resolve and approve OD-003 Phase B record shape after Phase A verification; preserve the existing Phase A repository as the sole legacy writer throughout migration.  
-B. Implement immutable composite MatchId preparation and a subset-roster MatchBackend facade with staged pointer/index recovery and rollback; never overload a single LobbyId record for concurrent matches.  
-C. Consume dispatch outboxes with source-JobId routing, per-group claims/acks and per-player attempt correlation to the same ReservedServerId.  
-D. Wire composite arrival verification to MatchPlace, then compose complete match runtime and gameplay services.  
-E. Complete client queue status/cancel/progress/recovery UI.  
-F. Execute Luau checks, Studio contract tests, multi-server races, worker restart, missed/duplicate message, partial arrival and legacy-transfer compatibility tests.
+A. Execute Phase A repository and MatchBackend transfer-attempt tests, then perform Luau parsing/type analysis and Studio service-double verification; establish evidence before calling Phase A stable.
+B. After Phase A verification, implement OD-003 Phase B only within its approved deferred boundary: evaluate the immutable MatchId record + LobbyId pointer design, migration/recovery/rollback and retention compatibility before any composite transfer source work.  
+C. Implement immutable composite MatchId preparation and a subset-roster MatchBackend facade with staged pointer/index recovery and rollback; never overload a single LobbyId record for concurrent matches.  
+D. Consume dispatch outboxes with source-JobId routing, per-group claims/acks and per-player attempt correlation to the same ReservedServerId.  
+E. Wire composite arrival verification to MatchPlace, then compose complete match runtime and gameplay services.  
+F. Complete client queue status/cancel/progress/recovery UI.  
+G. Execute Luau checks, Studio contract tests, multi-server races, worker restart, missed/duplicate message, partial arrival and legacy-transfer compatibility tests.
 
 
 ## Source branch and integration boundary
