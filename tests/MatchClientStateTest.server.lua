@@ -31,9 +31,13 @@ local state = MatchClientState.new()
 local accepted, reason = state:ApplySnapshot(snapshot())
 expect(accepted and reason == nil, "accept initial snapshot")
 expect(state:GetView().Phase == "Active", "publish phase from server")
+local objectiveSnapshot = state:GetDomainSnapshot("Match")
+expect(objectiveSnapshot ~= nil and objectiveSnapshot.SnapshotType == "MatchPhase", "expose opaque safe snapshot for presentation")
 
 accepted, reason = state:ApplySnapshot(snapshot({ PhaseRevision = 1 }))
 expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
+accepted, reason = state:ApplySnapshot(snapshot())
+expect(not accepted and reason == "DuplicateSnapshot", "ignore duplicate domain snapshot")
 
 accepted, reason = state:ApplySnapshot(snapshot({ MapVersion = "map-v2", PhaseRevision = 3 }))
 expect(not accepted and reason == "MapIdentityMismatch", "reject map identity drift")
@@ -76,11 +80,11 @@ accepted, reason = state:ApplyNotification({
 expect(not accepted and reason == "StalePhaseRevision", "reject stale notification phase")
 
 accepted, reason = state:ApplyNotification({
-	ProtocolVersion = "1", EventId = "event-config-drift", MatchId = "match-1",
-	MapVersion = "map-v1", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 4,
+	ProtocolVersion = "1", EventId = "event-map-drift", MatchId = "match-1",
+	MapVersion = "map-v2", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 4,
 	EventType = "ObjectiveChanged",
 })
-expect(not accepted and reason == "NotificationIdentityMismatch", "reject notification config drift")
+expect(not accepted and reason == "NotificationIdentityMismatch", "reject notification map version drift")
 
 accepted, reason = state:ApplyResponse({
 	ProtocolVersion = "1", RequestId = "request-1", Status = "Succeeded",
