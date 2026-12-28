@@ -420,3 +420,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Policy/results, reward replay and bounded match admission implementation port — 2026-12-28
 
 110. [[110 - AFTERLIFE Policy Durable Results Reward Replay and Bounded Match Admission Port]] — ports versioned policies, durable result/reward/return modules, ThreatService, bounded retry adapters and PR #51 match admission recovery onto the current client stack; records remaining composition and owner-approval gates.
+
+
+## MatchPlace startup composition gate and admission ordering — 2026-12-28
+
+111. [[111 - AFTERLIFE MatchPlace Startup Composition Gate and Admission Ordering]] — adds a fail-closed lifecycle coordinator and prevents MatchArrivalService from starting before MatchService, MatchRuntimeService, MatchSnapshotPublisher and the complete gameplay/results/return graph exist.
