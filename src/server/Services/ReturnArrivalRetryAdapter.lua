@@ -16,10 +16,11 @@ function Adapter.new(scheduler: any)
 	assert(typeof(scheduler) == "table" and typeof(scheduler.Schedule) == "function",
 		"BoundedRetrySchedulerRequired")
 	local attemptsByKey = {}
-	local instance = { _scheduler = scheduler, _destroyed = false }
+	local destroyed = false
+	local instance = { _scheduler = scheduler }
 
 	function instance:Schedule(userId: number, returnAttemptId: string, callback: () -> ())
-		if self._destroyed then return false, "ServiceUnavailable" end
+		if destroyed then return false, "ServiceUnavailable" end
 		if not positiveInteger(userId) or not nonEmpty(returnAttemptId) or typeof(callback) ~= "function" then
 			return false, "InvalidReturnArrivalRetry"
 		end
@@ -37,8 +38,8 @@ function Adapter.new(scheduler: any)
 	end
 
 	function instance:Destroy()
-		if self._destroyed then return true, nil end
-		self._destroyed = true
+		if destroyed then return true, nil end
+		destroyed = true
 		table.clear(attemptsByKey)
 		return true, nil
 	end
