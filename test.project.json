@@ -254,6 +254,9 @@
         },
         "TrustedInteractionAdapterSecurityTest": {
           "$path": "tests/TrustedInteractionAdapterSecurityTest.server.lua"
+        },
+        "MatchServiceInitialRoleEligibilityTest": {
+          "$path": "tests/MatchServiceInitialRoleEligibilityTest.server.lua"
         }
       }
     },
