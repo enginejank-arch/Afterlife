@@ -28,8 +28,6 @@ local function newSignal()
 end
 
 local function waitUntil(predicate, message)
-	local deadline = os.clock() + 3
-	while not predicate() and os.clock() < deadline do task.wait() end
 	assert(predicate(), message)
 end
 
@@ -79,6 +77,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		GameplayRuntimeService = {
 			InitializeMatch = function() return true, {} end,
 			DestroyMatch = function() return true end,
@@ -121,6 +120,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		GameplayRuntimeService = {
 			InitializeMatch = function()
 				player.Parent = nil
@@ -163,14 +163,13 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		StartRetryScheduler = newRetryScheduler(),
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
 	arrival.RosterCompleted:Fire({ MatchId = "race-match-02", RosterUserIds = { player.UserId } })
-	task.wait(0.05)
 	player.Parent = nil
 	players.PlayerRemoving:Fire(player)
-	task.wait(0.1)
 	assert(initializeCalls == 0, "A partial roster must never initialize a match")
 	runtime:Destroy()
 end
@@ -206,6 +205,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		GameplayRuntimeService = gameplayRuntime,
 		StartRetryScheduler = newRetryScheduler(),
 	})
@@ -250,6 +250,7 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		GameplayRuntimeService = {
 			InitializeMatch = function()
 				table.insert(order, "gameplay")
@@ -305,13 +306,13 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
+		Spawn = function(callback) callback() end,
 		GameplayRuntimeService = gameplayRuntime,
 		StartRetryScheduler = scheduler,
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
 	arrival.RosterCompleted:Fire({ MatchId = "pending-terminal-intent", RosterUserIds = { player.UserId } })
 	waitUntil(function() return retryCallback ~= nil end, "Finalization retry was not scheduled")
-	task.wait(0.05)
 	assert(recoverCalls == 1, "One startup recovery attempt should run before retry")
 	assert(startCalls == 0, "Gameplay must remain disabled while terminal intent is uncertain")
 	assert(runtime._started == false, "Runtime must not report started while recovery is pending")
