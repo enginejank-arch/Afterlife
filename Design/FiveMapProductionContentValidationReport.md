@@ -292,3 +292,17 @@ Agent 1 PR #69 requires a server-only `ProtectedVolumes` folder with exact canon
 
 ### Verification boundary
 The source and test registration are committed. The generator, validator and Luau tests have not been executed in Roblox Studio. Existing greybox bounds are provisional and must not be treated as approved production protection geometry. All five maps remain `RuntimeReady=false`.
+
+
+## 2026-12-28 follow-up — ProtectedVolumes, exact spawns and objective interactions
+
+Agent 3 source updates now cover three runtime-contract gaps:
+1. ProtectedVolumes: the greybox generator authors the exact two canonical volume IDs per map, the Studio validator checks them, and MapLoader rejects missing/duplicate/unexpected IDs while keeping the folder server-only.
+2. Survivor spawn identity: MapLoader now requires the exact ordered set of eleven canonical Survivor spawn names from the compiled manifest, not merely eleven distinct BaseParts.
+3. Interaction manifest projection: MapManifestCatalog defines six objective interaction records per map; MapManifestCompiler emits a keyed Interactions dictionary and validates all non-FinalEscape objective coverage. The explicit resolver is in draft PR #70 and compiler/catalog integration in draft PR #72.
+
+The former RequiredProgress=1 greybox placeholder was removed. Objective progress and interaction progress/range/cooldown remain unset until owner approval. Production compilation fails closed when required tuning is absent.
+
+Static source comparison: five map entries, five 11-spawn arrays, five ProtectedVolumes arrays, 30 objective interactions, exact MapLoader spawn checks, ProtectedVolumes checks and registered compiler/catalog/loader/resolver tests.
+
+Evidence remains source-only. No Luau test suite, Studio generator, Studio validator, map playtest, physical collision/traversal review, asset import, streaming profile or multiplayer run has been executed. All maps remain DesignOnly and RuntimeReady=false.
