@@ -23,6 +23,9 @@
         },
         "MapManifestCatalogIdentityTest": {
           "$path": "tests/MapManifestCatalogIdentityTest.server.lua"
+        },
+        "MapManifestCompilerTest": {
+          "$path": "tests/MapManifestCompilerTest.server.lua"
         }
       }
     }
