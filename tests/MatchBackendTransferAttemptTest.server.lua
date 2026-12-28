@@ -229,6 +229,35 @@ run("confirmed failed players retry individually to the same reserved server", f
 end)
 
 
+run("admitted match record preserves cloned authoritative party groups", function()
+	local record = baseRecord()
+	record.PartyGroups = {
+		{
+			GroupId = "PARTY_A",
+			GroupKind = "Party",
+			PartyId = "PARTY_A",
+			LobbyId = "LOBBY_A",
+			LeaderUserId = 501,
+			PartyGeneration = 4,
+			PartyRevision = 3,
+			MemberUserIds = { 501, 502 },
+		},
+	}
+	recordByLobby.LOBBY_A = record
+	local admitted, reason = backend:GetMatchRecord("LOBBY_A", "MATCH_A", "RESERVED_A")
+	expect(admitted ~= nil, true, "durable match record returned")
+	expect(reason, nil, "durable match record reason")
+	expect(#admitted.PartyGroups, 1, "one source group preserved")
+	expect(admitted.PartyGroups[1].PartyId, "PARTY_A", "stable party identity preserved")
+	expect(admitted.PartyGroups[1].PartyGeneration, 4, "party generation preserved")
+	expect(admitted.PartyGroups[1].MemberUserIds[2], 502, "member order preserved")
+	expect(admitted.PartyGroups ~= record.PartyGroups, true, "party group table cloned")
+	expect(admitted.PartyGroups[1].MemberUserIds ~= record.PartyGroups[1].MemberUserIds,
+		true, "nested member array cloned")
+	admitted.PartyGroups[1].MemberUserIds[1] = 999
+	expect(record.PartyGroups[1].MemberUserIds[1], 501, "admitted record cannot mutate durable party group")
+end)
+
 run("arrival identity accepts only the current durable per-player attempt", function()
 	local record = baseRecord()
 	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_A"), true, "current arrival attempt")
@@ -243,4 +272,4 @@ run("missing per-player attempt identity fails closed", function()
 	expect(MatchBackendModule.IsCurrentLaunchAttempt(record, 501, "LAUNCH_A"), false, "missing attempt map")
 end)
 
-print(string.format("MatchBackend transfer attempt self-test: %d/10 passed", passed))
+print(string.format("MatchBackend transfer attempt self-test: %d/11 passed", passed))
