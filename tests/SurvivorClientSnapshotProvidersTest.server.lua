@@ -1,0 +1,76 @@
+--!strict
+-- RUIN SEASON | SurvivorClientSnapshotProviders contract tests.
+
+local Providers = require(game:GetService("ServerScriptService")
+	:WaitForChild("RuinedSeasonServices"):WaitForChild("SurvivorClientSnapshotProviders"))
+
+local function expect(condition: boolean, message: string)
+	if not condition then error("SurvivorClientSnapshotProvidersTest:" .. message) end
+end
+
+local player = Instance.new("Folder")
+player.Name = "FakePlayer"
+local survivorCalls = {}
+local combatCalls = {}
+local dependencies = {
+	SurvivorStateService = {
+		GetParticipantSnapshot = function(_, matchId, userId)
+			table.insert(survivorCalls, { MatchId = matchId, UserId = userId })
+			return "Found", {
+				UserId = userId,
+				Role = "Survivor",
+				ParticipationState = "Downed",
+				StateRevision = 4,
+				PhaseRevision = 3,
+				ReasonCode = "PrivateInternalReason",
+				RejoinEligible = true,
+			}
+		end,
+	},
+	CombatService = {
+		GetParticipantCombatSnapshot = function(_, matchId, targetPlayer)
+			table.insert(combatCalls, { MatchId = matchId, Player = targetPlayer })
+			return "Found", {
+				Health = 40,
+				MaxHealth = 100,
+				StatusEffects = { { StatusId = "Slow", RemainingSeconds = 4 } },
+				ParticipationState = "Downed",
+				ParticipantStateRevision = 4,
+				CombatRevision = 9,
+				PhaseRevision = 3,
+				UserId = 123,
+				PolicyVersion = "PRIVATE",
+			}
+		end,
+	},
+}
+local providers = Providers.new(dependencies)
+local context = { MatchId = "match-1", PhaseRevision = 3 }
+
+local survivor = providers.SurvivorState:GetSafeSnapshot(player, context)
+expect(survivor ~= nil and survivor.SnapshotType == "SelfParticipantState", "build self participant snapshot")
+expect(survivor.DomainRevision == 4 and survivor.Payload.ParticipationState == "Downed",
+	"project participant state and revision")
+expect(survivor.Payload.UserId == nil and survivor.Payload.Role == nil
+	and survivor.Payload.ReasonCode == nil and survivor.Payload.RejoinEligible == nil,
+	"omit private participant fields")
+expect(#survivorCalls == 1 and survivorCalls[1].UserId == player.UserId,
+	"query only invoking player's participant state")
+
+local combat = providers.Combat:GetSafeSnapshot(player, context)
+expect(combat ~= nil and combat.SnapshotType == "SelfCombatStatus", "build self combat snapshot")
+expect(combat.DomainRevision == 9 and combat.Payload.Health == 40
+	and combat.Payload.MaxHealth == 100, "project health and combat revision")
+expect(combat.Payload.UserId == nil and combat.Payload.PolicyVersion == nil,
+	"omit combat identity and policy fields")
+expect(#combatCalls == 1 and combatCalls[1].Player == player,
+	"query combat state using invoking player")
+
+dependencies.SurvivorStateService.GetParticipantSnapshot = function()
+	return "Found", { ParticipationState = "Active", StateRevision = 4, PhaseRevision = 2 }
+end
+expect(providers.SurvivorState:GetSafeSnapshot(player, context) == nil,
+	"reject participant snapshot with stale phase revision")
+
+player:Destroy()
+print("SurvivorClientSnapshotProvidersTest: passed")
