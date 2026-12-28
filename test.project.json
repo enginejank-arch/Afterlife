@@ -134,6 +134,129 @@
         },
         "GameplayRuntimeServiceTest": {
           "$path": "tests/GameplayRuntimeServiceTest.server.lua"
+        },
+        "ThreatAbilityPairingTest": {
+          "$path": "tests/ThreatAbilityPairingTest.server.lua"
+        },
+        "MatchResultSnapshotBuilderTest": {
+          "$path": "tests/MatchResultSnapshotBuilderTest.server.lua"
+        },
+        "ThreatFiveMapOrchestrationTest": {
+          "$path": "tests/ThreatFiveMapOrchestrationTest.server.lua"
+        },
+        "MatchServicePausePropagationTest": {
+          "$path": "tests/MatchServicePausePropagationTest.server.lua"
+        },
+        "ObjectiveInteractionAdapterTest": {
+          "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
+        },
+        "GameplayCatalogTest": {
+          "$path": "tests/GameplayCatalogTest.server.lua"
+        },
+        "MapResourceDefinitionCompilerTest": {
+          "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
+        },
+        "GameplayRuntimeFactoryTest": {
+          "$path": "tests/GameplayRuntimeFactoryTest.server.lua"
+        },
+        "MatchBackendTransferAttemptTest": {
+          "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
+        },
+        "MatchmakingQueueMessagingAdapterTest": {
+          "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
+        },
+        "MatchmakingQueueWorkerTest": {
+          "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
+        },
+        "SurvivorStateConfigProviderTest": {
+          "$path": "tests/SurvivorStateConfigProviderTest.server.lua"
+        },
+        "CombatConfigProviderTest": {
+          "$path": "tests/CombatConfigProviderTest.server.lua"
+        },
+        "ThreatAbilityRuntimeTest": {
+          "$path": "tests/ThreatAbilityRuntimeTest.server.lua"
+        },
+        "ThreatAbilityAllRoutesTest": {
+          "$path": "tests/ThreatAbilityAllRoutesTest.server.lua"
+        },
+        "ThreatEffectCatalogCoverageTest": {
+          "$path": "tests/ThreatEffectCatalogCoverageTest.server.lua"
+        },
+        "ThreatMovementServiceTest": {
+          "$path": "tests/ThreatMovementServiceTest.server.lua"
+        },
+        "MatchOutcomeCoordinatorTest": {
+          "$path": "tests/MatchOutcomeCoordinatorTest.server.lua"
+        },
+        "MatchServiceResultHandoffTest": {
+          "$path": "tests/MatchServiceResultHandoffTest.server.lua"
+        },
+        "MapHazardPauseTest": {
+          "$path": "tests/MapHazardPauseTest.server.lua"
+        },
+        "MatchOutcomePolicyProviderTest": {
+          "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
+        },
+        "ReturnServiceAdaptersTest": {
+          "$path": "tests/ReturnServiceAdaptersTest.server.lua"
+        },
+        "MatchServiceDisconnectRecoveryTest": {
+          "$path": "tests/MatchServiceDisconnectRecoveryTest.server.lua"
+        },
+        "MatchResultsServiceTest": {
+          "$path": "tests/MatchResultsServiceTest.server.lua"
+        },
+        "MapInteractionManifestResolverTest": {
+          "$path": "tests/MapInteractionManifestResolverTest.server.lua"
+        },
+        "MatchRemoteProvisionerTest": {
+          "$path": "tests/MatchRemoteProvisionerTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "SurvivorObjectiveSnapshotProviderTest": {
+          "$path": "tests/SurvivorObjectiveSnapshotProviderTest.server.lua"
+        },
+        "SurvivorClientPublicationBridgeTest": {
+          "$path": "tests/SurvivorClientPublicationBridgeTest.server.lua"
+        },
+        "SurvivorShelterSnapshotProviderTest": {
+          "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
+        },
+        "MatchSnapshotPublisherLifecycleAdapterTest": {
+          "$path": "tests/MatchSnapshotPublisherLifecycleAdapterTest.server.lua"
+        },
+        "MatchRuntimePublicationPreparationTest": {
+          "$path": "tests/MatchRuntimePublicationPreparationTest.server.lua"
+        },
+        "MatchPhaseSnapshotProviderTest": {
+          "$path": "tests/MatchPhaseSnapshotProviderTest.server.lua"
+        },
+        "MatchClientPublicationCoordinatorTest": {
+          "$path": "tests/MatchClientPublicationCoordinatorTest.server.lua"
+        },
+        "OwnedServiceCleanupTest": {
+          "$path": "tests/OwnedServiceCleanupTest.server.lua"
+        },
+        "MatchClientPublicationFactoryTest": {
+          "$path": "tests/MatchClientPublicationFactoryTest.server.lua"
+        },
+        "ReturnArrivalServiceFactoryTest": {
+          "$path": "tests/ReturnArrivalServiceFactoryTest.server.lua"
+        },
+        "MovementValidatorTest": {
+          "$path": "tests/MovementValidatorTest.server.lua"
+        },
+        "ProximityPromptMovementSecurityTest": {
+          "$path": "tests/ProximityPromptMovementSecurityTest.server.lua"
+        },
+        "TrustedInteractionAdapterSecurityTest": {
+          "$path": "tests/TrustedInteractionAdapterSecurityTest.server.lua"
+        },
+        "MatchServiceInitialRoleEligibilityTest": {
+          "$path": "tests/MatchServiceInitialRoleEligibilityTest.server.lua"
         }
       }
     },

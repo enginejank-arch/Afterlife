@@ -5,7 +5,6 @@
 
 local RoleService = {}
 RoleService.__index = RoleService
-RoleService.BuildAssignments = buildAssignments
 
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
@@ -47,6 +46,9 @@ local function buildAssignments(playerByUserId: any, threatUserId: number, threa
 	end
 	return assignments, nil
 end
+
+-- Export after the local helper has been assigned; an earlier reference is nil in Luau.
+RoleService.BuildAssignments = buildAssignments
 
 local function comparePriority(a: any, b: any): number
 	if a.NeverThreat ~= b.NeverThreat then

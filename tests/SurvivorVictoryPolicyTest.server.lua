@@ -1,4 +1,5 @@
 --!strict
+-- Candidate AtLeastOneEscaped algorithm tests only; OD-020 does not select this threshold.
 local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Policy = require(Services:WaitForChild("SurvivorVictoryPolicy"))
 

@@ -23,9 +23,28 @@ local config = {
 	end,
 }
 
-local objectiveChanged = Instance.new("BindableEvent")
-local returnReady = Instance.new("BindableEvent")
-local returnCompleted = Instance.new("BindableEvent")
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	signal.Event = signal
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		return { Disconnect = function()
+			for i, candidate in ipairs(listeners) do
+				if candidate == callback then table.remove(listeners, i) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
+end
+
+local objectiveChanged = newSignal()
+local returnReady = newSignal()
+local returnCompleted = newSignal()
 local objectiveService = {
 	ObjectiveChanged = objectiveChanged,
 	GetOutcomeSnapshot = function()
@@ -37,6 +56,14 @@ local objectiveService = {
 	end,
 }
 
+local participantService = {
+	StateChanged = { Event = newSignal() },
+	ApplyMatchPhase = function() return "Succeeded", nil, nil end,
+	GetOutcomeSnapshot = function()
+		return "Found", { Participants = {} }, nil
+	end,
+}
+local phaseDomain = { ApplyMatchPhase = function() return "Succeeded", nil, nil end }
 local service = MatchService.new({
 	Players = {},
 	Config = config,
@@ -47,21 +74,48 @@ local service = MatchService.new({
 	DisasterEffectCatalog = {},
 	MonsterEffectCatalog = {},
 	ObjectiveService = objectiveService,
+	SurvivorStateService = participantService,
+	CombatService = phaseDomain,
+	ThreatService = {
+		ApplyMatchPhase = function() return "Succeeded", nil, nil end,
+		GetThreatSnapshot = function() return nil end,
+	},
+	MatchOutcomeCoordinator = {},
+	SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	ResultSnapshotBuilder = { Build = function() error("NotUsed") end },
+	OperationIdFactory = function() return "phase-revision-test-operation" end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleCleanupRetry = function() return true end,
 	RewardService = {},
 	MatchResultsService = {},
 	ReturnToHubCoordinator = { ReturnReady = returnReady, ReturnCompleted = returnCompleted },
 	ScheduleResultRetry = function() end,
 	DisconnectPolicy = function() return "Draw" end,
 	Clock = function() return 100 end,
+	CreateSignal = newSignal,
+	ScheduleCleanupRetry = function() return true end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleResultRetry = function() return true end,
 })
 
 service._match = {
+	PhaseHistory = {},
 	MatchId = "phase-revision-test",
 	MapId = "HollowForest",
+	RuntimeContext = {
+		MatchId = "phase-revision-test",
+		MapId = "HollowForest",
+		MapVersion = "map-test-v1",
+		RosterRevision = 1,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	},
 	Phase = "Lobby",
 	PhaseRevision = 1,
 	PhaseStartedAt = 100,
 	PhaseDeadline = nil,
+	PhaseHistory = {},
 	Outcome = nil,
 	RosterUserIds = {},
 	Assignments = {},

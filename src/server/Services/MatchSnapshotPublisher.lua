@@ -1,236 +1,272 @@
 --!strict
--- AFTERLIFE | MatchSnapshotPublisher
--- Publishes version-fenced, server-authored match state to admitted clients.
--- Never forwards the internal MatchService snapshot wholesale: role and roster
--- details are projected per recipient to avoid cross-player information leaks.
+-- RUIN SEASON | Safe MatchPlace snapshot/notification publisher.
+-- The composition root owns RemoteEvent creation and service lifecycle. This module
+-- publishes only projections explicitly registered by trusted server-side providers.
 
-local Publisher = {}
-Publisher.__index = Publisher
+local MatchSnapshotPublisher = {}
+MatchSnapshotPublisher.__index = MatchSnapshotPublisher
 
-local REMOTE_FOLDER_NAME = "AfterlifeRemotes"
-local PROTOCOL_VERSION = "1"
-local REMOTE_NAMES = table.freeze({
-	Snapshot = "MatchSnapshot",
-	Notification = "MatchNotification",
-	StatusResponse = "MatchStatusResponse",
-})
-
-local function isNonEmptyString(value: any): boolean
+local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
-local function isPositiveInteger(value: any): boolean
+local function finiteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
+local function versionValue(value: any): boolean
+	if typeof(value) == "string" then return value ~= "" end
+	return typeof(value) == "number" and value == value and value > 0
+		and value < math.huge and value > -math.huge
+end
+
+local function revision(value: any): boolean
+	return typeof(value) == "number" and value == value and value > 0
+		and value % 1 == 0 and value < math.huge
+end
+
+local function domainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value and value >= 0
+		and value % 1 == 0 and value < math.huge
+end
+
+local SAFE_VALUE_TYPES = table.freeze({
+	vector = true, -- Lune immutable Vector3 alias.
+	vector3 = true,
+	color3 = true,
+	cframe = true,
+	Vector2 = true,
+	Vector3 = true,
+	Vector2int16 = true,
+	Vector3int16 = true,
+	CFrame = true,
+	Color3 = true,
+	BrickColor = true,
+	UDim = true,
+	UDim2 = true,
+	NumberRange = true,
+	Rect = true,
+	EnumItem = true,
+})
+
+local function safeCopy(value: any, ancestors: {[table]: boolean}?): any
+	local valueType = typeof(value)
+	if valueType == "nil" or valueType == "string" or valueType == "boolean"
+		or SAFE_VALUE_TYPES[valueType] == true then return value end
+	if valueType == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then return nil end
+		return value
+	end
+	if valueType ~= "table" then return nil end
+	local seen = ancestors or {}
+	if seen[value] then return nil end
+	seen[value] = true
+	local output = {}
+	for key, child in pairs(value) do
+		local keyType = typeof(key)
+		if keyType ~= "string" and not (keyType == "number" and key == key
+			and key ~= math.huge and key ~= -math.huge) then
+			seen[value] = nil
+			return nil
+		end
+		local copied = safeCopy(child, seen)
+		if child ~= nil and copied == nil then
+			seen[value] = nil
+			return nil
+		end
+		output[key] = copied
+	end
+	seen[value] = nil
+	return output
+end
+
+local function freezeDeep(value: any): any
+	if typeof(value) ~= "table" then return value end
+	for _, child in pairs(value) do freezeDeep(child) end
+	return table.freeze(value)
+end
+
+local function validPlayerId(value: any): boolean
 	return typeof(value) == "number" and value == value
 		and value > 0 and value < math.huge and value % 1 == 0
 end
 
-local function ensureFolder(parent: Instance, name: string): Folder
-	local existing = parent:FindFirstChild(name)
-	if existing ~= nil then
-		assert(existing:IsA("Folder"), "MatchRemoteFolderClassMismatch")
-		return existing
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = name
-	folder.Parent = parent
-	return folder
+local function isDefaultPlayer(player: any): boolean
+	local players = game:GetService("Players")
+	return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == players
 end
 
-local function ensureRemote(folder: Folder, name: string): RemoteEvent
-	local existing = folder:FindFirstChild(name)
-	if existing ~= nil then
-		assert(existing:IsA("RemoteEvent"), "MatchRemoteClassMismatch:" .. name)
-		return existing
-	end
-	local remote = Instance.new("RemoteEvent")
-	remote.Name = name
-	remote.Parent = folder
-	return remote
+local function validContext(context: any): boolean
+	return typeof(context) == "table"
+		and nonEmpty(context.MatchId)
+		and nonEmpty(context.MapId)
+		and versionValue(context.MapVersion)
+		and nonEmpty(context.MatchConfigVersion)
+		and nonEmpty(context.Phase)
+		and revision(context.PhaseRevision)
+		and validPlayerId(context.UserId)
+		and context.InRoster == true
 end
 
-function Publisher.new(dependencies: any)
+function MatchSnapshotPublisher.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
-	assert(dependencies.Players ~= nil, "PlayersRequired")
-	assert(dependencies.ReplicatedStorage ~= nil, "ReplicatedStorageRequired")
+	assert(nonEmpty(dependencies.ProtocolVersion), "ProtocolVersionRequired")
+	assert(dependencies.MatchSnapshotRemote ~= nil, "MatchSnapshotRemoteRequired")
+	assert(dependencies.MatchNotificationRemote ~= nil, "MatchNotificationRemoteRequired")
+	assert(typeof(dependencies.GetPlayerMatchContext) == "function", "GetPlayerMatchContextRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
-	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
-	assert(isNonEmptyString(dependencies.MatchConfigVersion), "MatchConfigVersionRequired")
-	local clock = dependencies.Clock or os.time
-	assert(typeof(clock) == "function", "ClockRequired")
 
-	return setmetatable({
-		_players = dependencies.Players,
-		_replicatedStorage = dependencies.ReplicatedStorage,
-		_http = dependencies.HttpService,
-		_matchService = dependencies.MatchService,
-		_matchConfigVersion = dependencies.MatchConfigVersion,
-		_clock = clock,
-		_remoteFolderName = dependencies.RemoteFolderName or REMOTE_FOLDER_NAME,
-		_domainRevision = 0,
-		_connections = {},
-		_started = false,
-		_destroyed = false,
-		_remotes = nil,
-	}, Publisher)
+	local self = setmetatable({}, MatchSnapshotPublisher)
+	self._protocolVersion = dependencies.ProtocolVersion
+	self._snapshotRemote = dependencies.MatchSnapshotRemote
+	self._notificationRemote = dependencies.MatchNotificationRemote
+	self._getContext = dependencies.GetPlayerMatchContext
+	self._isPlayer = dependencies.IsPlayer or isDefaultPlayer
+	self._http = dependencies.HttpService
+	self._clock = dependencies.Clock or os.time
+	self._providers = {}
+	self._destroyed = false
+	return self
 end
 
-function Publisher:_ensureRemotes()
-	local folder = ensureFolder(self._replicatedStorage, self._remoteFolderName)
-	self._remotes = {
-		Snapshot = ensureRemote(folder, REMOTE_NAMES.Snapshot),
-		Notification = ensureRemote(folder, REMOTE_NAMES.Notification),
-		StatusResponse = ensureRemote(folder, REMOTE_NAMES.StatusResponse),
-	}
-end
-
-function Publisher:_readSnapshot()
-	if self._destroyed then return nil, "ServiceUnavailable" end
-	local ok, snapshot, reason = pcall(function()
-		return self._matchService:GetMatchSnapshot()
-	end)
-	if not ok then return nil, "MatchSnapshotUnavailable" end
-	if typeof(snapshot) ~= "table" then return nil, reason or "MatchNotInitialized" end
-	if not isNonEmptyString(snapshot.MatchId)
-		or not isNonEmptyString(snapshot.MapId)
-		or not isNonEmptyString(snapshot.MapVersion)
-		or not isNonEmptyString(snapshot.Phase)
-		or not isPositiveInteger(snapshot.PhaseRevision) then
-		return nil, "InvalidAuthoritativeMatchSnapshot"
-	end
-	return snapshot, nil
-end
-
-function Publisher:_nextRevision(): number
-	self._domainRevision += 1
-	return self._domainRevision
-end
-
-function Publisher:_buildEnvelope(player: Player, snapshot: any, domainRevision: number)
-	local assignment = if typeof(snapshot.Assignments) == "table"
-		then snapshot.Assignments[player.UserId] else nil
-	local ownRole = if typeof(assignment) == "table" then assignment.Role else nil
-	local payload = {
-		PhaseStartedAt = snapshot.PhaseStartedAt,
-		PhaseDeadline = snapshot.PhaseDeadline,
-		Outcome = snapshot.Outcome,
-		ActiveSurvivorCount = snapshot.ActiveSurvivorCount,
-		ExtractionReady = snapshot.ExtractionReady == true,
-		EscapedCount = snapshot.EscapedCount or 0,
-		OwnRole = ownRole,
-	}
-	return {
-		ProtocolVersion = PROTOCOL_VERSION,
-		SnapshotType = "MatchPhase",
-		MatchId = snapshot.MatchId,
-		MapId = snapshot.MapId,
-		MapVersion = snapshot.MapVersion,
-		MatchConfigVersion = self._matchConfigVersion,
-		Phase = snapshot.Phase,
-		PhaseRevision = snapshot.PhaseRevision,
-		DomainType = "Match",
-		DomainRevision = domainRevision,
-		ServerTimestamp = self._clock(),
-		Payload = payload,
-	}
-end
-
-function Publisher:PublishAll()
-	if self._destroyed or not self._started then return false, "ServiceUnavailable" end
-	local snapshot, reason = self:_readSnapshot()
-	if snapshot == nil then return false, reason end
-	local revision = self:_nextRevision()
-	for _, player in ipairs(self._players:GetPlayers()) do
-		if player.Parent == self._players then
-			self._remotes.Snapshot:FireClient(player, self:_buildEnvelope(player, snapshot, revision))
-		end
-	end
-	return true, nil
-end
-
-function Publisher:PublishPlayer(player: Player)
-	if self._destroyed or not self._started then return false, "ServiceUnavailable" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
-		return false, "InvalidPlayer"
-	end
-	local snapshot, reason = self:_readSnapshot()
-	if snapshot == nil then return false, reason end
-	local revision = self:_nextRevision()
-	self._remotes.Snapshot:FireClient(player, self:_buildEnvelope(player, snapshot, revision))
-	return true, nil
-end
-
-function Publisher:_publishPhaseNotification(snapshot: any)
-	if self._destroyed or not self._started then return false end
-	local revision = self:_nextRevision()
-	local eventId = self._http:GenerateGUID(false)
-	for _, player in ipairs(self._players:GetPlayers()) do
-		if player.Parent == self._players then
-			self._remotes.Notification:FireClient(player, {
-				ProtocolVersion = PROTOCOL_VERSION,
-				EventId = eventId,
-				MatchId = snapshot.MatchId,
-				MapId = snapshot.MapId,
-				MapVersion = snapshot.MapVersion,
-				MatchConfigVersion = self._matchConfigVersion,
-				Phase = snapshot.Phase,
-				PhaseRevision = snapshot.PhaseRevision,
-				DomainType = "Match",
-				DomainRevision = revision,
-				ServerTimestamp = self._clock(),
-				Payload = { EventType = "PhaseChanged" },
-			})
-		end
-	end
-	return true
-end
-
-function Publisher:Start()
+function MatchSnapshotPublisher:RegisterDomain(domainType: string, provider: any): (boolean, string?)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if self._started then return false, "AlreadyStarted" end
-	local phaseChanged = self._matchService.PhaseChanged
-	if phaseChanged == nil or typeof(phaseChanged.Connect) ~= "function" then
-		return false, "MatchPhaseSignalRequired"
+	if not nonEmpty(domainType) or typeof(provider) ~= "table"
+		or typeof(provider.GetSafeSnapshot) ~= "function" then
+		return false, "InvalidSnapshotProvider"
 	end
-
-	local ok, reason = pcall(function() self:_ensureRemotes() end)
-	if not ok then return false, tostring(reason) end
-	self._started = true
-
-	table.insert(self._connections, phaseChanged:Connect(function(_, eventSnapshot)
-		task.defer(function()
-			if self._destroyed then return end
-			local current, readReason = self:_readSnapshot()
-			if current == nil then
-				warn("AFTERLIFE MatchSnapshotPublisher phase publish skipped: " .. tostring(readReason))
-				return
-			end
-			local published, publishReason = self:PublishAll()
-			if not published then
-				warn("AFTERLIFE MatchSnapshotPublisher snapshot publish failed: " .. tostring(publishReason))
-				return
-			end
-			self:_publishPhaseNotification(current or eventSnapshot)
-		end)
-	end))
-
-	table.insert(self._connections, self._players.PlayerAdded:Connect(function(player)
-		task.defer(function()
-			if not self._destroyed then self:PublishPlayer(player) end
-		end)
-	end))
-
-	-- A publisher may be started after a match has already been initialized.
-	self:PublishAll()
+	if self._providers[domainType] ~= nil then return false, "DomainAlreadyRegistered" end
+	self._providers[domainType] = provider
 	return true, nil
 end
 
-function Publisher:Destroy()
+function MatchSnapshotPublisher:UnregisterDomain(domainType: string, provider: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if not nonEmpty(domainType) then return false, "InvalidDomainType" end
+	local current = self._providers[domainType]
+	if current == nil then return true, nil end
+	if provider ~= nil and current ~= provider then return false, "DomainProviderMismatch" end
+	self._providers[domainType] = nil
+	return true, nil
+end
+
+function MatchSnapshotPublisher:_contextFor(player: Player)
+	if self._destroyed then return nil, "ServiceUnavailable" end
+	if not self._isPlayer(player) then return nil, "MatchContextUnavailable" end
+	local ok, context = pcall(self._getContext, player)
+	if not ok or not validContext(context) or context.UserId ~= player.UserId then
+		return nil, "MatchContextUnavailable"
+	end
+	return context, nil
+end
+
+function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local provider = self._providers[domainType]
+	if provider == nil then return false, "DomainUnavailable" end
+	local context, contextReason = self:_contextFor(player)
+	if context == nil then return false, contextReason end
+
+	local ok, projection = pcall(provider.GetSafeSnapshot, provider, player, context)
+	if not ok or typeof(projection) ~= "table"
+		or not nonEmpty(projection.SnapshotType)
+		or not domainRevision(projection.DomainRevision)
+		or typeof(projection.Payload) ~= "table" then
+		return false, "SafeSnapshotUnavailable"
+	end
+
+	local safePayload = safeCopy(projection.Payload)
+	if safePayload == nil then return false, "UnsafeSnapshotPayload" end
+	local serverTimestamp = self._clock()
+	if not finiteNumber(serverTimestamp) then return false, "ClockUnavailable" end
+	local envelope = {
+		ProtocolVersion = self._protocolVersion,
+		SnapshotType = projection.SnapshotType,
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		MatchConfigVersion = context.MatchConfigVersion,
+		Phase = context.Phase,
+		PhaseRevision = context.PhaseRevision,
+		DomainType = domainType,
+		DomainRevision = projection.DomainRevision,
+		ServerTimestamp = serverTimestamp,
+		Payload = freezeDeep(safePayload),
+	}
+	local sent, sendReason = pcall(function()
+		self._snapshotRemote:FireClient(player, envelope)
+	end)
+	if not sent then return false, "SnapshotDeliveryFailed:" .. tostring(sendReason) end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:PublishAll(player: Player): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local domains = {}
+	for domainType in pairs(self._providers) do table.insert(domains, domainType) end
+	if #domains == 0 then return false, "NoDomainsRegistered" end
+	table.sort(domains)
+	local failures = {}
+	for _, domainType in ipairs(domains) do
+		local published, reason = self:PublishDomain(player, domainType)
+		if not published then
+			table.insert(failures, domainType .. ":" .. tostring(reason))
+		end
+	end
+	if #failures > 0 then return false, table.concat(failures, ";") end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: string, notification: any): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local provider = self._providers[domainType]
+	if provider == nil then return false, "DomainUnavailable" end
+	if typeof(provider.ProjectSafeNotification) ~= "function" then
+		return false, "NotificationProjectionUnavailable"
+	end
+	local context, contextReason = self:_contextFor(player)
+	if context == nil then return false, contextReason end
+
+	local projected, projection = pcall(provider.ProjectSafeNotification, provider, player, context, notification)
+	if not projected or typeof(projection) ~= "table"
+		or not nonEmpty(projection.EventType)
+		or not revision(projection.DomainRevision)
+		or typeof(projection.Payload) ~= "table"
+		or (projection.OperationId ~= nil and not nonEmpty(projection.OperationId)) then
+		return false, "InvalidNotificationProjection"
+	end
+
+	local safePayload = safeCopy(projection.Payload)
+	if safePayload == nil then return false, "UnsafeNotificationPayload" end
+	local generated, eventId = pcall(function() return self._http:GenerateGUID(false) end)
+	if not generated or not nonEmpty(eventId) then return false, "EventIdUnavailable" end
+	local envelope = {
+		ProtocolVersion = self._protocolVersion,
+		EventId = eventId,
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		MatchConfigVersion = context.MatchConfigVersion,
+		PhaseRevision = context.PhaseRevision,
+		DomainType = domainType,
+		DomainRevision = projection.DomainRevision,
+		EventType = projection.EventType,
+		OperationId = projection.OperationId,
+		Payload = freezeDeep(safePayload),
+	}
+	local sent, sendReason = pcall(function()
+		self._notificationRemote:FireClient(player, envelope)
+	end)
+	if not sent then return false, "NotificationDeliveryFailed:" .. tostring(sendReason) end
+	return true, nil
+end
+
+function MatchSnapshotPublisher:Destroy()
 	if self._destroyed then return true end
 	self._destroyed = true
-	for _, connection in ipairs(self._connections) do connection:Disconnect() end
-	table.clear(self._connections)
-	self._remotes = nil
+	table.clear(self._providers)
 	return true
 end
 
-return Publisher
+return MatchSnapshotPublisher

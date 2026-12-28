@@ -4,17 +4,44 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local SurvivorStateService = require(Services:WaitForChild("SurvivorStateService"))
 
+local function newSignal()
+	local listeners = {}
+	local event = {}
+	function event:Connect(callback)
+		table.insert(listeners, callback)
+		local connected = true
+		return { Disconnect = function()
+			if not connected then return end
+			connected = false
+			for index, existing in ipairs(listeners) do
+				if existing == callback then table.remove(listeners, index) break end
+			end
+		end }
+	end
+	function event:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function event:Destroy() table.clear(listeners) end
+	local bindable = { Event = event }
+	function bindable:Fire(...) return event:Fire(...) end
+	function bindable:Destroy() return event:Destroy() end
+	function bindable:Connect(callback) return event:Connect(callback) end
+	return bindable
+end
+
 local now = 100
 local service = SurvivorStateService.new({
 	Now = function()
 		now += 1
 		return now
 	end,
+	CreateSignal = newSignal,
 })
 local context = {
 	MatchId = "match-state-01",
 	RosterRevision = 8,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 2,
 }
 local roster = { 1001, 2001, 2002 }
@@ -89,11 +116,13 @@ assert(reconnectRejected == "Rejected", "Reconnect must remain disabled unless e
 local disconnectNow = 300
 local disconnectService = SurvivorStateService.new({
 	Now = function() disconnectNow += 1; return disconnectNow end,
+	CreateSignal = newSignal,
 })
 local disconnectInit = disconnectService:Initialize({
 	MatchId = "match-disconnect-state",
 	RosterRevision = 1,
 	MapVersion = "HOLLOW-FOREST-V1",
+	Phase = "Active",
 	PhaseRevision = 1,
 }, { 1001, 2001 }, {
 	[1001] = { UserId = 1001, Role = "Threat" },
@@ -130,7 +159,7 @@ assert(duplicateTerminalStatus == "AlreadyApplied", "Disconnect expiry must be i
 disconnectService:Destroy()
 
 local disabledNow = 200
-local disabledService = SurvivorStateService.new({ Now = function() disabledNow += 1; return disabledNow end })
+local disabledService = SurvivorStateService.new({ Now = function() disabledNow += 1; return disabledNow end, CreateSignal = newSignal })
 local disabledConfig = table.clone(config)
 disabledConfig.DownedEnabled = false
 local disabledInit = disabledService:Initialize({
@@ -148,6 +177,7 @@ local badRosterStatus = service:Initialize({
 	MatchId = "bad-match",
 	RosterRevision = 1,
 	MapVersion = "V1",
+	Phase = "Lobby",
 	PhaseRevision = 1,
 }, { 1, 2, 3 }, {
 	[1] = { Role = "Threat" },

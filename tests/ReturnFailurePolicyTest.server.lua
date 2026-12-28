@@ -48,7 +48,7 @@ run("empty and malformed failure rule sets are rejected", function()
 		Rules = { Transient = { Retryable = true } },
 	})
 	expect(malformed, nil, "malformed rule evaluator")
-	expect(string.sub(malformedReason, 1, 26), "InvalidReturnFailureRule:", "malformed reason")
+	expect(string.sub(malformedReason, 1, #"InvalidReturnFailureRule:"), "InvalidReturnFailureRule:", "malformed reason")
 end)
 
 run("configured retryable failure remains eligible below maximum attempts", function()

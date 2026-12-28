@@ -22,6 +22,7 @@ end
 local function freezeDeep(value: any): any
 	if typeof(value) ~= "table" then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
+	if table.isfrozen(value) then return value end
 	return table.freeze(value)
 end
 
@@ -134,7 +135,7 @@ end
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Now) == "function", "CombatClockRequired")
-	return setmetatable({
+	local self = setmetatable({
 		_now = dependencies.Now,
 		_isPlayer = dependencies.IsPlayer or function(player)
 			return typeof(player) == "Instance" and player:IsA("Player")
@@ -142,13 +143,19 @@ function Service.new(dependencies: any)
 		_matches = {},
 		_destroyed = false,
 	}, Service)
+	-- Projection-only event emitted after a committed combat mutation.
+	self.ParticipantChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
+	return self
 end
 
 function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: any, config: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
 		or not isPositiveInteger(matchContext.RosterRevision) or not nonEmpty(matchContext.MapVersion)
-		or not isPositiveInteger(matchContext.PhaseRevision) or typeof(roster) ~= "table"
+		or not isPositiveInteger(matchContext.PhaseRevision) or not nonEmpty(matchContext.Phase)
+		or typeof(roster) ~= "table"
 		or typeof(roleAssignments) ~= "table" or typeof(config) ~= "table" then
 		return "Rejected", nil, "InvalidCombatInitialization"
 	end
@@ -239,7 +246,9 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MatchId = matchContext.MatchId,
 		RosterRevision = matchContext.RosterRevision,
 		MapVersion = matchContext.MapVersion,
+		Phase = matchContext.Phase,
 		PhaseRevision = matchContext.PhaseRevision,
+		IsPaused = false,
 		PolicyVersion = config.PolicyVersion,
 		MaxHealth = config.MaxHealth,
 		InitialHealth = config.InitialHealth,
@@ -260,6 +269,8 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		Revives = {},
 		ReviveRequests = {},
 		ActiveReviveByTarget = {},
+		IsPaused = false,
+		PausedAt = nil,
 		Revision = 1,
 	}
 	for _, userId in ipairs(ids) do
@@ -267,6 +278,26 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		match.Statuses[userId] = {}
 	end
 	self._matches[matchContext.MatchId] = match
+	return "Succeeded", self:_matchSnapshot(match), nil
+end
+
+
+function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or not nonEmpty(phase) or not isPositiveInteger(phaseRevision) then
+		return "Rejected", nil, "InvalidMatchPhaseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if phaseRevision < match.PhaseRevision then return "Rejected", nil, "StalePhaseRevision" end
+	if phaseRevision == match.PhaseRevision then
+		if match.Phase == phase then return "AlreadyApplied", self:_matchSnapshot(match), nil end
+		return "Conflict", nil, "PhaseRevisionPayloadConflict"
+	end
+	if phaseRevision ~= match.PhaseRevision + 1 then return "Rejected", nil, "PhaseRevisionGap" end
+	match.Phase = phase
+	match.PhaseRevision = phaseRevision
+	match.Revision += 1
 	return "Succeeded", self:_matchSnapshot(match), nil
 end
 
@@ -289,6 +320,45 @@ function Service:_combatSnapshot(match: any, userId: number): any
 	})
 end
 
+function Service:GetParticipantCombatSnapshot(matchId: string, player: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not self._isPlayer(player) or not isPositiveInteger(player.UserId) then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	local userId = player.UserId
+	if match.Health[userId] == nil then return "NotFound", nil, "ParticipantNotFound" end
+	local now = self._now()
+	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
+	local raw = self:_combatSnapshot(match, userId)
+	local statusEffects = {}
+	for _, status in ipairs(raw.StatusEffects) do
+		if isFinite(status.ExpiresAt) and status.ExpiresAt > now then
+			table.insert(statusEffects, {
+				StatusId = status.StatusId,
+				RemainingSeconds = status.ExpiresAt - now,
+			})
+		end
+	end
+	local participantState = raw.ParticipantState
+	if typeof(participantState) ~= "table"
+		or participantState.PhaseRevision ~= match.PhaseRevision then
+		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
+	end
+	return "Found", freezeDeep({
+		MatchId = match.MatchId,
+		Health = raw.Health,
+		MaxHealth = raw.MaxHealth,
+		StatusEffects = statusEffects,
+		ParticipationState = participantState.ParticipationState,
+		ParticipantStateRevision = participantState.StateRevision,
+		ParticipantPhaseRevision = participantState.PhaseRevision,
+		CombatRevision = match.Revision,
+		PhaseRevision = match.PhaseRevision,
+	}), nil
+end
+
 function Service:_matchSnapshot(match: any): any
 	local userIds = {}
 	for userId in pairs(match.Health) do table.insert(userIds, userId) end
@@ -299,7 +369,9 @@ function Service:_matchSnapshot(match: any): any
 		MatchId = match.MatchId,
 		RosterRevision = match.RosterRevision,
 		MapVersion = match.MapVersion,
+		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
 		Revision = match.Revision,
 		Participants = participants,
 		PolicyVersion = match.PolicyVersion,
@@ -316,10 +388,46 @@ function Service:_recordEffect(match: any, effectId: string, fingerprint: string
 	return status, snapshot, reason
 end
 
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._now()
+	if not isFinite(now) then return false, "CombatClockUnavailable" end
+	if paused then
+		match.IsPaused = true
+		match.PausedAt = now
+		match.Revision += 1
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if not isFinite(pausedAt) or now < pausedAt then return false, "CombatPauseClockInvalid" end
+	local pausedDuration = now - pausedAt
+	for _, statusMap in pairs(match.Statuses) do
+		for _, status in pairs(statusMap) do status.ExpiresAt += pausedDuration end
+	end
+	for _, revive in pairs(match.Revives) do
+		if revive.State == "InProgress" then
+			revive.CompletesAt += pausedDuration
+			revive.StartedAt += pausedDuration
+		end
+	end
+	match.PausedAt = nil
+	match.IsPaused = false
+	match.Revision += 1
+	return true, nil
+end
+
 function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope: any)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
+	if match.Phase ~= "Active" and match.Phase ~= "Escalation" and match.Phase ~= "FinalObjective" then
+		return "Rejected", nil, "CombatEffectsClosedForPhase"
+	end
 	if not self._isPlayer(targetPlayer) or not isPositiveInteger(targetPlayer.UserId)
 		or typeof(effectEnvelope) ~= "table" or not nonEmpty(effectEnvelope.EffectId)
 		or not nonEmpty(effectEnvelope.EffectDefinitionId)
@@ -435,7 +543,9 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if statusPlan then match.Statuses[userId][statusPlan.StatusId] = statusPlan end
 	match.Revision += 1
 	local snapshot = self:_combatSnapshot(match, userId)
-	return self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Succeeded", snapshot, nil)
+	local status, result, reason = self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Succeeded", snapshot, nil)
+	self.ParticipantChanged:Fire(matchId, userId, "EffectApplied")
+	return status, result, reason
 end
 
 function Service:GetEffectStatus(matchId: string, effectId: string)
@@ -456,6 +566,7 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	if not self._isPlayer(reviver) or not isPositiveInteger(reviver.UserId)
 		or not isPositiveInteger(targetUserId) or reviver.UserId == targetUserId
@@ -513,6 +624,7 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	local record = match.Revives[reviveOperationId]
 	if record == nil then return "NotFound", nil, "ReviveOperationNotFound" end
 	if record.State == "Completed" then return "AlreadyApplied", freezeDeep(safeCopy(record)), nil end
@@ -534,6 +646,7 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	record.ParticipantState = stateSnapshot
 	match.ActiveReviveByTarget[record.TargetUserId] = nil
 	match.Revision += 1
+	self.ParticipantChanged:Fire(matchId, record.TargetUserId, "ReviveCommitted")
 	return "Succeeded", freezeDeep(safeCopy(record)), nil
 end
 
@@ -584,6 +697,7 @@ function Service:Destroy()
 	if self._destroyed then return true, nil end
 	self._destroyed = true
 	table.clear(self._matches)
+	self.ParticipantChanged:Destroy()
 	return true, nil
 end
 

@@ -4,10 +4,26 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local PartyService = require(Services:WaitForChild("PartyService"))
 
-local lobbyChanged = Instance.new("BindableEvent")
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		return { Disconnect = function()
+			for index, existing in ipairs(listeners) do
+				if existing == callback then table.remove(listeners, index) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	return signal
+end
+local lobbyChanged = { Event = newSignal() }
 local partyService = PartyService.new({
 	Players = {},
-	LobbyService = { LobbyChanged = lobbyChanged },
+	LobbyService = { LobbyChanged = lobbyChanged.Event },
 	HttpService = { GenerateGUID = function() return "test-guid" end },
 	MapCatalog = {},
 	SourcePlaceId = 100,
@@ -29,6 +45,14 @@ partyService._parties["party-01"] = {
 partyService._partyByUser[1001] = "party-01"
 partyService._partyByUser[1002] = "party-01"
 
+local queueTicket = partyService:_groupSnapshot("Party", partyService._parties["party-01"], nil, {
+	Id = "lobby-01",
+	Revision = 8,
+	MapId = "HollowForest",
+})
+assert(queueTicket ~= nil and queueTicket.RoleEligibility == "ControllerOrSurvivor",
+	"OD-070 queue ticket must preserve atomic party identity while allowing a member to be initial Threat")
+
 local groups, reason = partyService:GetGroupsForRoster("lobby-01", { 1001, 1002, 1003 })
 assert(reason == nil and groups ~= nil and #groups == 2, "Party and solo groups should cover roster")
 assert(groups[1].GroupId == "SOLO_1003" or groups[2].GroupId == "SOLO_1003", "Solo group missing")
@@ -46,5 +70,4 @@ local wrongLobby, wrongLobbyReason = partyService:GetGroupsForRoster("lobby-02",
 assert(wrongLobby == nil and wrongLobbyReason == "PartySnapshotUnavailable", "Cross-lobby party must be rejected")
 
 partyService:Destroy()
-lobbyChanged:Destroy()
 print("PartyServiceGroupSnapshot self-test: passed")

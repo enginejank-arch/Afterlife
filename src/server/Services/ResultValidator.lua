@@ -32,6 +32,9 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	if matchRecord.MapId ~= nil and candidate.MapId ~= matchRecord.MapId then
 		return false, "ResultMapIdentityMismatch"
 	end
+	if matchRecord.MapVersion ~= nil and candidate.MapVersion ~= matchRecord.MapVersion then
+		return false, "ResultMapVersionMismatch"
+	end
 	if matchRecord.ThreatArchetypeId ~= nil and candidate.ThreatArchetypeId ~= matchRecord.ThreatArchetypeId then
 		return false, "ResultThreatIdentityMismatch"
 	end
@@ -48,6 +51,7 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	table.sort(participantKeys)
 	local participantCount = #participantKeys
 	local seen = {}
+	local participantByUserId = {}
 	local threatCount = 0
 	local survivorCount = 0
 	for expectedIndex, key in ipairs(participantKeys) do
@@ -57,6 +61,7 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 			or participant.UserId <= 0 then return false, "InvalidResultParticipant" end
 		if seen[participant.UserId] then return false, "DuplicateResultParticipant" end
 		seen[participant.UserId] = true
+		participantByUserId[participant.UserId] = participant
 		if participant.Role == "Threat" then
 			threatCount += 1
 		elseif participant.Role == "Survivor" then
@@ -138,6 +143,17 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 				or not localMembers[expected.LeaderUserId] then
 				return false, "InvalidResultPartyGroup"
 			end
+			-- OD-070: preserve complete PartyGroups, but do not infer role
+			-- eligibility from group identity. The overall result invariant
+			-- above already requires exactly one Threat and 1-11 Survivors;
+			-- the Threat may be any member of this admitted intact party.
+			for userId in pairs(localMembers) do
+				local participant = participantByUserId[userId]
+				if participant == nil
+					or (participant.Role ~= "Threat" and participant.Role ~= "Survivor") then
+					return false, "InvalidResultPartyMemberRole"
+				end
+			end
 		elseif expected.GroupKind == "Solo" then
 			if expected.PartyId ~= nil or memberCount ~= 1
 				or expected.LeaderUserId ~= expectedMembers[1]
@@ -151,8 +167,8 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	for userId in pairs(seen) do
 		if assignedMembers[userId] == nil then return false, "ResultPartyGroupSnapshotIncomplete" end
 	end
-	-- No role restriction is applied to group membership: any party member may
-	-- be the single Threat Controller while the rest of that party are Survivors.
+	-- Solo groups may contain the Threat Controller; OD-067 premade parties are
+	-- Survivor-only and are preserved intact through the result snapshot.
 	return true, nil
 end
 

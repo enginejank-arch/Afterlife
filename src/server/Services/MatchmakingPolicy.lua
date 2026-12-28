@@ -17,6 +17,14 @@ local function validId(value: any): boolean
 end
 
 local function copyGroup(group: any)
+	if typeof(group) == "table" then
+		for _, forbiddenField in ipairs({
+			"Role", "RequestedRole", "SelectedRole", "RolePreference",
+			"RoleTicket", "ThreatTicket", "RoleOptIn", "RoleOptOut",
+		}) do
+			if group[forbiddenField] ~= nil then return nil end
+		end
+	end
 	if typeof(group) ~= "table" or not validId(group.GroupId) or not validId(group.LobbyId)
 		or not MapCatalog.IsKnown(group.MapId) or not isInteger(group.LobbyRevision) or group.LobbyRevision < 1
 		or not isInteger(group.GroupRevision) or group.GroupRevision < 1
@@ -49,11 +57,18 @@ local function copyGroup(group: any)
 		return a.JoinOrder < b.JoinOrder
 	end)
 	if group.GroupKind == "Party" then
-		if #members < 2 or #members > 3 or group.RoleEligibility ~= "SurvivorOnly" then return nil end
+		if #members < 2 or #members > 3
+			or (group.RoleEligibility ~= "SurvivorOnly" and group.RoleEligibility ~= "ControllerOrSurvivor") then
+			return nil
+		end
 	else
 		if #members ~= 1 or group.RoleEligibility ~= "ControllerOrSurvivor" then return nil end
 	end
 	local result = table.clone(group)
+	-- OD-070 makes role selection independent of PartyId. Normalize legacy
+	-- SurvivorOnly party queue tickets so every admitted member can be chosen
+	-- for the single Threat role during initial match formation.
+	if group.GroupKind == "Party" then result.RoleEligibility = "ControllerOrSurvivor" end
 	result.Members = members
 	return result
 end
@@ -65,6 +80,105 @@ local function lexicographicallyOlder(candidate: {number}, current: {number}): b
 		if candidateIndex ~= currentIndex then return candidateIndex < currentIndex end
 	end
 	return false
+end
+
+-- OD-069: attempt to append queued atomic groups to an existing Forming
+-- reservation before BuildRoster is used to create a new match reservation.
+local function canAppendToFormingMatch(match: any, candidate: any, now: number, config: any): boolean
+	if typeof(match) ~= "table" or match.State ~= "Forming"
+		or not validId(match.MatchId) or not MapCatalog.IsKnown(match.MapId)
+		or not isInteger(match.CreatedAt) or match.CreatedAt <= 0
+		or not isInteger(match.QueueGeneration) or match.QueueGeneration < 1
+		or match.ThreatUserId ~= nil or match.BackfillOpen == true
+		or not isInteger(now) or now < match.CreatedAt
+		or now >= match.CreatedAt + config.MatchmakingFillSeconds
+		or typeof(match.SelectedGroups) ~= "table" then
+		return false
+	end
+	if candidate.MapId ~= match.MapId then return false end
+
+	local seenGroups, seenUsers = {}, {}
+	local rosterSize = 0
+	local hasControllerCandidate = false
+	for _, sourceGroup in ipairs(match.SelectedGroups) do
+		local group = copyGroup(sourceGroup)
+		if group == nil or group.MapId ~= match.MapId or seenGroups[group.GroupId] then
+			return false
+		end
+		seenGroups[group.GroupId] = true
+		if group.RoleEligibility == "ControllerOrSurvivor" then hasControllerCandidate = true end
+		for _, member in ipairs(group.Members) do
+			if seenUsers[member.UserId] then return false end
+			seenUsers[member.UserId] = true
+			rosterSize += 1
+		end
+	end
+	if #match.SelectedGroups == 0 or rosterSize >= config.MaximumPlayers then return false end
+	if seenGroups[candidate.GroupId] then return false end
+	for _, member in ipairs(candidate.Members) do
+		if seenUsers[member.UserId] then return false end
+	end
+
+	local nextSize = rosterSize + #candidate.Members
+	if nextSize > config.MaximumPlayers then return false end
+	local nextHasController = hasControllerCandidate or candidate.RoleEligibility == "ControllerOrSurvivor"
+	-- Keep one slot for an additional controller-eligible group until one has
+	-- been admitted. Under OD-070 a whole party may supply that candidate; the
+	-- group remains indivisible and is never split to satisfy the reservation.
+	if not nextHasController and nextSize >= config.MaximumPlayers then return false end
+	return true
+end
+
+function Policy.SelectExistingFormingMatch(formingMatches: {any}, queuedGroups: {any}, now: number, config: any)
+	if typeof(formingMatches) ~= "table" or typeof(queuedGroups) ~= "table"
+		or not isInteger(now) or typeof(config) ~= "table"
+		or config.MinimumPlayers ~= 2 or config.MaximumPlayers ~= 12
+		or config.PreferredPlayers ~= 12 or config.MatchmakingFillSeconds ~= 30 then
+		return false, nil, "InvalidFormingMatchInput"
+	end
+
+	local normalizedGroups, seenGroups, seenUsers = {}, {}, {}
+	for _, sourceGroup in ipairs(queuedGroups) do
+		local group = copyGroup(sourceGroup)
+		if group == nil then return false, nil, "InvalidQueueGroup" end
+		if seenGroups[group.GroupId] then return false, nil, "DuplicateGroupId" end
+		seenGroups[group.GroupId] = true
+		for _, member in ipairs(group.Members) do
+			if seenUsers[member.UserId] then return false, nil, "DuplicateQueuedUser" end
+			seenUsers[member.UserId] = true
+		end
+		table.insert(normalizedGroups, group)
+	end
+	table.sort(normalizedGroups, function(a, b)
+		if a.QueuedAt == b.QueuedAt then return a.GroupId < b.GroupId end
+		return a.QueuedAt < b.QueuedAt
+	end)
+
+	local normalizedMatches = {}
+	for _, match in ipairs(formingMatches) do
+		if typeof(match) == "table" and match.State == "Forming"
+			and validId(match.MatchId) and isInteger(match.CreatedAt) then
+			table.insert(normalizedMatches, match)
+		end
+	end
+	table.sort(normalizedMatches, function(a, b)
+		if a.CreatedAt == b.CreatedAt then return a.MatchId < b.MatchId end
+		return a.CreatedAt < b.CreatedAt
+	end)
+
+	for _, group in ipairs(normalizedGroups) do
+		for _, match in ipairs(normalizedMatches) do
+			if canAppendToFormingMatch(match, group, now, config) then
+				return true, {
+					Mode = "AppendToForming",
+					MatchId = match.MatchId,
+					GroupId = group.GroupId,
+					QueueGeneration = match.QueueGeneration,
+				}, nil
+			end
+		end
+	end
+	return false, nil, "NoCompatibleFormingMatch"
 end
 
 function Policy.BuildRoster(groups: {any}, mapId: string, now: number, config: any)
@@ -101,8 +215,9 @@ function Policy.BuildRoster(groups: {any}, mapId: string, now: number, config: a
 	end
 
 	-- Subset-sum is bounded by the 12-player cap. Keep separate states for
-	-- controller-eligible and Survivor-only subsets. A roster without a solo
-	-- controller candidate is never launchable, regardless of its size.
+	-- controller-eligible and legacy SurvivorOnly subsets. OD-070 normalizes
+	-- admitted parties to controller-eligible; a roster without any eligible
+	-- candidate is never launchable, regardless of its size.
 	local bestBySize: {[number]: {[boolean]: any}} = {
 		[0] = {
 			[false] = { Groups = {}, Indices = {} },

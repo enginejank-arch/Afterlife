@@ -397,7 +397,10 @@ function PartyService:_groupSnapshot(groupKind: string, group: any, soloUserId: 
 		groupGeneration = group.Generation
 		groupRevision = group.Revision
 		queuedAt = group.QueuedAt
-		roleEligibility = "SurvivorOnly"
+		-- Party identity controls atomic admission/continuity, not Threat-role
+		-- eligibility. MatchmakingPolicy preserves whole groups and RoleService
+		-- selects the sole Threat from the final admitted roster (OD-070).
+		roleEligibility = "ControllerOrSurvivor"
 	else
 		local member = memberInLobby(lobby, soloUserId)
 		if member == nil then return nil end

@@ -89,7 +89,8 @@ local function freezeConfig(input: any)
 			end
 		end
 	end
-	return table.freeze(config), nil
+	-- safeCopy recursively freezes every nested table and the root.
+	return config, nil
 end
 
 local function buildParticipantGrant(config: any, result: any, participant: any)
@@ -141,7 +142,8 @@ local function buildParticipantGrant(config: any, result: any, participant: any)
 		ResultFingerprint = result.ResultFingerprint,
 		UserId = participant.UserId,
 		Role = role,
-		IndividualOutcome = participant.Outcome,
+		TeamOutcome = participant.TeamOutcome or result.Outcome,
+		IndividualOutcome = participant.IndividualOutcome or participant.Outcome,
 		RewardDefinitionVersion = config.Version,
 		EligibilityReason = participant.RewardEligibilityReason,
 		Currency = currency,

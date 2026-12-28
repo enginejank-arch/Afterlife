@@ -87,6 +87,7 @@ function ResourceService:Initialize(matchContext: any, mapContext: any, definiti
 		table.insert(createdInstances, activeInstance)
 		nodes[definition.NodeInstanceId] = {
 			NodeInstanceId = definition.NodeInstanceId, ItemId = definition.ItemId,
+			ResourceId = definition.ResourceId, RegionId = definition.RegionId,
 			Quantity = definition.Quantity, Instance = activeInstance,
 			RequiredTool = definition.RequiredTool, RespawnPolicy = definition.RespawnPolicy or "Never",
 			RespawnDelaySeconds = definition.RespawnDelaySeconds,
@@ -106,7 +107,8 @@ end
 function ResourceService:_snapshot(node: any)
 	return {
 		MatchId = self._matchId, MapId = self._context.MapId, MapVersion = self._context.MapVersion,
-		NodeInstanceId = node.NodeInstanceId, ItemId = node.ItemId, Quantity = node.Quantity,
+		NodeInstanceId = node.NodeInstanceId, ResourceId = node.ResourceId, RegionId = node.RegionId,
+		ItemId = node.ItemId, Quantity = node.Quantity,
 		State = node.State, Generation = node.Generation, Revision = node.Revision,
 		DefinitionVersion = node.DefinitionVersion,
 	}
@@ -213,7 +215,8 @@ function ResourceService:CollectResource(player: any, nodeInstanceId: string, cl
 		node.Revision += 1
 		self.ResourceChanged:Fire("ResourceCollected", {
 			MatchId = self._matchId, MapId = self._context.MapId, MapVersion = self._context.MapVersion,
-			NodeInstanceId = node.NodeInstanceId, PlayerUserId = player.UserId,
+			NodeInstanceId = node.NodeInstanceId, ResourceId = node.ResourceId, RegionId = node.RegionId,
+			PlayerUserId = player.UserId,
 			ItemId = node.ItemId, Quantity = node.Quantity, NodeRevision = node.Revision,
 			OperationId = operationId, CollectionGeneration = generation,
 		})
@@ -260,7 +263,8 @@ function ResourceService:ReconcilePendingCollections()
 					record.Reason = nil
 					self.ResourceChanged:Fire("ResourceCollected", {
 						MatchId = self._matchId, MapId = self._context.MapId, MapVersion = self._context.MapVersion,
-						NodeInstanceId = node.NodeInstanceId, PlayerUserId = record.UserId,
+						NodeInstanceId = node.NodeInstanceId, ResourceId = node.ResourceId, RegionId = node.RegionId,
+						PlayerUserId = record.UserId,
 						ItemId = node.ItemId, Quantity = node.Quantity, NodeRevision = node.Revision,
 						OperationId = record.CollectionOperationId, CollectionGeneration = record.CollectionGeneration,
 					})

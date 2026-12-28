@@ -1,0 +1,312 @@
+# RUINED SEASON V1 Map Manifest — Ashglass Foundry
+# DESIGN DRAFT ONLY. Not consumed by MapLoader; all unresolved tuning and assets remain explicit blockers.
+schemaVersion: 1
+manifestStatus: design-only
+runtimeReady: false
+map:
+  mapId: AshglassFoundry
+  mapVersion: TBD
+  contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
+  displayName: "Ashglass Foundry"
+  theme: "A decommissioned glass-and-steel foundry where furnace heat, casting machinery and a failing cooling plant turn every route into a calculated risk."
+  threatArchetypeId: BREAKER
+  pillar: Monster
+  controllerMode: EmbodiedHunter
+  survivalPillar: MonsterSurvival
+  mapModelName: "AshglassFoundry"
+  requiredRuntimeFolders:
+    SurvivorSpawns: Folder
+    ThreatSpawn: BasePart
+    ObjectiveDefinitions: Folder
+    ObjectivePoints: Folder
+    ExtractionPoints: Folder
+    ResourceSpawns: Folder
+    ShelterZones: Folder
+    HazardZones: Folder
+    ThreatAbilityDefinitions: Folder
+  spawnMarkers:
+    survivor:
+      - AF_SURVIVOR_SPAWN_01
+      - AF_SURVIVOR_SPAWN_02
+      - AF_SURVIVOR_SPAWN_03
+      - AF_SURVIVOR_SPAWN_04
+      - AF_SURVIVOR_SPAWN_05
+      - AF_SURVIVOR_SPAWN_06
+      - AF_SURVIVOR_SPAWN_07
+      - AF_SURVIVOR_SPAWN_08
+      - AF_SURVIVOR_SPAWN_09
+      - AF_SURVIVOR_SPAWN_10
+      - AF_SURVIVOR_SPAWN_11
+    threat: AF_BREAKER_START_FURNACE
+  regions:
+    - AF_RECEIVING_YARD
+    - AF_FURNACE_HALL
+    - AF_CASTING_FLOOR
+    - AF_PUMP_COOLING_PLANT
+    - AF_MAINTENANCE_TUNNEL
+    - AF_CONTROL_LOFT
+    - AF_SHIPPING_BAY
+    - AF_BREAK_ROOM_SHELTER
+protectedVolumes:
+  - volumeId: AF_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: AF_RECEIVING_YARD
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: AF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: AF_CONTROL_LOFT
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+objectives:
+  finalObjectiveSemantics: extraction-readiness-only
+  individualEscapeOwner: EscapeCoordinator
+  individualEscapeRecordOwner: SurvivorStateService
+  required:
+    - objectiveId: AF_LOCATE_CONTROL_STATION
+      objectiveType: Primary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_CONTROL_STATION]
+    - objectiveId: AF_STABILIZE_FURNACE
+      objectiveType: Primary
+      dependencies: [AF_LOCATE_CONTROL_STATION]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_FURNACE_STABILIZE]
+    - objectiveId: AF_CLEAR_SHIPPING_ROUTE
+      objectiveType: Primary
+      dependencies: [AF_LOCATE_CONTROL_STATION]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_CLEAR_SHIPPING]
+    - objectiveId: AF_RELEASE_SHIPPING_GATE
+      objectiveType: Preparation
+      dependencies: [AF_STABILIZE_FURNACE, AF_CLEAR_SHIPPING_ROUTE]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_SHIPPING_GATE]
+    - objectiveId: AF_EXTRACTION_READY
+      objectiveType: FinalEscape
+      dependencies: [AF_RELEASE_SHIPPING_GATE]
+      isFinalEscape: true
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: []
+      escapeMarkerIds: [AF_EXTRACTION_MARKER_01]
+  optional:
+    - objectiveId: AF_RESTORE_SAFETY_LIGHTS
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_SAFETY_LIGHTS]
+    - objectiveId: AF_RECOVER_SHIFT_RECORDS
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_AF_SHIFT_RECORDS]
+resourceNodeIds:
+  - AF_NODE_WOOD_01
+  - AF_NODE_SCRAP_01
+  - AF_NODE_METAL_01
+  - AF_NODE_CLOTH_01
+  - AF_NODE_MEDICAL_01
+  - AF_NODE_ELECTRICAL_01
+  - AF_NODE_FUEL_01
+resources:
+  nodes:
+    - nodeId: AF_NODE_WOOD_01
+      itemId: MAT_WOOD
+      regionId: AF_RECEIVING_YARD
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_SCRAP_01
+      itemId: MAT_SCRAP
+      regionId: AF_RECEIVING_YARD
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_METAL_01
+      itemId: MAT_METAL
+      regionId: AF_CASTING_FLOOR
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_CLOTH_01
+      itemId: MAT_CLOTH
+      regionId: AF_BREAK_ROOM_SHELTER
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_MEDICAL_01
+      itemId: SUPPLY_MEDICAL
+      regionId: AF_BREAK_ROOM_SHELTER
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_ELECTRICAL_01
+      itemId: MAT_ELECTRICAL
+      regionId: AF_CONTROL_LOFT
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: AF_NODE_FUEL_01
+      itemId: MAT_FUEL
+      regionId: AF_PUMP_COOLING_PLANT
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+shelters:
+  zones:
+    - zoneId: AF_SHELTER_BREAKROOM
+      regionId: AF_BREAK_ROOM_SHELTER
+      footprintBounds: TBD_MAP_ASSET
+      candidateAllowedBuildables: [KIT_COOLANT_LINE, KIT_WORKLIGHT, KIT_REINFORCED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+    - zoneId: AF_SHELTER_CONTROL
+      regionId: AF_CONTROL_LOFT
+      footprintBounds: TBD_MAP_ASSET
+      candidateAllowedBuildables: [KIT_FIRE_SUPPRESSION, KIT_WORKLIGHT]
+      structureLimit: TBD_POSITIVE_INTEGER
+interactions:
+  - interactionId: INT_AF_CONTROL_STATION
+    actionType: Interact
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_FURNACE_STABILIZE
+    actionType: Repair
+    objectiveId: AF_STABILIZE_FURNACE
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_CLEAR_SHIPPING
+    actionType: Repair
+    objectiveId: AF_CLEAR_SHIPPING_ROUTE
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_SHIPPING_GATE
+    actionType: Interact
+    objectiveId: AF_RELEASE_SHIPPING_GATE
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_SAFETY_LIGHTS
+    actionType: Repair
+    objectiveId: AF_RESTORE_SAFETY_LIGHTS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_SHIFT_RECORDS
+    actionType: Interact
+    objectiveId: AF_RECOVER_SHIFT_RECORDS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+objectivePoints:
+  - pointId: INT_AF_CONTROL_STATION
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    regionId: AF_CONTROL_LOFT
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_FURNACE_STABILIZE
+    objectiveId: AF_STABILIZE_FURNACE
+    regionId: AF_FURNACE_HALL
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_CLEAR_SHIPPING
+    objectiveId: AF_CLEAR_SHIPPING_ROUTE
+    regionId: AF_SHIPPING_BAY
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SHIPPING_GATE
+    objectiveId: AF_RELEASE_SHIPPING_GATE
+    regionId: AF_SHIPPING_BAY
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SAFETY_LIGHTS
+    objectiveId: AF_RESTORE_SAFETY_LIGHTS
+    regionId: AF_CASTING_FLOOR
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SHIFT_RECORDS
+    objectiveId: AF_RECOVER_SHIFT_RECORDS
+    regionId: AF_BREAK_ROOM_SHELTER
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+extraction:
+  markers:
+    - markerId: AF_EXTRACTION_MARKER_01
+      regionId: AF_BREAK_ROOM_SHELTER
+      worldInstanceId: TBD_AUTHORED_PART
+      requiresObjective: AF_EXTRACTION_READY
+      handledBy: EscapeCoordinator
+threat:
+  abilityCatalogVersion: TBD
+  abilityIds:
+    - AF_GROUNDING_BLOW
+    - AF_RIPPER_CHARGE
+    - AF_FORGE_LOCK
+    - AF_TEMPERED_HIDE
+  constraints:
+    noPermanentRequiredRouteBlock: true
+    telegraphAndCounterplayRequired: true
+    noVoiceRequiredCounterplay: true
+    noPermanentExactLocationReveal: true
+accessibility:
+  criticalCuesHaveVisualEquivalent: true
+  criticalCuesHaveAudioEquivalent: true
+  captionsForCriticalAudio: REQUIRED
+  lowEffectsPreservesTelegraphReadability: true
+unapproved:
+  - mapCoordinatesAndDimensions
+  - requiredProgressAndRequiredPlayers
+  - resourceYieldsAndRespawn
+  - recipeCostsAndQuantities
+  - shelterBoundsAndLimits
+  - interactionRangeCooldownAndProgressDelta
+  - threatAbilityCostsCooldownsAndDurations
+  - assetIdsLightingAndAudioIds
+  - matchAndPhaseTimings

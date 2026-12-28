@@ -14,6 +14,7 @@ local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MatchPlaceReadinessGate = require(Services:WaitForChild("MatchPlaceReadinessGate"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
+local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
 local MatchArrivalServiceModule = require(Services:WaitForChild("MatchArrivalService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
@@ -21,6 +22,7 @@ local MonetizationServiceModule = require(Services:WaitForChild("MonetizationSer
 local MonetizationCatalog = require(Services:WaitForChild("MonetizationCatalog"))
 local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
 local MatchPlaceStartupCoordinatorModule = require(Services:WaitForChild("MatchPlaceStartupCoordinator"))
+local OwnedServiceCleanupModule = require(Services:WaitForChild("OwnedServiceCleanup"))
 
 local validConfig, configReason = Config.Validate(Config)
 if not validConfig then
@@ -51,6 +53,7 @@ runtimeLock.Name = "AFTERLIFE_MATCH_RUNTIME_LOCK"
 runtimeLock.Parent = ServerScriptService
 
 local backend = nil
+local matchRecordRepository = nil
 local playerDataService = nil
 local arrivalService = nil
 local profileSessionService = nil
@@ -64,40 +67,41 @@ local returnCoordinator = nil
 local gameplayRuntimeService = nil
 local startupCoordinator = nil
 
-local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
-	local failures = {}
-	local function destroyOwned(service: any, name: string)
-		if service == nil then return end
-		local ok, result, reason = pcall(function()
-			if service == playerDataService then
+local ownedCleanup = OwnedServiceCleanupModule.new({
+	Steps = {
+		{ Name = "MatchArrivalService", GetService = function() return arrivalService end, ClearService = function() arrivalService = nil end },
+		{ Name = "MonetizationService", GetService = function() return monetizationService end, ClearService = function() monetizationService = nil end },
+		{ Name = "MatchRuntimeService", GetService = function() return matchRuntimeService end, ClearService = function() matchRuntimeService = nil end },
+		{ Name = "MatchSnapshotPublisher", GetService = function() return matchSnapshotPublisher end, ClearService = function() matchSnapshotPublisher = nil end },
+		{ Name = "ProfileSessionService", GetService = function() return profileSessionService end, ClearService = function() profileSessionService = nil end },
+		{ Name = "GameplayRuntimeService", GetService = function() return gameplayRuntimeService end, ClearService = function() gameplayRuntimeService = nil end },
+		{ Name = "MatchService", GetService = function() return matchService end, ClearService = function() matchService = nil end },
+		{ Name = "RewardService", GetService = function() return rewardService end, ClearService = function() rewardService = nil end },
+		{ Name = "MatchResultsService", GetService = function() return matchResultsService end, ClearService = function() matchResultsService = nil end },
+		{ Name = "ReturnToHubCoordinator", GetService = function() return returnCoordinator end, ClearService = function() returnCoordinator = nil end },
+		{
+			Name = "PlayerDataService",
+			GetService = function() return playerDataService end,
+			ClearService = function() playerDataService = nil end,
+			Destroy = function(service, getRemainingSeconds)
 				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
 				return service:Destroy(remaining)
-			end
-			return service:Destroy()
-		end)
-		if not ok then
-			table.insert(failures, name .. ":" .. tostring(result))
-		elseif result == false then
-			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
+			end,
+		},
+		{ Name = "MatchBackend", GetService = function() return backend end, ClearService = function() backend = nil end },
+		{ Name = "MatchRecordRepository", GetService = function() return matchRecordRepository end, ClearService = function() matchRecordRepository = nil end },
+	},
+	OnComplete = function()
+		if runtimeLock.Parent ~= nil then
+			local ok, reason = pcall(function() runtimeLock:Destroy() end)
+			if not ok then return false, tostring(reason) end
 		end
-	end
-	destroyOwned(arrivalService, "MatchArrivalService")
-	destroyOwned(monetizationService, "MonetizationService")
-	destroyOwned(matchSnapshotPublisher, "MatchSnapshotPublisher")
-	destroyOwned(matchRuntimeService, "MatchRuntimeService")
-	destroyOwned(profileSessionService, "ProfileSessionService")
-	destroyOwned(gameplayRuntimeService, "GameplayRuntimeService")
-	destroyOwned(matchService, "MatchService")
-	destroyOwned(rewardService, "RewardService")
-	destroyOwned(matchResultsService, "MatchResultsService")
-	destroyOwned(returnCoordinator, "ReturnToHubCoordinator")
-	destroyOwned(playerDataService, "PlayerDataService")
-	destroyOwned(backend, "MatchBackend")
-	if runtimeLock.Parent ~= nil then
-		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
-		if not lockOk then table.insert(failures, "RuntimeLock:" .. tostring(lockResult)) end
-	end
-	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
+		return true, nil
+	end,
+})
+
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
+	return ownedCleanup:Destroy(getRemainingSeconds)
 end
 
 local shutdownCoordinator = nil
@@ -114,11 +118,12 @@ local ok, startupError = pcall(function()
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
 	if not shutdownStarted then error("MatchPlace shutdown coordinator failed to start: " .. tostring(shutdownReason)) end
 
+	matchRecordRepository = MatchRecordRepositoryModule.new({ DataStoreService = DataStoreService })
 	backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
 		Players = Players,
 		HttpService = HttpService,
-		DataStoreService = DataStoreService,
+		MatchRecordRepository = matchRecordRepository,
 		Config = Config,
 		Clock = os.time,
 	})

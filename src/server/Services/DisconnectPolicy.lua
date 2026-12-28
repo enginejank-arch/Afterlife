@@ -4,6 +4,10 @@
 -- Grace deadlines are supplied by trusted server configuration, never by clients.
 
 local Policy = {}
+-- OD-021/022 approve ownership and high-level disconnect semantics, not the
+-- exact executable policy/grace configuration. Production provider rejects
+-- this candidate version until the owner-approved implementation is supplied.
+Policy.Version = "RS_DISCONNECT_CANDIDATE_V1"
 
 local TERMINAL_STATES = table.freeze({
 	Escaped = true,
@@ -62,8 +66,11 @@ function Policy.Evaluate(snapshot: any, disconnectEvent: any, policyVersion: str
 		or disconnectEvent.MatchId ~= snapshot.MatchId
 		or (disconnectEvent.RosterRevision ~= nil
 			and disconnectEvent.RosterRevision ~= snapshot.RosterRevision)
-		or (snapshot.PolicyVersion ~= nil and snapshot.PolicyVersion ~= policyVersion) then
+		or (snapshot.DisconnectPolicyVersion ~= nil and snapshot.DisconnectPolicyVersion ~= policyVersion) then
 		return rejected("InvalidOrStalePolicyContext", nil)
+	end
+	if policyVersion ~= Policy.Version then
+		return "RecoveryPending", nil, "RecoveryPending", nil, "UnsupportedDisconnectPolicyVersion"
 	end
 
 	local eventType = disconnectEvent.Type
