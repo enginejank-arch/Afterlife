@@ -1119,9 +1119,15 @@ local function render()
 	objectiveLabel.Visible = isSurvivor and isObjectivePhase
 	if isSurvivor and isObjectivePhase and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
 		and typeof(objectivePayload.Objectives) == "table" then
-		local activeCount = if isFiniteNumber(objectivePayload.ActiveCount) then objectivePayload.ActiveCount else 0
-		local completedCount = if isFiniteNumber(objectivePayload.CompletedCount) then objectivePayload.CompletedCount else 0
-		local failedCount = if isFiniteNumber(objectivePayload.FailedCount) then objectivePayload.FailedCount else 0
+		local activeCount = if isFiniteNumber(objectivePayload.ActiveCount)
+			and objectivePayload.ActiveCount >= 0 and objectivePayload.ActiveCount % 1 == 0
+			then objectivePayload.ActiveCount else 0
+		local completedCount = if isFiniteNumber(objectivePayload.CompletedCount)
+			and objectivePayload.CompletedCount >= 0 and objectivePayload.CompletedCount % 1 == 0
+			then objectivePayload.CompletedCount else 0
+		local failedCount = if isFiniteNumber(objectivePayload.FailedCount)
+			and objectivePayload.FailedCount >= 0 and objectivePayload.FailedCount % 1 == 0
+			then objectivePayload.FailedCount else 0
 		objectiveLabel.Text = string.format(
 			"OBJECTIVES · %d ACTIVE · %d COMPLETE\n%d FAILED · SELECT TO VIEW",
 			activeCount, completedCount, failedCount
