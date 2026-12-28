@@ -10,6 +10,17 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local function positiveInteger(value: any): boolean
+	return typeof(value) == "number" and value == value and value > 0 and value < math.huge and value % 1 == 0
+end
+
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function destroyPartial(runtime: any)
 	if typeof(runtime) == "table" and typeof(runtime.Destroy) == "function" then
 		pcall(function() runtime:Destroy() end)
@@ -30,7 +41,11 @@ end
 function Service:InitializeMatch(matchRecord: any, matchService: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if typeof(matchRecord) ~= "table" or not nonEmpty(matchRecord.MatchId)
-		or not nonEmpty(matchRecord.MapId) or typeof(matchService) ~= "table"
+		or not nonEmpty(matchRecord.MapId) or not nonEmpty(matchRecord.MapVersion)
+		or typeof(matchRecord.MapVersionBundle) ~= "table"
+		or not positiveInteger(matchRecord.RosterRevision)
+		or typeof(matchRecord.RosterUserIds) ~= "table" or #matchRecord.RosterUserIds < 2
+		or typeof(matchService) ~= "table"
 		or typeof(matchService.GetMatchSnapshot) ~= "function" then
 		return false, nil, "InvalidGameplayRuntimeContext"
 	end
@@ -47,8 +62,18 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 	if not snapshotOk or typeof(snapshot) ~= "table"
 		or snapshot.MatchId ~= matchRecord.MatchId
 		or snapshot.MapId ~= matchRecord.MapId
+		or snapshot.MapVersion ~= matchRecord.MapVersion
+		or not mapsEqual(snapshot.MapVersionBundle, matchRecord.MapVersionBundle)
+		or snapshot.RosterRevision ~= matchRecord.RosterRevision
 		or snapshot.Phase ~= "Lobby"
-		or not nonEmpty(snapshot.MapVersion) then
+		or typeof(snapshot.Assignments) ~= "table" then
+	for _, userId in ipairs(matchRecord.RosterUserIds) do
+		local assignment = snapshot.Assignments[userId]
+		if typeof(assignment) ~= "table" or assignment.UserId ~= userId then
+			return false, nil, "AuthoritativeRosterAssignmentMismatch"
+		end
+	end
+
 		return false, nil, snapshotReason or "AuthoritativeMatchContextNotReady"
 	end
 
@@ -78,6 +103,8 @@ function Service:InitializeMatch(matchRecord: any, matchService: any)
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
 		MapVersion = snapshot.MapVersion,
+		MapVersionBundle = copyMap and copyMap(snapshot.MapVersionBundle) or table.clone(snapshot.MapVersionBundle),
+		RosterRevision = snapshot.RosterRevision,
 		Runtime = runtime,
 		Readiness = readiness,
 	}
