@@ -26,4 +26,4 @@ function LobbyPolicy.new(dependencies: any)
 	})
 end
 
-
+return LobbyPolicy
