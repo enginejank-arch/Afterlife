@@ -13,6 +13,29 @@ local function isFolder(parent: Instance, name: string): boolean
 	return child ~= nil and child:IsA("Folder")
 end
 
+local function hasStableResourceNodeIds(folder: Instance, expectedIds: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
+	local expected, found = {}, {}
+	for _, id in ipairs(expectedIds) do
+		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
+		expected[id] = true
+	end
+	for _, child in ipairs(folder:GetChildren()) do
+		if not child:IsA("BasePart") then return false end
+		local id = child:GetAttribute("NodeInstanceId")
+		local identityStatus = child:GetAttribute("NodeIdentityStatus")
+		if typeof(id) ~= "string" or id == "" or child.Name ~= id
+			or child:GetAttribute("ManifestNodeId") ~= id
+			or (identityStatus ~= "CanonicalDesignIdentityOnly" and identityStatus ~= "Approved")
+			or found[id] or not expected[id] then
+			return false
+		end
+		found[id] = true
+	end
+	for id in pairs(expected) do if not found[id] then return false end end
+	return #folder:GetChildren() == #expectedIds
+end
+
 local function hasCanonicalSurvivorSpawns(folder: Instance, expectedCandidates: any): boolean
 	if typeof(expectedCandidates) ~= "table" or #expectedCandidates ~= 11 then return false end
 	local expected = {}
@@ -142,6 +165,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or objectivePoints == nil or not objectivePoints:IsA("Folder")
 		or extractionPoints == nil or not extractionPoints:IsA("Folder")
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
+		or not hasStableResourceNodeIds(resourceSpawns, compiledManifest.ResourceNodeIds)
 		or shelterZones == nil or not shelterZones:IsA("Folder")
 		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
 		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
