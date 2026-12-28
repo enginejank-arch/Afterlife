@@ -194,6 +194,9 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			local candidateSet = {}
 			for _, buildableId in ipairs(candidateBuildables) do candidateSet[buildableId] = true end
 			local allowedBuildables = copyStringArray(record.AllowedBuildables)
+			if record.AllowedBuildables ~= nil and allowedBuildables == nil then
+				return nil, "InvalidApprovedShelterBuildables:" .. record[idKey]
+			end
 			if allowedBuildables ~= nil then
 				if #allowedBuildables == 0 then return nil, "EmptyApprovedShelterBuildables:" .. record[idKey] end
 				for _, buildableId in ipairs(allowedBuildables) do
@@ -209,6 +212,9 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			local validBounds = typeof(bounds) == "table" and typeof(bounds.CFrame) == "CFrame"
 				and typeof(bounds.Size) == "Vector3" and isFinite(bounds.Size.X) and isFinite(bounds.Size.Y)
 				and isFinite(bounds.Size.Z) and bounds.Size.X > 0 and bounds.Size.Y > 0 and bounds.Size.Z > 0
+			if record.PlacementBounds ~= nil and not validBounds then
+				return nil, "InvalidShelterPlacementBounds:" .. record[idKey]
+			end
 			if validBounds then compiled.PlacementBounds = { CFrame = bounds.CFrame, Size = bounds.Size } end
 			if record.StructureLimit ~= nil and not isPositiveInteger(record.StructureLimit) then
 				return nil, "InvalidShelterStructureLimit:" .. record[idKey]
