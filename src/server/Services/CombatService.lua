@@ -143,7 +143,9 @@ function Service.new(dependencies: any)
 		_destroyed = false,
 	}, Service)
 	-- Projection-only event emitted after a committed combat mutation.
-	self.ParticipantChanged = Instance.new("BindableEvent")
+	self.ParticipantChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
 	return self
 end
 
