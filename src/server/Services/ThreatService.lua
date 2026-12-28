@@ -200,6 +200,9 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
 	local runtimeContext = table.clone(matchContext)
 	runtimeContext.MapContext = mapContext
+	runtimeContext.ThreatUserId = threatUserId
+	runtimeContext.ThreatRole = threatRole
+	runtimeContext.ControllerMode = profile.ControllerMode
 	local match = {
 		MatchId = matchContext.MatchId,
 		Context = runtimeContext,
