@@ -56,6 +56,17 @@ map:
     - HF_UNDERGROUND_FACILITY
     - HF_SHELTER_CLEARINGS
     - HF_EXTRACTION_CORRIDOR
+protectedVolumes:
+  - volumeId: HF_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: HF_FOREST_EDGE
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: HF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: HF_FOREST_EDGE
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
