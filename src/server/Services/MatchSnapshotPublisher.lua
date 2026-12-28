@@ -26,9 +26,25 @@ local function revision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local SAFE_VALUE_TYPES = table.freeze({
+	Vector2 = true,
+	Vector3 = true,
+	Vector2int16 = true,
+	Vector3int16 = true,
+	CFrame = true,
+	Color3 = true,
+	BrickColor = true,
+	UDim = true,
+	UDim2 = true,
+	NumberRange = true,
+	Rect = true,
+	EnumItem = true,
+})
+
 local function safeCopy(value: any, ancestors: {[table]: boolean}?): any
 	local valueType = typeof(value)
-	if valueType == "nil" or valueType == "string" or valueType == "boolean" then return value end
+	if valueType == "nil" or valueType == "string" or valueType == "boolean"
+		or SAFE_VALUE_TYPES[valueType] == true then return value end
 	if valueType == "number" then
 		if value ~= value or value == math.huge or value == -math.huge then return nil end
 		return value
