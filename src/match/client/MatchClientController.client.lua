@@ -235,8 +235,8 @@ local function bindRemote(remote: Instance)
 			local accepted = state:ApplyNotification(envelope)
 			if accepted then
 				local view = state:GetView()
-				detail.Text = string.format("%s updated · revision %d",
-					view.LastNotification.DomainType, view.LastNotification.DomainRevision)
+				detail.Text = string.format("%s · revision %d",
+					view.LastNotification.EventType, view.LastNotification.DomainRevision)
 			end
 		end)
 	elseif remote.Name == REMOTE_NAMES.MatchStatusResponse then
