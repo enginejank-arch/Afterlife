@@ -123,6 +123,15 @@ objectives:
       requiredProgress: TBD_POSITIVE_INTEGER
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_FV_BEACON]
+resourceNodeIds:
+  - FV_NODE_WOOD_01
+  - FV_NODE_SCRAP_01
+  - FV_NODE_METAL_01
+  - FV_NODE_CLOTH_01
+  - FV_NODE_FOOD_01
+  - FV_NODE_MEDICAL_01
+  - FV_NODE_ELECTRICAL_01
+  - FV_NODE_FUEL_01
 resources:
   nodes:
     - nodeId: FV_NODE_WOOD_01
