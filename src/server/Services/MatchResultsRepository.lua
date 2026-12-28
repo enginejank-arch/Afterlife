@@ -211,10 +211,10 @@ local function validateAggregate(record: any, matchId: string, schemaVersion: st
 			return false, "GrantLedgerStateInvalid"
 		end
 	end
-	if ledgerCount ~= #rewardPlan.Grants then return false, "GrantLedgerSetMismatch" end
 	for grantId in pairs(grantLedger) do
 		if not plannedGrantIds[grantId] then return false, "UnexpectedGrantLedgerEntry" end
 	end
+	if ledgerCount ~= #rewardPlan.Grants then return false, "GrantLedgerSetMismatch" end
 
 	local returnLedger = record.ReturnLedger
 	if typeof(returnLedger) ~= "table" then return false, "ReturnLedgerMissing" end
