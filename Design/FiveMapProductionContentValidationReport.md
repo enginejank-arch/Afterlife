@@ -146,3 +146,15 @@ Inspected map-specific 3D briefs include:
 No dedicated map-specific 3D environment pack documents were found for Rookery Fairgrounds, Ashglass Foundry or Cinderline Ridge in the current asset-pack index. Their current environment support is the design map specification plus generic shared kits and the provisional Studio greybox. Those three maps therefore need approved environment asset briefs and actual model deliverables.
 
 No binary meshes, textures, Roblox model files, images or audio assets were found in either repository. The SVG animation prototypes are not environment geometry. No generated asset is currently available to import into Studio.
+
+
+### Asset-brief follow-up
+
+After the initial inventory, three missing map-specific written briefs were added to the Obsidian ownership-log branch and indexed in draft vault PR #130:
+- Rookery Fairgrounds 3D Environment Model Batch 027.
+- Ashglass Foundry 3D Environment Model Batch 028.
+- Cinderline Ridge 3D Environment Model Batch 029.
+
+These are design briefs only; they do not change the binary-asset inventory. No meshes, textures, Roblox models or imported assets have been generated. The vault PR remains draft/unmerged.
+
+**Execution limitation:** no Roblox Studio execution connector is available in this session. The generator and validator can be authored and committed here, but Studio import, execution, physical traversal review and multiplayer evidence require an authorized Studio environment. 3D generation integrations were surfaced for connection, but no 3D generation job has been run.
