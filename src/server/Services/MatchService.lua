@@ -159,6 +159,9 @@ end
 function MatchService:InitializeMatch(matchRecord: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if self._match ~= nil then return false, nil, "MatchAlreadyInitialized" end
+	if not MapCatalog.IsRuntimeReady(matchRecord.MapId) then
+		return false, nil, "MapNotRuntimeReady"
+	end
 	if typeof(matchRecord) ~= "table"
 		or typeof(matchRecord.MatchId) ~= "string"
 		or typeof(matchRecord.MapId) ~= "string"
