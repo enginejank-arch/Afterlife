@@ -15,12 +15,14 @@ function EscapeCoordinator.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
+	assert(dependencies.SurvivorStateService ~= nil, "SurvivorStateServiceRequired")
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	local self = setmetatable({}, EscapeCoordinator)
 	self._players = dependencies.Players
 	self._objectives = dependencies.ObjectiveService
+	self._participants = dependencies.SurvivorStateService
 	self._roles = dependencies.RoleService
 	self._matches = dependencies.MatchService
 	self._http = dependencies.HttpService
@@ -64,15 +66,26 @@ function EscapeCoordinator:Initialize(matchContext: any, mapData: any)
 	end
 	if next(markers) == nil then return false, nil, "NoExtractionMarkers" end
 	self._matchContexts[matchContext.MatchId] = {
+		MapVersion = matchContext.MapVersion or mapData.MapVersion,
 		Markers = markers,
 		Connections = connections,
 		Cooldowns = cooldowns,
+		IsPaused = false,
 	}
 	return true, { MatchId = matchContext.MatchId, MarkerCount = (function()
 		local count = 0
 		for _ in pairs(markers) do count += 1 end
 		return count
 	end)() }, nil
+end
+
+function EscapeCoordinator:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local context = self._matchContexts[matchId]
+	if context == nil then return false, "EscapeNotInitialized" end
+	context.IsPaused = paused
+	return true, nil
 end
 
 function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId: string)
@@ -83,6 +96,7 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	end
 	local context = self._matchContexts[matchId]
 	if context == nil then return "Rejected", nil, "EscapeNotInitialized" end
+	if context.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if self._roles:GetPlayerMatchId(player) ~= matchId or not self._roles:IsSurvivor(player) then
 		return "Rejected", nil, "SurvivorRoleRequired"
 	end
@@ -93,6 +107,15 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	end
 	local outcome = self._objectives:GetOutcomeSnapshot(matchId)
 	if outcome == nil or outcome.ExtractionReady ~= true then return "Rejected", nil, "ExtractionNotReady" end
+	local participantStatus, participant = self._participants:GetParticipantSnapshot(matchId, player.UserId)
+	if participantStatus ~= "Found" or participant == nil then
+		return participantStatus, nil, "SurvivorParticipantStateUnavailable"
+	end
+	if participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorRoleRequired" end
+	if participant.ParticipationState == "Escaped" then return "AlreadyApplied", participant, nil end
+	if participant.ParticipationState ~= "Active" and participant.ParticipationState ~= "Revived" then
+		return "Rejected", participant, "ParticipantNotEligibleToEscape"
+	end
 	local marker = context.Markers[markerId]
 	if marker == nil or marker.Part.Parent == nil then return "Rejected", nil, "ExtractionMarkerUnavailable" end
 	local character = player.Character
@@ -116,7 +139,10 @@ function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId:
 	local now = self._clock()
 	if now < (context.Cooldowns[cooldownKey] or 0) then return "Rejected", nil, "ExtractionOnCooldown" end
 	local operationId = self._http:GenerateGUID(false)
-	local status, snapshot, reason = self._objectives:MarkEscaped(matchId, player.UserId, operationId)
+	local status, snapshot, reason = self._participants:MarkEscaped(matchId, player.UserId, operationId, {
+		ExtractionId = markerId,
+		MapVersion = context.MapVersion,
+	})
 	if status ~= "Succeeded" and status ~= "AlreadyApplied" then return status, snapshot, reason end
 	context.Cooldowns[cooldownKey] = now + marker.CooldownSeconds
 	player:SetAttribute("RuinedSeasonParticipantState", "Escaped")
