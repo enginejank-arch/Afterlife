@@ -538,7 +538,10 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		or typeof(privateServerId) ~= "string" then
 		return nil, "InvalidMatchIdentity"
 	end
-	local record, reason = self:_readFresh(lobbyId)
+	-- Normal admission reads use the ordinary cache path; the authoritative
+	-- UpdateAsync transform in RecordArrival validates the attempt before commit.
+	-- Reserve uncached reads for explicit unknown-write reconciliation paths.
+	local record, reason = self:_read(lobbyId)
 	if record == nil then return nil, reason or "MatchNotFound" end
 	if record.MatchId ~= matchId or record.ReservedServerId ~= privateServerId then
 		return nil, "MatchIdentityMismatch"
