@@ -777,6 +777,9 @@ local function refresh()
 		selectingTarget = false
 		setSurvivorHudSuppressed(false)
 		restorePlayerCamera()
+		if GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(screenGui) then
+			GuiService.SelectedObject = nil
+		end
 		screenGui.Enabled = false
 		clearAbilities()
 		return
