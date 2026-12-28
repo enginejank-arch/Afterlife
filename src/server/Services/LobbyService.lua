@@ -197,22 +197,29 @@ function LobbyService:GetPlayerLobbyId(player: any)
 end
 
 function LobbyService:GetPublicSnapshots()
+	if not PerformanceDiagnostics.Enabled then
+		return self:_getPublicSnapshots()
+	end
 	return PerformanceDiagnostics.Measure("LobbyService.GetPublicSnapshots", function()
-		if not self:_isAvailable() then
-			return false, nil, "ServiceUnavailable"
-		end
-		local snapshots = {}
-		for _, lobby in pairs(self._lobbies) do
-			if lobby.State == "Open" and lobby.Privacy == "Public" then
-				table.insert(snapshots, copySnapshot(lobby))
-			end
-		end
-		table.sort(snapshots, function(a, b)
-			return a.Id < b.Id
-		end)
-		PerformanceDiagnostics.Increment("LobbyService.PublicSnapshotsReturned", #snapshots)
-		return true, snapshots, nil
+		return self:_getPublicSnapshots()
 	end)
+end
+
+function LobbyService:_getPublicSnapshots()
+	if not self:_isAvailable() then
+		return false, nil, "ServiceUnavailable"
+	end
+	local snapshots = {}
+	for _, lobby in pairs(self._lobbies) do
+		if lobby.State == "Open" and lobby.Privacy == "Public" then
+			table.insert(snapshots, copySnapshot(lobby))
+		end
+	end
+	table.sort(snapshots, function(a, b)
+		return a.Id < b.Id
+	end)
+	PerformanceDiagnostics.Increment("LobbyService.PublicSnapshotsReturned", #snapshots)
+	return true, snapshots, nil
 end
 
 function LobbyService:CreateLobby(player: any, settings: any)
