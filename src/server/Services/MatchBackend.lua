@@ -372,8 +372,8 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 			end
 		end
 		if missingPlayer then
-			-- No TeleportAsync call has happened yet, so resetting to NotLaunched
-			-- is safe and lets the coordinator retry once the roster is present.
+			-- No TeleportAsync call has happened yet, so Prepared is safe for a
+			-- coordinator retry. NotLaunched is reserved for legacy reconciliation.
 			self:_write(lobbyId, function(previous)
 				if previous and previous.StartToken == startToken and previous.State == "LaunchRequested" then
 					local nextRecord = table.clone(previous)
@@ -432,6 +432,18 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 
 	self._inFlight[operationKey] = nil
 	if not ok then
+		self:_write(lobbyId, function(previous)
+			if previous and previous.StartToken == startToken
+				and previous.MatchId == prepared.MatchId
+				and previous.LaunchAttemptId == launchAttemptId
+				and previous.State ~= "Completed" then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "LaunchUnknown"
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end
+			return previous
+		end)
 		self:_log("LaunchTransferException", { LobbyId = lobbyId })
 		return false, "Pending"
 	end
@@ -446,7 +458,9 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, u
 		return false, "InvalidTeleportFailureIdentity"
 	end
 	local updated, reason = self:_write(lobbyId, function(previous)
-		if previous == nil or previous.MatchId ~= matchId or previous.State == "Completed" then
+		if previous == nil or previous.MatchId ~= matchId or previous.State == "Completed"
+			or (previous.State ~= "LaunchRequested" and previous.State ~= "Launched"
+				and previous.State ~= "Pending" and previous.State ~= "LaunchUnknown") then
 			return previous
 		end
 		local userKey = tostring(userId)
@@ -704,7 +718,21 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 	end)
 
 	self._inFlight[key] = nil
-	if not ok then return false, "Pending" end
+	if not ok then
+		self:_write(lobbyId, function(previous)
+			if previous and previous.StartToken == startToken
+				and previous.MatchId == prepared.MatchId
+				and previous.LaunchAttemptId == retryAttemptId
+				and previous.State ~= "Completed" then
+				local nextRecord = table.clone(previous)
+				nextRecord.State = "LaunchUnknown"
+				nextRecord.UpdatedAt = self:_now()
+				return nextRecord
+			end
+			return previous
+		end)
+		return false, "Pending"
+	end
 	return success, outcome
 end
 
