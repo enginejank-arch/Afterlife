@@ -253,7 +253,7 @@ local ok, startupError = pcall(function()
 		DestinationPolicy = ReturnDestinationPolicy,
 		ContinuityPolicy = returnContinuityPolicy,
 		ScheduleRetry = function(_userId, attempt, callback)
-			task.delay(math.min(30, 2 ^ math.min(attempt, 5)), callback)
+			task.delay(math.min(30, 2 ^ math.min(attempt, 5)) * (0.8 + math.random() * 0.4), callback)
 			return true
 		end,
 	})
