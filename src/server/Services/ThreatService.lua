@@ -264,6 +264,14 @@ end
 function Service:_commitRequest(match: any, record: any)
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
+	if record.State == "Telegraphing" and record.PhaseRevision ~= match.PhaseRevision then
+		record.State = "Cancelled"
+		record.CancelReasonCode = "StalePhaseRevision"
+		record.Reason = "StalePhaseRevision"
+		pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, record.Reason)
+		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+		return
+	end
 	record.State = "EffectCommitted"
 	record.EffectCommitStartedAt = record.EffectCommitStartedAt or self._now()
 	local ok, status, effectSnapshot, reason = pcall(
@@ -401,8 +409,9 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 	end
 	local requestIdOk, abilityRequestId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityRequest")
 	local effectIdOk, effectId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityEffect")
-	if not requestIdOk or not effectIdOk or not nonEmpty(abilityRequestId) or not nonEmpty(effectId) then
-		return "Unavailable", nil, "ThreatOperationIdUnavailable"
+	if not requestIdOk or not effectIdOk or not nonEmpty(abilityRequestId) or not nonEmpty(effectId)
+		or abilityRequestId == effectId or match.Requests[abilityRequestId] ~= nil then
+		return "Unavailable", nil, "ThreatOperationIdUnavailableOrCollision"
 	end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
@@ -522,8 +531,7 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	match.Context.PhaseRevision = phaseRevision
 	for _, record in pairs(match.Requests) do
 		local beforeCommit = record.Stage ~= "EffectCommit" or record.State == "Telegraphing"
-		if beforeCommit and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled"
-			and not table.find(record.Definition.ActivationPhaseAllowlist, phase) then
+		if beforeCommit and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled" then
 				pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, "PhaseChanged")
 				if record.Reservation ~= nil then
 					pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, "PhaseChanged")
