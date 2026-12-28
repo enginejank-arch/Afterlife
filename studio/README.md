@@ -99,3 +99,16 @@ The per-region 8×7 grid has 56 possible centers before bounds filtering. When a
 The installer is intentionally a guarded authoring convenience, not a production deployment tool. It preserves `PrototypeOnly=true`, `RuntimeReady=false`, `ManifestStatus=DesignOnly` and `MapVersion=TBD`. The registration validator checks the five model identities, required non-empty folders, eleven Survivor spawn markers, two ProtectedVolumes, six objective interaction points and one extraction point per map. It does not certify final art, approved gameplay definitions, collision, streaming, accessibility, or physical playability. MapLoader must continue to reject these templates.
 
 The traversal probe uses PathfindingService's default agent parameters and tests every Survivor spawn against all six objective markers and the extraction marker, plus ThreatSpawn-to-objective routes for embodied-hunter maps. It is a connectivity baseline only; use the actual approved Survivor/Threat agent dimensions and inspect the navigation mesh in Studio before production sign-off. The script does not change readiness.
+
+
+## Agent 06 visual presentation and landmark prototype pass
+
+After the Agent 03 greybox and visual dressing passes above, run these Agent 06 utilities from the Studio Command Bar against a disposable greybox copy:
+
+1. `studio/BuildFiveMapLandmarkPrototype.lua` — creates 17 decorative landmark assemblies under each map's `LandmarkPass_PrototypeOnly` folder.
+2. `studio/BuildFiveThreatPresentationPrototype.lua` — creates five static presentation studies under `ThreatPresentation_PrototypeOnly`: Warden, Bellman and Breaker silhouettes, plus Tempest and Wildfire environmental fields.
+3. `studio/ValidateFiveMapVisualPass.lua` — read-only isolation check for VisualPass_PrototypeOnly, LandmarkPass_PrototypeOnly and ThreatPresentation_PrototypeOnly.
+
+The Agent 06 builders replace only their own output folders. They do not alter the greybox generator, visual dressing, gameplay markers, manifests, template installer or runtime services. All generated parts are anchored and have CanCollide, CanTouch and CanQuery disabled. The validator's PASS means prototype isolation only; it is not visual-quality, traversal, gameplay, performance or release evidence. All maps remain RuntimeReady=false.
+
+The canonical-vault Agent 06 utility notes and exact validation contract are mirrored under `Games/Project 001 - Ruined Season/Source Code/studio/` in the Obsidian vault. Agent 03's generator/visual-pass source synchronization remains a separate handoff and is not rewritten by this branch.
