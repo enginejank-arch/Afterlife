@@ -31,12 +31,14 @@ assert(same == coordinator, "Coordinator must be process-wide singleton")
 local order = {}
 assert(coordinator:RegisterDrain("ProfileDrain", 10, function(_remaining)
 	table.insert(order, "ProfileDrain")
+	now += 1
 	return true
 end) == true, "Profile drain registration failed")
 local duplicate, duplicateReason = coordinator:RegisterDrain("ProfileDrain", 11, function() return true end)
 assert(duplicate == false and duplicateReason == "DuplicateDrainName", "Duplicate drain must be rejected")
-assert(coordinator:RegisterDrain("SessionDrain", 20, function(_remaining)
+assert(coordinator:RegisterDrain("SessionDrain", 20, function(getRemainingSeconds)
 	table.insert(order, "SessionDrain")
+	assert(getRemainingSeconds() == 4, "Drain callback must receive live remaining global budget")
 	error("session flush failed")
 end) == true, "Session drain registration failed")
 assert(coordinator:RegisterDrain("MatchDrain", 30, function(_remaining)

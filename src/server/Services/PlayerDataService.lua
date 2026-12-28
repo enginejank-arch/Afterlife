@@ -11,7 +11,7 @@ local SCHEMA_VERSION = 2
 local LEASE_SECONDS = 120
 local MAX_RETRIES = 3
 local MAX_QUEUE_WAITERS = 32
-local MAX_SHUTDOWN_DRAIN_SECONDS = 10
+local DEFAULT_SHUTDOWN_DRAIN_SECONDS = 25
 
 local STAT_KEYS = table.freeze({
 	MatchesPlayed = true,
@@ -143,11 +143,18 @@ function PlayerDataService.new(dependencies: any)
 	self._leaseTokens = {}
 	self._sessionGenerations = {}
 	self._mutationQueues = {}
+	self._pendingReleaseFailures = {}
+	self._shutdownDrainBudgetSeconds = dependencies.ShutdownDrainBudgetSeconds or DEFAULT_SHUTDOWN_DRAIN_SECONDS
+	self._shutdownComplete = nil
+	self._shutdownReason = nil
 	self._closing = false
 	self._destroyed = false
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	assert(typeof(self._jobId) == "string" and self._jobId ~= "", "InvalidJobId")
 	assert(isFinite(self._leaseSeconds) and self._leaseSeconds >= 30, "InvalidLeaseSeconds")
+	assert(isFinite(self._shutdownDrainBudgetSeconds)
+		and self._shutdownDrainBudgetSeconds >= 1 and self._shutdownDrainBudgetSeconds <= 25,
+		"InvalidShutdownDrainBudget")
 	return self
 end
 
@@ -394,6 +401,9 @@ function PlayerDataService:LoadProfile(player: any)
 					self._profiles[userId] = normalized
 					self._playersByUserId[userId] = player
 					self._leaseTokens[userId] = leaseToken
+					-- A newly acquired lease supersedes any older unresolved release
+					-- record for this UserId; the new token is now authoritative.
+					self._pendingReleaseFailures[userId] = nil
 					self:_startHeartbeat(player)
 					return true, safeProfile(normalized), nil
 				end
@@ -497,6 +507,11 @@ function PlayerDataService:ReleaseProfile(player: any)
 		self._profiles[userId] = nil
 		self._playersByUserId[userId] = nil
 		self._leaseTokens[userId] = nil
+	end
+	if released ~= true and reason ~= "SessionLost" then
+		self._pendingReleaseFailures[userId] = reason or "ReleaseUnconfirmed"
+	else
+		self._pendingReleaseFailures[userId] = nil
 	end
 	return released, reason
 end
@@ -756,30 +771,56 @@ function PlayerDataService:EquipCosmetic(userId: number, slot: string, cosmeticI
 	return true, nil
 end
 
-function PlayerDataService:Destroy()
-	if self._destroyed then return true end
+function PlayerDataService:Destroy(remainingSeconds: number?)
+	if self._destroyed then
+		return self._shutdownComplete == true, self._shutdownReason
+	end
 	self._closing = true
 	local loadedPlayers = {}
 	for _, player in pairs(self._playersByUserId) do
 		table.insert(loadedPlayers, player)
 	end
 	for _, player in ipairs(loadedPlayers) do
-		self:ReleaseProfile(player)
+		local released, reason = self:ReleaseProfile(player)
+		if released ~= true and reason ~= "SessionLost" then
+			self._pendingReleaseFailures[player.UserId] = reason or "ReleaseUnconfirmed"
+		end
 	end
 
-	-- Allow accepted per-user work to finish or remain safely fenced before
-	-- destroying the service. Unresolved leases are left to expire naturally.
-	local deadline = os.clock() + MAX_SHUTDOWN_DRAIN_SECONDS
+	-- Use the smaller of this service's configured cap and the coordinator's
+	-- remaining global budget. Never clear an unresolved mutation queue.
+	local budget = self._shutdownDrainBudgetSeconds
+	if isFinite(remainingSeconds) then budget = math.max(0, math.min(budget, remainingSeconds)) end
+	local deadline = os.clock() + budget
 	while next(self._mutationQueues) ~= nil and os.clock() < deadline do
-		task.wait(0.05)
+		task.wait(math.min(0.05, math.max(0, deadline - os.clock())))
 	end
+	local queuesPending = next(self._mutationQueues) ~= nil
+	local releasesPending = next(self._pendingReleaseFailures) ~= nil
+
+	-- Revoke local authority even when durable release is unresolved. A lease
+	-- that could not be released is left to expire naturally and is reported.
 	self._destroyed = true
 	table.clear(self._profiles)
 	table.clear(self._playersByUserId)
 	table.clear(self._leaseTokens)
 	table.clear(self._sessionGenerations)
+	if queuesPending or releasesPending then
+		self._shutdownComplete = false
+		local reasons = {}
+		if queuesPending then table.insert(reasons, "MutationQueuePending") end
+		for userId, reason in pairs(self._pendingReleaseFailures) do
+			table.insert(reasons, "LeaseReleasePending:" .. tostring(userId) .. ":" .. tostring(reason))
+		end
+		self._shutdownReason = table.concat(reasons, ";")
+		return false, self._shutdownReason
+	end
+
 	table.clear(self._mutationQueues)
-	return true
+	table.clear(self._pendingReleaseFailures)
+	self._shutdownComplete = true
+	self._shutdownReason = nil
+	return true, nil
 end
 
 return PlayerDataService

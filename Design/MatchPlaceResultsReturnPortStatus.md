@@ -70,3 +70,15 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
 - MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 15 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
+
+
+## Profile shutdown failure propagation
+- PlayerDataService now accepts the remaining global shutdown budget and caps its own drain to that amount.
+- Profile lease release failures are retained as explicit pending outcomes; unresolved mutation queues are not cleared.
+- Destroy returns false with a durable reason when any lease release or mutation queue remains unresolved. Repeated Destroy calls return the same incomplete result and cannot promote it to success.
+- Local profile authority is revoked even when release is pending; unresolved leases are left to expire naturally.
+- PlayerProfileSessionService now only disconnects lifecycle listeners during Destroy. PlayerDataService is the single owner that releases all active profile leases, avoiding duplicate release attempts and swallowed failures.
+- Both LobbyPlace and MatchPlace pass the global remaining budget into PlayerDataService.
+- Adds PlayerDataServiceShutdownTest for release failure, queue pending, repeated Destroy and successful completion.
+
+- Shutdown drain callbacks receive a live remaining-budget provider, so cleanup services obtain the current global time remaining at the moment their drain begins rather than using a stale snapshot from the start of shutdown.

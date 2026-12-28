@@ -42,22 +42,25 @@ runtimeLock.Parent = ServerScriptService
 
 local owned = {}
 local lobbyService = nil
+local playerDataService = nil
 local shutdownCoordinator = nil
 
-local function cleanup(): (boolean, string?)
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 	local failures = {}
 	for index = #owned, 1, -1 do
 		local item = owned[index]
-		local ok, result = pcall(function()
-			if item == lobbyService then
-				return item:Destroy(true)
+		local ok, result, reason = pcall(function()
+			if item == lobbyService then return item:Destroy(true) end
+			if item == playerDataService then
+				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
+				return item:Destroy(remaining)
 			end
 			return item:Destroy()
 		end)
 		if not ok then
 			table.insert(failures, tostring(result))
 		elseif result == false then
-			table.insert(failures, "ServiceDestroyUnconfirmed:" .. tostring(index))
+			table.insert(failures, "ServiceDestroyUnconfirmed:" .. tostring(reason or index))
 		end
 	end
 	table.clear(owned)
@@ -78,8 +81,8 @@ local ok, startupError = pcall(function()
 		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 		Clock = os.clock,
 	})
-	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(_remainingSeconds)
-		return cleanup()
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("WaitingRoomOwnedServices", 100, function(getRemainingSeconds)
+		return cleanup(getRemainingSeconds)
 	end)
 	if not drainRegistered then error("Shutdown drain registration failed: " .. tostring(drainReason)) end
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
@@ -141,11 +144,12 @@ local ok, startupError = pcall(function()
 	})
 	table.insert(owned, mapVoteService)
 
-	local playerDataService = PlayerDataServiceModule.new({
+	playerDataService = PlayerDataServiceModule.new({
 		Players = Players,
 		DataStoreService = DataStoreService,
 		HttpService = HttpService,
 		Clock = os.time,
+		ShutdownDrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 	})
 	table.insert(owned, playerDataService)
 

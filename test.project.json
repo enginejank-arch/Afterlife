@@ -53,6 +53,9 @@
         },
         "ShutdownCoordinatorTest": {
           "$path": "tests/ShutdownCoordinatorTest.server.lua"
+        },
+        "PlayerDataServiceShutdownTest": {
+          "$path": "tests/PlayerDataServiceShutdownTest.server.lua"
         }
       }
     }
