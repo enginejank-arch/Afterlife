@@ -262,13 +262,11 @@ function WildfireSpreadService:_scheduleTarget(matchId: string, targetId: string
 			-- Rejected/EffectNotFound proves this stable ID has no committed row.
 		end
 
-		if entry.EffectId == nil then
-			local idOk, effectId = pcall(function() return self._http:GenerateGUID(false) end)
-			if not idOk or not nonEmpty(effectId) or #effectId > 128 then
-				self:_recordRecoveryError(matchId, targetId, "WildfireSpreadOperationIdentityUnavailable")
+		if entry.PayloadFingerprint == nil then
+			if not nonEmpty(entry.EffectId) then
+				self:_recordRecoveryError(matchId, targetId, "WildfireSpreadOperationIdentityMissing")
 				return
 			end
-			entry.EffectId = effectId
 			entry.ExpiresAt = latestSource.ExpiresAt
 			entry.PayloadFingerprint = self._hazards.CreateEffectFingerprint(
 				matchId, "CinderlineRidge", current.MapVersion,
@@ -382,14 +380,13 @@ function WildfireSpreadService:_scheduleNeighbors(matchId: string, sourceEffect:
 			local idOk, operationId = pcall(function() return self._http:GenerateGUID(false) end)
 			if not idOk or not nonEmpty(operationId) or #operationId > 128 then
 				self:_recordRecoveryError(matchId, targetId, "WildfireSpreadOperationIdentityUnavailable")
-				match.SpreadLedger[targetId] = true
 				continue
 			end
 			match.SpreadLedger[targetId] = true
 			match.PendingSpreads[targetId] = {
 				SourceEffectId = sourceEffect.EffectId,
 				OperationId = operationId,
-				EffectId = nil,
+				EffectId = operationId,
 				PayloadFingerprint = nil,
 				RemainingSeconds = target.SpreadDelaySeconds,
 				DueAt = self._clock() + target.SpreadDelaySeconds,
