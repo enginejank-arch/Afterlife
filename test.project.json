@@ -147,6 +147,9 @@
         "MatchServicePausePropagationTest": {
           "$path": "tests/MatchServicePausePropagationTest.server.lua"
         },
+        "MatchServiceResultHandoffTest": {
+          "$path": "tests/MatchServiceResultHandoffTest.server.lua"
+        },
         "MapHazardPauseTest": {
           "$path": "tests/MapHazardPauseTest.server.lua"
         },
