@@ -52,6 +52,9 @@ local function preparedMatch(record: any): any
 		PlaceId = record.PlaceId,
 		ReservedServerId = record.ReservedServerId,
 		MapId = record.MapId,
+		MapVersion = record.MapVersion,
+		VersionBundle = table.clone(record.VersionBundle or {}),
+		MatchConfigVersion = record.MatchConfigVersion,
 		RosterUserIds = copyArray(record.RosterUserIds),
 		Roster = copyRoster(record.Roster),
 	}
@@ -731,6 +734,7 @@ function MatchBackend:PrepareCompositeMatch(matchId: string, request: any)
 	end
 	if not MapCatalog.IsKnown(request.MapId) then return false, nil, "InvalidMapId" end
 	if not MapCatalog.IsRuntimeReady(request.MapId) then return false, nil, "MapNotRuntimeReady" end
+	if not validCompositeId(request.MatchConfigVersion) then return false, nil, "InvalidMatchConfigVersion" end
 	local groups, roster, seenGroups, seenUsers = {}, {}, {}, {}
 	local total, hasControllerCandidate = 0, false
 	for _, source in ipairs(request.Groups) do
@@ -819,6 +823,9 @@ function MatchBackend:PrepareCompositeMatch(matchId: string, request: any)
 		SchemaVersion = 2, MatchId = matchId, ReservationId = request.ReservationId,
 		TransferId = self._http:GenerateGUID(false), PlaceId = self._config.MatchPlaceId,
 		ReservedServerId = self._http:GenerateGUID(false), MapId = request.MapId,
+		MapVersion = MapCatalog.GetDefinition(request.MapId).MapVersion,
+		VersionBundle = MapCatalog.GetVersionBundle(request.MapId),
+		MatchConfigVersion = request.MatchConfigVersion,
 		RosterUserIds = {}, Roster = roster, Groups = groups, GroupTransfers = {},
 		Arrivals = {}, State = "Prepared", RecordRevision = 1,
 		Fingerprint = fingerprint, CreatedAt = self:_now(), UpdatedAt = self:_now(),
@@ -1086,6 +1093,8 @@ function MatchBackend:GetCompositeMatchRecord(matchId: string, privateServerId: 
 	end
 	return {
 		MatchId = record.MatchId, TransferId = record.TransferId, MapId = record.MapId,
+		MapVersion = record.MapVersion, VersionBundle = table.clone(record.VersionBundle or {}),
+		MatchConfigVersion = record.MatchConfigVersion,
 		PlaceId = record.PlaceId, ReservedServerId = record.ReservedServerId,
 		RosterUserIds = copyArray(record.RosterUserIds), Roster = table.clone(record.Roster),
 		Groups = table.clone(record.Groups), Arrivals = copyMap(record.Arrivals),
