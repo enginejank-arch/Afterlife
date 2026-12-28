@@ -424,7 +424,11 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 			participantTransitionStatus = match.SurvivorStateService:MarkEliminated(matchId, userId, "EffectDamage", effectEnvelope.EffectId)
 		end
 		if participantTransitionStatus ~= "Succeeded" and participantTransitionStatus ~= "AlreadyApplied" then
-			return "Rejected", nil, "ParticipantStateTransitionFailed:" .. tostring(participantTransitionStatus)
+			local reason = "ParticipantStateTransitionFailed:" .. tostring(participantTransitionStatus)
+			if participantTransitionStatus == "Pending" or participantTransitionStatus == "Unavailable" then
+				return participantTransitionStatus, nil, reason
+			end
+			return self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Rejected", nil, reason)
 		end
 	end
 	match.Health[userId] = nextHealth
@@ -525,6 +529,7 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	match.Health[record.TargetUserId] = match.ReviveHealth
 	record.State = "Completed"
 	record.CompletedAt = now
+	record.HealthAfter = match.Health[record.TargetUserId]
 	record.ParticipantState = stateSnapshot
 	match.ActiveReviveByTarget[record.TargetUserId] = nil
 	match.Revision += 1
