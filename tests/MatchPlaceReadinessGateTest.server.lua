@@ -61,10 +61,34 @@ run("complete dependency inventory and one ready map pass", function()
 		end
 		expect(startupCoordinatorRequired, true, "startup coordinator is a required runtime module")
 		local gameplayRuntimeRequired = false
+		local threatRuntimeRequired = false
+		local threatResolverRequired = false
+		local threatConfigRequired = false
+		local movementRequired = false
+		local survivorConfigRequired = false
+		local combatConfigRequired = false
+		local gameplayCatalogRequired = false
+		local resourceCompilerRequired = false
 		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
 			if moduleName == "GameplayRuntimeService" then gameplayRuntimeRequired = true end
+			if moduleName == "ThreatAbilityRuntime" then threatRuntimeRequired = true end
+			if moduleName == "ThreatAbilityTargetResolver" then threatResolverRequired = true end
+			if moduleName == "ThreatAbilityConfigProvider" then threatConfigRequired = true end
+			if moduleName == "ThreatMovementService" then movementRequired = true end
+			if moduleName == "SurvivorStateConfigProvider" then survivorConfigRequired = true end
+			if moduleName == "CombatConfigProvider" then combatConfigRequired = true end
+			if moduleName == "GameplayCatalog" then gameplayCatalogRequired = true end
+			if moduleName == "MapResourceDefinitionCompiler" then resourceCompilerRequired = true end
 		end
 		expect(gameplayRuntimeRequired, true, "per-match gameplay runtime owner is a required module")
+		expect(threatRuntimeRequired, true, "ThreatAbilityRuntime is required")
+		expect(threatResolverRequired, true, "ThreatAbilityTargetResolver is required")
+		expect(threatConfigRequired, true, "ThreatAbilityConfigProvider is required")
+		expect(movementRequired, true, "ThreatMovementService is required")
+		expect(survivorConfigRequired, true, "SurvivorStateConfigProvider is required")
+		expect(combatConfigRequired, true, "CombatConfigProvider is required")
+		expect(gameplayCatalogRequired, true, "GameplayCatalog is required")
+		expect(resourceCompilerRequired, true, "MapResourceDefinitionCompiler is required")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
