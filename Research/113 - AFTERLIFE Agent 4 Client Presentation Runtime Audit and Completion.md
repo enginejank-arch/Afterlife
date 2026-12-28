@@ -233,3 +233,10 @@ ThreatController now gates ability presentation using each server-published Acti
 ThreatController now distinguishes server-reported Unavailable/Rejected from NotFound. A Threat player with an unavailable provider receives a compact actionable status, in-play controls are hidden and the player camera is restored; NotFound remains hidden for non-Threat players. Survivor connection failures use concise player-facing unavailable/incomplete guidance, and partial publication explicitly states that other domains synchronize independently.
 
 GitHub Actions run [#372](https://github.com/enginejank-arch/Afterlife/actions/runs/52276401472) passed three Rojo builds, 109 Luau compiles and 36 registered test-path checks. This remains static validation only.
+
+
+## Threat HUD focus, layout and polling optimization — 2026-12-28
+
+Threat HUD is positioned opposite the Survivor panel; the shared Match HUD compacts to its role/phase/settings header for Threat players. Gamepad focus now enters Threat controls, target mode focuses its cancel action, and navigation links back to shared accessibility settings. Threat HUD hides while that settings overlay is open. Threat snapshot polling is gated to the local server-projected OwnRole=Threat attribute, avoiding repeated RemoteFunction requests from Survivor clients.
+
+Roblox API research: PreferredTextSize is natively respected by the TextSize-based labels (no TextScaled double-scaling); PreferredInput includes Gamepad and MicroGamepad; IgnoreGuiInset=false retains CoreUISafeInsets; RemoteFunction calls yield, so role-gating reduces unnecessary client/server requests. These are static source-level findings; real-device validation remains outstanding.
