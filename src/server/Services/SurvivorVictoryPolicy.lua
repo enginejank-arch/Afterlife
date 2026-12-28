@@ -72,6 +72,11 @@ function Policy.Evaluate(snapshot: any, policyVersion: string)
 		if participant.Role == "Threat" then
 			threatCount += 1
 			threatState = threatState or state
+			if state ~= "Active" and state ~= "DisconnectedPending" and state ~= "Disconnected"
+				and state ~= "ReconnectPending" and state ~= "DisconnectedTerminal"
+				and state ~= "Forfeited" and state ~= "MatchComplete" then
+				return "Pending", "UnknownThreatState", policyVersion
+			end
 		elseif participant.Role == "Survivor" then
 			survivorCount += 1
 			if state == "Escaped" then
@@ -97,6 +102,13 @@ function Policy.Evaluate(snapshot: any, policyVersion: string)
 	end
 	if snapshot.ThreatForfeit == true or threatState == "Forfeited" then
 		return "SurvivorVictory", "ThreatForfeit", policyVersion
+	end
+	if threatState == "DisconnectedPending" or threatState == "Disconnected"
+		or threatState == "ReconnectPending" then
+		return "Pending", "ThreatDisconnectResolution", policyVersion
+	end
+	if threatState == "DisconnectedTerminal" then
+		return "Pending", "ThreatForfeitDecisionRequired", policyVersion
 	end
 	if pendingCount > 0 then
 		return "Pending",
