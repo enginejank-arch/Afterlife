@@ -65,6 +65,7 @@ end
 local function lockAck(groupRecord: any, token: string)
 	return {
 		SourceJobId = groupRecord.SourceJobId,
+		SourcePlaceId = groupRecord.SourcePlaceId,
 		StartToken = token,
 		ExpectedLobbyRevision = groupRecord.LobbyRevision,
 		LockedLobbyRevision = groupRecord.LobbyRevision + 1,
@@ -182,6 +183,15 @@ run("dispatch acknowledgements are source-job and attempt fenced", function()
 	expect(acknowledged, true, "valid acknowledgement")
 	local replay = repository:AcknowledgeDispatch(item.SourceJobId, item.OutboxId, "ATTEMPT_A", "TRANSFER_A")
 	expect(replay, true, "idempotent acknowledgement")
+	local remaining = repository:GetPendingDispatches(lease.OwnerId, lease.Fence)
+	expect(#remaining, 1, "one source group remains pending")
+	local second = remaining[1]
+	expect(repository:ClaimDispatch(lease.OwnerId, lease.Fence, second.OutboxId, "ATTEMPT_B", 30), true, "second dispatch claim")
+	expect(repository:AcknowledgeDispatch(second.SourceJobId, second.OutboxId, "ATTEMPT_B", "TRANSFER_B"), true, "second dispatch acknowledgement")
+	local completed, completionReason = repository:CompleteReservation(lease.OwnerId, lease.Fence, "RES_1", 7)
+	expect(completed, true, "composite roster completion")
+	expect(completionReason, nil, "completion reason")
+	expect(repository:Read().Reservations.RES_1.State, "Completed", "completed reservation state")
 end)
 
 run("abort creates unlock work for every selected group including an unacknowledged lock", function()
