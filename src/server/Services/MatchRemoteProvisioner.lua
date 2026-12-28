@@ -24,15 +24,22 @@ function MatchRemoteProvisioner.GetOrCreate(replicatedStorage: Instance)
 		return nil, nil, "RemoteFolderClassConflict"
 	end
 
-	local remotes = {}
+	local existing = {}
 	for _, name in ipairs(REMOTE_NAMES) do
 		local remote = folder:FindFirstChild(name)
+		if remote ~= nil and not remote:IsA("RemoteEvent") then
+			return nil, nil, "RemoteClassConflict:" .. name
+		end
+		existing[name] = remote
+	end
+
+	local remotes = {}
+	for _, name in ipairs(REMOTE_NAMES) do
+		local remote = existing[name]
 		if remote == nil then
 			remote = Instance.new("RemoteEvent")
 			remote.Name = name
 			remote.Parent = folder
-		elseif not remote:IsA("RemoteEvent") then
-			return nil, nil, "RemoteClassConflict:" .. name
 		end
 		remotes[name] = remote
 	end
