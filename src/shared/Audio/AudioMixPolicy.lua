@@ -65,7 +65,7 @@ function MixPolicy.Resolve(profile: DeviceProfile?, state: MixState?): Gains
 	if current.objectiveActive then gains.Music *= 0.82; gains.Ambience *= 0.88 end
 	if current.safeRoom then gains.Threat *= 0.35; gains.Music *= 0.92 end
 	if current.voiceActive then gains.Music *= 0.68; gains.Ambience *= 0.72; gains.WorldSFX *= 0.88 end
-	if current.userScale then
+	if typeof(current.userScale) == "table" then
 		for bus, scale in pairs(current.userScale) do
 			if gains[bus] ~= nil and finite(scale) then gains[bus] *= clamp(scale, 0, 1) end
 		end
@@ -82,6 +82,9 @@ function MixPolicy.GetDeviceProfiles(): {string}
 end
 function MixPolicy.Validate(): {string}
 	local issues = {}
+	for bus, value in pairs(BASE) do
+		if not finite(value) or value < 0 or value > 1 then table.insert(issues, "Base/" .. bus .. ": invalid gain") end
+	end
 	for profileName, profile in pairs(DEVICE) do
 		for bus, multiplier in pairs(profile) do
 			if BASE[bus] == nil then table.insert(issues, profileName .. ": unknown bus " .. bus) end
