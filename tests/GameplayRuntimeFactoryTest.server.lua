@@ -74,6 +74,14 @@ run("missing durable MapVersionBundle fails closed", function()
 	expect(reason, "InvalidDurableGameplayContext", "reason")
 end)
 
+run("missing durable MapVersion fails closed", function()
+	local factory, record, service, snapshot = fixture()
+	record.MapVersion = nil
+	local runtime, reason = factory:CreateRuntime(record, service, snapshot)
+	expect(runtime, nil, "runtime")
+	expect(reason, "InvalidDurableGameplayContext", "reason")
+end)
+
 run("missing durable RosterRevision fails closed", function()
 	local factory, record, service, snapshot = fixture()
 	record.RosterRevision = nil
@@ -116,4 +124,27 @@ run("loaded map version mismatch fails closed", function()
 	expect(reason, "ExactCompiledMapVersionBundleUnavailable", "reason")
 end)
 
-print(string.format("GameplayRuntimeFactory identity tests: %d/5 passed", passed))
+run("catalog bundle mismatch fails closed even when map version matches", function()
+	local factory, record, service, snapshot, mapLoader = fixture()
+	mapLoader.GetLoadedMapData = function()
+		return {
+			MatchId = "MATCH_A", MapId = "HollowForest", MapVersion = "MAP_V1",
+			VersionBundle = { MapVersion = "MAP_V1", ItemCatalogVersion = "ITEM_V2" },
+			Manifest = { MapId = "HollowForest", MapVersion = "MAP_V1" },
+		}, nil
+	end
+	local runtime, reason = factory:CreateRuntime(record, service, snapshot)
+	expect(runtime, nil, "runtime")
+	expect(reason, "ExactCompiledMapVersionBundleUnavailable", "reason")
+end)
+
+run("duplicate roster identity fails closed", function()
+	local factory, record, service, snapshot = fixture()
+	record.RosterUserIds = { 100, 100 }
+	snapshot.RosterUserIds = { 100, 100 }
+	local runtime, reason = factory:CreateRuntime(record, service, snapshot)
+	expect(runtime, nil, "runtime")
+	expect(reason, "InvalidDurableGameplayContext", "reason")
+end)
+
+print(string.format("GameplayRuntimeFactory identity tests: %d/8 passed", passed))
