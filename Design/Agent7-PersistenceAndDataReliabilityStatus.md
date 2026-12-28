@@ -85,7 +85,7 @@ The discovery path does not add a second DataStore index or alter the existing r
 - `MatchResultsRecoveryScheduler` uses separate injected delays for page continuation, pending/budget recovery, and complete-store sweeps. It does not reuse a finite retry counter for periodic discovery and does not invent cadence values.
 - Worker destruction returns an incomplete result while a pass is still yielding. It stops before beginning further reward or return work once shutdown is requested.
 
-`MatchResultsStoreProvider` requires explicit `ResultStoreName`, `ResultStoreScope`, `ResultSchemaVersion`, `ResultClaimLeaseSeconds`, `ResultKeyPrefix`, `BuildResultKey`, `MatchIdFromResultKey`, and `ReturnFailurePolicy`. There are no default store names, key formats, scope names, schema versions, claim durations or policy functions. It injects Roblox's modern `StandardRead`, `StandardWrite` and `StandardList` request-budget queries into the repository.
+`MatchResultsStoreProvider` preserves Agent 1's lifecycle API (`Open`, `GetReadiness`, `GetRepositoryDependencies`, `GetStoreIdentity`, `Destroy`) and requires the explicit `StoreName`, `Scope`, `KeyPrefix`, `SchemaVersion` and `ClaimLeaseSeconds` values. Recovery additionally requires `MatchIdFromKey` and the deterministic `ReturnFailurePolicy`. The provider must be opened before repository dependencies are retrieved. It derives the canonical key as `KeyPrefix .. MatchId` and injects Roblox's modern `StandardRead`, `StandardWrite` and `StandardList` request-budget queries. No store name, scope, schema, key prefix/parser, claim duration or policy is defaulted.
 
 `MatchResultsRepository` now checks:
 - `StandardRead` before `GetAsync`/fresh reads;
