@@ -27,6 +27,12 @@ local CatalogPublicationValidator = require(Services:WaitForChild("CatalogPublic
 local ShopServiceModule = require(Services:WaitForChild("ShopService"))
 local JunctionShopAreaServiceModule = require(Services:WaitForChild("JunctionShopAreaService"))
 local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRepository"))
+local MatchResultsRepositoryModule = require(Services:WaitForChild("MatchResultsRepository"))
+local RewardServiceModule = require(Services:WaitForChild("RewardService"))
+local ReturnDestinationPolicy = require(Services:WaitForChild("ReturnDestinationPolicy"))
+local ReturnContinuityPolicyModule = require(Services:WaitForChild("ReturnContinuityPolicy"))
+local ReturnArrivalServiceModule = require(Services:WaitForChild("ReturnArrivalService"))
+local ReturnRecoveryServiceModule = require(Services:WaitForChild("ReturnRecoveryService"))
 local MatchBackendModule = require(Services:WaitForChild("MatchBackend"))
 local MatchmakingQueueRepositoryModule = require(Services:WaitForChild("MatchmakingQueueRepository"))
 local MatchmakingPolicy = require(Services:WaitForChild("MatchmakingPolicy"))
@@ -177,6 +183,11 @@ local ok, startupError = pcall(function()
 		DataStoreService = DataStoreService,
 	})
 	table.insert(owned, matchRecordRepository)
+	local matchResultsRepository = MatchResultsRepositoryModule.new({
+		DataStoreService = DataStoreService,
+		Clock = os.time,
+	})
+	table.insert(owned, matchResultsRepository)
 
 	local backend = MatchBackendModule.new({
 		TeleportService = TeleportService,
@@ -215,6 +226,51 @@ local ok, startupError = pcall(function()
 	table.insert(owned, queueService)
 	local queueStarted, queueStartReason = queueService:Start()
 	if not queueStarted then error("Matchmaking queue failed to start: " .. tostring(queueStartReason)) end
+
+	local rewardService = RewardServiceModule.new({
+		PlayerDataService = playerDataService,
+		Repository = matchResultsRepository,
+		ProfileSessionService = profileSessionService,
+		Players = Players,
+		HttpService = HttpService,
+	})
+	table.insert(owned, rewardService)
+	local rewardStarted, rewardStartReason = rewardService:Start()
+	if not rewardStarted then error("Reward recovery service failed: " .. tostring(rewardStartReason)) end
+
+	local returnContinuityPolicy = ReturnContinuityPolicyModule.new({
+		LobbyService = lobbyService,
+		Config = Config,
+	})
+	local returnArrivalService = ReturnArrivalServiceModule.new({
+		Players = Players,
+		Repository = matchResultsRepository,
+		PlaceId = game.PlaceId,
+		ExpectedMatchPlaceId = Config.MatchPlaceId,
+		GameId = game.GameId,
+		JobId = sourceJobId,
+		DestinationPolicy = ReturnDestinationPolicy,
+		ContinuityPolicy = returnContinuityPolicy,
+		ScheduleRetry = function(_userId, attempt, callback)
+			task.delay(math.min(30, 2 ^ math.min(attempt, 5)), callback)
+			return true
+		end,
+	})
+	table.insert(owned, returnArrivalService)
+	local returnArrivalStarted, returnArrivalReason = returnArrivalService:Start()
+	if not returnArrivalStarted then error("Return arrival service failed: " .. tostring(returnArrivalReason)) end
+
+	local returnRecoveryService = ReturnRecoveryServiceModule.new({
+		Players = Players,
+		Repository = matchResultsRepository,
+		ProfileSessionService = profileSessionService,
+		DestinationPolicy = ReturnDestinationPolicy,
+		ContinuityPolicy = returnContinuityPolicy,
+		Config = Config,
+	})
+	table.insert(owned, returnRecoveryService)
+	local returnRecoveryStarted, returnRecoveryReason = returnRecoveryService:Start()
+	if not returnRecoveryStarted then error("Return recovery service failed: " .. tostring(returnRecoveryReason)) end
 
 	local adapter = WaitingRoomServerModule.new({
 		Players = Players,
