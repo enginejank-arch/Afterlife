@@ -418,6 +418,8 @@ local function buildMap(root: Folder, map)
 	})
 	model.Parent = root
 	local geometry = makeFolder(model, "GreyboxGeometry")
+	local boundaries = makeFolder(model, "GreyboxBoundaries")
+	local openingProtection = makeFolder(model, "OpeningProtectionZones")
 	local regions = makeFolder(model, "GreyboxRegions")
 	local hazardZones = makeFolder(model, "HazardZones")
 	local survivorSpawns = makeFolder(model, "SurvivorSpawns")
@@ -426,6 +428,15 @@ local function buildMap(root: Folder, map)
 	local abilities = makeFolder(model, "ThreatAbilityDefinitions")
 
 	makePart(geometry, "GreyboxGround", Vector3.new(470, 4, 360), CFrame.new(0, -3, 0), Enum.Material.Ground, BLOCKOUT_COLOR)
+	for _, boundary in ipairs({
+		{"NorthBoundary", Vector3.new(470, 24, 5), CFrame.new(0, 9, -180)},
+		{"SouthBoundary", Vector3.new(470, 24, 5), CFrame.new(0, 9, 180)},
+		{"WestBoundary", Vector3.new(5, 24, 360), CFrame.new(-235, 9, 0)},
+		{"EastBoundary", Vector3.new(5, 24, 360), CFrame.new(235, 9, 0)},
+	}) do
+		local wall = makePart(boundaries, boundary[1], boundary[2], boundary[3], Enum.Material.Concrete, DARK_COLOR)
+		setAttributes(wall, {PrototypeOnly = true, BoundaryReviewRequired = true})
+	end
 	local centers = {}
 	for index, region in ipairs(map.regions) do
 		local regionId, landmarkKind, x, z, label = region[1], region[2], region[3], region[4], region[5]
@@ -481,6 +492,21 @@ local function buildMap(root: Folder, map)
 	end
 
 	local definitions, objectivePoints, extractionPoints = addObjectiveDefinitions(model, map)
+	local firstObjectiveId = map.objectives[1][1]
+	local firstObjectiveRegionId = map.objectiveRegions[firstObjectiveId]
+	local firstObjectiveCenter = centers[firstObjectiveRegionId]
+	local openingCenter = centers[map.regions[1][1]]
+	for _, protection in ipairs({
+		{"SurvivorOpeningPocket", openingCenter, map.regions[1][1]},
+		{"FirstObjectiveInteraction", firstObjectiveCenter, firstObjectiveRegionId},
+	}) do
+		local volume = makePart(openingProtection, protection[1], Vector3.new(72, 44, 62), CFrame.new(protection[2] + Vector3.new(0, 22, 0)), Enum.Material.ForceField, LIGHT_COLOR)
+		volume.Transparency = 0.96
+		volume.CanCollide = false
+		volume.CanTouch = false
+		volume.CanQuery = false
+		setAttributes(volume, {ProtectionKind = protection[1], RegionId = protection[3], PrototypeOnly = true, GameplayProtectionImplemented = false})
+	end
 	for _, child in ipairs(objectivePoints:GetChildren()) do
 		local objectiveId = child:GetAttribute("ObjectiveId")
 		local targetRegionId = map.objectiveRegions and map.objectiveRegions[objectiveId]
