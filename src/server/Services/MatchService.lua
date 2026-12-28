@@ -1125,6 +1125,23 @@ function MatchService:_scheduleCleanupRetry(reasonCode: string)
 	return false
 end
 
+function MatchService:_scheduleShutdownRetry(reasonCode: string)
+	if self._shutdownRetryScheduled or self._match == nil then return false end
+	self._shutdownCleanupAttempts = (self._shutdownCleanupAttempts or 0) + 1
+	local ok, scheduled = pcall(
+		self._cleanupRetryScheduler,
+		self._match.MatchId,
+		self._shutdownCleanupAttempts,
+		function() self:Destroy() end
+	)
+	if ok and scheduled == true then
+		self._shutdownRetryScheduled = true
+		self.PhaseChanged:Fire("ShutdownCleanupRetryScheduled:" .. reasonCode, self:_snapshot())
+		return true
+	end
+	return false
+end
+
 function MatchService:RetryCleanup()
 	self._cleanupRetryScheduled = false
 	return self:_cleanupMatch()
@@ -1181,7 +1198,7 @@ function MatchService:Destroy()
 		for _, step in ipairs(coreSteps) do
 			local ok, result = pcall(step)
 			if not ok or result ~= true then
-				self:_scheduleCleanupRetry("ServiceShutdown")
+				self:_scheduleShutdownRetry("ServiceShutdown")
 				return false
 			end
 		end
