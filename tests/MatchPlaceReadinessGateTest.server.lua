@@ -26,19 +26,39 @@ local function fixture(readyMapIds: {string}?)
 	local ready = {}
 	for _, mapId in ipairs(readyMapIds or {}) do ready[mapId] = true end
 	local catalog = {
-		GetIds = function() return { "HollowForest", "ForgottenValley" } end,
+		GetIds = function()
+			return {
+				"AshglassFoundry",
+				"CinderlineRidge",
+				"ForgottenValley",
+				"HollowForest",
+				"RookeryFairgrounds",
+			}
+		end,
 		IsRuntimeReady = function(mapId) return ready[mapId] == true end,
 	}
 	return folder, catalog, modules
 end
 
-run("complete dependency inventory and one ready map pass", function()
-	local folder, catalog = fixture({ "HollowForest" })
+run("complete dependency inventory and all five ready maps pass", function()
+	local folder, catalog = fixture({
+		"AshglassFoundry", "CinderlineRidge", "ForgottenValley",
+		"HollowForest", "RookeryFairgrounds",
+	})
 	local ready, report, reason = Gate.Validate(folder, catalog)
 	expect(ready, true, "readiness")
 	expect(#report.MissingModules, 0, "missing modules")
-	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
+	expect(#report.RuntimeReadyMapIds, 5, "ready map count")
 	expect(reason, nil, "reason")
+end)
+
+run("partial map rollout blocks the five-map launch", function()
+	local folder, catalog = fixture({ "HollowForest", "ForgottenValley", "RookeryFairgrounds", "AshglassFoundry" })
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(#report.RuntimeReadyMapIds, 4, "ready map count")
+	expect(#report.NotRuntimeReadyMapIds, 1, "blocked map count")
+	expect(report.Blockers[1], "RequiredMapRuntimeReadinessIncomplete", "map scope blocker")
 end)
 
 run("missing runtime modules are reported by exact name", function()
@@ -57,7 +77,7 @@ run("no runtime-ready map blocks admission", function()
 	local ready, report = Gate.Validate(folder, catalog)
 	expect(ready, false, "readiness")
 	expect(report.Blockers[1], "NoRuntimeReadyMaps", "map blocker")
-	expect(#report.NotRuntimeReadyMapIds, 2, "not-ready map inventory")
+	expect(#report.NotRuntimeReadyMapIds, 5, "not-ready map inventory")
 end)
 
 run("wrong instance class does not satisfy a required module", function()
@@ -74,4 +94,4 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+print(string.format("MatchPlaceReadinessGate self-test: %d/6 passed", passed))
