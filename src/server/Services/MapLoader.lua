@@ -41,6 +41,7 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 		expected[zone.ZoneId] = {
 			RegionId = zone.RegionId,
 			CandidateAllowedBuildables = table.concat(zone.CandidateAllowedBuildables, ","),
+			AllowedBuildables = zone.AllowedBuildables,
 		}
 	end
 	for _, marker in ipairs(folder:GetChildren()) do
@@ -52,7 +53,7 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 			or marker:GetAttribute("CandidateAllowedBuildables") ~= definition.CandidateAllowedBuildables then
 			return false
 		end
-		local approvedBuildables = zone.AllowedBuildables
+		local approvedBuildables = definition.AllowedBuildables
 		local physicalApprovedBuildables = marker:GetAttribute("AllowedBuildables")
 		if approvedBuildables == nil then
 			if physicalApprovedBuildables ~= nil then return false end
@@ -250,6 +251,20 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 
 	local clone = template:Clone()
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
+	local clonedShelterZones = clone:FindFirstChild("ShelterZones")
+	if clonedShelterZones ~= nil and clonedShelterZones:IsA("Folder") then
+		for _, zoneMarker in ipairs(clonedShelterZones:GetChildren()) do
+			if zoneMarker:IsA("BasePart") then
+				zoneMarker.Transparency = 1
+				zoneMarker.CanCollide = false
+				zoneMarker.CanTouch = false
+				zoneMarker.CanQuery = true
+				for _, descendant in ipairs(zoneMarker:GetDescendants()) do
+					if descendant:IsA("BillboardGui") then descendant.Enabled = false end
+				end
+			end
+		end
+	end
 	for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
 		"ProtectedVolumes",
