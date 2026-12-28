@@ -37,6 +37,19 @@ local function copyStringArray(source: any, allowEmpty: boolean?): {string}?
 	return output
 end
 
+local function denseArrayLength(source: any, allowEmpty: boolean?): number?
+	if typeof(source) ~= "table" then return nil end
+	local keys = {}
+	for key in pairs(source) do
+		if not isPositiveInteger(key) then return nil end
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	if #keys ~= #source or (not allowEmpty and #keys == 0) then return nil end
+	for index, key in ipairs(keys) do if key ~= index then return nil end end
+	return #keys
+end
+
 local function freezeDeep(value: any): any
 	if typeof(value) ~= "table" then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
@@ -44,13 +57,13 @@ local function freezeDeep(value: any): any
 end
 
 local function compileObjectives(manifest: any)
-	if typeof(manifest.RequiredObjectives) ~= "table" or #manifest.RequiredObjectives == 0
-		or typeof(manifest.OptionalObjectives) ~= "table" then
-		return nil, "ObjectiveCollectionsMissing"
-	end
+	local requiredCount = denseArrayLength(manifest.RequiredObjectives)
+	local optionalCount = denseArrayLength(manifest.OptionalObjectives, true)
+	if requiredCount == nil or optionalCount == nil then return nil, "ObjectiveCollectionsMissing" end
 	local objectives, byId, requiredIds, finalCount = {}, {}, {}, 0
-	local function append(source: any, isOptional: boolean): (boolean, string?)
-		for _, node in ipairs(source) do
+	local function append(source: any, count: number, isOptional: boolean): (boolean, string?)
+		for index = 1, count do
+			local node = source[index]
 			if typeof(node) ~= "table" or typeof(node.ObjectiveId) ~= "string" or node.ObjectiveId == ""
 				or byId[node.ObjectiveId] ~= nil then
 				return false, "InvalidOrDuplicateObjectiveId"
@@ -86,9 +99,9 @@ local function compileObjectives(manifest: any)
 		end
 		return true, nil
 	end
-	local requiredOk, requiredReason = append(manifest.RequiredObjectives, false)
+	local requiredOk, requiredReason = append(manifest.RequiredObjectives, requiredCount, false)
 	if not requiredOk then return nil, requiredReason end
-	local optionalOk, optionalReason = append(manifest.OptionalObjectives, true)
+	local optionalOk, optionalReason = append(manifest.OptionalObjectives, optionalCount, true)
 	if not optionalOk then return nil, optionalReason end
 	if finalCount ~= 1 then return nil, "ExactlyOneFinalEscapeRequired" end
 	if manifest.ExtractionReadinessObjectiveId ~= manifest.RequiredObjectives[#manifest.RequiredObjectives].ObjectiveId
@@ -135,9 +148,11 @@ local function compileRegions(manifest: any)
 end
 
 local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?)
-	if typeof(source) ~= "table" then return nil, "InvalidCollection:" .. idKey end
+	local count = denseArrayLength(source)
+	if count == nil then return nil, "InvalidCollection:" .. idKey end
 	local output, seen = {}, {}
-	for _, record in ipairs(source) do
+	for index = 1, count do
+		local record = source[index]
 		if typeof(record) ~= "table" or typeof(record[idKey]) ~= "string" or record[idKey] == ""
 			or seen[record[idKey]] or not regionSet[record.RegionId] then
 			return nil, "InvalidOrDuplicateRecord:" .. idKey
