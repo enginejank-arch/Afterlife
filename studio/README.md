@@ -23,7 +23,7 @@ Every generated model is marked:
 
 The generated geometry is deliberately provisional. Coordinates, dimensions, routes, resource locations, shelters and marker placement are greybox placeholders for Studio traversal review. The objective graph IDs and dependency edges are transcribed from the canonical map specifications; progress thresholds, item requirements, costs, cooldowns, warning/active durations, yields, health and all other numeric tuning are not invented.
 
-The generator creates semantic folders and marker candidates to accelerate authoring. Objective prompts are disabled, ability definitions are incomplete, and the output is not a playable match template. MapLoader and MatchService must continue to fail closed for these prototypes.
+The generator creates semantic folders and marker candidates to accelerate authoring, including provisional boundary walls and two non-enforcing opening review volumes (Survivor opening pocket and first objective interaction). The review volumes explicitly set `GameplayProtectionImplemented=false`; they do not grant immunity or alter runtime targeting. Objective prompts are disabled, ability definitions are incomplete, and the output is not a playable match template. MapLoader and MatchService must continue to fail closed for these prototypes.
 
 ## Map-specific greybox goals
 
