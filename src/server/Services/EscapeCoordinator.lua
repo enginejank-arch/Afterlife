@@ -21,6 +21,9 @@ function EscapeCoordinator.new(dependencies: any)
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
 	local self = setmetatable({}, EscapeCoordinator)
 	self._players = dependencies.Players
+	self._isPlayer = dependencies.IsPlayer or function(player)
+		return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == self._players
+	end
 	self._objectives = dependencies.ObjectiveService
 	self._participants = dependencies.SurvivorStateService
 	self._roles = dependencies.RoleService
@@ -100,7 +103,7 @@ end
 
 function EscapeCoordinator:AttemptEscape(player: any, matchId: string, markerId: string)
 	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
+	if not self._isPlayer(player) or player.Parent ~= self._players
 		or typeof(matchId) ~= "string" or typeof(markerId) ~= "string" then
 		return "Rejected", nil, "InvalidEscapeRequest"
 	end
