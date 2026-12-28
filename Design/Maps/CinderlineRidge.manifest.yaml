@@ -186,11 +186,19 @@ shelters:
       regionId: CR_CAMPGROUND_SHELTER
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER, KIT_EMERGENCY_BEACON]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: CR_SHELTER_RANGER
       regionId: CR_RANGER_STATION
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_EMERGENCY_BEACON]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER, KIT_EMERGENCY_BEACON]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_CR_WATER_PUMP
