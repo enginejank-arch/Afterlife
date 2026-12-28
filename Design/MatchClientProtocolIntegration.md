@@ -94,7 +94,7 @@ The publisher validates the envelope shape and derives all match identity fields
 
 `SurvivorClientSnapshotProviders.new({ SurvivorStateService, CombatService, IsPlayer? })` creates two service-owned providers:
 
-- `SurvivorState` / `SelfParticipantState`: calls `SurvivorStateService:GetParticipantSnapshot(matchId, player.UserId)` and projects only `ParticipationState`, `StateRevision` and `PhaseRevision`. DomainRevision is the participant StateRevision. It omits role, UserId, timestamps, reconnect eligibility and internal reason codes.
+- `SurvivorState` / `SelfParticipantState`: calls `SurvivorStateService:GetParticipantSnapshot(matchId, player.UserId)` and projects only the invoking player's server-assigned `Role`, `ParticipationState`, `StateRevision` and `PhaseRevision`. DomainRevision is the participant StateRevision. It omits UserId, timestamps, reconnect eligibility and internal reason codes. Role assignment remains RoleService-owned; the client cannot choose or alter it.
 - `Combat` / `SelfCombatStatus`: calls `CombatService:GetParticipantCombatSnapshot(matchId, player)` and projects only Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, ParticipantStateRevision, CombatRevision and PhaseRevision. DomainRevision is CombatRevision. It omits UserId, PolicyVersion and SourceEffectId.
 - Optional `Inventory` / `SelfInventory`: when InventoryService is supplied, calls `InventoryService:GetInventorySnapshot(player)` and projects only ItemId/Quantity per stack plus CurrentWeight, MaxWeight and Revision. DomainRevision is Inventory.Revision. It omits UserId, UniqueId and all Metadata.
 
