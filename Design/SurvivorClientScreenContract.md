@@ -61,6 +61,18 @@ Critical threat/hazard cues need a visual shape/icon and text/caption equivalent
 - Fire spread and route warnings require bounded, readable zones and low-effects equivalents.
 - The Controller is an environmental player, not an embodied monster.
 
+## Physical map-content and interaction gates
+
+The current five-map crosswalk confirms that YAML and runtime MapManifestCatalog agree on MapId, pillar, threat archetype/controller mode, ordered region IDs, required/optional objective IDs, threat ability IDs and eleven canonical Survivor spawn IDs. Physical geometry and marker bindings are still unverified.
+
+Do not build clickable or quantity-bearing resource UI from the YAML node IDs: the authored YAML uses per-node `nodeId/itemId/yield/respawn`, while ResourceService/MapResourceDefinitionCompiler require `NodeInstanceId/ResourceId/ItemId/Quantity` and a server-resolved Part. The mapping from each physical node to a ResourceId is unresolved. Rookery's `ITEM_INCIDENT_LEDGER` also has no confirmed catalog definition.
+
+Do not enable shelter placement UI: YAML and runtime shelter-zone IDs disagree on all five maps, and footprint bounds, allowed buildables, structure limits and the placement geometry adapter remain unresolved.
+
+Do not enable objective interactions from prototype markers: the current objective markers carry stable point/marker identity, but ProximityPrompts remain disabled and ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds are still TBD. These markers are not runtime-bindable interactions.
+
+MapLoader requires eleven unique Survivor spawn BaseParts, and either ThreatSpawn for embodied Monster maps or ControllerAnchor for environmental Disaster maps, plus objective, extraction, resource, shelter, hazard and threat ability folders. The current map authoring crosswalk does not mark any map RuntimeReady. Do not present map-specific mechanics as playable until the five-map readiness gate passes.
+
 ## Contract and privacy rules
 
 - Client sends intent only; server derives Player/UserId, role, phase, position, target Instance, range/LOS, costs, progress, damage, item counts, escape and outcomes.
