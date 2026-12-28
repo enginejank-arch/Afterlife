@@ -122,8 +122,8 @@ run("terminal intent survives repository restart and upgrades atomically to resu
 	local repository, store, _, candidate, plan = fixture()
 	local stored, intent = repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1")
 	expect(stored, "IntentStored", "store intent")
-	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "intent candidate fingerprint")
-	expect(intent.OperationId, "OP_FINALIZE_1", "intent operation identity")
+	expect(intent.FinalizationIntent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "intent candidate fingerprint")
+	expect(intent.FinalizationIntent.OperationId, "OP_FINALIZE_1", "intent operation identity")
 
 	local resultStatus, _, resultReason = repository:GetResult(candidate.MatchId)
 	expect(resultStatus, "Pending", "unfinalized result status")
