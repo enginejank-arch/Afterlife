@@ -50,6 +50,9 @@
         },
         "MatchRecordRepositoryTest": {
           "$path": "tests/MatchRecordRepositoryTest.server.lua"
+        },
+        "TransferAttemptCorrelationTest": {
+          "$path": "tests/TransferAttemptCorrelationTest.server.lua"
         }
       }
     }
