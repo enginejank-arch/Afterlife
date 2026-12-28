@@ -92,6 +92,21 @@ ok, reason = emptyPublisher:PublishAll(player)
 expect(not ok and reason == "NoDomainsRegistered", "reject empty snapshot provider registry")
 emptyPublisher:Destroy()
 
+local spatialProvider = {
+	GetSafeSnapshot = function()
+		return {
+			SnapshotType = "PublicMapMarker",
+			DomainRevision = 1,
+			Payload = { Position = Vector3.new(10, 20, 30), Color = Color3.fromRGB(20, 30, 40) },
+		}
+	end,
+}
+ok, reason = publisher:RegisterDomain("PublicMap", spatialProvider)
+expect(ok, "register public map provider")
+ok, reason = publisher:PublishDomain(player, "PublicMap")
+expect(ok and snapshotCalls[#snapshotCalls].Envelope.Payload.Position == Vector3.new(10, 20, 30),
+	"allow safe immutable spatial value types")
+
 local badProvider = {
 	GetSafeSnapshot = function()
 		return { SnapshotType = "Unsafe", DomainRevision = 1, Payload = { Object = Instance.new("Part") } }
