@@ -108,6 +108,8 @@ function Service.new(dependencies: any)
 		_catalog = dependencies.AbilityCatalog,
 		_runtime = dependencies.AbilityRuntime,
 		_now = dependencies.Now,
+		_delay = dependencies.Delay or task.delay,
+		_cancelDelay = dependencies.CancelDelay or task.cancel,
 		_operationIdFactory = dependencies.OperationIdFactory,
 		_isPlayer = dependencies.IsPlayer or function(player)
 			return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == dependencies.Players
@@ -311,14 +313,14 @@ local function cleanupSucceeded(ok: boolean, status: any): boolean
 	return ok and (status == true or status == "Succeeded" or status == "AlreadyApplied")
 end
 
-local function cancelTelegraphTimer(record: any)
+local function cancelTelegraphTimer(record: any, cancelDelay: (any) -> ())
 	record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
 	local thread = record.TelegraphThread
 	record.TelegraphThread = nil
 	if thread ~= nil and coroutine.running() ~= thread then
 		-- Generation fencing remains authoritative if the thread is already
 		-- executing or the scheduler refuses cancellation.
-		pcall(task.cancel, thread)
+		pcall(cancelDelay, thread)
 	end
 end
 
@@ -326,7 +328,7 @@ function Service:_cancelRequest(match: any, record: any, reasonCode: string)
 	if record.State == "Applied" or record.State == "Rejected" or record.State == "Cancelled" then
 		return true, nil
 	end
-	cancelTelegraphTimer(record)
+	cancelTelegraphTimer(record, self._cancelDelay)
 	if record.Stage == "EffectCommit" and (record.State == "EffectCommitted" or record.State == "RecoveryPending") then
 		return false, "EffectOutcomeUncertain"
 	end
@@ -377,7 +379,7 @@ function Service:_commitRequest(match: any, record: any)
 	if match.IsPaused == true then return end
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
-	cancelTelegraphTimer(record)
+	cancelTelegraphTimer(record, self._cancelDelay)
 	if record.State == "Telegraphing" and record.PhaseRevision ~= match.PhaseRevision then
 		self:_cancelRequest(match, record, "StalePhaseRevision")
 		return
@@ -471,7 +473,7 @@ function Service:_advanceRequest(match: any, record: any)
 		if telegraphSnapshot.DurationSeconds > 0 then
 			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
 			local generation = record.TelegraphGeneration
-			local scheduledThread = task.delay(telegraphSnapshot.DurationSeconds, function()
+			local scheduledThread = self._delay(telegraphSnapshot.DurationSeconds, function()
 				local currentMatch = self._matches[match.MatchId]
 				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
 				if currentMatch ~= nil and currentMatch.IsPaused ~= true
@@ -679,7 +681,7 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 			for _, record in pairs(match.Requests) do
 				if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) then
 					record.PausedTelegraphRemaining = math.max(0, record.TelegraphEndsAt - now)
-					cancelTelegraphTimer(record)
+					cancelTelegraphTimer(record, self._cancelDelay)
 				end
 			end
 		end
@@ -724,7 +726,7 @@ function Service:SetMatchPaused(matchId: string, paused: boolean)
 			record.TelegraphEndsAt = now + remaining
 			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
 			local generation = record.TelegraphGeneration
-			local scheduledThread = task.delay(remaining, function()
+			local scheduledThread = self._delay(remaining, function()
 				local currentMatch = self._matches[matchId]
 				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
 				if currentMatch ~= nil and currentMatch.IsPaused ~= true
