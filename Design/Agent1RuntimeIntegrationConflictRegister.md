@@ -15,7 +15,7 @@ This register records source-verified conflicts discovered while integrating the
 | Gameplay catalog and resource compiler | #59 | codex/implementation-objective-interaction-matchplace-v1 @ `cfb664eb2c685921d620883d5d4ffd39efa38eb4` (base `9ff27c841b24874ee5f50b936d010570e80cd161`) | GameplayCatalog, MapResourceDefinitionCompiler, ResourceService schema and gameplay tests | Catalog/compiler and ResourceService imported; owner review required |
 | Five-map physical content | #63 | agent3/five-map-production-content @ `4e7cb2925a87e91a6c579ca034251b9e194bd291` (base `4859bfeec80ea7dc915451d33913e00634fceddc`) | Physical map authoring, validation and production assets | No map assets copied or promoted; interface questions posted to owner |
 | Agent 1 map readiness hardening | #68 | codex/agent1-five-map-catalog-readiness-20261228 @ `9edcd47bdbf40ea16eca5736ffdde974fa80fb55` (base `cfb664eb2c685921d620883d5d4ffd39efa38eb4`) | Exact canonical five-map set and runtime readiness gate | Separate draft PR stacked on #59 |
-| Agent 1 per-match factory integration | #69 | codex/agent1-gameplay-runtime-factory-20261228 @ `f8ea08e254c4580ff43b5dbe4c91c128e66c61e3` (base `ea807782fce530dc68b07cc237c0fe8fe1e78ea6`) | Per-match gameplay graph factory and cross-workstream interface reconciliation | Draft, open, unmerged; child of #67 |
+| Agent 1 per-match factory integration | #69 | codex/agent1-gameplay-runtime-factory-20261228 @ `9ee062f2913adab031228999c79191a9b505e970` (base `ea807782fce530dc68b07cc237c0fe8fe1e78ea6`) | Per-match gameplay graph factory and cross-workstream interface reconciliation | Draft, open, unmerged; child of #67 |
 
 The branches above are separate PR heads. Do not infer that one is an ancestor of another except where the PR base explicitly establishes it. The Agent 1 integration branch is based on PR #67's head and selectively ports files from #66 and #59.
 
@@ -142,7 +142,7 @@ The branch is PR [#69](https://github.com/enginejank-arch/Afterlife/pull/69), dr
 - ResourceService and tests from the PR #59 schema branch.
 - GameplayRuntimeFactory with explicit injected configuration and reverse-order cleanup.
 - MatchPlaceReadinessGate requiring the exact five-map catalog, all five maps runtime-ready and all required gameplay modules.
-- 50 test suites registered in test.project.json; all mapped test paths exist.
+- 53 test suites registered in test.project.json; all mapped test paths exist.
 
 ## Verification state
 
