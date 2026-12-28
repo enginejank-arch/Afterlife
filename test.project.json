@@ -53,6 +53,9 @@
         },
         "TransferAttemptCorrelationTest": {
           "$path": "tests/TransferAttemptCorrelationTest.server.lua"
+        },
+        "PlayerDataServiceRewardIdempotencyTest": {
+          "$path": "tests/PlayerDataServiceRewardIdempotencyTest.server.lua"
         }
       }
     }
