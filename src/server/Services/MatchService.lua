@@ -72,6 +72,7 @@ function MatchService.new(dependencies: any)
 		and typeof(dependencies.ResultSnapshotBuilder.Build) == "function", "ResultSnapshotBuilderRequired")
 	assert(typeof(dependencies.OperationIdFactory) == "function", "OperationIdFactoryRequired")
 	assert(typeof(dependencies.ScheduleDisconnectExpiry) == "function", "DisconnectExpirySchedulerRequired")
+	assert(typeof(dependencies.ScheduleCleanupRetry) == "function", "CleanupRetrySchedulerRequired")
 	assert(typeof(dependencies.ScheduleResultRetry) == "function", "ResultRetrySchedulerRequired")
 
 	local self = setmetatable({}, MatchService)
@@ -100,6 +101,7 @@ function MatchService.new(dependencies: any)
 	self._resultSnapshotBuilder = dependencies.ResultSnapshotBuilder
 	self._operationIdFactory = dependencies.OperationIdFactory
 	self._scheduleDisconnectExpiry = dependencies.ScheduleDisconnectExpiry
+	self._scheduleCleanupRetry = dependencies.ScheduleCleanupRetry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -1021,44 +1023,94 @@ function MatchService:GetMatchSnapshot()
 	return self:_snapshot(), nil
 end
 
-function MatchService:_cleanupMatch()
-	if self._cleaned or self._match == nil then return true end
-	self._cleaned = true
-	if typeof(self._objectives.ClearObjectives) == "function" then
-		pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
+function MatchService:_scheduleCleanupRetry(reasonCode: string)
+	if self._cleanupRetryScheduled or self._match == nil then return false end
+	self._cleanupAttempts = (self._cleanupAttempts or 0) + 1
+	local ok, scheduled = pcall(
+		self._scheduleCleanupRetry,
+		self._match.MatchId,
+		self._cleanupAttempts,
+		function() self:RetryCleanup() end
+	)
+	if ok and scheduled == true then
+		self._cleanupRetryScheduled = true
+		self.PhaseChanged:Fire("CleanupRetryScheduled", self:_snapshot())
+		return true
 	end
-	pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
-	pcall(function() self._roles:FinalizeMatch(self._match.MatchId) end)
-	pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
-	pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchCleanup") end)
-	pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
-	pcall(function() self._returns:DestroyMatch(self._match.MatchId, "ReturnComplete") end)
-	return true
+	self.PhaseChanged:Fire("CleanupRetryUnavailable:" .. reasonCode, self:_snapshot())
+	return false
+end
+
+function MatchService:RetryCleanup()
+	self._cleanupRetryScheduled = false
+	return self:_cleanupMatch()
+end
+
+function MatchService:_cleanupMatch()
+	if self._cleaned or self._match == nil then return true, nil end
+	local matchId = self._match.MatchId
+	local coreSteps = {
+		{ Name = "ThreatService", Run = function() return self._threats:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "CombatService", Run = function() return self._combat:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "MapHazardService", Run = function() return self._hazards:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "SurvivorStateService", Run = function() return self._participants:DestroyMatch(matchId, "MatchCleanup") end },
+	}
+	for _, step in ipairs(coreSteps) do
+		local ok, result, reason = pcall(step.Run)
+		if not ok or result ~= true then
+			self._cleanupPending = true
+			self:_scheduleCleanupRetry(step.Name)
+			return false, reason or (step.Name .. "CleanupPending")
+		end
+	end
+	local bestEffortSteps = {
+		function() self._outcomes:DestroyMatch(matchId) end,
+		function() self._escapeCoordinator:DestroyMatch(matchId) end,
+		function() self._objectiveInteractions:DestroyMatch(matchId) end,
+		function() self._roles:ClearAssignments(matchId) end,
+		function() self._roles:FinalizeMatch(matchId) end,
+		function() self._disasterController:DestroyMatch(matchId) end,
+		function() self._monsterController:DestroyMatch(matchId) end,
+		function() self._wildfire:DestroyMatch(matchId) end,
+		function() self._objectives:ClearObjectives(matchId) end,
+		function() self._mapLoader:DestroyMap(matchId) end,
+		function() self._returns:DestroyMatch(matchId, "ReturnComplete") end,
+	}
+	for _, step in ipairs(bestEffortSteps) do pcall(step) end
+	self._cleanupPending = false
+	self._cleaned = true
+	return true, nil
 end
 
 function MatchService:Destroy()
 	if self._destroyed then return true end
-	self._destroyed = true
 	self:_stopTimer()
 	if self._match ~= nil and not self._cleaned then
-		if typeof(self._objectives.ClearObjectives) == "function" then
-			pcall(function() self._objectives:ClearObjectives(self._match.MatchId) end)
+		local matchId = self._match.MatchId
+		local coreSteps = {
+			function() return self._threats:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._combat:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._hazards:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._participants:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+		}
+		for _, step in ipairs(coreSteps) do
+			local ok, result = pcall(step)
+			if not ok or result ~= true then
+				self:_scheduleCleanupRetry("ServiceShutdown")
+				return false
+			end
 		end
-		pcall(function() self._escapeCoordinator:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._objectiveInteractions:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._roles:ClearAssignments(self._match.MatchId) end)
-		-- Preserve the durable match selection if shutdown interrupts an active
-		-- match. Only the Closed phase calls FinalizeMatch and removes it.
-		pcall(function() self._disasterController:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._monsterController:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._wildfire:DestroyMatch(self._match.MatchId) end)
-		pcall(function() self._hazards:DestroyMatch(self._match.MatchId, "MatchDestroyed") end)
-		pcall(function() self._mapLoader:DestroyMap(self._match.MatchId) end)
+		pcall(function() self._outcomes:DestroyMatch(matchId) end)
+		pcall(function() self._escapeCoordinator:DestroyMatch(matchId) end)
+		pcall(function() self._objectiveInteractions:DestroyMatch(matchId) end)
+		pcall(function() self._roles:ClearAssignments(matchId) end)
+		pcall(function() self._disasterController:DestroyMatch(matchId) end)
+		pcall(function() self._monsterController:DestroyMatch(matchId) end)
+		pcall(function() self._wildfire:DestroyMatch(matchId) end)
+		pcall(function() self._objectives:ClearObjectives(matchId) end)
+		pcall(function() self._mapLoader:DestroyMap(matchId) end)
 	end
+	self._destroyed = true
 	self._match = nil
 	if self._returnReadyConnection then
 		self._returnReadyConnection:Disconnect()
@@ -1071,6 +1123,14 @@ function MatchService:Destroy()
 	if self._objectiveConnection then
 		self._objectiveConnection:Disconnect()
 		self._objectiveConnection = nil
+	end
+	if self._escapeConnection then
+		self._escapeConnection:Disconnect()
+		self._escapeConnection = nil
+	end
+	if self._participantConnection then
+		self._participantConnection:Disconnect()
+		self._participantConnection = nil
 	end
 	self.PhaseChanged:Destroy()
 	return true
