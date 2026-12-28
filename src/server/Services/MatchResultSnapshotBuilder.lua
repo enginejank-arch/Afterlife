@@ -68,6 +68,50 @@ local function cloneSerializable(value: any, ancestors: {[table]: boolean}?): an
 	return output
 end
 
+local function sanitizeThreatSnapshot(source: any): any
+	if typeof(source) ~= "table" then return { Requests = {} } end
+	local output = {
+		MatchId = source.MatchId,
+		MapId = source.MapId,
+		MapVersion = source.MapVersion,
+		ThreatUserId = source.ThreatUserId,
+		ThreatArchetypeId = source.ThreatArchetypeId,
+		ControllerMode = source.ControllerMode,
+		Phase = source.Phase,
+		PhaseRevision = source.PhaseRevision,
+		IsPaused = source.IsPaused == true,
+		ProductionReady = source.ProductionReady == true,
+		Revision = source.Revision,
+		Requests = {},
+	}
+	for _, request in ipairs(source.Requests or {}) do
+		if typeof(request) ~= "table" then error("InvalidThreatOperationFact") end
+		table.insert(output.Requests, {
+			UserId = request.UserId,
+			AbilityId = request.AbilityId,
+			ClientRequestId = request.ClientRequestId,
+			AbilityRequestId = request.AbilityRequestId,
+			EffectId = request.EffectId,
+			PhaseRevision = request.PhaseRevision,
+			State = request.State,
+			Stage = request.Stage,
+			RequestedAt = request.RequestedAt,
+			TelegraphStartedAt = request.TelegraphStartedAt,
+			TelegraphEndsAt = request.TelegraphEndsAt,
+			EffectCommitStartedAt = request.EffectCommitStartedAt,
+			CompletedAt = request.CompletedAt,
+			CancelReasonCode = request.CancelReasonCode,
+			Reason = request.Reason,
+			TelegraphStarted = request.TelegraphStartedAt ~= nil,
+			EffectCommitted = request.State == "Applied",
+		})
+	end
+	table.sort(output.Requests, function(a, b)
+		return tostring(a.AbilityRequestId) < tostring(b.AbilityRequestId)
+	end)
+	return cloneSerializable(output)
+end
+
 local function participantArray(snapshot: any, expectedUserIds: {number})
 	if typeof(snapshot) ~= "table" or typeof(snapshot.Participants) ~= "table"
 		or typeof(expectedUserIds) ~= "table" then
@@ -240,7 +284,7 @@ function Builder.Build(matchRecord: any, outcome: string, matchSnapshot: any,
 		error("InvalidMatchTerminalTimes")
 	end
 	if typeof(matchRecord.PartyGroups) ~= "table" then error("AuthoritativePartyGroupSnapshotRequired") end
-	local threatSnapshot = cloneSerializable(matchSnapshot.ThreatSnapshot or { Requests = {} })
+	local threatSnapshot = sanitizeThreatSnapshot(matchSnapshot.ThreatSnapshot or { Requests = {} })
 	if typeof(threatSnapshot.Requests) ~= "table" then error("ThreatRequestSnapshotRequired") end
 	local threatUserId = matchSnapshot.ThreatUserId
 	if not finite(threatUserId) or threatUserId <= 0 then
