@@ -53,9 +53,17 @@ local function config()
 				DisconnectedTerminal = { Currency = 1, Experience = 0 },
 			},
 		},
+		-- Test-only metrics mirror MatchResultSnapshotBuilder's validated facts.
+		-- These values are fixtures, not a production reward recommendation.
 		ContributionWeightsByRole = {
-			Threat = { DamageDealt = { CurrencyPerUnit = 2, ExperiencePerUnit = 1, MaximumUnits = 10 } },
-			Survivor = { ObjectivesCompleted = { CurrencyPerUnit = 3, ExperiencePerUnit = 1, MaximumUnits = 5 } },
+			Threat = {
+				ThreatAbilitiesResolved = { CurrencyPerUnit = 2, ExperiencePerUnit = 1, MaximumUnits = 10 },
+				ObjectiveContributions = { CurrencyPerUnit = 4, ExperiencePerUnit = 2, MaximumUnits = 5 },
+			},
+			Survivor = {
+				ObjectiveContributions = { CurrencyPerUnit = 4, ExperiencePerUnit = 1, MaximumUnits = 5 },
+				SuccessfulEscapes = { CurrencyPerUnit = 2, ExperiencePerUnit = 1, MaximumUnits = 1 },
+			},
 		},
 		MaximumGrantByRole = {
 			Threat = { Currency = 40, Experience = 25 },
@@ -76,19 +84,23 @@ local function result()
 			{
 				UserId = 1001,
 				Role = "Threat",
-				Outcome = "ThreatVictory",
+				Outcome = "SurvivorVictory",
+				TeamOutcome = "SurvivorVictory",
+				IndividualOutcome = "ThreatDefeat",
 				RewardEligible = true,
-				RewardEligibilityReason = "ValidatedParticipation",
-				ValidatedContribution = { DamageDealt = 2 },
+				RewardEligibilityReason = "ValidatedObjectiveOrCommittedThreatOperation",
+				ValidatedContribution = { ThreatAbilitiesResolved = 1, ObjectiveContributions = 1 },
 				ParticipationState = "Active",
 			},
 			{
 				UserId = 2001,
 				Role = "Survivor",
 				Outcome = "Escaped",
+				TeamOutcome = "SurvivorVictory",
+				IndividualOutcome = "Escaped",
 				RewardEligible = true,
-				RewardEligibilityReason = "ValidatedParticipation",
-				ValidatedContribution = { ObjectivesCompleted = 2 },
+				RewardEligibilityReason = "ValidatedObjectiveOrCommittedThreatOperation",
+				ValidatedContribution = { ObjectiveContributions = 1, SuccessfulEscapes = 1 },
 				ParticipationState = "Escaped",
 			},
 		},
@@ -204,7 +216,7 @@ run("unknown or excessive contribution metrics fail closed", function()
 	expect(status, "Pending", "status")
 	expect(reason, "UnconfiguredContributionMetric:UnapprovedMetric", "reason")
 	local excessive = result()
-	excessive.Participants[2].ValidatedContribution = { ObjectivesCompleted = 99 }
+	excessive.Participants[2].ValidatedContribution = { ObjectiveContributions = 99 }
 	local status2, _, reason2 = policy():Calculate(excessive, "TEST_REWARD_DEFINITION_V1")
 	expect(status2, "Pending", "excessive status")
 	expect(reason2, "ContributionMetricOutOfRange:ObjectivesCompleted", "excessive reason")
