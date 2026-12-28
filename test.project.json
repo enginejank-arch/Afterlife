@@ -245,6 +245,10 @@
         "MatchClientPublicationCoordinatorTest": {
           "$className": "Script",
           "$path": "tests/MatchClientPublicationCoordinatorTest.server.lua"
+        },
+        "OwnedServiceCleanupTest": {
+          "$className": "Script",
+          "$path": "tests/OwnedServiceCleanupTest.server.lua"
         }
       }
     },
