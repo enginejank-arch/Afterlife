@@ -1563,11 +1563,20 @@ end
 function MatchService:BindMovementValidator(movementValidator: any?): (boolean, string?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._objectiveInteractions == nil
-		or typeof(self._objectiveInteractions.SetMovementValidator) ~= "function" then
-		return false, "ObjectiveInteractionMovementBindingUnavailable"
+		or typeof(self._objectiveInteractions.SetMovementValidator) ~= "function"
+		or self._escapeCoordinator == nil
+		or typeof(self._escapeCoordinator.SetMovementValidator) ~= "function" then
+		return false, "ProximityInteractionMovementBindingUnavailable"
 	end
-	local ok, reason = self._objectiveInteractions:SetMovementValidator(movementValidator)
-	if ok ~= true then return false, reason or "ObjectiveInteractionMovementBindingFailed" end
+	local objectiveOk, objectiveReason = self._objectiveInteractions:SetMovementValidator(movementValidator)
+	if objectiveOk ~= true then
+		return false, objectiveReason or "ObjectiveInteractionMovementBindingFailed"
+	end
+	local escapeOk, escapeReason = self._escapeCoordinator:SetMovementValidator(movementValidator)
+	if escapeOk ~= true then
+		self._objectiveInteractions:SetMovementValidator(nil)
+		return false, escapeReason or "EscapeInteractionMovementBindingFailed"
+	end
 	return true, nil
 end
 
