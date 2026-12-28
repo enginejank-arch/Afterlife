@@ -32,6 +32,9 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	if matchRecord.MapId ~= nil and candidate.MapId ~= matchRecord.MapId then
 		return false, "ResultMapIdentityMismatch"
 	end
+	if matchRecord.MapVersion ~= nil and candidate.MapVersion ~= matchRecord.MapVersion then
+		return false, "ResultMapVersionMismatch"
+	end
 	if matchRecord.ThreatArchetypeId ~= nil and candidate.ThreatArchetypeId ~= matchRecord.ThreatArchetypeId then
 		return false, "ResultThreatIdentityMismatch"
 	end
