@@ -546,7 +546,12 @@ function Repository:MarkReturnRecoveryRequired(
 			if current.RecordRevision ~= expectedRevision then
 				return current, "Conflict", "RevisionMismatch"
 			end
-			if isFinite(entry.ClaimUntil) and entry.ClaimUntil > now then
+			local recoveryReasonCode = reasonCode
+			if not isFinite(entry.ClaimUntil) then
+				-- A missing/invalid lease cannot prove expiry. Preserve the claim
+				-- for explicit recovery, but surface the malformed lease distinctly.
+				recoveryReasonCode = "ReturnClaimLeaseInvalid"
+			elseif entry.ClaimUntil > now then
 				return current, "Pending", "ReturnClaimStillLive"
 			end
 
@@ -554,12 +559,12 @@ function Repository:MarkReturnRecoveryRequired(
 			local nextEntry = nextRecord.ReturnLedger[tostring(userId)]
 			nextEntry.State = "RecoveryRequired"
 			nextEntry.RecoveryAttemptId = returnAttemptId
-			nextEntry.RecoveryReasonCode = reasonCode
+			nextEntry.RecoveryReasonCode = recoveryReasonCode
 			nextEntry.RecoveryRequiredAt = now
 			nextEntry.ClaimUntil = nil
 			nextRecord.RecordRevision += 1
 			nextRecord.UpdatedAt = now
-			return nextRecord, "RecoveryRequired", reasonCode
+			return nextRecord, "RecoveryRequired", recoveryReasonCode
 		end)
 	end)
 end
