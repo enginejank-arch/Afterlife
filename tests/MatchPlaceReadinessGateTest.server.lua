@@ -100,6 +100,27 @@ run("complete dependency inventory and all five ready maps pass", function()
 		expect(combatConfigRequired, true, "CombatConfigProvider is required")
 		expect(gameplayCatalogRequired, true, "GameplayCatalog is required")
 		expect(resourceCompilerRequired, true, "MapResourceDefinitionCompiler is required")
+		local outcomeCoordinatorRequired, outcomePolicyRequired, snapshotBuilderRequired = false, false, false
+		local destinationAdapterRequired, transferAdapterRequired, arrivalRetryAdapterRequired = false, false, false
+		local monsterEffectsRequired, disasterEffectsRequired = false, false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "MatchOutcomeCoordinator" then outcomeCoordinatorRequired = true end
+			if moduleName == "MatchOutcomePolicyProvider" then outcomePolicyRequired = true end
+			if moduleName == "MatchResultSnapshotBuilder" then snapshotBuilderRequired = true end
+			if moduleName == "ReturnDestinationPolicyAdapter" then destinationAdapterRequired = true end
+			if moduleName == "ReturnTransferBackendAdapter" then transferAdapterRequired = true end
+			if moduleName == "ReturnArrivalRetryAdapter" then arrivalRetryAdapterRequired = true end
+			if moduleName == "MonsterEffectCatalog" then monsterEffectsRequired = true end
+			if moduleName == "DisasterEffectCatalog" then disasterEffectsRequired = true end
+		end
+		expect(outcomeCoordinatorRequired, true, "MatchOutcomeCoordinator is required")
+		expect(outcomePolicyRequired, true, "MatchOutcomePolicyProvider is required")
+		expect(snapshotBuilderRequired, true, "MatchResultSnapshotBuilder is required")
+		expect(destinationAdapterRequired, true, "ReturnDestinationPolicyAdapter is required")
+		expect(transferAdapterRequired, true, "ReturnTransferBackendAdapter is required")
+		expect(arrivalRetryAdapterRequired, true, "ReturnArrivalRetryAdapter is required")
+		expect(monsterEffectsRequired, true, "MonsterEffectCatalog is required")
+		expect(disasterEffectsRequired, true, "DisasterEffectCatalog is required")
 	expect(#report.RuntimeReadyMapIds, 5, "ready map count")
 	expect(reason, nil, "reason")
 end)
