@@ -21,11 +21,15 @@ local notificationRemote = {
 	end,
 }
 local http = { GenerateGUID = function() return "event-guid-1" end }
-local player: any = { Name = "Survivor" }
+local player: any = { Name = "Survivor", UserId = 123 }
 local context = {
 	MatchId = "match-1", MapId = "HollowForest", MapVersion = "map-v1",
 	MatchConfigVersion = "config-v1", Phase = "Active", PhaseRevision = 4,
+	UserId = 123, InRoster = true,
 }
+local function isTestPlayer(target: any): boolean
+	return target == player
+end
 local publisher = MatchSnapshotPublisher.new({
 	ProtocolVersion = "1",
 	MatchSnapshotRemote = snapshotRemote,
@@ -34,6 +38,7 @@ local publisher = MatchSnapshotPublisher.new({
 		if target ~= player then return nil end
 		return context
 	end,
+	IsPlayer = isTestPlayer,
 	HttpService = http,
 	Clock = function() return 123 end,
 })
@@ -75,8 +80,20 @@ expect(snapshot.MatchId == "match-1" and snapshot.MapId == "HollowForest", "deri
 expect(snapshot.DomainRevision == 7 and snapshot.Payload.Required == 4, "publish provider projection")
 expect(snapshot.ServerTimestamp == 123, "stamp server time")
 
-ok, reason = publisher:PublishDomain({ Name = "Intruder" }, "Objectives")
-expect(not ok and reason == "MatchContextUnavailable", "deny player without match context")
+ok, reason = publisher:PublishDomain({ Name = "Intruder", UserId = 456 }, "Objectives")
+expect(not ok and reason == "MatchContextUnavailable", "deny non-Player recipient without match context")
+local previousSnapshotCount = #snapshotCalls
+context.InRoster = false
+ok, reason = publisher:PublishDomain(player, "Objectives")
+expect(not ok and reason == "MatchContextUnavailable" and #snapshotCalls == previousSnapshotCount,
+	"deny a connected player whose server context says they are not admitted to the roster")
+context.InRoster = true
+local correctUserId = context.UserId
+context.UserId = 999
+ok, reason = publisher:PublishDomain(player, "Objectives")
+expect(not ok and reason == "MatchContextUnavailable" and #snapshotCalls == previousSnapshotCount,
+	"deny context bound to a different player identity")
+context.UserId = correctUserId
 ok, reason = publisher:PublishDomain(player, "ThreatPositions")
 expect(not ok and reason == "DomainUnavailable", "deny unregistered domain")
 
@@ -85,6 +102,7 @@ local emptyPublisher = MatchSnapshotPublisher.new({
 	MatchSnapshotRemote = snapshotRemote,
 	MatchNotificationRemote = notificationRemote,
 	GetPlayerMatchContext = function() return context end,
+	IsPlayer = isTestPlayer,
 	HttpService = http,
 	Clock = function() return 123 end,
 })
@@ -102,6 +120,7 @@ local partialPublisher = MatchSnapshotPublisher.new({
 	},
 	MatchNotificationRemote = notificationRemote,
 	GetPlayerMatchContext = function() return context end,
+	IsPlayer = isTestPlayer,
 	HttpService = http,
 	Clock = function() return 123 end,
 })
@@ -174,6 +193,7 @@ local clockPublisher = MatchSnapshotPublisher.new({
 	MatchSnapshotRemote = snapshotRemote,
 	MatchNotificationRemote = notificationRemote,
 	GetPlayerMatchContext = function() return context end,
+	IsPlayer = isTestPlayer,
 	HttpService = http,
 	Clock = function() return math.huge end,
 })
