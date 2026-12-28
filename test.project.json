@@ -163,6 +163,14 @@
         "MatchBackendTransferAttemptTest": {
           "$className": "Script",
           "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
+        },
+        "MatchmakingQueueMessagingAdapterTest": {
+          "$className": "Script",
+          "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
+        },
+        "MatchmakingQueueWorkerTest": {
+          "$className": "Script",
+          "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
         }
       }
     },
