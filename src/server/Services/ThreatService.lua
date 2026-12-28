@@ -167,7 +167,7 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if purpose == "Production" and productionReady ~= true then
 		return "Unavailable", nil, productionReason or "ThreatAbilityCatalogNotProductionReady"
 	end
-	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph" }) do
+	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph", "SetMatchPaused" }) do
 		if typeof(self._runtime[methodName]) ~= "function" then return "Unavailable", nil, "ThreatRuntimeMissing:" .. methodName end
 	end
 	local existing = self._matches[matchContext.MatchId]
@@ -200,6 +200,9 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
 	local runtimeContext = table.clone(matchContext)
 	runtimeContext.MapContext = mapContext
+	runtimeContext.ThreatUserId = threatUserId
+	runtimeContext.ThreatRole = threatRole
+	runtimeContext.ControllerMode = profile.ControllerMode
 	local match = {
 		MatchId = matchContext.MatchId,
 		Context = runtimeContext,
@@ -219,14 +222,35 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 		Requests = {},
 		RequestsByClientId = {},
 		Destroyed = false,
+		IsPaused = false,
+		PausePending = false,
 		InitializeFingerprint = fingerprint,
 		CreatedAt = now,
 		Revision = 1,
 	}
+	local abilityDefinitions = {}
 	for _, abilityId in ipairs(manifest.ThreatAbilities) do
 		local definition = self._catalog.Get(match.MapId, abilityId)
-		if definition == nil then return "Rejected", nil, "ThreatAbilityDefinitionMissing:" .. abilityId end
+		if definition == nil then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "AbilityDefinitionMissing") end)
+			return "Rejected", nil, "ThreatAbilityDefinitionMissing:" .. abilityId
+		end
 		match.Abilities[abilityId] = definition
+		table.insert(abilityDefinitions, definition)
+	end
+	if purpose == "Production" then
+		if typeof(self._runtime.ValidateMapReadiness) ~= "function" then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "RuntimeReadinessMissing") end)
+			return "Unavailable", nil, "ThreatRuntimeMapReadinessValidationMissing"
+		end
+		local runtimeReady, readinessSnapshot, readinessReason = self._runtime:ValidateMapReadiness(
+			runtimeContext, abilityDefinitions
+		)
+		if runtimeReady ~= true then
+			pcall(function() self._runtime:DestroyMatch(match.MatchId, "RuntimeNotReady") end)
+			return "Unavailable", nil, readinessReason or "ThreatRuntimeNotReady"
+		end
+		match.RuntimeReadiness = readinessSnapshot
 	end
 	self._matches[match.MatchId] = match
 	return "Succeeded", self:GetThreatSnapshot(match.MatchId), nil
@@ -261,7 +285,14 @@ function Service:GetAbilitySnapshot(player: any)
 	return "Found", freezeDeep({
 		MatchId = match.MatchId,
 		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		ThreatUserId = match.ThreatUserId,
 		ThreatArchetypeId = match.ThreatRole,
+		ControllerMode = match.ControllerMode,
+		Phase = match.Phase,
+		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
+		PausePending = match.PausePending == true,
 		Abilities = self._catalog.GetMapAbilities(match.MapId),
 		Runtime = runtimeSnapshot,
 	}), nil
@@ -326,6 +357,7 @@ function Service:_cancelRequest(match: any, record: any, reasonCode: string)
 end
 
 function Service:_commitRequest(match: any, record: any)
+	if match.IsPaused == true then return end
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
 	if record.State == "Telegraphing" and record.PhaseRevision ~= match.PhaseRevision then
@@ -346,9 +378,9 @@ function Service:_commitRequest(match: any, record: any)
 		record.EffectSnapshot = effectSnapshot
 		record.CompletedAt = self._now()
 		record.Reason = nil
-	elseif status == "Pending" or status == "Unavailable" then
+	elseif status == "Pending" or status == "Unavailable" or status == "Conflict" then
 		record.State = "RecoveryPending"
-		record.Reason = reason or "EffectCommitPending"
+		record.Reason = reason or if status == "Conflict" then "EffectCommitIdentityConflict" else "EffectCommitPending"
 	else
 		record.CleanupTerminalState = "Rejected"
 		record.CleanupFinalReason = reason or "EffectCommitRejected"
@@ -419,10 +451,14 @@ function Service:_advanceRequest(match: any, record: any)
 		record.TelegraphEndsAt = record.TelegraphStartedAt + telegraphSnapshot.DurationSeconds
 		match.Revision += 1
 		if telegraphSnapshot.DurationSeconds > 0 then
+			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+			local generation = record.TelegraphGeneration
 			task.delay(telegraphSnapshot.DurationSeconds, function()
 				local currentMatch = self._matches[match.MatchId]
 				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
-				if currentRecord ~= nil and currentRecord.State == "Telegraphing" then
+				if currentMatch ~= nil and currentMatch.IsPaused ~= true
+					and currentRecord ~= nil and currentRecord.State == "Telegraphing"
+					and currentRecord.TelegraphGeneration == generation then
 					self:_commitRequest(currentMatch, currentRecord)
 				end
 			end)
@@ -451,6 +487,7 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 		if candidate.ThreatUserId == player.UserId then match = candidate break end
 	end
 	if match == nil then return "Rejected", nil, "PlayerIsNotActiveThreat" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not match.ProductionReady then return "Unavailable", nil, "ThreatAbilityCatalogNotProductionReady" end
 	local definition = match.Abilities[abilityId]
 	if definition == nil then return "Rejected", nil, "AbilityNotAvailableOnMap" end
@@ -544,9 +581,12 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 					record.EffectSnapshot = effectRecord.Snapshot
 					record.CompletedAt = self._now()
 					record.Reason = nil
-				elseif effectRecord.Status == "Rejected" or effectRecord.Status == "Conflict" then
+				elseif effectRecord.Status == "Rejected" then
 					record.State = "Rejected"
 					record.Reason = effectRecord.Reason or "EffectCommitRejected"
+				elseif effectRecord.Status == "Conflict" then
+					record.State = "RecoveryPending"
+					record.Reason = effectRecord.Reason or "EffectCommitIdentityConflict"
 				end
 			elseif ok and status == "NotFound" then
 				-- Retry only with the same server EffectId; the executor must deduplicate it.
@@ -590,6 +630,82 @@ function Service:CancelAbility(player: any, abilityId: string, requestId: string
 	return "Succeeded", self:_requestSnapshot(record), nil
 end
 
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused and match.PausePending ~= true then return true, nil end
+	local now = self._now()
+	if not isFinite(now) then return false, "ThreatClockUnavailable" end
+
+	if paused then
+		if match.IsPaused ~= true then
+			match.IsPaused = true
+			for _, record in pairs(match.Requests) do
+				if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) then
+					record.PausedTelegraphRemaining = math.max(0, record.TelegraphEndsAt - now)
+					record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+				end
+			end
+		end
+		local runtimeOk, runtimePaused, runtimeReason = pcall(
+			self._runtime.SetMatchPaused, self._runtime, matchId, true
+		)
+		if not runtimeOk or runtimePaused ~= true then
+			match.PausePending = true
+			match.Revision += 1
+			return false, runtimeReason or runtimePaused or "ThreatRuntimePausePending"
+		end
+		match.PausePending = false
+		match.Revision += 1
+		return true, nil
+	end
+
+	-- Never unfreeze the request/telegraph layer until the injected ability runtime
+	-- confirms that resource, cooldown and embodied movement clocks have resumed.
+	if match.IsPaused ~= true then return true, nil end
+	if match.PausePending == true then
+		local ensured, ensuredPaused, ensureReason = pcall(
+			self._runtime.SetMatchPaused, self._runtime, matchId, true
+		)
+		if not ensured or ensuredPaused ~= true then
+			return false, ensureReason or ensuredPaused or "ThreatRuntimePauseReconcilePending"
+		end
+	end
+	local runtimeOk, runtimeResumed, runtimeReason = pcall(
+		self._runtime.SetMatchPaused, self._runtime, matchId, false
+	)
+	if not runtimeOk or runtimeResumed ~= true then
+		match.PausePending = true
+		return false, runtimeReason or runtimeResumed or "ThreatRuntimeResumePending"
+	end
+	match.IsPaused = false
+	match.PausePending = false
+	for _, record in pairs(match.Requests) do
+		if record.State == "Telegraphing" and record.PausedTelegraphRemaining ~= nil then
+			local remaining = record.PausedTelegraphRemaining
+			record.PausedTelegraphRemaining = nil
+			record.TelegraphStartedAt = now
+			record.TelegraphEndsAt = now + remaining
+			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+			local generation = record.TelegraphGeneration
+			task.delay(remaining, function()
+				local currentMatch = self._matches[matchId]
+				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
+				if currentMatch ~= nil and currentMatch.IsPaused ~= true
+					and currentMatch.PausePending ~= true
+					and currentRecord ~= nil and currentRecord.State == "Telegraphing"
+					and currentRecord.TelegraphGeneration == generation then
+					self:_commitRequest(currentMatch, currentRecord)
+				end
+			end)
+		end
+	end
+	match.Revision += 1
+	return true, nil
+end
+
 function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
@@ -629,7 +745,9 @@ function Service:GetThreatSnapshot(matchId: string)
 		ControllerMode = match.ControllerMode,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
+		IsPaused = match.IsPaused == true,
 		ProductionReady = match.ProductionReady,
+		RuntimeReadiness = match.RuntimeReadiness,
 		Revision = match.Revision,
 		Requests = requests,
 	})
@@ -640,6 +758,10 @@ function Service:GetReadiness(matchId: string)
 	local match = self._matches[matchId]
 	if match == nil then return false, "MatchNotInitialized" end
 	if not match.ProductionReady then return false, "ThreatAbilityCatalogNotProductionReady" end
+	if typeof(match.RuntimeReadiness) ~= "table"
+		or match.RuntimeReadiness.AbilityProfileCount ~= #match.Abilities then
+		return false, "ThreatRuntimeProfilesNotReady"
+	end
 	return true, nil
 end
 
