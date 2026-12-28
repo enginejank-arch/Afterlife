@@ -35,6 +35,23 @@ local function hasCanonicalSurvivorSpawns(folder: Instance, expectedCandidates: 
 	return true
 end
 
+local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
+	local expected, found = {}, {}
+	for _, id in ipairs(expectedIds) do
+		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
+		expected[id] = true
+	end
+	for _, child in ipairs(folder:GetChildren()) do
+		if not child:IsA("BasePart") then return false end
+		local id = child:GetAttribute("VolumeId")
+		if typeof(id) ~= "string" or id == "" or found[id] or not expected[id] then return false end
+		found[id] = true
+	end
+	for id in pairs(expected) do if not found[id] then return false end end
+	return true
+end
+
 local function safeMatchSuffix(matchId: string): string?
 	if typeof(matchId) ~= "string" or #matchId < 1 or #matchId > 64 then return nil end
 	if string.match(matchId, "^[%w%-]+$") == nil then return nil end
@@ -104,6 +121,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 			return false, nil, "MapVersionBundleMismatch"
 		end
 	end
+	local protectedVolumes = template:FindFirstChild("ProtectedVolumes")
 	local hazardZones = template:FindFirstChild("HazardZones")
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
@@ -125,6 +143,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or extractionPoints == nil or not extractionPoints:IsA("Folder")
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
 		or shelterZones == nil or not shelterZones:IsA("Folder")
+		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
+		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
 		or hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
 		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder") then
@@ -135,6 +155,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
 	for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
+		"ProtectedVolumes",
 		"ThreatSpawn",
 		"ControllerAnchor",
 		"ObjectiveDefinitions",
@@ -154,6 +175,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		VersionBundle = MapCatalog.GetVersionBundle(mapId),
 		Manifest = compiledManifest,
 		ControllerMode = controllerMode,
+		ProtectedVolumes = protectedVolumes,
 		HazardZones = clone:FindFirstChild("HazardZones"),
 		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
