@@ -163,9 +163,8 @@ function MatchClientState:ApplyResponse(envelope: any): (boolean, string?)
 	if self._protocolVersion ~= nil and envelope.ProtocolVersion ~= self._protocolVersion then
 		return false, "ProtocolVersionMismatch"
 	end
-	-- The client records only a response it can correlate to an outstanding local
-	-- request. This implementation does not originate mutations until domain schemas
-	-- and limits are approved by their owning services.
+	-- Record the validated envelope for client diagnostics. Mutation requests remain
+	-- disabled until domain schemas and limits are approved by their owning services.
 	self._lastResponse = {
 		RequestId = envelope.RequestId,
 		OperationId = envelope.OperationId,
