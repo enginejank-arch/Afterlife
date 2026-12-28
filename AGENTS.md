@@ -88,3 +88,12 @@ The task is not done when all draft PRs are merged. It is done only when:
 5. The full launch shop catalog is complete and every listed launch product has a real, tested acquisition/grant/ownership/equip/recovery path.
 6. Build, static validation, automated tests, multi-client Studio scenarios, and launch configuration checks pass.
 7. Remaining external dependencies are precisely identified, isolated to the affected deployment operation and documented. Never label an unverified item complete; continue all implementable work instead of waiting for owner intervention.
+
+## Owner ratification — current authored V1 design corpus (28 December 2026)
+
+The Project Owner has ratified the design choices and authored specifications in the current Ruin Season V1 design corpus in the canonical Obsidian vault. Treat the current V1 map dossiers/manifests, threat and Survivor mechanics, lobby/party/matchmaking and post-match flows, objectives/resources/crafting/shelters, combat/state/results/rewards/progression/persistence, shop experience, UI/accessibility, art/model/animation/audio/VFX/material direction, and their supporting architecture/API/production specifications as owner-approved design direction. Do not stop for per-document, per-feature, per-map, per-ability or ordinary numerical-balance approval. This includes documented proposed/provisional design values where the only missing gate was owner design approval.
+
+OD-070 is ratified: party membership is atomic for queue admission and continuity, but a party member may be selected as the match's sole human Threat Controller; the remaining admitted members play as Survivors in the same match. Assign roles against the final authoritative roster. Preserve the 2–12 match cap, exactly one human Threat Controller, 1–11 Survivors, whole-group admission and OD-069's no-player-role-choice rule. This supersedes only OD-067's Survivor-only party-role restriction.
+
+This ratification applies to the current V1 corpus, not archived/legacy material or explicitly post-V1/deferred ideas. It approves design direction only; it does not certify code, authored Studio templates, runtime readiness, tests, Studio execution, multiplayer playtesting, publication or deployment. Never invent PlaceIds, asset/product IDs, platform prices, credentials, legal clearances or verification evidence. Continue implementation and verification without waiting for further routine owner approval.
+
