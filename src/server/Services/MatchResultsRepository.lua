@@ -334,6 +334,13 @@ function Repository:_update(matchId: string, transform: (any) -> (any, string, s
 				decision = { Status = "UnsupportedSchema", Reason = "UnsupportedSchema" }
 				return current
 			end
+			if current ~= nil then
+				local aggregateValid, aggregateReason = validateAggregate(current, matchId, self._schemaVersion)
+				if not aggregateValid then
+					decision = { Status = "RecoveryRequired", Reason = aggregateReason or "AggregateShapeInvalid" }
+					return current
+				end
+			end
 			local nextRecord, status, reason = transform(current)
 			decision = { Status = status, Reason = reason }
 			return nextRecord
@@ -420,7 +427,13 @@ end
 
 function Repository:GetResult(matchId: string)
 	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
-	return self:_serialize(matchId, function() return self:_read(matchId) end)
+	return self:_serialize(matchId, function()
+		local status, aggregate, reason = self:_read(matchId)
+		if status ~= "Found" or aggregate == nil then return status, aggregate, reason end
+		local valid, validationReason = validateAggregate(aggregate, matchId, self._schemaVersion)
+		if not valid then return "RecoveryRequired", nil, validationReason or "AggregateShapeInvalid" end
+		return "Found", aggregate, nil
+	end)
 end
 
 function Repository:_validMatchId(matchId: any): boolean
