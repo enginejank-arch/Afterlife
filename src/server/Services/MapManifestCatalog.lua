@@ -11,7 +11,7 @@ local function node(id: string, dependencies: {string}, objectiveType: string?)
 		Name = id,
 		Description = "Server-authored greybox objective placeholder.",
 		ObjectiveType = objectiveType or "RequiredObjective",
-		RequiredProgress = 1,
+		-- RequiredProgress remains unset until the map owner approves the value.
 		RequiredPlayers = 1,
 		Dependencies = dependencies,
 	}
