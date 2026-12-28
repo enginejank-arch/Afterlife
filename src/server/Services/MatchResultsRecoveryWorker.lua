@@ -270,6 +270,11 @@ function Worker:RunPass(cursor: string?)
 						elseif dispatchStatus == "Pending" then
 							summary.ReturnsPending += 1
 							if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
+							if isBudgetUnavailable(dispatchReason) then
+								passReason = dispatchReason
+								pageBudgetBlocked = true
+								break
+							end
 						end
 					elseif not contextOk then
 						summary.ReturnsPending += 1
