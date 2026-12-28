@@ -40,10 +40,18 @@ local function resultFixture()
 				Participants = { { UserId = 10, Role = "Survivor" } } }
 		end,
 		ValidateCandidate = function(candidate) return candidate.MatchId == "M1", nil end,
-		RewardPolicy = { BuildRewardPlan = function()
+		RewardPolicy = { BuildRewardPlan = function(candidate)
 			planCalls += 1
-			return { RewardPlanId = "P1", RewardDefinitionVersion = "injected", Fingerprint = "FP1",
-				Grants = { { GrantId = "G1", UserId = 10, PayloadFingerprint = "GF1", Payload = { Currency = 5 } } } }
+			return {
+				RewardPlanId = "P1",
+				RewardDefinitionVersion = "injected",
+				MatchId = candidate.MatchId,
+				ResultId = candidate.ResultId,
+				ResultRevision = candidate.ResultRevision,
+				ResultFingerprint = candidate.ResultFingerprint,
+				Fingerprint = "FP1",
+				Grants = { { GrantId = "G1", UserId = 10, PayloadFingerprint = "GF1", Payload = { Currency = 5 } } },
+			}
 		end },
 		OperationIdFactory = function() return "M1:R1:finalize" end,
 	})
