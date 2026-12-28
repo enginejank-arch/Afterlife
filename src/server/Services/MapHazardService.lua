@@ -419,7 +419,7 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	return "Succeeded", copySnapshot(effect), nil
 end
 
-function MapHazardService:ValidateEffectDefinition(matchId: string, effectDefinitionId: string)
+function MapHazardService:ValidateEffectDefinition(matchId: string, effectDefinitionId: string, requireActive: boolean?)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if typeof(effectDefinitionId) ~= "string" or effectDefinitionId == "" then
 		return false, "InvalidEffectDefinitionId"
@@ -430,6 +430,9 @@ function MapHazardService:ValidateEffectDefinition(matchId: string, effectDefini
 	if typeof(definition) ~= "table" or typeof(definition.Apply) ~= "function"
 		or typeof(definition.Clear) ~= "function" then
 		return false, "HazardEffectDefinitionMissing:" .. effectDefinitionId
+	end
+	if requireActive == true and definition.SupportsActive ~= true then
+		return false, "HazardEffectActiveRouteUnsupported:" .. effectDefinitionId
 	end
 	return true, nil
 end
