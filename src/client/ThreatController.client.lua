@@ -439,6 +439,15 @@ local function getAimPosition(): Vector3?
 	return selectedAim
 end
 
+local function abilityAllowsPhase(ability: any, phase: string): boolean
+	local allowlist = ability.ActivationPhaseAllowlist
+	if typeof(allowlist) ~= "table" then return false end
+	for _, allowedPhase in ipairs(allowlist) do
+		if allowedPhase == phase then return true end
+	end
+	return false
+end
+
 local function requestAbility(ability: any)
 	if activeRemote == nil or currentSnapshot == nil or currentSnapshot.Match == nil then return end
 	local match = currentSnapshot.Match
@@ -446,8 +455,8 @@ local function requestAbility(ability: any)
 		statusLabel.Text = "Match paused. Ability requests are disabled."
 		return
 	end
-	if match.Phase ~= "Active" then
-		statusLabel.Text = "Abilities are available only during the Active phase."
+	if not abilityAllowsPhase(ability, match.Phase) then
+		statusLabel.Text = "This ability is unavailable in the current match phase."
 		return
 	end
 	local targetingMode = ability.TargetingMode
@@ -527,7 +536,7 @@ local function updateAbilities(snapshot: any)
 			label ..= "\n" .. tostring(ability.Description or "")
 		end
 		button.Text = label
-		local canActivate = match.Phase == "Active" and not match.IsPaused
+		local canActivate = abilityAllowsPhase(ability, match.Phase) and not match.IsPaused
 			and cooldown <= 0 and pendingOperation == nil
 		button.Active = canActivate
 		button.AutoButtonColor = canActivate
