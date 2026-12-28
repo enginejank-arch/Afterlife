@@ -69,9 +69,9 @@ expect(coordinator:GetReadiness(context), true, "candidate algorithm test readin
 
 local originalGetPolicies = policyProvider.GetPolicies
 policyProvider.GetPolicies = function()
-	local policies = originalGetPolicies()
+	local status, policies, policyReason = originalGetPolicies()
 	policies.DisconnectPolicyVersion = "RS_DISCONNECT_FUTURE_OWNER_VERSION"
-	return "Found", policies, nil
+	return status, policies, policyReason
 end
 local unsupportedReady, unsupportedReason = coordinator:GetReadiness(context)
 expect(unsupportedReady, false, "unimplemented policy version readiness")
