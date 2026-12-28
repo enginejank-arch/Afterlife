@@ -60,6 +60,8 @@ expect(accepted, "accept fresh notification")
 local lastNotification = state:GetView().LastNotification
 expect(lastNotification.EventType == "ObjectiveChanged" and lastNotification.OperationId == "operation-1"
 	and lastNotification.Payload.State == "InProgress", "retain approved event type, operation identity and projected payload")
+lastNotification.Payload.State = "LocallyMutated"
+expect(state:GetView().LastNotification.Payload.State == "InProgress", "notification view must not expose mutable internal state")
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
 	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
