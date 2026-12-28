@@ -1,6 +1,6 @@
 # Agent 2 Threat Runtime and Match Completion Integration Contract
 
-**Status:** Source-audited against Agent 2 PR #66 head `cc1e360f07263816d74f56743268422de0bc0788` (2026-12-28).  
+**Status:** Source-audited against Agent 2 PR #66 head `3ad48fd9dccfc9e99867a709488d562201ab1022` (2026-12-28).  
 **Scope:** Agent 2-owned services and their boundary with Agent 1's MatchPlace composition.  
 **Authority:** MatchService remains the only match phase/winner owner. This note does not approve gameplay policy or production tuning.
 
@@ -59,7 +59,7 @@ Do not use candidate policies or test fixtures as production defaults. Missing o
 
 ## Test and evidence status
 
-PR #66 currently registers 51 server suites and reports all registered source paths present, including `MatchServiceDisconnectRecoveryTest` and Research/113. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
+PR #66 currently registers 52 server suites and reports all registered source paths present, including `MatchServiceDisconnectRecoveryTest` and Research/113. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
 
 Agent 1's PR #69 reports 63 registered suites with all mapped source paths present, also as source-level evidence only. Re-run the combined suite after reconciling the latest Agent 2 delta; record exact commands, exit codes and artifacts.
 
@@ -98,7 +98,7 @@ Agent 1's PR #67 review found that the earlier `HandlePlayerRemoving` path could
 
 The Monster and Disaster effect adapters now export Pause/Resume hooks as well as Apply/Clear. MapHazardService coordinates those hooks with hazard expiry freezing, and the Root Snare adapter unregisters/re-registers touch connections while restoring only the movement state it owns. Catalog coverage now asserts that all five-map effect adapters expose the pause/resume contract and that active map hazard effects can pause and resume.
 
-**Current verification status:** 51 test suites are registered and all mapped file paths exist. No test execution, Luau analysis, Rojo build, Studio, multiplayer, DataStore/Teleport, publish or deployment result is claimed. Candidate policy versions remain rejected by the production provider.
+**Current verification status:** 51 test suites are registered and all mapped file paths exist. GitHub Actions run [#52269965975](https://github.com/enginejank-arch/Afterlife/actions/runs/52269965975) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds of all three projects, and unique registration/path validation for 52 tests on head `3ad48fd9dccfc9e99867a709488d562201ab1022`. TestEZ, Studio, multiplayer, DataStore/Teleport, publish and deployment are not executed or claimed. Candidate policy versions remain rejected by the production provider.
 
 ## Integration action from PR #69 source audit
 
@@ -119,7 +119,7 @@ Implemented on the Agent 2 branch:
 - Verify the reward plan references the exact candidate MatchId, ResultId, ResultRevision and ResultFingerprint.
 - Register `tests/MatchResultsServiceTest.server.lua`; align `MatchResultsRewardIntegrationTest` to the candidate-bound plan contract.
 
-The new test project registers 51 server suites; every registered test source path is present. A pinned GitHub Actions workflow was added to compile every Luau source/test file, build `default.project.json`, `match.project.json`, and `test.project.json` with Rojo 7.8.1, and validate unique registered test paths.
+The new test project registers 52 server suites; every registered test source path is present. A pinned GitHub Actions workflow was added to compile every Luau source/test file, build `default.project.json`, `match.project.json`, and `test.project.json` with Rojo 7.8.1, and validate unique registered test paths.
 
 **CI evidence:** workflow `Luau syntax and project validation` passed on latest code head `f8af93441747c7a5529a7753523f3317522f5c73` and on later research/index heads `6308c6ac53455d79fdf410f9088c74f0acae46b9` and `db8b060f39ce8e70a1ca8d749a0974d778bbfc65`. See https://github.com/enginejank-arch/Afterlife/actions/runs/52269849276.
 
