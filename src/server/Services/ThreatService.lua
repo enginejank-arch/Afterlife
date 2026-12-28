@@ -292,6 +292,7 @@ function Service:GetAbilitySnapshot(player: any)
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		IsPaused = match.IsPaused == true,
+		PausePending = match.PausePending == true,
 		Abilities = self._catalog.GetMapAbilities(match.MapId),
 		Runtime = runtimeSnapshot,
 	}), nil
