@@ -338,6 +338,9 @@ function MatchService:InitializeMatch(matchRecord: any)
 		self._mapLoader:DestroyMap(matchRecord.MatchId)
 		return false, nil, "ProductionMapVersionMissing"
 	end
+	matchRecord = table.clone(matchRecord)
+	matchRecord.MapVersion = mapData.MapVersion
+	matchRecord.ThreatArchetypeId = MapCatalog.GetThreatRole(matchRecord.MapId)
 	local baseContext = {
 		MatchId = matchRecord.MatchId,
 		MapId = matchRecord.MapId,
