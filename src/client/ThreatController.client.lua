@@ -223,6 +223,39 @@ local statusLabel = make("TextLabel", {
 make("UICorner", { CornerRadius = UDim.new(0, 5) }, statusLabel)
 make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, statusLabel)
 
+local targetPrompt = make("TextLabel", {
+	Name = "TargetPrompt",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 12),
+	Size = UDim2.new(1, -24, 0, 56),
+	BackgroundColor3 = Color3.fromRGB(8, 12, 18),
+	BackgroundTransparency = 0.04,
+	BorderSizePixel = 0,
+	Text = "SELECT A TARGET",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	TextWrapped = true,
+	Visible = false,
+}, screenGui) :: TextLabel
+make("UICorner", { CornerRadius = UDim.new(0, 6) }, targetPrompt)
+local cancelTargetButton = make("TextButton", {
+	Name = "CancelTargetSelection",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -18),
+	Size = UDim2.new(0, 160, 0, 44),
+	BackgroundColor3 = Color3.fromRGB(38, 54, 70),
+	BackgroundTransparency = 0,
+	BorderSizePixel = 0,
+	Text = "CANCEL TARGET",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Font = Enum.Font.GothamBold,
+	TextSize = 12,
+	Selectable = true,
+	Visible = false,
+}, screenGui) :: TextButton
+make("UICorner", { CornerRadius = UDim.new(0, 6) }, cancelTargetButton)
+
 local abilityButtons: {[string]: TextButton} = {}
 local lastSelectableButton: GuiObject = selectTargetButton
 local abilityDefinitions: {[string]: any} = {}
@@ -287,6 +320,9 @@ end
 
 local function updateInputHint()
 	if currentSnapshot == nil then return end
+	if selectingTarget then
+		targetPrompt.Text = "TARGETING · " .. getInputHint() .. "  B / ESC / CANCEL BUTTON TO ABORT."
+	end
 	local mode = if activeRemote ~= nil then activeRemote.Mode else tostring(currentSnapshot.Mode or "Monster")
 	if mode == "Disaster" then
 		instructions.Text = "ENVIRONMENT COMMAND: select a region. " .. getInputHint()
@@ -297,6 +333,10 @@ end
 
 local function focusThreatHud()
 	if not screenGui.Enabled or not isGamepadPreferred() then return end
+	if selectingTarget then
+		GuiService.SelectedObject = nil
+		return
+	end
 	local selected = GuiService.SelectedObject
 	if selected == nil or not selected:IsDescendantOf(screenGui) then
 		GuiService.SelectedObject = selectTargetButton
@@ -578,6 +618,10 @@ local function refresh()
 	if selected == nil then
 		activeRemote = nil
 		currentSnapshot = nil
+		selectingTarget = false
+		panel.Visible = true
+		targetPrompt.Visible = false
+		cancelTargetButton.Visible = false
 		if GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(screenGui) then
 			GuiService.SelectedObject = nil
 		end
@@ -624,6 +668,9 @@ end
 local function cancelTargetSelection()
 	if not selectingTarget then return end
 	selectingTarget = false
+	panel.Visible = true
+	targetPrompt.Visible = false
+	cancelTargetButton.Visible = false
 	selectTargetButton.Text = "SELECT TARGET / REGION"
 	statusLabel.Text = "Target selection cancelled."
 	if isGamepadPreferred() then GuiService.SelectedObject = selectTargetButton end
@@ -636,6 +683,9 @@ selectTargetButton.Activated:Connect(function()
 		return
 	end
 	selectingTarget = true
+	panel.Visible = false
+	targetPrompt.Visible = true
+	cancelTargetButton.Visible = true
 	statusLabel.Text = "Choose a visible world point or region. The server will validate it."
 	selectTargetButton.Text = "SELECTING TARGET..."
 	if isGamepadPreferred() or UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
@@ -643,6 +693,8 @@ selectTargetButton.Activated:Connect(function()
 	end
 	updateInputHint()
 end)
+
+cancelTargetButton.Activated:Connect(cancelTargetSelection)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if selectingTarget then
@@ -665,9 +717,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if camera ~= nil then position = Vector2.new(camera.ViewportSize.X * 0.75, camera.ViewportSize.Y * 0.5) end
 	end
 	if position == nil then return end
-	local guiObjects = GuiService:GetGuiObjectsAtPosition(position.X, position.Y)
-	for _, object in ipairs(guiObjects) do
-		if object:IsDescendantOf(screenGui) then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		local guiObjects = GuiService:GetGuiObjectsAtPosition(position.X, position.Y)
+		if #guiObjects > 0 then return end
 	end
 	local camera = Workspace.CurrentCamera
 	if camera == nil then return end
@@ -682,6 +734,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	selectedAim = result.Position
 	selectingTarget = false
+	panel.Visible = true
+	targetPrompt.Visible = false
+	cancelTargetButton.Visible = false
 	selectTargetButton.Text = "SELECT TARGET / REGION"
 	if isGamepadPreferred() then GuiService.SelectedObject = selectTargetButton end
 	statusLabel.Text = string.format("Target point selected: %.0f, %.0f, %.0f", selectedAim.X, selectedAim.Y, selectedAim.Z)
