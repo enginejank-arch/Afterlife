@@ -345,7 +345,7 @@ function LobbyService:PlayerRemoving(player: any)
 	local wasLocked = lobby.State == "Locked"
 	self:_removeMember(lobby, userId)
 	if wasLocked then
-		-- The roster changed before transfer commitment; invalidate this attempt.
+		-- A departure invalidates the frozen start attempt before transfer commitment.
 		lobby.State = "Open"
 		lobby.StartToken = nil
 	end
@@ -421,9 +421,8 @@ end
 function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 	if not self:_isAvailable() then return false, nil, "ServiceUnavailable" end
 	if typeof(lobbyId) ~= "string" then return false, nil, "InvalidLobbyId" end
-	if mapId ~= "ForgottenValley" and mapId ~= "HollowForest" then
-		return false, nil, "InvalidMapId"
-	end
+	local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+	if not MapCatalog.IsKnown(mapId) then return false, nil, "InvalidMapId" end
 	local lobby = self._lobbies[lobbyId]
 	if lobby == nil then return false, nil, "LobbyNotFound" end
 	if lobby.State ~= "Open" then return false, nil, "LobbyNotOpen" end
@@ -433,6 +432,9 @@ function LobbyService:SetMapSelection(lobbyId: string, mapId: string)
 	return true, copySnapshot(lobby), nil
 end
 
+
+-- Legacy whole-lobby start is retained only for compatibility and is rejected
+-- by LobbyPolicy.CanStart. Matchmaking must operate on PartyService groups.
 function LobbyService:StartLobby(player: any)
 	if not self:_isAvailable() then return false, nil, nil, "ServiceUnavailable" end
 	local lobby, reason = self:_getLobbyForPlayer(player)

@@ -1,14 +1,19 @@
 --!strict
--- AFTERLIFE | LobbyPolicy
+-- RUINED_SEASON | LobbyPolicy
 -- Pure validation rules for the authoritative Waiting Room lobby service.
+
+local Config = require(script.Parent.MultiplayerConfig)
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
 local LobbyPolicy = {}
 
-LobbyPolicy.MIN_PLAYERS = 8
-LobbyPolicy.PREFERRED_PLAYERS = 10
-LobbyPolicy.MAX_PLAYERS = 12
-LobbyPolicy.MIN_CAPACITY = 8
-LobbyPolicy.MAX_CAPACITY = 12
+-- Lobby capacity is social staging (1–24); standard match admission is 2–12.
+-- Never reuse one set of bounds for both domains.
+LobbyPolicy.MIN_PLAYERS = Config.MinimumPlayers
+LobbyPolicy.PREFERRED_PLAYERS = Config.PreferredPlayers
+LobbyPolicy.MAX_PLAYERS = Config.MaximumPlayers
+LobbyPolicy.MIN_CAPACITY = Config.LobbyMinimumMembers
+LobbyPolicy.MAX_CAPACITY = Config.LobbyMaximumMembers
 LobbyPolicy.THREAT_COUNT = 1
 
 LobbyPolicy.STATES = table.freeze({
@@ -81,7 +86,7 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 	if not LobbyPolicy.STATES[lobby.State] then
 		return false, "InvalidLobbyState"
 	end
-	if lobby.MapId ~= nil and lobby.MapId ~= "ForgottenValley" and lobby.MapId ~= "HollowForest" then
+	if lobby.MapId ~= nil and not MapCatalog.IsKnown(lobby.MapId) then
 		return false, "InvalidMapId"
 	end
 	if not isInteger(lobby.Revision) or lobby.Revision < 1 then
@@ -118,7 +123,9 @@ function LobbyPolicy.ValidateLobby(lobby: any): (boolean, string?)
 		end
 	end
 
-	if count > lobby.Capacity or count > LobbyPolicy.MAX_PLAYERS then
+	-- Social membership may exceed one match's roster size. MatchmakingPolicy
+	-- forms separate frozen 2–12 player rosters from whole parties.
+	if count > lobby.Capacity or count > LobbyPolicy.MAX_CAPACITY then
 		return false, "LobbyOverCapacity"
 	end
 	if count == 0 then

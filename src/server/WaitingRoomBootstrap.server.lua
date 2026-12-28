@@ -14,6 +14,8 @@ local CollectionService = game:GetService("CollectionService")
 local Services = script.Parent:WaitForChild("Services")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local LobbyServiceModule = require(Services:WaitForChild("LobbyService"))
+local PartyServiceModule = require(Services:WaitForChild("PartyService"))
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 local MapVoteServiceModule = require(Services:WaitForChild("MapVoteService"))
 local PlayerDataServiceModule = require(Services:WaitForChild("PlayerDataService"))
 local ProfileSessionServiceModule = require(Services:WaitForChild("PlayerProfileSessionService"))
@@ -81,6 +83,18 @@ local ok, startupError = pcall(function()
 		ReadinessPolicy = Config.ReadinessPolicy,
 	})
 	table.insert(owned, lobbyService)
+
+	local partyService = PartyServiceModule.new({
+		Players = Players,
+		LobbyService = lobbyService,
+		HttpService = HttpService,
+		MapCatalog = MapCatalog,
+		SourcePlaceId = game.PlaceId,
+		SourceJobId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false),
+		InviteTtlSeconds = Config.InviteTtlSeconds,
+		WallClock = os.time,
+	})
+	table.insert(owned, partyService)
 
 	local mapVoteService = MapVoteServiceModule.new({
 		Players = Players,
@@ -167,6 +181,7 @@ local ok, startupError = pcall(function()
 		Players = Players,
 		ReplicatedStorage = ReplicatedStorage,
 		LobbyService = lobbyService,
+		PartyService = partyService,
 		MatchCoordinator = coordinator,
 		MapVoteService = mapVoteService,
 		ProfileSessionService = profileSessionService,

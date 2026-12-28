@@ -1,12 +1,18 @@
 --!strict
--- AFTERLIFE | MultiplayerConfig
+-- RUINED_SEASON | MultiplayerConfig
 -- Central server-only configuration. Values marked PROVISIONAL require owner review.
 
 local Config = {
-	MinimumPlayers = 8,
-	PreferredPlayers = 10,
+	-- OD-060/OD-064: every V1 map must admit one Survivor + one human
+	-- Threat Controller. The larger population envelope remains provisional.
+	-- Social staging capacity and standard match capacity are separate contracts.
+	LobbyMinimumMembers = 1,
+	LobbyMaximumMembers = 24,
+	MinimumPlayers = 2,
+	PreferredPlayers = 12,
 	MaximumPlayers = 12,
 	ThreatCount = 1,
+	MatchmakingFillSeconds = 30,
 
 	-- PROVISIONAL: selected to make the initial lobby flow explicit.
 	-- Replace only through an approved design decision.
@@ -62,6 +68,12 @@ local Config = {
 	-- PROVISIONAL token-bucket limits. Tune only with production telemetry.
 	RateLimits = table.freeze({
 		CreateLobby = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 30 }),
+		CreateParty = table.freeze({ Capacity = 2, RefillPerSecond = 1 / 30 }),
+		InvitePartyMember = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
+		JoinParty = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
+		LeaveParty = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 5 }),
+		GetPartySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
+		GetLobbyPartySnapshot = table.freeze({ Capacity = 8, RefillPerSecond = 2 }),
 		JoinLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 5 }),
 		JoinPrivateLobby = table.freeze({ Capacity = 3, RefillPerSecond = 1 / 10 }),
 		LeaveLobby = table.freeze({ Capacity = 4, RefillPerSecond = 1 / 3 }),
@@ -89,10 +101,13 @@ function Config.Validate(config: any?): (boolean, string?)
 	local value = config or Config
 	if typeof(value) ~= "table" then return false, "InvalidConfig" end
 	local numericFields = {
+		"LobbyMinimumMembers",
+		"LobbyMaximumMembers",
 		"MinimumPlayers",
 		"PreferredPlayers",
 		"MaximumPlayers",
 		"ThreatCount",
+		"MatchmakingFillSeconds",
 		"InviteTtlSeconds",
 		"LobbyPlaceId",
 		"MatchPlaceId",
@@ -103,8 +118,17 @@ function Config.Validate(config: any?): (boolean, string?)
 			return false, "InvalidConfig:" .. field
 		end
 	end
-	if value.MinimumPlayers ~= 8 or value.PreferredPlayers ~= 10 or value.MaximumPlayers ~= 12 then
-		return false, "InvalidPlayerConfiguration"
+	-- The two-player floor is owner-approved. Preferred/max values are
+	-- configurable provisional bounds until OD-060's population envelope is closed.
+	if value.LobbyMinimumMembers ~= 1 or value.LobbyMaximumMembers ~= 24 then
+		return false, "InvalidLobbyCapacityBounds"
+	end
+	if value.MinimumPlayers ~= 2 or value.MaximumPlayers ~= 12
+		or value.PreferredPlayers ~= 12 then
+		return false, "InvalidStandardMatchPopulation"
+	end
+	if value.MatchmakingFillSeconds ~= 30 then
+		return false, "InvalidMatchmakingFillWindow"
 	end
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end

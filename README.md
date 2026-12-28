@@ -375,3 +375,19 @@ The lobby screen and ScreenRouter remain under `prototypes/` and are not include
 - Missing or incompatible assets fall back to an approved preview image or an explicit unavailable state. No final preview Models/Accessories are currently approved.
 - This is not full outfit replacement, Threat rig try-on, or emote animation preview. See `Design/ShopPreviewAssetAuthoring.md`.
 - Lobby composition can open the existing panel through `PlayerGui.AfterlifeShop.OpenShopRequest:Fire()`. The prototype LobbyScreen can bind to this event, but remains outside the active Rojo runtime mapping.
+
+
+## OD-065/066 matchmaking implementation tranche
+
+Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Junction shop-area integration branch.
+
+- Five-map V1 MapCatalog and shared map identity validation.
+- 1–24 social Waiting Room and 2–12 match bounds; target 12, 30-second fill.
+- Local LobbyService queue snapshots and revision-fenced whole-group locks/releases.
+- Deterministic best-fit whole-group roster packing.
+- Durable Q_GLOBAL repository with worker fencing, two-phase lock acknowledgements, abort/unlock outbox and per-group dispatch outbox.
+- Studio contract test sources and `test.project.json`.
+
+**Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
+
+**Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
