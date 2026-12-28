@@ -147,11 +147,13 @@ cueRemote.OnClientEvent:Connect(function(payload: any)
 	pruneSeen(now)
 	if seenEvents[payload.EventId] ~= nil then return end
 	seenEvents[payload.EventId] = now
-	local caption = definition.Caption
-	if payload.ThreatBand ~= nil then
-		caption ..= " Threat distance: " .. string.lower(payload.ThreatBand) .. "."
+	if definition.CaptionEnabled == true then
+		local caption = definition.Caption
+		if payload.ThreatBand ~= nil then
+			caption ..= " Threat range: " .. string.lower(payload.ThreatBand) .. "."
+		end
+		showCaption(payload.EventId, caption, definition.Priority or 1)
 	end
-	showCaption(payload.EventId, caption, definition.Priority or 1)
 	playCue(payload.CueId, definition, currentMix())
 end)
 
