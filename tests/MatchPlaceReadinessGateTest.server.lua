@@ -15,7 +15,7 @@ local function run(name: string, callback: () -> ())
 	passed += 1
 	print("PASS " .. name)
 end
-local function fixture(readyMapIds: {string}?)
+local function fixture(readyMapIds: {string}?, catalogMapIds: {string}?)
 	local modules = {}
 	for _, name in ipairs(Gate.GetRequiredModuleNames()) do
 		modules[name] = { IsA = function(_, className) return className == "ModuleScript" end }
@@ -27,13 +27,13 @@ local function fixture(readyMapIds: {string}?)
 	for _, mapId in ipairs(readyMapIds or {}) do ready[mapId] = true end
 	local catalog = {
 		GetIds = function()
-			return {
+			return table.clone(catalogMapIds or {
 				"AshglassFoundry",
 				"CinderlineRidge",
 				"ForgottenValley",
 				"HollowForest",
 				"RookeryFairgrounds",
-			}
+			})
 		end,
 		IsRuntimeReady = function(mapId) return ready[mapId] == true end,
 	}
@@ -94,4 +94,27 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/6 passed", passed))
+run("four ready maps cannot masquerade as the complete launch catalog", function()
+	local ids = { "AshglassFoundry", "CinderlineRidge", "ForgottenValley", "HollowForest" }
+	local folder, catalog = fixture(ids, ids)
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "RequiredFiveMapCatalogMismatch", "catalog blocker")
+	expect(#report.MissingRequiredMapIds, 1, "missing canonical map")
+	expect(report.MissingRequiredMapIds[1], "RookeryFairgrounds", "missing map identity")
+end)
+
+run("unexpected map cannot expand the canonical V1 launch catalog", function()
+	local ids = {
+		"AshglassFoundry", "CinderlineRidge", "ForgottenValley",
+		"HollowForest", "RookeryFairgrounds", "PrototypeMap",
+	}
+	local folder, catalog = fixture(ids, ids)
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "RequiredFiveMapCatalogMismatch", "catalog blocker")
+	expect(#report.UnexpectedMapIds, 1, "unexpected map count")
+	expect(report.UnexpectedMapIds[1], "PrototypeMap", "unexpected map identity")
+end)
+
+print(string.format("MatchPlaceReadinessGate self-test: %d/8 passed", passed))
