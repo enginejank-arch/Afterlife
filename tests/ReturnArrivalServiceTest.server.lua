@@ -18,7 +18,7 @@ local function fixture()
 		Result = { MatchId = "M1", ResultId = "R1", Participants = { { UserId = 10, Role = "Survivor" } } },
 		ReturnLedger = { ["10"] = {
 			ReturnId = "M1:return:10", MatchId = "M1", ResultId = "R1", UserId = 10,
-			ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1", TargetDestinationPolicyVersion = "POLICY_1", State = "TeleportRequested",
+			ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1", DestinationPolicyVersion = "POLICY_1", TargetDestinationPolicyVersion = "POLICY_1", State = "TeleportRequested",
 		} },
 	}
 	local repository = {}
