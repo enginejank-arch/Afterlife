@@ -17,6 +17,7 @@ map:
   displayName: "Rookery Fairgrounds"
   theme: "A shuttered traveling fairground whose midway lights, mirror pavilion and maintenance tunnels conceal a predatory showman."
   threatArchetypeId: BELLMAN
+  pillar: Monster
   controllerMode: EmbodiedHunter
   survivalPillar: MonsterSurvival
   mapModelName: "RookeryFairgrounds"
