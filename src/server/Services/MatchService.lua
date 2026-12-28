@@ -1163,6 +1163,28 @@ function MatchService:GetThreatControllerSnapshot(player: Player)
 		})
 	end
 	local now = self:_now()
+	local hazards = {}
+	local manifest = match.MapData and match.MapData.Manifest
+	for _, regionId in ipairs(manifest and manifest.Regions or {}) do
+		local hazardStatus, regionSnapshot = self._hazards:GetRegionHazardSnapshot(
+			match.MatchId, match.MapVersion, regionId
+		)
+		if hazardStatus == "Succeeded" and typeof(regionSnapshot) == "table" then
+			for _, effect in ipairs(regionSnapshot.Effects or {}) do
+				table.insert(hazards, {
+					RegionId = regionId,
+					EffectDefinitionId = effect.EffectDefinitionId,
+					HazardType = effect.HazardType,
+					State = effect.State,
+					RemainingSeconds = finite(effect.ExpiresAt) and math.max(0, effect.ExpiresAt - now) or nil,
+				})
+			end
+		end
+	end
+	table.sort(hazards, function(a, b)
+		if a.RegionId ~= b.RegionId then return a.RegionId < b.RegionId end
+		return tostring(a.EffectDefinitionId) < tostring(b.EffectDefinitionId)
+	end)
 	return "Found", {
 		MatchId = match.MatchId,
 		MapId = match.MapId,
@@ -1179,6 +1201,7 @@ function MatchService:GetThreatControllerSnapshot(player: Player)
 		ExtractionReady = objectiveSnapshot.ExtractionReady == true,
 		SurvivorEscapeComplete = objectiveSnapshot.SurvivorEscapeComplete == true,
 		Objectives = objectives,
+		Hazards = hazards,
 		Outcome = match.Outcome,
 		OutcomeReason = match.OutcomeReason,
 	}, nil
