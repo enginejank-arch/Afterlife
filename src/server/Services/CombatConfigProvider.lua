@@ -52,7 +52,8 @@ function Provider:GetConfig(matchContext: any, _roster: {Player}, _assignments: 
 		or typeof(config.Authorization) ~= "table" or typeof(config.Authorization.ValidateEffect) ~= "function"
 		or typeof(config.OperationIdFactory) ~= "function"
 		or (config.ReviveEnabled and (not positive(config.ReviveDurationSeconds)
-			or not positive(config.ReviveHealth) or typeof(config.ReviveValidator) ~= "function")) then
+			or not positive(config.ReviveHealth) or config.ReviveHealth > config.MaxHealth
+			or typeof(config.ReviveValidator) ~= "function")) then
 		return "Unavailable", nil, "OwnerApprovedCombatConfigurationRequired"
 	end
 	return "Found", {
