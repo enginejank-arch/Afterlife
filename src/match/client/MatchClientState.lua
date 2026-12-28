@@ -20,6 +20,12 @@ local function isNonEmptyString(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local function isVersionValue(value: any): boolean
+	if typeof(value) == "string" then return value ~= "" end
+	return typeof(value) == "number" and value == value and value > 0
+		and value < math.huge and value > -math.huge
+end
+
 local function isRevision(value: any): boolean
 	return typeof(value) == "number" and value == value
 		and value > 0 and value % 1 == 0 and value < math.huge
@@ -48,7 +54,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.SnapshotType)
 		or not isNonEmptyString(envelope.MatchId)
 		or not isNonEmptyString(envelope.MapId)
-		or not isNonEmptyString(envelope.MapVersion)
+		or not isVersionValue(envelope.MapVersion)
 		or not isNonEmptyString(envelope.MatchConfigVersion)
 		or not isNonEmptyString(envelope.Phase)
 		or not isRevision(envelope.PhaseRevision)
