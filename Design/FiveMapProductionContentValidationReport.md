@@ -177,3 +177,11 @@ The final authored mapping is:
 - Cinderline Ridge: `CR_LOOKOUT` → `CR_EXTRACTION_READY`.
 
 A static source cross-check confirms all five YAML extraction-region/required-objective pairs match the generator and validator. This is not Studio execution evidence; the validator has not been run.
+
+
+### Follow-up fail-closed reporting
+
+- `3953ed8a0edb63cf2c5a45ac2e9533f6da51f8b8` — Studio validator now prints explicit blockers for production asset import, runtime marker bindings, Threat/EnvironmentController execution, solo completion, eleven-Survivor/full-roster validation, and Studio/human multiplayer evidence.
+- `65c65b5ba64aa4e5a62ca9d6c7aa95cf14e93f8c` — Studio README documents the extraction/controller identity gate and the non-clearable production blockers.
+
+The validator's successful semantic check still does not certify or set RuntimeReady. It intentionally leaves all production gates open.
