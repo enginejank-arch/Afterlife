@@ -721,9 +721,14 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 				return status, nil, reason or "ThreatCombatEffectStatusPending"
 			end
 			if recordSnapshot.Status ~= "Succeeded" then
-				return recordSnapshot.Status, nil, recordSnapshot.Reason
+				if movementSnapshot ~= nil and recordSnapshot.Status == "Rejected" then
+					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = recordSnapshot.Reason })
+				else
+					return recordSnapshot.Status, nil, recordSnapshot.Reason
+				end
+			else
+				table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
 			end
-			table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
 		end
 		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
 		if not finalized then return "Unavailable", nil, finalizeReason end
@@ -850,6 +855,8 @@ function Runtime:Destroy()
 		local destroyed, reason = self:DestroyMatch(matchId)
 		if not destroyed then return false, reason end
 	end
+	local movementDestroyed, movementReason = self._movement:Destroy()
+	if movementDestroyed ~= true then return false, movementReason or "ThreatMovementServiceCleanupPending" end
 	self._destroyed = true
 	return true, nil
 end
