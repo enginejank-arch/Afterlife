@@ -133,6 +133,7 @@ for mapId, spec in pairs(expected) do
 		local hazard = hazardFolder:FindFirstChild(regionId)
 		local volume = hazard and hazard:FindFirstChild("RegionVolume", true)
 		if region == nil or floor == nil or not floor:IsA("BasePart") or landmarkBase == nil or not landmarkBase:IsA("BasePart")
+			or (landmarkBase and (landmarkBase:GetAttribute("RegionId") ~= regionId or typeof(landmarkBase:GetAttribute("LandmarkKind")) ~= "string"))
 			or hazard == nil or volume == nil or not volume:IsA("BasePart") then
 			fail(mapId, "RegionLandmarkOrHazardVolumeMissing:" .. regionId)
 		end
