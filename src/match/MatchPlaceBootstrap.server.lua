@@ -265,13 +265,17 @@ local ok, startupError = pcall(function()
 			)
 		end,
 		AdmissionFailureHandler = function(matchRecord, reasonCode)
+			local currentRecord, readReason = backend:GetCompositeMatchRecord(
+				matchRecord.MatchId, game.PrivateServerId
+			)
+			if currentRecord == nil then return false, readReason or "AdmissionRecordReadPending" end
 			local resultStatus, aggregate, resultReason = resultsService:FinalizeAdmissionFailure(
-				matchRecord, tostring(reasonCode)
+				currentRecord, tostring(reasonCode)
 			)
 			if resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized" then
 				return false, resultReason or resultStatus
 			end
-			local returnStarted, _, returnReason = returnCoordinator:BeginReturn(matchRecord, aggregate)
+			local returnStarted, _, returnReason = returnCoordinator:BeginReturn(currentRecord, aggregate)
 			return returnStarted, returnReason
 		end,
 	}))
