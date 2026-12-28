@@ -41,13 +41,11 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 33 are present on this branch; these 9 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 36 are present on this branch; these 6 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
-- `ThreatService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnFailurePolicy`
-- `DisconnectPolicy`, `SurvivorVictoryPolicy`
 - `MatchResultsStoreProvider`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
@@ -68,7 +66,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 11 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. On the ThreatService facade branch, 6 required modules remain missing; even after those source modules exist, all five maps still fail production readiness until their authored manifests and immutable version bundles are approved and compiled.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -142,3 +140,18 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - Revive requires explicit ReviveEnabled, configured duration/health, a server ReviveValidator, and a server OperationIdFactory. No numeric revive/health defaults are embedded.
 - Effect and revive operations have stable IDs, payload conflict detection and idempotent completion/cancellation.
 - The service is not yet constructed by MatchPlace runtime composition; no live combat or revive experience is claimed.
+
+
+## ThreatService facade implementation
+
+- Adds `ThreatService.lua` as the single five-map facade over the archetype-specific MonsterControllerService and DisasterControllerService.
+- The MapCatalog controller mode is authoritative: Hollow Forest / Warden, Rookery Fairgrounds / Bellman and Ashglass Foundry / Breaker route to the embodied Monster controller; Forgotten Valley / Tempest and Cinderline Ridge / Wildfire route to the environment Disaster controller.
+- Requires the exact map version to match the runtime catalog and `MapCatalog.IsRuntimeReady(mapId) == true`; DesignOnly/TBD maps fail closed before controller initialization.
+- Validates one Threat plus at least one Survivor, the expected ThreatRole, and equality with the authoritative RoleService assignment snapshot.
+- Exposes GetArchetype, GetAbilitySnapshot, RequestAbility, ApplyMatchPhase, GetReadiness, GetThreatSnapshot, DestroyMatch and retryable Destroy.
+- Ability intent forwards only the approved region identifier and request ID. Target user, damage, timing and effect values in client data are ignored; the lower-level controller independently validates phase, map, role, region, cooldown and effect policy.
+- MatchService remains the owner of phase transitions and outcomes. ThreatService verifies phase against MatchService rather than maintaining a parallel phase source.
+- Cleanup failures retain service context and can be retried; failed whole-service destruction is not promoted to success.
+- Adds 14 deterministic facade test cases across controller routing, all five pairings, readiness/version/roster guards, role gating, sanitized client intent, phase revision and retryable cleanup.
+
+The facade closes one structural readiness requirement. The MatchPlace runtime composition still does not construct and start the required gameplay graph, and the remaining six source modules are not placeholders. The five map catalogs remain RuntimeReady=false, so this source addition does not make any map or MatchPlace launch-ready. Tests are authored and registered, not executed in Roblox Studio.
