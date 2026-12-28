@@ -182,7 +182,8 @@ function Runtime:_getMatch(context: any, threatUserId: number)
 	local existing = self._matches[matchId]
 	if existing ~= nil then
 		if existing.MapId ~= context.MapId or existing.MapVersion ~= context.MapVersion
-			or existing.RosterRevision ~= context.RosterRevision or existing.ThreatUserId ~= threatUserId then
+			or existing.RosterRevision ~= context.RosterRevision or existing.ThreatUserId ~= threatUserId
+			or existing.ControllerMode ~= context.ControllerMode then
 			return nil, "ThreatRuntimeContextConflict"
 		end
 		return existing, nil
@@ -206,6 +207,11 @@ function Runtime:_getMatch(context: any, threatUserId: number)
 		MapId = context.MapId,
 		MapVersion = context.MapVersion,
 		RosterRevision = context.RosterRevision,
+		ThreatUserId = threatUserId,
+		ControllerMode = context.ControllerMode,
+		IsPaused = false,
+		PausedAt = nil,
+		Revision = 1,
 		ResourcePolicy = policy,
 		Balance = policy.InitialBalance,
 		LastRegeneratedAt = now,
@@ -221,10 +227,51 @@ end
 function Runtime:_refreshResource(match: any)
 	local now = self._now()
 	if not finite(now) or now < match.LastRegeneratedAt then return false, "ThreatResourceClockInvalid" end
+	if match.IsPaused == true then return true, nil end
 	local elapsed = now - match.LastRegeneratedAt
 	match.Balance = math.min(match.ResourcePolicy.MaximumBalance,
 		match.Balance + elapsed * match.ResourcePolicy.RegenerationPerSecond)
 	match.LastRegeneratedAt = now
+	return true, nil
+end
+
+function Runtime:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or typeof(paused) ~= "boolean" then
+		return false, "InvalidPauseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._now()
+	if not finite(now) then return false, "ThreatResourceClockUnavailable" end
+	if paused then
+		local refreshed, refreshReason = self:_refreshResource(match)
+		if not refreshed then return false, refreshReason end
+		if match.ControllerMode == "EmbodiedHunter" then
+			local movementPaused, movementReason = self._movement:SetMatchPaused(matchId, true)
+			if movementPaused ~= true then return false, movementReason or "ThreatMovementPausePending" end
+		end
+		match.IsPaused = true
+		match.PausedAt = now
+		match.Revision += 1
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if not finite(pausedAt) or now < pausedAt then return false, "ThreatPauseClockInvalid" end
+	if match.ControllerMode == "EmbodiedHunter" then
+		local movementResumed, movementReason = self._movement:SetMatchPaused(matchId, false)
+		if movementResumed ~= true then return false, movementReason or "ThreatMovementResumePending" end
+	end
+	local pausedDuration = now - pausedAt
+	for cooldownKey, untilAt in pairs(match.Cooldowns) do
+		if not finite(untilAt) or untilAt < pausedAt then return false, "ThreatCooldownClockInvalid" end
+		match.Cooldowns[cooldownKey] = untilAt + pausedDuration
+	end
+	match.LastRegeneratedAt = now
+	match.PausedAt = nil
+	match.IsPaused = false
+	match.Revision += 1
 	return true, nil
 end
 
@@ -333,6 +380,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	if isThreat ~= true then return "Rejected", nil, "ThreatControllerRequired" end
 	local match, matchReason = self:_getMatch(context, player.UserId)
 	if match == nil then return "Unavailable", nil, matchReason end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	local profile, profileReason = self:_loadProfile(context, definition)
 	if profile == nil then return "Unavailable", nil, profileReason end
 	local targetOk, target, targetReason = pcall(
@@ -426,6 +474,7 @@ function Runtime:StartTelegraph(context: any, player: any, definition: any, rese
 		or reservation.AbilityRequestId ~= abilityRequestId or reservation.EffectId ~= effectId then
 		return "Rejected", nil, "ThreatReservationMissing"
 	end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
@@ -590,6 +639,7 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 		if previous.Fingerprint ~= reservation.Fingerprint then return "Conflict", nil, "ThreatEffectPayloadConflict" end
 		if previous.Status == "Succeeded" then return "AlreadyApplied", previous.Snapshot, nil end
 	end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
@@ -782,7 +832,8 @@ end
 function Runtime:GetResourceSnapshot(matchId: string, userId: number)
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
-	local ok, reason = self:_refreshResource(match)
+	local ok, reason = true, nil
+	if match.IsPaused ~= true then ok, reason = self:_refreshResource(match) end
 	if not ok then return "Unavailable", nil, reason end
 	return "Found", {
 		MatchId = matchId,
@@ -797,7 +848,8 @@ function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
 	if self._destroyed then return nil end
 	local match = self._matches[matchId]
 	if match == nil or not positive(userId) or userId % 1 ~= 0 then return nil end
-	local ok = self:_refreshResource(match)
+	local ok = true
+	if match.IsPaused ~= true then ok = self:_refreshResource(match) end
 	if not ok then return nil end
 	local now = self._now()
 	local cooldowns = {}
