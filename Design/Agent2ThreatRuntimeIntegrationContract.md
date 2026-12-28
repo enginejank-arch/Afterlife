@@ -235,3 +235,12 @@ Agent 2 head `f5a5d1fd4f389f0e8c092b32c0cf7265a4d949e0` passed the pinned workfl
 The workflow compiles Luau sources and tests, builds all three Rojo projects, and validates unique registered test paths. `test.project.json` has 52 registered suites and all 52 mapped test source paths exist. It does not execute TestEZ or Roblox Studio. The direct phase recovery behavior is source-reviewed and service-double tested; no live Roblox phase/runtime claim is made.
 
 Related research: [[117 - AFTERLIFE Durable Terminal Intent Process Restart Recovery and DataStore Read Consistency]].
+
+
+## Environmental cleanup adapter invariant — 2026-12-28
+
+`MapHazardService:ClearHazard` and `DestroyMatch` now require a live authored effect definition with a callable Clear function and a still-parented authored region. A protected Clear callback must not throw or explicitly return false. Missing references, errors and explicit undo failure retain the active effect and cleanup obligation; DestroyMatch returns false until every reversible active effect is successfully cleared. A retry after repairing the authored reference remains idempotent.
+
+The registered `MapHazardPauseTest` covers missing definition, missing region, explicit undo failure, no false Cleared state and successful retry. This change does not forcibly remove the authored region or synthesize an undo. Agent 3's stable map/region identities remain a dependency; Studio physical validation is still required.
+
+Research: [[118 - AFTERLIFE Environmental Effect Cleanup Requires Verified Authored References]].
