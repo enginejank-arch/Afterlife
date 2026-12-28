@@ -34,10 +34,9 @@ The client remains presentation-only. The server is authoritative for roles, mat
 
 ### 3. Remote folder integration
 
-- PR #62's MatchRemoteProvisioner and rich client discover `ReplicatedStorage/RuinedSeasonRemotes`.
-- PR #65's MatchSnapshotPublisher originally created `ReplicatedStorage/AfterlifeRemotes`.
-- This split meant the rich client would not discover the publisher's channels after restoration.
-- Updated the publisher folder name to `RuinedSeasonRemotes`, preserving the existing provisioner/client contract. Agent 1's PR #67/#69 branch must port this change when reconciling the stack.
+- PR #62's MatchRemoteProvisioner and client use `ReplicatedStorage/RuinedSeasonRemotes`.
+- PR #65's initial publisher created `AfterlifeRemotes`, but the latest generic publisher accepts injected remotes and no longer creates its own folder.
+- `MatchRemoteProvisioner.GetOrCreate` creates the canonical `RuinedSeasonRemotes` folder and MatchSnapshot/MatchNotification/Status remotes; MatchPlace composition must instantiate it and inject those remotes.
 
 ### 4. Accessibility and device presentation
 
@@ -127,7 +126,7 @@ Do not mark the client complete while the composition root, service providers, T
 
 A full tree comparison between PR #62 head and PR #65 head found that PR #65 did not contain 14 PR #62 files despite using the PR #62 branch as its base label: the settings module, remote provisioner, Survivor publication bridge, Survivor snapshot/objective/shelter providers, two design contracts and six associated test files. These have now been restored on this Agent 4 continuation branch. `test.project.json` now registers 35 unique tests (the 29 retained by PR #65 plus the six omitted PR #62 tests) and maps MatchClientSettings into ReplicatedStorage.
 
-A further server interface mismatch remains open: `SurvivorClientPublicationBridge` requires `Publisher.PublishAll(player)` and `Publisher.PublishDomain(player, domainType)`, while the current MatchSnapshotPublisher exposes `PublishAll()` and `PublishPlayer(player)` and does not expose PublishDomain. Agent 1 has been notified on PR #69. No replacement publication protocol was invented in Agent 4.
+The initial PR #65 publisher API did not match `SurvivorClientPublicationBridge`; the latest PR #69 generic publisher now exposes `RegisterDomain`, `PublishDomain(player, domainType)` and `PublishAll(player)`. PR #71 imports that API and adds Phase/ServerTimestamp to notifications. Remaining work is composition and provider registration, not a competing protocol.
 
 
 ## Latest static validation — 2026-12-28
@@ -137,7 +136,7 @@ GitHub Actions run [#53](https://github.com/enginejank-arch/Afterlife/actions/ru
 
 ## MatchPlace composition blockers confirmed against PR #69 — 2026-12-28
 
-- PR #69's MatchPlaceBootstrap constructs MatchSnapshotPublisher but does not construct SurvivorClientSnapshotProviders or SurvivorClientPublicationBridge. The restored bridge cannot be composed until Agent 1 resolves the PublishAll(player)/PublishDomain(player, domainType) versus PublishAll()/PublishPlayer(player) interface mismatch.
+- PR #69's MatchPlaceBootstrap still does not construct SurvivorClientSnapshotProviders or SurvivorClientPublicationBridge, and no RegisterDomain calls are present. The latest publisher API matches the bridge, but PublishAll returns NoDomainsRegistered until trusted providers are registered.
 - PR #69's ThreatController source is `src/client/ThreatController.client.lua`, while `match.project.json` maps only `src/match/client` into MatchPlace StarterPlayerScripts. The Threat controller is therefore absent from the MatchPlace Rojo project unless Agent 1/2 adds an explicit mapping or relocates it into the mapped tree. Its top-level Monster/Disaster RemoteFunctions and RemoteEvents also require explicit MatchPlace provisioning.
 - These are integration blockers, not client-side permission to invent another publisher or remote protocol. Agent 1 has been notified on PR #69.
 
@@ -151,7 +150,7 @@ After restoring the six omitted PR #62 tests and adding partial-domain/terminal-
 
 Imported the current Agent 2 `src/client/ThreatController.client.lua` source byte-for-byte (source SHA `c1b6c11c53b75e7b764385e3eda526f29ac1e0ce`) and added an explicit `RuinSeasonThreatController` mapping in `match.project.json` under MatchPlace StarterPlayerScripts. The current MonsterControllerService and DisasterControllerService snapshot handlers gate the invoking Player, match context, ThreatUserId and RoleService:IsThreat before returning Threat-only ability snapshots; those services provision the corresponding top-level ReplicatedStorage remotes.
 
-This closes the Rojo source-mapping omission on PR #71, not runtime composition verification. Agent 1's PR #69 branch still needs to port the script and mapping. The Survivor domain bridge/provider publisher API mismatch and lack of bridge composition in MatchPlaceBootstrap remain open.
+This closes the Rojo source-mapping omission on PR #71, not runtime composition verification. Agent 1's PR #69 branch still needs to port the ThreatController mapping and compose the Survivor provider/bridge set using the now-compatible publisher API.
 
 
 ## Threat HUD static validation — 2026-12-28
