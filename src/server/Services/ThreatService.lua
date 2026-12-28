@@ -573,15 +573,8 @@ function Service:CancelAbility(player: any, abilityId: string, requestId: string
 		if record.CancelReasonCode ~= reasonCode then return "Conflict", self:_requestSnapshot(record), "AbilityCancelPayloadConflict" end
 		return "AlreadyApplied", self:_requestSnapshot(record), nil
 	end
-	pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, reasonCode)
-	if record.Reservation ~= nil then
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, reasonCode)
-	end
-	record.State = "Cancelled"
-	record.CancelReasonCode = reasonCode
-	record.Reason = reasonCode
-	record.CompletedAt = self._now()
-	match.Revision += 1
+	local cleaned, cleanupReason = self:_cancelRequest(match, record, reasonCode)
+	if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
 	return "Succeeded", self:_requestSnapshot(record), nil
 end
 
