@@ -198,6 +198,12 @@ local function compactTerminalRecords(state: any, now: number)
 	return #removable
 end
 
+local function countKeys(source: any): number
+	local count = 0
+	for _ in pairs(source or {}) do count += 1 end
+	return count
+end
+
 local function sameMembers(a: any, b: any): boolean
 	if typeof(a) ~= "table" or typeof(b) ~= "table" or #a ~= #b then return false end
 	for index, member in ipairs(a) do
@@ -414,7 +420,7 @@ function Repository:BeginReservation(workerId: string, fence: number, reservatio
 			begun = existing.MatchId == reservationInput.MatchId and existing.State ~= "Aborted"
 			return state
 		end
-		if #state.Reservations >= MAX_RESERVATIONS then return state end
+		if countKeys(state.Reservations) >= MAX_RESERVATIONS then return state end
 		local requested, selected = {}, {}
 		for _, groupId in ipairs(reservationInput.GroupIds) do
 			if not validId(groupId) or requested[groupId] then return state end
