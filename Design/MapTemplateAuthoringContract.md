@@ -170,3 +170,12 @@ The greybox generator also creates four provisional boundary walls per map and t
 
 
 Each greybox model carries the complete version-bundle attribute set from the shared manifest contract. Every value remains `TBD`; the model is `RuntimeReady=false` and `ManifestStatus=DesignOnly`. The generator records only stable map identity/pillar/threat metadata and does not infer catalog versions from prototype geometry.
+
+
+## MapManifestCompiler contract
+- `MapManifestCompiler.Compile(mapId, {Purpose="Authoring"})` compiles the current design-only manifest into a deeply frozen, deterministic prototype data structure. It never grants RuntimeReady.
+- Authoring compilation validates exact MapCatalog identity, dense/unique region and record arrays, objective IDs/dependencies, acyclic objective graph, exactly one terminal FinalEscape, solo-completable objectives, region references for hazards/resources/shelters, and controller marker mode.
+- Optional objectives are represented as optional regardless of the legacy helper's ObjectiveType default. A required objective may not depend on an optional objective.
+- `Purpose="Production"` fails closed unless ManifestStatus is Approved, RuntimeReady is true, NumericTuningApproved is true, MapVersion matches the canonical catalog, and the complete MapCatalog version bundle is ready.
+- The current five manifests are DesignOnly and RuntimeReady=false; they compile only for authoring and are explicitly PrototypeOnly.
+- The compiler is not yet wired into the active PR #24 MapLoader/MatchPlace composition stack. Production MapLoader integration remains a required integration step; no map is launch-ready because the compiler module exists.
