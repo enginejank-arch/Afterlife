@@ -286,7 +286,8 @@ for _, mapId in ipairs(mapIds) do
 			"REQUEST_" .. requestSuffix,
 			"EFFECT_" .. requestSuffix
 		)
-		expect(commitStatus, "Succeeded", definition.AbilityId .. " effect route")
+		expect(commitStatus, "Succeeded", definition.AbilityId .. " effect route (reason="
+	.. tostring(commitReason) .. ", snapshot=" .. tostring(commitSnapshot and commitSnapshot.Status) .. ")")
 		local effectStatus = runtime:GetEffectStatus(context.MatchId, "EFFECT_" .. requestSuffix)
 		expect(effectStatus, "Found", definition.AbilityId .. " effect reconciliation")
 	end
