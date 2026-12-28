@@ -1,4 +1,3 @@
---!strict
 -- RUINED SEASON | Five-map greybox semantic validator
 -- Run manually in Roblox Studio after BuildFiveMapGreyboxes.lua.
 -- Checks structure and stable IDs only; it does NOT validate geometry, traversal,
