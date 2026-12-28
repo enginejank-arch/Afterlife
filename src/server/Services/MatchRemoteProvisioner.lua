@@ -11,6 +11,13 @@ local REMOTE_NAMES = table.freeze({
 	"MatchStatusRequest",
 	"MatchStatusResponse",
 })
+local REMOTE_NAME_SET = table.freeze({
+	MatchIntent = true,
+	MatchSnapshot = true,
+	MatchNotification = true,
+	MatchStatusRequest = true,
+	MatchStatusResponse = true,
+})
 
 function MatchRemoteProvisioner.GetOrCreate(replicatedStorage: Instance)
 	assert(replicatedStorage ~= nil, "ReplicatedStorageRequired")
@@ -25,12 +32,17 @@ function MatchRemoteProvisioner.GetOrCreate(replicatedStorage: Instance)
 	end
 
 	local existing = {}
-	for _, name in ipairs(REMOTE_NAMES) do
-		local remote = folder:FindFirstChild(name)
-		if remote ~= nil and not remote:IsA("RemoteEvent") then
-			return nil, nil, "RemoteClassConflict:" .. name
+	for _, child in ipairs(folder:GetChildren()) do
+		local name = child.Name
+		if REMOTE_NAME_SET[name] == true then
+			if existing[name] ~= nil then
+				return nil, nil, "RemoteNameCollision:" .. name
+			end
+			if not child:IsA("RemoteEvent") then
+				return nil, nil, "RemoteClassConflict:" .. name
+			end
+			existing[name] = child
 		end
-		existing[name] = remote
 	end
 
 	local remotes = {}
