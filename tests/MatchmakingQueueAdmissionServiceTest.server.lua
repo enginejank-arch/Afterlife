@@ -33,7 +33,20 @@ local function fixture()
 	function players:GetPlayerByUserId(userId) return if userId == player.UserId then player else nil end
 	local lobbies = {}
 	function lobbies:GetPlayerLobbyId(_) return "LOBBY_A" end
-	local parties = { Queued = false, Ticket = ticket, UnqueueCalls = 0, LeaderUserId = 101 }
+	local partyEvent = { Callback = nil }
+	function partyEvent:Connect(callback)
+		self.Callback = callback
+		return { Disconnect = function() partyEvent.Callback = nil end }
+	end
+	local parties = {
+		Queued = false, Ticket = ticket, UnqueueCalls = 0, LeaderUserId = 101,
+		PartyChanged = { Event = partyEvent },
+	}
+	function parties:FireChange(changeType, snapshot, groupId, queueStatus)
+		if partyEvent.Callback then
+			partyEvent.Callback(changeType, "LOBBY_A", nil, snapshot, groupId, queueStatus)
+		end
+	end
 	function parties:QueueGroup(_)
 		if self.Queued then return false, nil, "AlreadyQueued" end
 		self.Queued = true
@@ -171,6 +184,30 @@ run("reserved party cannot be cancelled as a queued ticket", function()
 	service:Destroy()
 end)
 
+run("unreserved party invalidation removes its durable queued ticket", function()
+	local service, player, ticket, parties, repository = fixture()
+	local ok = service:Enqueue(player)
+	expect(ok, true, "enqueue")
+	parties.Queued = false
+	parties:FireChange("PartyInvalidated", { PartyId = ticket.GroupId, QueueStatus = nil }, ticket.GroupId, nil)
+	task.wait()
+	expect(#repository.Groups, 0, "invalidated durable group removed")
+	service:Destroy()
+end)
+
+run("reserved invalidation is left to reservation unlock recovery", function()
+	local service, player, ticket, parties, repository = fixture()
+	local ok = service:Enqueue(player)
+	expect(ok, true, "enqueue")
+	table.clear(repository.Groups)
+	repository.Reservations.RES_A = { State = "Reserving", SelectedGroups = { ticket } }
+	local removeCalls = repository.RemoveCalls
+	parties:FireChange("PartyInvalidated", { PartyId = ticket.GroupId, QueueStatus = "Invalidated" }, ticket.GroupId, "Invalidated")
+	task.wait()
+	expect(repository.RemoveCalls, removeCalls, "reserved group not removed")
+	service:Destroy()
+end)
+
 run("repository read uncertainty preserves source state", function()
 	local service, player, _, parties, repository = fixture()
 	repository.EnqueueResult = { false, nil, "GroupAlreadyQueuedOrReservedOrCapacityReached" }
@@ -182,4 +219,4 @@ run("repository read uncertainty preserves source state", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchmakingQueueAdmissionService self-test: %d/8 passed", passed))
+print(string.format("MatchmakingQueueAdmissionService self-test: %d/10 passed", passed))
