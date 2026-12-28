@@ -28,6 +28,12 @@ local CLIENT_REASONS = table.freeze({
 	QueueConflict = true,
 	QueueInvalidated = true,
 	MapNotRuntimeReady = true,
+	RequeueUnavailable = true,
+	ResultIdentityMismatch = true,
+	NotMatchParticipant = true,
+	PartyRosterDoesNotMatchResult = true,
+	PartyReturnNotComplete = true,
+	PartyContinuityNotApproved = true,
 	PartyMemberNotInLobby = true,
 	TargetNotInLobby = true,
 	NotInLobby = true,
@@ -100,6 +106,7 @@ function WaitingRoomServer.new(dependencies: any)
 	self._lobbies = dependencies.LobbyService
 	self._parties = dependencies.PartyService
 	self._queueAdmission = dependencies.QueueAdmissionService
+	self._requeue = dependencies.RequeueCoordinator
 	self._coordinator = dependencies.MatchCoordinator
 	self._mapVotes = dependencies.MapVoteService
 	self._profileSessions = dependencies.ProfileSessionService
@@ -119,7 +126,8 @@ function WaitingRoomServer.new(dependencies: any)
 end
 
 function WaitingRoomServer:_consumeRateLimit(player: any, action: string): boolean
-	local limits = self._config.RateLimits[action]
+	local rateLimitAction = if action == "RequeueMatch" then "QueueGroup" else action
+	local limits = self._config.RateLimits[rateLimitAction]
 	if limits == nil then return false end
 	local userId = player.UserId
 	local playerBuckets = self._rateBuckets[userId]
@@ -176,6 +184,7 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		GetLobbyPartySnapshot = { Action = true },
 		QueueGroup = { Action = true },
 		UnqueueGroup = { Action = true },
+		RequeueMatch = { Action = true, MatchId = true, ResultId = true },
 		JoinLobby = { Action = true, LobbyId = true },
 		JoinPrivateLobby = { Action = true, LobbyId = true },
 		LeaveLobby = { Action = true },
@@ -245,6 +254,14 @@ function WaitingRoomServer:_handle(player: any, request: any)
 		elseif action == "UnqueueGroup" then
 			local success, snapshot, reason = self._queueAdmission:Cancel(player)
 			return response(success == true, snapshot, reason)
+		elseif action == "RequeueMatch" then
+			if self._requeue == nil then return response(false, nil, "RequeueUnavailable") end
+			if typeof(request.MatchId) ~= "string" or #request.MatchId > 128
+				or typeof(request.ResultId) ~= "string" or #request.ResultId > 128 then
+				return response(false, nil, "InvalidRequest")
+			end
+			local success, ticket, reason = self._requeue:Requeue(player, request.MatchId, request.ResultId)
+			return response(success == true, ticket, reason)
 		elseif action == "JoinLobby" then
 			if typeof(request.LobbyId) ~= "string" or #request.LobbyId > 48 then
 				return response(false, nil, "InvalidLobbyId")
