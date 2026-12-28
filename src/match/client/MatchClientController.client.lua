@@ -13,6 +13,7 @@ local state = MatchClientState.new()
 local settings = MatchClientSettings.new()
 local UserInputService = game:GetService("UserInputService")
 local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
 
 local REMOTE_NAMES = table.freeze({
 	MatchSnapshot = "MatchSnapshot",
@@ -91,7 +92,8 @@ local settingsButton = Instance.new("TextButton")
 settingsButton.Name = "AccessibilitySettingsButton"
 settingsButton.AnchorPoint = Vector2.new(1, 0)
 settingsButton.Position = UDim2.new(1, -10, 0, 10)
-settingsButton.Size = UDim2.fromOffset(96, 28)
+settingsButton.Size = UDim2.fromOffset(108, 40)
+settingsButton.Selectable = true
 settingsButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
 settingsButton.BorderSizePixel = 0
 settingsButton.Font = Enum.Font.GothamSemibold
@@ -106,15 +108,16 @@ settingsButtonCorner.Parent = settingsButton
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
 settingsPanel.Position = UDim2.fromOffset(18, 116)
-settingsPanel.Size = UDim2.new(1, -36, 0, 320)
+settingsPanel.Size = UDim2.new(1, -36, 0, 384)
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
-settingsSizeConstraint.MinSize = Vector2.new(220, 320)
-settingsSizeConstraint.MaxSize = Vector2.new(320, 320)
+settingsSizeConstraint.MinSize = Vector2.new(220, 384)
+settingsSizeConstraint.MaxSize = Vector2.new(320, 384)
 settingsSizeConstraint.Parent = settingsPanel
 settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 settingsPanel.BackgroundTransparency = 0.04
 settingsPanel.BorderSizePixel = 0
 settingsPanel.Visible = false
+settingsPanel.Active = true
 settingsPanel.Parent = gui
 local settingsCorner = Instance.new("UICorner")
 settingsCorner.CornerRadius = UDim.new(0, 8)
@@ -168,7 +171,8 @@ for index, row in ipairs(settingRows) do
 	local button = Instance.new("TextButton")
 	button.Name = row.Key
 	button.LayoutOrder = index
-	button.Size = UDim2.new(1, 0, 0, 34)
+	button.Size = UDim2.new(1, 0, 0, 42)
+	button.Selectable = true
 	button.BackgroundColor3 = Color3.fromRGB(36, 47, 60)
 	button.BorderSizePixel = 0
 	button.Font = Enum.Font.Gotham
@@ -194,6 +198,11 @@ end
 
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
+	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = settingButtons.TextScale.Button
+	elseif not settingsPanel.Visible then
+		GuiService.SelectedObject = settingsButton
+	end
 end)
 
 local function applyAudioSettings()
@@ -250,7 +259,13 @@ local function render()
 		inputLabel(), remoteStatus, view.PhaseRevision, tostring(view.MapVersion or "—"))
 end
 
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		and GuiService.SelectedObject == nil then
+		GuiService.SelectedObject = settingButtons.TextScale.Button
+	end
+	render()
+end)
 
 local function bindRemote(remote: Instance)
 	if boundRemotes[remote] or not remote:IsA("RemoteEvent") then return end
