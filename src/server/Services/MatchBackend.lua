@@ -437,33 +437,52 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 	return result, resultReason
 end
 
-function MatchBackend:_recordTeleportFailure(lobbyId: string, startToken: string, userId: number)
-	if not self:_isAvailable() then return end
-	local updated = self:_write(lobbyId, function(previous)
-		if previous == nil or previous.StartToken ~= startToken then return previous end
+function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, userId: number, launchAttemptId: string)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if typeof(lobbyId) ~= "string" or typeof(matchId) ~= "string"
+		or not isInteger(userId) or userId <= 0
+		or typeof(launchAttemptId) ~= "string" or launchAttemptId == "" then
+		return false, "InvalidTeleportFailureIdentity"
+	end
+	local updated, reason = self:_write(lobbyId, function(previous)
+		if previous == nil or previous.MatchId ~= matchId or previous.State == "Completed" then
+			return previous
+		end
+		local userKey = tostring(userId)
+		local attemptIds = previous.PlayerTransferAttemptIds or {}
+		-- A failure from an old launch/retry is diagnostic only. It must not
+		-- overwrite a newer per-player attempt or turn a verified arrival into failure.
+		if attemptIds[userKey] ~= launchAttemptId
+			or (previous.Arrivals and previous.Arrivals[userKey] == true) then
+			return previous
+		end
 		local nextRecord = table.clone(previous)
 		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
-		nextRecord.FailedUserIds[tostring(userId)] = true
+		nextRecord.FailedUserIds[userKey] = true
 		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
-		nextRecord.RetryingUserIds[tostring(userId)] = nil
-		local allFailed = true
-		for _, rosterUserId in ipairs(previous.RosterUserIds) do
-			if nextRecord.FailedUserIds[tostring(rosterUserId)] ~= true
-				or (previous.Arrivals and previous.Arrivals[tostring(rosterUserId)] == true) then
-				allFailed = false
-				break
-			end
-		end
-		if allFailed then
-			nextRecord.State = "NotLaunched"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
-			nextRecord.State = "Launched"
+		nextRecord.RetryingUserIds[userKey] = nil
+		-- A set of per-player failures is not proof that TeleportAsync had no
+		-- side effects. Preserve uncertainty; only retry individually failed users.
+		if previous.State == "LaunchRequested" or previous.State == "Pending" then
+			nextRecord.State = "LaunchUnknown"
 		end
 		nextRecord.UpdatedAt = self:_now()
 		return nextRecord
 	end)
-	self._activeByUserId[userId] = nil
-	if updated == nil then self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId }) end
+	if updated == nil then
+		self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId, UserId = userId })
+		return false, reason or "Pending"
+	end
+	local accepted = updated.MatchId == matchId
+		and updated.PlayerTransferAttemptIds ~= nil
+		and updated.PlayerTransferAttemptIds[tostring(userId)] == launchAttemptId
+		and updated.FailedUserIds ~= nil
+		and updated.FailedUserIds[tostring(userId)] == true
+	if not accepted then
+		self:_log("StaleTeleportFailureIgnored", { LobbyId = lobbyId, MatchId = matchId, UserId = userId })
+		return false, "StaleTeleportFailure"
+	end
+	return true, nil
 end
 
 function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
@@ -481,6 +500,7 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		local allowed = previous.State == "LaunchRequested"
 			or previous.State == "Launched"
 			or previous.State == "Pending"
+			or previous.State == "LaunchUnknown"
 		if not allowed then return previous end
 		local isRosterMember = false
 		for _, userId in ipairs(previous.RosterUserIds) do
@@ -500,7 +520,8 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 		end
 		if allArrived then
 			nextRecord.State = "Completed"
-		elseif previous.State == "LaunchRequested" or previous.State == "Pending" then
+		elseif previous.State == "LaunchRequested" or previous.State == "Pending"
+			or previous.State == "LaunchUnknown" then
 			-- Any verified arrival proves that the reserved-server launch occurred.
 			nextRecord.State = "Launched"
 		end
@@ -513,7 +534,6 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	end
 	local arrived = updated.Arrivals and updated.Arrivals[tostring(player.UserId)] == true
 	if not arrived then return false, "ArrivalRejected" end
-	self._activeByUserId[player.UserId] = nil
 	local rosterEntry = nil
 	for _, entry in ipairs(updated.Roster or {}) do
 		if entry.UserId == player.UserId then rosterEntry = entry break end
