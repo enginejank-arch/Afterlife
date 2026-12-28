@@ -33,9 +33,9 @@ The branches above are separate PR heads. Do not infer that one is an ancestor o
 - `src/server/Services/GameplayRuntimeFactory.lua`
 
 **Observed source behavior:**
-- MatchBackend's prepared record stores MapId and roster but not MapVersion, MapVersionBundle or RosterRevision.
-- GetMatchRecord returns MapId and roster but not the missing identity fields.
-- TeleportData currently contains MatchId and LobbyId only.
+- MatchBackend's prepared record stores MapId, roster and PartyGroups metadata, plus the Phase A LaunchAttemptId / PlayerTransferAttemptIds map; it still does not durably carry MapVersion, MapVersionBundle or RosterRevision.
+- GetMatchRecord returns the Phase A per-player attempt map but not the missing map/roster revision fields.
+- TeleportData now contains LobbyId, MatchId and LaunchAttemptId. MatchArrivalService requires LaunchAttemptId and MatchBackend.RecordArrival validates it against the durable per-player map; stale attempts are rejected and duplicate current-attempt arrivals are idempotent.
 - MatchService snapshots expose MapVersion after loading but do not expose a durable roster revision or pinned bundle.
 - The factory therefore rejects records without MapVersion, MapVersionBundle and positive RosterRevision. It does not reconstruct these from current MapCatalog state.
 
@@ -48,7 +48,9 @@ The branches above are separate PR heads. Do not infer that one is an ancestor o
 
 **Required owner decision:** Approve the exact durable MatchRecord/transfer tuple and migration/compatibility strategy before adding MapVersion, MapVersionBundle, RosterRevision, TransferId, LaunchAttemptId or PlayerTransferAttemptId fields. Until then, the runtime factory fails closed.
 
-**Safest sequence:** finalize approved MatchBackend/MatchRecordRepository API → add durable tuple with compatible schema dispatch → propagate it through GetMatchRecord and TeleportData → validate in MatchArrivalService → validate again in MatchService/GameplayRuntimeFactory → add stale/duplicate/late arrival tests.
+**Implemented Phase A:** MatchRecordRepository is injected into both WaitingRoomBootstrap and MatchPlaceBootstrap; MatchBackend tracks per-player LaunchAttemptId, correlates TeleportInitFailed against TeleportOptions data, retries only confirmed failed players, and validates the current attempt on arrival. A transfer-attempt test suite is registered.
+
+**Remaining Phase B sequence:** approve the exact durable MatchRecord/transfer tuple and migration/compatibility strategy → add MapVersion/MapVersionBundle/RosterRevision without changing Phase A keys/records in place → propagate the pinned tuple through MatchRecord and arrival data → validate again in MatchService/GameplayRuntimeFactory → add stale/duplicate/late arrival tests. The current factory fails closed until this is complete.
 
 ### C2 — MapLoader source folders versus active map clone
 
