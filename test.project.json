@@ -241,6 +241,10 @@
         "MatchPhaseSnapshotProviderTest": {
           "$className": "Script",
           "$path": "tests/MatchPhaseSnapshotProviderTest.server.lua"
+        },
+        "MatchClientPublicationCoordinatorTest": {
+          "$className": "Script",
+          "$path": "tests/MatchClientPublicationCoordinatorTest.server.lua"
         }
       }
     },
