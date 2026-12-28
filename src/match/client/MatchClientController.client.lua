@@ -213,7 +213,7 @@ settingsTitle.Font = Enum.Font.GothamSemibold
 settingsTitle.TextSize = 14
 settingsTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
-settingsTitle.Text = "ACCESSIBILITY"
+settingsTitle.Text = "PREFERENCES"
 settingsTitle.Parent = settingsHeader
 
 local settingsCloseButton = Instance.new("TextButton")
