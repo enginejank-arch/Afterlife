@@ -77,6 +77,19 @@ local function stableEncode(value: any, seen: {[table]: boolean}?): string
 	return table.concat(parts)
 end
 
+local function denseArrayLength(source: any): number?
+	if typeof(source) ~= "table" then return nil end
+	local keys = {}
+	for key in pairs(source) do
+		if not isPositiveInteger(key) then return nil end
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	if #keys ~= #source then return nil end
+	for index, key in ipairs(keys) do if key ~= index then return nil end end
+	return #keys
+end
+
 local function contains(values: any, wanted: string): boolean
 	if typeof(values) ~= "table" then return false end
 	for _, value in ipairs(values) do if value == wanted then return true end end
@@ -90,9 +103,17 @@ local function validDefinition(definition: any, definitionId: string, version: a
 	if effectType ~= "Damage" and effectType ~= "Status" and effectType ~= "DamageAndStatus" then
 		return false, "UnsupportedEffectType"
 	end
-	if typeof(definition.AllowedTargetRoles) ~= "table" or #definition.AllowedTargetRoles == 0
-		or typeof(definition.AllowedParticipantStates) ~= "table" or #definition.AllowedParticipantStates == 0 then
+	local roleCount = denseArrayLength(definition.AllowedTargetRoles)
+	local stateCount = denseArrayLength(definition.AllowedParticipantStates)
+	if roleCount == nil or roleCount == 0 or stateCount == nil or stateCount == 0 then
 		return false, "EffectTargetPolicyMissing"
+	end
+	for _, role in ipairs(definition.AllowedTargetRoles) do
+		if role ~= "Survivor" and role ~= "Threat" then return false, "InvalidEffectTargetRole" end
+	end
+	local validStates = { Active = true, Downed = true, Revived = true, Escaped = true, Eliminated = true, Disconnected = true, ReconnectPending = true }
+	for _, state in ipairs(definition.AllowedParticipantStates) do
+		if not validStates[state] then return false, "InvalidEffectParticipantState" end
 	end
 	if effectType == "Damage" or effectType == "DamageAndStatus" then
 		if not isFinite(definition.Damage) or definition.Damage <= 0 or definition.Damage > maxDamage then
@@ -145,21 +166,34 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		return "Rejected", nil, "CombatPolicyOrDependencyMissing"
 	end
 	if config.ReviveEnabled then
-		if not isFinite(config.ReviveDurationSeconds) or config.ReviveDurationSeconds <= 0
+		if not config.DownedEnabled or typeof(config.SurvivorStateService.MarkRevived) ~= "function"
+			or not isFinite(config.ReviveDurationSeconds) or config.ReviveDurationSeconds <= 0
 			or not isFinite(config.ReviveHealth) or config.ReviveHealth <= 0 or config.ReviveHealth > config.MaxHealth
 			or typeof(config.ReviveValidator) ~= "table" or typeof(config.ReviveValidator.Validate) ~= "function"
 			or typeof(config.OperationIdFactory) ~= "function" then
 			return "Rejected", nil, "RevivePolicyIncomplete"
 		end
 	end
+	local rosterKeys = {}
+	for key in pairs(roster) do
+		if not isPositiveInteger(key) then return "Rejected", nil, "InvalidCombatRosterArray" end
+		table.insert(rosterKeys, key)
+	end
+	table.sort(rosterKeys)
+	if #rosterKeys ~= #roster then return "Rejected", nil, "InvalidCombatRosterArray" end
+	for index, key in ipairs(rosterKeys) do if index ~= key then return "Rejected", nil, "InvalidCombatRosterArray" end end
 	local ids, seen, normalizedRoles = {}, {}, {}
 	local threatCount, survivorCount = 0, 0
-	for _, entry in ipairs(roster) do
+	for _, key in ipairs(rosterKeys) do
+		local entry = roster[key]
 		local userId = if typeof(entry) == "Instance" then entry.UserId
 			elseif typeof(entry) == "table" then entry.UserId else entry
 		if not isPositiveInteger(userId) or seen[userId] then return "Rejected", nil, "InvalidCombatRoster" end
 		local assignment = roleAssignments[userId]
 		local role = if typeof(assignment) == "table" then assignment.Role else assignment
+		if typeof(assignment) == "table" and assignment.UserId ~= nil and assignment.UserId ~= userId then
+			return "Rejected", nil, "CombatRoleIdentityMismatch"
+		end
 		if role ~= "Threat" and role ~= "Survivor" then return "Rejected", nil, "InvalidCombatRole" end
 		seen[userId] = true
 		normalizedRoles[userId] = role
@@ -187,6 +221,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MaxHealth = config.MaxHealth,
 		InitialHealth = config.InitialHealth,
 		MaxDamagePerEffect = config.MaxDamagePerEffect,
+		MaxStatusEffectsPerPlayer = config.MaxStatusEffectsPerPlayer,
 		DownedEnabled = config.DownedEnabled,
 		ReviveEnabled = config.ReviveEnabled,
 		ReviveDurationSeconds = config.ReviveDurationSeconds,
@@ -228,10 +263,8 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		Revision = 1,
 	}
 	for _, userId in ipairs(ids) do
-		if normalizedRoles[userId] == "Survivor" then
-			match.Health[userId] = config.InitialHealth
-			match.Statuses[userId] = {}
-		end
+		match.Health[userId] = config.InitialHealth
+		match.Statuses[userId] = {}
 	end
 	self._matches[matchContext.MatchId] = match
 	return "Succeeded", self:_matchSnapshot(match), nil
@@ -350,6 +383,10 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
 	local currentHealth = match.Health[userId]
 	if currentHealth == nil then return "Rejected", nil, "TargetHasNoCombatHealth" end
+	if currentHealth <= 0 and participant.ParticipationState ~= "Downed"
+		and participant.ParticipationState ~= "Eliminated" then
+		return "Rejected", nil, "CombatHealthStateMismatch"
+	end
 	local nextHealth = currentHealth
 	if definition.EffectType == "Damage" or definition.EffectType == "DamageAndStatus" then
 		nextHealth = math.max(0, currentHealth - definition.Damage)
@@ -368,7 +405,7 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 		if not active and currentStatus == nil then
 			local count = 0
 			for _, entry in pairs(statusMap) do if entry.ExpiresAt > now then count += 1 end end
-			if count >= (match.MaxStatusEffectsPerPlayer or 8) then
+			if count >= match.MaxStatusEffectsPerPlayer then
 				return self:_recordEffect(match, effectEnvelope.EffectId, fingerprint, "Rejected", nil, "StatusCapacityReached")
 			end
 		end
@@ -417,7 +454,8 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
 	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	if not self._isPlayer(reviver) or not isPositiveInteger(reviver.UserId)
-		or not isPositiveInteger(targetUserId) or not nonEmpty(clientRequestId) then
+		or not isPositiveInteger(targetUserId) or reviver.UserId == targetUserId
+		or not nonEmpty(clientRequestId) then
 		return "Rejected", nil, "InvalidReviveRequest"
 	end
 	local requestKey = tostring(reviver.UserId) .. ":" .. clientRequestId
@@ -425,7 +463,8 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	local previous = match.ReviveRequests[requestKey]
 	if previous then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "ReviveRequestConflict" end
-		return "AlreadyApplied", previous.Snapshot, previous.ReviveOperationId
+		local currentRecord = match.Revives[previous.ReviveOperationId]
+		return "AlreadyApplied", freezeDeep(safeCopy(currentRecord or previous.Snapshot)), previous.ReviveOperationId
 	end
 	local reviverStatus, reviverState = match.SurvivorStateService:GetParticipantSnapshot(matchId, reviver.UserId)
 	local targetStatus, targetState = match.SurvivorStateService:GetParticipantSnapshot(matchId, targetUserId)
@@ -442,6 +481,7 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if match.ActiveReviveByTarget[targetUserId] ~= nil then return "Rejected", nil, "TargetAlreadyBeingRevived" end
 	local operationIdOk, operationId = pcall(match.OperationIdFactory, matchId, clientRequestId)
 	if not operationIdOk or not nonEmpty(operationId) then return "Unavailable", nil, "ReviveOperationIdUnavailable" end
+	if match.Revives[operationId] ~= nil then return "Conflict", nil, "ReviveOperationIdCollision" end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
 	local record = {
@@ -500,9 +540,11 @@ function Service:CancelRevive(matchId: string, reviveOperationId: string, reason
 	if record == nil then return "NotFound", nil, "ReviveOperationNotFound" end
 	if record.State == "Completed" then return "Rejected", freezeDeep(safeCopy(record)), "ReviveAlreadyCompleted" end
 	if record.State == "Cancelled" then return "AlreadyApplied", freezeDeep(safeCopy(record)), nil end
+	local now = self._now()
+	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
 	record.State = "Cancelled"
 	record.CancelReasonCode = reasonCode
-	record.CancelledAt = self._now()
+	record.CancelledAt = now
 	match.ActiveReviveByTarget[record.TargetUserId] = nil
 	match.Revision += 1
 	return "Succeeded", freezeDeep(safeCopy(record)), nil
