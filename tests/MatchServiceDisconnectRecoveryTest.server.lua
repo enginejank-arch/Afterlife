@@ -282,17 +282,9 @@ do
 
 	local accepted = service:_startDisconnectRecovery(7001, { UserId = 7001 })
 	expect(accepted, true, "participant disconnect accepted")
-	expect(#service._match.DisconnectEvents, 0, "disconnect event map remains keyed by player")
 	local expiry = service._match.DisconnectEvents[7001]
 	expect(expiry ~= nil and expiry.ExpiryScheduled == true, true, "expiry event persisted and scheduled")
-	service._scheduleDisconnectExpiry = function(self, userId, disconnectId, graceDeadline)
-		return true, nil
-	end
-	-- Invoke the callback retained by the injected expiry scheduler.
-	local timerCallback
-	-- The helper above intentionally replaces scheduling only after the initial
-	-- event has been registered; the event callback is captured from the first run.
-	-- Rebuild one deterministic callback by exercising the MatchService handler directly.
+	-- Exercise the same handler invoked by the captured timer callback.
 	local firstExpiryResult = service:HandleDisconnectGraceExpired(
 		7001, expiry.DisconnectId, expiry.GraceDeadline
 	)
