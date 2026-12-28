@@ -79,3 +79,15 @@ The current Studio scripts produce provisional geometry in `Workspace.AfterlifeG
 ## 7. Launch gate
 
 No map is deferred. A map is not complete because a manifest compiles, a generator exists, a greybox validates semantically, or a folder exists. Production readiness requires reviewed physical content, authoritative bindings, executed tests, and recorded Studio/multiplayer evidence for each of the five maps.
+
+
+## 8. Additional shared-content crosswalk blockers
+
+A second audit compared the five PR #21 YAML manifests with the active runtime catalog and PR #59/60 service contracts.
+
+- YAML resource entries use per-instance `nodeId` plus `itemId`, `regionId`, `yield` and `respawn`. The runtime projection uses grouped `ResourceId` entries and allowed `ItemIds`. PR #59's `MapResourceDefinitionCompiler` expects each physical `ResourceSpawns` BasePart to carry `NodeInstanceId`, `ResourceId`, `ItemId` and positive `Quantity`. The mapping from YAML nodeId to NodeInstanceId and from physical node to ResourceId needs owner approval.
+- YAML shelter-zone IDs differ from the current runtime catalog's ZoneId values for all five maps. Footprint bounds, allowed buildables and structure limits are also unresolved. ShelterService delegates placement geometry to an injected adapter; Agent 3 will not invent or replace that contract.
+- The Rookery manifest references `ITEM_INCIDENT_LEDGER`, which is absent from the inspected PR #59 GameplayCatalog candidate IDs/aliases. Its inventory-vs-narrative collectible semantics require catalog-owner decision.
+- The current GameplayCatalog candidate set covers some Hollow Forest and Forgotten Valley buildables but does not contain the map-specific buildable candidates proposed for Rookery Fairgrounds, Ashglass Foundry and Cinderline Ridge.
+
+A dedicated crosswalk is recorded in `Design/FiveMapRuntimeContentCrosswalk.md`. Findings were posted for owner review in PR #59 (comment 8143903209) and PR #60 (comment 8143904784). No ResourceService, ShelterService, GameplayCatalog, CraftingService or shared catalog implementation was changed by Agent 3.
