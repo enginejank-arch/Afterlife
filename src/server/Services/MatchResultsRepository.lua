@@ -26,47 +26,248 @@ local function copy(value: any): any
 	return result
 end
 
+local function denseArrayLength(value: any): number?
+	if typeof(value) ~= "table" then return nil end
+	local count, maximumIndex = 0, 0
+	for key in pairs(value) do
+		if not isInteger(key) or key < 1 then return nil end
+		count += 1
+		maximumIndex = math.max(maximumIndex, key)
+	end
+	if count ~= maximumIndex then return nil end
+	return count
+end
+
+local VALID_OUTCOMES = table.freeze({
+	SurvivorVictory = true,
+	ThreatVictory = true,
+	Draw = true,
+	InvalidMatch = true,
+	AbortedNoContest = true,
+})
+
 local function participantSet(participants: any)
-	if typeof(participants) ~= "table" or #participants == 0 then return nil end
+	local participantCount = denseArrayLength(participants)
+	if participantCount == nil or participantCount < 2 or participantCount > 12 then return nil end
 	local seen = {}
-	for _, participant in ipairs(participants) do
+	local threatCount, survivorCount = 0, 0
+	for index = 1, participantCount do
+		local participant = participants[index]
 		if typeof(participant) ~= "table" or not isInteger(participant.UserId)
-			or participant.UserId <= 0 or not nonEmpty(participant.Role) then
+			or participant.UserId <= 0
+			or (participant.Role ~= "Threat" and participant.Role ~= "Survivor") then
 			return nil
 		end
 		if seen[participant.UserId] then return nil end
-		seen[participant.UserId] = true
+		seen[participant.UserId] = participant.Role
+		if participant.Role == "Threat" then threatCount += 1 else survivorCount += 1 end
 	end
-	return seen
+	if threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then return nil end
+	return seen, participantCount
+end
+
+local function validateResultCandidate(candidate: any): (boolean, any?, string?)
+	if typeof(candidate) ~= "table" or not nonEmpty(candidate.MatchId)
+		or #candidate.MatchId > 128
+		or not nonEmpty(candidate.ResultId) or not nonEmpty(candidate.ResultFingerprint)
+		or not nonEmpty(candidate.ResultDefinitionVersion)
+		or not nonEmpty(candidate.MapId) or not nonEmpty(candidate.MapVersion)
+		or not nonEmpty(candidate.ThreatArchetypeId) or not nonEmpty(candidate.ControllerMode)
+		or not VALID_OUTCOMES[candidate.Outcome]
+		or typeof(candidate.ReachedActive) ~= "boolean"
+		or not isInteger(candidate.ResultRevision) or candidate.ResultRevision < 1
+		or not isInteger(candidate.RosterRevision) or candidate.RosterRevision < 1 then
+		return false, nil, "InvalidResultCandidate"
+	end
+	local participants = participantSet(candidate.Participants)
+	if participants == nil then return false, nil, "InvalidResultParticipants" end
+	return true, participants, nil
 end
 
 local function validateFinalization(candidate: any, rewardPlan: any): (boolean, string?)
-	if typeof(candidate) ~= "table" or not nonEmpty(candidate.MatchId)
-		or not nonEmpty(candidate.ResultId) or not nonEmpty(candidate.ResultFingerprint)
-		or not nonEmpty(candidate.ResultDefinitionVersion)
-		or not isInteger(candidate.ResultRevision) or candidate.ResultRevision < 1
-		or not isInteger(candidate.RosterRevision) or candidate.RosterRevision < 1 then
-		return false, "InvalidResultCandidate"
-	end
-	local participants = participantSet(candidate.Participants)
-	if participants == nil then return false, "InvalidResultParticipants" end
+	local candidateValid, participants, candidateReason = validateResultCandidate(candidate)
+	if not candidateValid then return false, candidateReason end
+	local grantCount = denseArrayLength(rewardPlan and rewardPlan.Grants)
 	if typeof(rewardPlan) ~= "table" or not nonEmpty(rewardPlan.RewardPlanId)
 		or not nonEmpty(rewardPlan.RewardDefinitionVersion)
 		or not nonEmpty(rewardPlan.Fingerprint)
-		or typeof(rewardPlan.Grants) ~= "table" then
+		or grantCount == nil or grantCount > 12 then
 		return false, "InvalidRewardPlan"
 	end
+	if rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
+		or rewardPlan.ResultRevision ~= candidate.ResultRevision
+		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint then
+		return false, "RewardPlanResultIdentityMismatch"
+	end
 	local grantIds = {}
-	for _, grant in ipairs(rewardPlan.Grants) do
+	local grantUsers = {}
+	for index = 1, grantCount do
+		local grant = rewardPlan.Grants[index]
 		if typeof(grant) ~= "table" or not nonEmpty(grant.GrantId)
 			or not isInteger(grant.UserId) or grant.UserId <= 0
 			or not nonEmpty(grant.PayloadFingerprint) or typeof(grant.Payload) ~= "table"
-			or not participants[grant.UserId] then
+			or participants[grant.UserId] == nil
+			or grantUsers[grant.UserId] == true
+			or grant.RewardDefinitionVersion ~= rewardPlan.RewardDefinitionVersion
+			or grant.ResultId ~= candidate.ResultId
+			or grant.ResultRevision ~= candidate.ResultRevision then
 			return false, "InvalidRewardGrant"
 		end
+		local payload = grant.Payload
+		if payload.MatchId ~= candidate.MatchId or payload.ResultId ~= candidate.ResultId
+			or payload.ResultRevision ~= candidate.ResultRevision
+			or payload.ResultFingerprint ~= candidate.ResultFingerprint
+			or payload.UserId ~= grant.UserId
+			or payload.Role ~= participants[grant.UserId] then
+			return false, "RewardGrantResultIdentityMismatch"
+		end
+		grantUsers[grant.UserId] = true
 		if grantIds[grant.GrantId] then return false, "DuplicateGrantId" end
 		grantIds[grant.GrantId] = true
 	end
+	return true, nil
+end
+
+local function validateAggregate(record: any, matchId: string, schemaVersion: string): (boolean, string?)
+	if typeof(record) ~= "table" or record.MatchId ~= matchId
+		or record.SchemaVersion ~= schemaVersion
+		or not isInteger(record.RecordRevision) or record.RecordRevision < 1
+		or not isFinite(record.CreatedAt) or not isFinite(record.UpdatedAt) then
+		return false, "AggregateShapeInvalid"
+	end
+
+	local intent = record.FinalizationIntent
+	if intent ~= nil then
+		if record.Result ~= nil or record.RewardPlan ~= nil or record.FinalizeOperationId ~= nil
+			or record.ReturnPolicyVersion ~= nil or record.ReturnObligationsCreatedAt ~= nil then
+			return false, "FinalizationIntentAggregateConflict"
+		end
+		if typeof(intent) ~= "table" or not nonEmpty(intent.OperationId)
+			or not isFinite(intent.StoredAt) or typeof(intent.Candidate) ~= "table" then
+			return false, "FinalizationIntentInvalid"
+		end
+		local candidateValid, _, candidateReason = validateResultCandidate(intent.Candidate)
+		if not candidateValid or intent.Candidate.MatchId ~= matchId then
+			return false, candidateReason or "FinalizationIntentCandidateInvalid"
+		end
+		if typeof(record.GrantDeliveryLedger) ~= "table" or next(record.GrantDeliveryLedger) ~= nil
+			or typeof(record.ReturnLedger) ~= "table" or next(record.ReturnLedger) ~= nil then
+			return false, "FinalizationIntentLedgerNotEmpty"
+		end
+		return true, nil
+	end
+
+	local result = record.Result
+	local rewardPlan = record.RewardPlan
+	local finalizationValid, finalizationReason = validateFinalization(result, rewardPlan)
+	if not finalizationValid then return false, finalizationReason or "AggregateResultPlanInvalid" end
+
+	local _, participantCount = participantSet(result.Participants)
+	local participantIds = {}
+	for _, participant in ipairs(result.Participants) do
+		participantIds[participant.UserId] = true
+	end
+
+	local grantLedger = record.GrantDeliveryLedger
+	if typeof(grantLedger) ~= "table" then return false, "GrantLedgerMissing" end
+	local ledgerCount = 0
+	for grantId, entry in pairs(grantLedger) do
+		if not nonEmpty(grantId) or typeof(entry) ~= "table" then
+			return false, "GrantLedgerEntryInvalid"
+		end
+		ledgerCount += 1
+	end
+
+	local plannedGrantIds = {}
+	for _, grant in ipairs(rewardPlan.Grants) do
+		if plannedGrantIds[grant.GrantId] then return false, "DuplicatePlannedGrant" end
+		plannedGrantIds[grant.GrantId] = true
+		local entry = grantLedger[grant.GrantId]
+		if typeof(entry) ~= "table" or entry.GrantId ~= grant.GrantId
+			or entry.UserId ~= grant.UserId
+			or entry.PayloadFingerprint ~= grant.PayloadFingerprint
+			or not isInteger(entry.AttemptCount) or entry.AttemptCount < 0 then
+			return false, "GrantLedgerMismatch"
+		end
+		if entry.State == "Pending" then
+			if entry.ClaimIdentity ~= nil or entry.ClaimUntil ~= nil then
+				return false, "RewardPendingLedgerHasClaim"
+			end
+		elseif entry.State == "Claimed" then
+			if not nonEmpty(entry.ClaimIdentity) or not isFinite(entry.ClaimUntil)
+				or entry.AttemptCount < 1 then
+				return false, "RewardClaimLeaseIdentityInvalid"
+			end
+		elseif entry.State == "Applied" then
+			if not isInteger(entry.ProfileRevision) or entry.ProfileRevision < 0
+				or entry.ClaimUntil ~= nil then
+				return false, "RewardAppliedLedgerInvalid"
+			end
+		elseif entry.State == "Conflict" then
+			if not nonEmpty(entry.LastReason) or entry.ClaimUntil ~= nil then
+				return false, "RewardConflictLedgerInvalid"
+			end
+		else
+			return false, "GrantLedgerStateInvalid"
+		end
+	end
+	if ledgerCount ~= #rewardPlan.Grants then return false, "GrantLedgerSetMismatch" end
+	for grantId in pairs(grantLedger) do
+		if not plannedGrantIds[grantId] then return false, "UnexpectedGrantLedgerEntry" end
+	end
+
+	local returnLedger = record.ReturnLedger
+	if typeof(returnLedger) ~= "table" then return false, "ReturnLedgerMissing" end
+	local returnCount = 0
+	for userKey, entry in pairs(returnLedger) do
+		if typeof(userKey) ~= "string" or typeof(entry) ~= "table"
+			or not nonEmpty(entry.ReturnId) or not isInteger(entry.UserId)
+			or entry.UserId <= 0 or userKey ~= tostring(entry.UserId)
+			or participantIds[entry.UserId] ~= true
+			or entry.ReturnId ~= matchId .. ":return:" .. tostring(entry.UserId)
+			or entry.MatchId ~= matchId or entry.ResultId ~= result.ResultId
+			or entry.TargetDestinationPolicyVersion ~= record.ReturnPolicyVersion
+			or not isInteger(entry.AttemptCount) or entry.AttemptCount < 0 then
+			return false, "ReturnLedgerMismatch"
+		end
+		if entry.State == "Claimed" then
+			if not nonEmpty(entry.ReturnAttemptId) or not nonEmpty(entry.ClaimIdentity)
+				or not isFinite(entry.ClaimUntil) or entry.AttemptCount < 1 then
+				return false, "ReturnClaimLeaseInvalid"
+			end
+		elseif entry.State == "Completed" then
+			if not isFinite(entry.ArrivalVerifiedAt)
+				or not isInteger(entry.DestinationPlaceId) or entry.DestinationPlaceId <= 0
+				or not nonEmpty(entry.DestinationJobId) or entry.ClaimUntil ~= nil then
+				return false, "ReturnArrivalLedgerInvalid"
+			end
+		elseif entry.State == "RetryEligible" or entry.State == "Failed" then
+			if not nonEmpty(entry.LastFailureAttemptId)
+				or not nonEmpty(entry.LastFailureClass) or entry.ClaimUntil ~= nil then
+				return false, "ReturnFailureLedgerInvalid"
+			end
+		elseif entry.State == "Pending" then
+			if entry.ClaimUntil ~= nil then return false, "ReturnPendingLedgerHasClaim" end
+		elseif entry.State ~= "TeleportRequested" and entry.State ~= "ArrivalVerified"
+			and entry.State ~= "Disconnected" and entry.State ~= "RecoveryRequired" then
+			return false, "ReturnLedgerStateInvalid"
+		end
+		returnCount += 1
+	end
+
+	if record.ReturnObligationsCreatedAt ~= nil then
+		if not isFinite(record.ReturnObligationsCreatedAt)
+			or not nonEmpty(record.ReturnPolicyVersion) then
+			return false, "ReturnPolicyVersionMissing"
+		end
+		if returnCount ~= participantCount then return false, "ReturnLedgerCountMismatch" end
+		for userId in pairs(participantIds) do
+			if returnLedger[tostring(userId)] == nil then return false, "ReturnObligationMissing" end
+		end
+	elseif returnCount ~= 0 or record.ReturnPolicyVersion ~= nil then
+		return false, "ReturnLedgerWithoutObligations"
+	end
+
 	return true, nil
 end
 
@@ -89,6 +290,13 @@ function Repository.new(dependencies: any)
 	self._claimLeaseSeconds = dependencies.ClaimLeaseSeconds
 	self._returnFailurePolicy = dependencies.ReturnFailurePolicy
 	self._clock = dependencies.Clock or os.time
+	local getOptions = dependencies.GetOptions
+	if getOptions == nil then
+		getOptions = Instance.new("DataStoreGetOptions")
+		getOptions.UseCache = false
+	end
+	assert(typeof(getOptions) == "Instance" and getOptions.UseCache == false, "FreshReadOptionsRequired")
+	self._getOptions = getOptions
 	self._queues = {}
 	self._destroyed = false
 	return self
@@ -140,7 +348,10 @@ end
 function Repository:_read(matchId: string)
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
-	local ok, record = pcall(function() return self._store:GetAsync(key) end)
+	-- Bypass the engine's local GetAsync cache for recovery and unknown-write
+	-- reconciliation. A cached nil or old ledger can otherwise misclassify a
+	-- write that reached the backend but did not return a successful response.
+	local ok, record = pcall(function() return self._store:GetAsync(key, self._getOptions) end)
 	if not ok then return "Pending", nil, "StoreReadUnavailable" end
 	if record == nil then return "NotFound", nil, nil end
 	if typeof(record) ~= "table" or record.MatchId ~= matchId then
@@ -162,6 +373,13 @@ function Repository:_update(matchId: string, transform: (any) -> (any, string, s
 				decision = { Status = "UnsupportedSchema", Reason = "UnsupportedSchema" }
 				return current
 			end
+			if current ~= nil then
+				local aggregateValid, aggregateReason = validateAggregate(current, matchId, self._schemaVersion)
+				if not aggregateValid then
+					decision = { Status = "RecoveryRequired", Reason = aggregateReason or "AggregateShapeInvalid" }
+					return current
+				end
+			end
 			local nextRecord, status, reason = transform(current)
 			decision = { Status = status, Reason = reason }
 			return nextRecord
@@ -176,6 +394,71 @@ function Repository:_update(matchId: string, transform: (any) -> (any, string, s
 	end
 	if decision == nil then return "Pending", copy(updated), "MissingTransformDecision" end
 	return decision.Status, copy(updated), decision.Reason
+end
+
+function Repository:StoreFinalizationIntent(candidate: any, operationId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local valid, _, validationReason = validateResultCandidate(candidate)
+	if not valid or not nonEmpty(operationId) then
+		return "Invalid", nil, validationReason or "FinalizationIntentIdentityInvalid"
+	end
+	local matchId = candidate.MatchId
+	return self:_serialize(matchId, function()
+		local now = self._clock()
+		if not isFinite(now) then return "Unavailable", nil, "FinalizationIntentClockUnavailable" end
+		local proposed = {
+			SchemaVersion = self._schemaVersion,
+			MatchId = matchId,
+			RecordRevision = 1,
+			CreatedAt = now,
+			UpdatedAt = now,
+			FinalizationIntent = {
+				Candidate = copy(candidate),
+				OperationId = operationId,
+				StoredAt = now,
+			},
+			GrantDeliveryLedger = {},
+			ReturnLedger = {},
+		}
+		return self:_update(matchId, function(current)
+			if current == nil then return proposed, "IntentStored", nil end
+			if current.FinalizationIntent ~= nil then
+				local existing = current.FinalizationIntent
+				if existing.OperationId == operationId
+					and existing.Candidate.ResultFingerprint == candidate.ResultFingerprint
+					and existing.Candidate.ResultId == candidate.ResultId then
+					return current, "AlreadyStored", nil
+				end
+				return current, "Conflict", "FinalizationIntentIdentityConflict"
+			end
+			if current.Result ~= nil then
+				if current.Result.ResultFingerprint == candidate.ResultFingerprint
+					and current.Result.ResultId == candidate.ResultId then
+					return current, "AlreadyFinalized", nil
+				end
+				return current, "Conflict", "ImmutableResultConflict"
+			end
+			return current, "RecoveryRequired", "AggregateMissingFinalizationState"
+		end)
+	end)
+end
+
+function Repository:GetFinalizationIntent(matchId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
+	return self:_serialize(matchId, function()
+		local status, aggregate, reason = self:_read(matchId)
+		if status ~= "Found" or aggregate == nil then return status, nil, reason end
+		local valid, validationReason = validateAggregate(aggregate, matchId, self._schemaVersion)
+		if not valid then return "RecoveryRequired", nil, validationReason or "AggregateShapeInvalid" end
+		if aggregate.FinalizationIntent ~= nil then
+			return "Found", copy(aggregate.FinalizationIntent), nil
+		end
+		if aggregate.Result ~= nil then
+			return "AlreadyFinalized", copy(aggregate), nil
+		end
+		return "RecoveryRequired", nil, "AggregateFinalizationStateMissing"
+	end)
 end
 
 function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId: string, expectedRevision: number)
@@ -232,8 +515,18 @@ function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId:
 				end
 				return current, "Conflict", "ImmutableResultConflict"
 			end
-			if current.RecordRevision ~= expectedRevision then return current, "Conflict", "RevisionMismatch" end
+			if current.FinalizationIntent ~= nil then
+				local intent = current.FinalizationIntent
+				if intent.OperationId ~= operationId
+					or intent.Candidate.ResultFingerprint ~= candidate.ResultFingerprint
+					or intent.Candidate.ResultId ~= candidate.ResultId then
+					return current, "Conflict", "FinalizationIntentIdentityConflict"
+				end
+			elseif current.RecordRevision ~= expectedRevision then
+				return current, "Conflict", "RevisionMismatch"
+			end
 			local nextRecord = copy(current)
+			nextRecord.FinalizationIntent = nil
 			nextRecord.Result = copy(candidate)
 			nextRecord.RewardPlan = copy(rewardPlan)
 			nextRecord.GrantDeliveryLedger = grantLedger
@@ -248,7 +541,16 @@ end
 
 function Repository:GetResult(matchId: string)
 	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
-	return self:_serialize(matchId, function() return self:_read(matchId) end)
+	return self:_serialize(matchId, function()
+		local status, aggregate, reason = self:_read(matchId)
+		if status ~= "Found" or aggregate == nil then return status, aggregate, reason end
+		local valid, validationReason = validateAggregate(aggregate, matchId, self._schemaVersion)
+		if not valid then return "RecoveryRequired", nil, validationReason or "AggregateShapeInvalid" end
+		if aggregate.FinalizationIntent ~= nil then
+			return "Pending", nil, "FinalizationIntentPending"
+		end
+		return "Found", aggregate, nil
+	end)
 end
 
 function Repository:_validMatchId(matchId: any): boolean
@@ -541,69 +843,31 @@ function Repository:ReconcileAggregate(matchId: string)
 	local status, aggregate, reason = self:GetResult(matchId)
 	if status == "Pending" or status == "Unavailable" then return "Pending", nil, reason end
 	if status == "NotFound" then return "NotFound", nil, nil end
-	if status ~= "Found" or aggregate == nil then return "RecoveryRequired", nil, reason or status end
+	if status ~= "Found" or aggregate == nil then
+		return "RecoveryRequired", nil, reason or status
+	end
 
-	local participants = participantSet(aggregate.Result and aggregate.Result.Participants)
-	if participants == nil or aggregate.Result.MatchId ~= matchId or not nonEmpty(aggregate.Result.ResultId)
-		or not nonEmpty(aggregate.Result.ResultFingerprint)
-		or typeof(aggregate.RewardPlan) ~= "table" or not nonEmpty(aggregate.RewardPlan.Fingerprint)
-		or typeof(aggregate.GrantDeliveryLedger) ~= "table"
-		or typeof(aggregate.ReturnLedger) ~= "table"
-		or not isInteger(aggregate.RecordRevision) or aggregate.RecordRevision < 1
-		or aggregate.SchemaVersion ~= self._schemaVersion then
-		return "RecoveryRequired", nil, "AggregateShapeInvalid"
-	end
-	local validGrantStates = { Pending = true, Claimed = true, Applying = true, Applied = true, Conflict = true, RecoveryRequired = true }
-	local validReturnStates = {
-		Pending = true, Claimed = true, RetryEligible = true, TeleportRequested = true,
-		ArrivalVerified = true, Completed = true, Failed = true, Disconnected = true,
-		RecoveryRequired = true,
-	}
-	local grantCount, appliedCount, pendingGrantCount = 0, 0, 0
-	local plannedGrantIds = {}
-	for _, grant in ipairs(aggregate.RewardPlan.Grants or {}) do
-		grantCount += 1
-		if plannedGrantIds[grant.GrantId] then return "RecoveryRequired", nil, "DuplicatePlannedGrant" end
-		plannedGrantIds[grant.GrantId] = true
+	local appliedCount, pendingGrantCount = 0, 0
+	for _, grant in ipairs(aggregate.RewardPlan.Grants) do
 		local ledger = aggregate.GrantDeliveryLedger[grant.GrantId]
-		if ledger == nil or ledger.PayloadFingerprint ~= grant.PayloadFingerprint
-			or not validGrantStates[ledger.State] then
-			return "RecoveryRequired", nil, "GrantLedgerMismatch"
+		if ledger.State == "Applied" then
+			appliedCount += 1
+		elseif ledger.State == "Pending" or ledger.State == "Claimed" then
+			pendingGrantCount += 1
 		end
-		if ledger.State == "Applied" then appliedCount += 1
-		elseif ledger.State == "Pending" or ledger.State == "Claimed" then pendingGrantCount += 1 end
 	end
-	for grantId in pairs(aggregate.GrantDeliveryLedger) do
-		if not plannedGrantIds[grantId] then return "RecoveryRequired", nil, "UnexpectedGrantLedgerEntry" end
-	end
-	local returnCount, completedReturnCount = 0, 0
-	for userKey, entry in pairs(aggregate.ReturnLedger) do
-		returnCount += 1
-		if not participants[entry.UserId] or userKey ~= tostring(entry.UserId) or not nonEmpty(entry.ReturnId)
-			or entry.MatchId ~= matchId or entry.ResultId ~= aggregate.Result.ResultId
-			or entry.TargetDestinationPolicyVersion ~= aggregate.ReturnPolicyVersion
-			or not validReturnStates[entry.State] then
-			return "RecoveryRequired", nil, "ReturnLedgerMismatch"
-		end
+
+	local completedReturnCount = 0
+	for _, entry in pairs(aggregate.ReturnLedger) do
 		if entry.State == "Completed" then completedReturnCount += 1 end
 	end
-	if aggregate.ReturnObligationsCreatedAt ~= nil then
-		if not nonEmpty(aggregate.ReturnPolicyVersion) then return "RecoveryRequired", nil, "ReturnPolicyVersionMissing" end
-		for userId in pairs(participants) do
-			if aggregate.ReturnLedger[tostring(userId)] == nil then
-				return "RecoveryRequired", nil, "ReturnObligationMissing"
-			end
-		end
-		if returnCount ~= #aggregate.Result.Participants then
-			return "RecoveryRequired", nil, "ReturnLedgerCountMismatch"
-		end
-	elseif returnCount > 0 then
-		return "RecoveryRequired", nil, "ReturnLedgerWithoutObligations"
-	end
+
+	local returnCount = 0
+	for _ in pairs(aggregate.ReturnLedger) do returnCount += 1 end
 	return "Reconciled", {
 		MatchId = matchId,
 		RecordRevision = aggregate.RecordRevision,
-		GrantCount = grantCount,
+		GrantCount = #aggregate.RewardPlan.Grants,
 		AppliedGrantCount = appliedCount,
 		PendingGrantCount = pendingGrantCount,
 		ReturnCount = returnCount,
