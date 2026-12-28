@@ -84,6 +84,9 @@ local function copyRequest(record: any): any
 		CompletedAt = record.CompletedAt,
 		TelegraphSnapshot = record.TelegraphSnapshot,
 		EffectSnapshot = record.EffectSnapshot,
+		EffectCommitStartedAt = record.EffectCommitStartedAt,
+		Stage = record.Stage,
+		CancelReasonCode = record.CancelReasonCode,
 		Reason = record.Reason,
 	})
 end
@@ -185,9 +188,12 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
+	local runtimeContext = table.clone(matchContext)
+	runtimeContext.MapContext = mapContext
 	local match = {
 		MatchId = matchContext.MatchId,
-		Context = table.clone(matchContext),
+		Context = runtimeContext,
+		MapContext = mapContext,
 		Runtime = self._runtime,
 		MapId = matchContext.MapId,
 		MapVersion = matchContext.MapVersion,
@@ -469,7 +475,8 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 end
 
 function Service:CancelAbility(player: any, abilityId: string, requestId: string, reasonCode: string)
-	if not self._isPlayer(player) or not nonEmpty(abilityId) or not nonEmpty(requestId) or not nonEmpty(reasonCode) then
+	if not self._isPlayer(player) or not isPositiveInteger(player.UserId)
+		or not nonEmpty(abilityId) or not nonEmpty(requestId) or not nonEmpty(reasonCode) then
 		return "Rejected", nil, "InvalidCancelRequest"
 	end
 	local match = nil
