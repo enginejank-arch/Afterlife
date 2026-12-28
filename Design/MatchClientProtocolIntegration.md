@@ -64,7 +64,7 @@ After MatchService commits a phase transition, the composition root must forward
 
 CombatService now exposes `GetParticipantCombatSnapshot(matchId, player)`. It validates the invoking player and returns only that player's Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, participant revision, CombatRevision and PhaseRevision. It omits UserId, PolicyVersion and internal SourceEffectId. The service owner must still approve the client display mapping for StatusId values.
 
-Combat effects and revives are accepted only in Active, Escalation or FinalObjective phases. A committed transition to a non-combat phase cancels in-progress revives; stale-phase effect envelopes are rejected. MatchService must call the phase API after its own transition commits.
+Combat effects and new revives are accepted only in Active, Escalation or FinalObjective phases. A committed transition to a non-combat phase cancels in-progress revives; stale-phase effect envelopes are rejected. Existing effect/revive request IDs remain idempotent after a phase transition: a committed effect retry returns AlreadyApplied, and a cancelled revive retry returns its original cancelled operation. New requests are rejected outside combat phases. MatchService must call the phase API after its own transition commits.
 
 ## Domain provider contract
 
