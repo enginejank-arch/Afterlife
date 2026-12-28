@@ -218,7 +218,7 @@ local function render()
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
 	detail.Text = string.format("%s  |  PHASE REV %d  |  MAP %s",
-		inputLabel(), view.PhaseRevision, view.MapVersion or "—")
+		inputLabel(), view.PhaseRevision, tostring(view.MapVersion or "—"))
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
