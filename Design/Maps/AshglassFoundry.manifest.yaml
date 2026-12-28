@@ -7,6 +7,13 @@ map:
   mapId: AshglassFoundry
   mapVersion: TBD
   contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
   displayName: "Ashglass Foundry"
   theme: "A decommissioned glass-and-steel foundry where furnace heat, casting machinery and a failing cooling plant turn every route into a calculated risk."
   threatArchetypeId: Breaker
@@ -29,14 +36,14 @@ map:
       - AF_SURVIVOR_SPAWN_RECEIVING_B
     threat: AF_BREAKER_START_FURNACE
   regions:
-    - AF__RECEIVING_YARD
-    - AF__FURNACE_HALL
-    - AF__CASTING_FLOOR
-    - AF__PUMP_COOLING_PLANT
-    - AF__MAINTENANCE_TUNNEL
-    - AF__CONTROL_LOFT
-    - AF__SHIPPING_BAY
-    - AF__BREAK_ROOM_SHELTER
+    - AF_RECEIVING_YARD
+    - AF_FURNACE_HALL
+    - AF_CASTING_FLOOR
+    - AF_PUMP_COOLING_PLANT
+    - AF_MAINTENANCE_TUNNEL
+    - AF_CONTROL_LOFT
+    - AF_SHIPPING_BAY
+    - AF_BREAK_ROOM_SHELTER
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
@@ -97,48 +104,48 @@ resources:
   nodes:
     - nodeId: AF_NODE_WOOD_01
       itemId: MAT_WOOD
-      regionId: AF__RECEIVING_YARD
+      regionId: AF_RECEIVING_YARD
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_SCRAP_01
       itemId: MAT_SCRAP
-      regionId: AF__RECEIVING_YARD
+      regionId: AF_RECEIVING_YARD
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_METAL_01
       itemId: MAT_METAL
-      regionId: AF__CASTING_FLOOR
+      regionId: AF_CASTING_FLOOR
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_CLOTH_01
       itemId: MAT_CLOTH
-      regionId: AF__BREAK_ROOM_SHELTER
+      regionId: AF_BREAK_ROOM_SHELTER
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_MEDICAL_01
       itemId: SUPPLY_MEDICAL
-      regionId: AF__BREAK_ROOM_SHELTER
+      regionId: AF_BREAK_ROOM_SHELTER
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_ELECTRICAL_01
       itemId: MAT_ELECTRICAL
-      regionId: AF__CONTROL_LOFT
+      regionId: AF_CONTROL_LOFT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
     - nodeId: AF_NODE_FUEL_01
       itemId: MAT_FUEL
-      regionId: AF__PUMP_COOLING_PLANT
+      regionId: AF_PUMP_COOLING_PLANT
       yield: TBD_POSITIVE_INTEGER
       respawn: TBD_POLICY
 shelters:
   zones:
     - zoneId: AF_SHELTER_BREAKROOM
-      regionId: AF__BREAK_ROOM_SHELTER
+      regionId: AF_BREAK_ROOM_SHELTER
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_COOLANT_LINE, KIT_WORKLIGHT, KIT_REINFORCED_SHELTER]
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: AF_SHELTER_CONTROL
-      regionId: AF__CONTROL_LOFT
+      regionId: AF_CONTROL_LOFT
       footprintBounds: TBD_MAP_ASSET
       allowedBuildables: [KIT_FIRE_SUPPRESSION, KIT_WORKLIGHT]
       structureLimit: TBD_POSITIVE_INTEGER
@@ -183,10 +190,61 @@ interactions:
     range: TBD_SERVER_RANGE
     lineOfSight: REQUIRED
     cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_SAFETY_LIGHTS
+    actionType: Repair
+    objectiveId: AF_RESTORE_SAFETY_LIGHTS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_AF_SHIFT_RECORDS
+    actionType: Interact
+    objectiveId: AF_RECOVER_SHIFT_RECORDS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+objectivePoints:
+  - pointId: INT_AF_CONTROL_STATION
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_FURNACE_STABILIZE
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_CLEAR_SHIPPING
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SHIPPING_GATE
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SAFETY_LIGHTS
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_AF_SHIFT_RECORDS
+    objectiveId: AF_LOCATE_CONTROL_STATION
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: AF_EXTRACTION_MARKER_01
-      regionId: AF__BREAK_ROOM_SHELTER
+      regionId: AF_BREAK_ROOM_SHELTER
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: AF_EXTRACTION_READY
       handledBy: EscapeCoordinator
