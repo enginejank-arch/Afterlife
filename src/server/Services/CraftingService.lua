@@ -142,13 +142,24 @@ local function validateRecipeDefinition(definition: any, catalogVersion: string)
 	}), nil
 end
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 local function validateProductionManifestHeader(matchContext: any, recipeManifest: any): (boolean, string?)
 	if typeof(matchContext) ~= "table" or typeof(recipeManifest) ~= "table" then
 		return false, "MatchContextAndRecipeManifestRequired"
 	end
-	if typeof(matchContext.MapId) ~= "string" or not isInteger(matchContext.MapVersion)
+	if typeof(matchContext.MapId) ~= "string"
+		or typeof(matchContext.MapVersion) ~= "string" or matchContext.MapVersion == ""
+		or typeof(matchContext.MapVersionBundle) ~= "table"
 		or recipeManifest.MapId ~= matchContext.MapId
-		or recipeManifest.MapVersion ~= matchContext.MapVersion then
+		or recipeManifest.MapVersion ~= matchContext.MapVersion
+		or not mapsEqual(recipeManifest.VersionBundle, matchContext.MapVersionBundle)
+		or recipeManifest.CatalogVersion ~= matchContext.MapVersionBundle.RecipeCatalogVersion then
 		return false, "RecipeManifestIdentityMismatch"
 	end
 	if recipeManifest.CatalogStatus ~= "Approved"
@@ -293,7 +304,8 @@ function CraftingService:_getContext(player: Player): (any?, string?)
 	if context.UserId ~= player.UserId or context.InMatch ~= true
 		or typeof(context.MatchId) ~= "string"
 		or typeof(context.MapId) ~= "string"
-		or not isInteger(context.MapVersion)
+		or typeof(context.MapVersion) ~= "string" or context.MapVersion == ""
+		or typeof(context.MapVersionBundle) ~= "table"
 		or typeof(context.Phase) ~= "string"
 		or typeof(context.Role) ~= "string" then
 		return nil, "InvalidPlayerContext"
