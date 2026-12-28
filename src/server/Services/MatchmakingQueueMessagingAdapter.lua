@@ -30,7 +30,7 @@ function Adapter.new(dependencies: any)
 	assert(dependencies.Repository ~= nil, "RepositoryRequired")
 	assert(dependencies.PartyService ~= nil, "PartyServiceRequired")
 	assert(isInteger(dependencies.SourcePlaceId) and dependencies.SourcePlaceId > 0, "SourcePlaceIdRequired")
-	assert(validId(dependencies.SourceJobId), "SourceJobIdRequired")
+	assert(validId(dependencies.SourceJobId) and #dependencies.SourceJobId + #"RS_QLOCK_" <= 80, "SourceJobIdRequired")
 
 	local self = setmetatable({}, Adapter)
 	self._messaging = dependencies.MessagingService
@@ -167,7 +167,13 @@ function Adapter:PublishLockRequest(workerId: string, fence: number, request: an
 	if not self:_isAvailable() or not self._started then return false, "AdapterUnavailable" end
 	if not validId(workerId) or not isInteger(fence) or fence < 1
 		or typeof(request) ~= "table" or not validId(request.SourceJobId)
-		or not isInteger(request.SourcePlaceId) or request.SourcePlaceId < 1 then
+		or #request.SourceJobId + #"RS_QLOCK_" > 80
+		or not isInteger(request.SourcePlaceId) or request.SourcePlaceId < 1
+		or not validId(request.ReservationId) or not validId(request.MatchId)
+		or not validId(request.MapId) or not validId(request.GroupId) or not validId(request.LobbyId)
+		or not isInteger(request.LobbyRevision) or request.LobbyRevision < 1
+		or not isInteger(request.GroupRevision) or request.GroupRevision < 1
+		or not isInteger(request.GroupGeneration) or request.GroupGeneration < 1 then
 		return false, "InvalidLockRequest"
 	end
 	local payload = table.clone(request)
@@ -181,7 +187,13 @@ end
 
 function Adapter:PublishUnlockRequest(request: any)
 	if not self:_isAvailable() or not self._started then return false, "AdapterUnavailable" end
-	if typeof(request) ~= "table" or not validId(request.SourceJobId) then
+	if typeof(request) ~= "table" or not validId(request.SourceJobId)
+		or #request.SourceJobId + #"RS_QUNLOCK_" > 80
+		or not validId(request.UnlockId) or not validId(request.ReservationId)
+		or not validId(request.GroupId)
+		or not isInteger(request.ExpectedLobbyRevision) or request.ExpectedLobbyRevision < 1
+		or not isInteger(request.ExpectedGroupRevision) or request.ExpectedGroupRevision < 1
+		or not isInteger(request.GroupGeneration) or request.GroupGeneration < 1 then
 		return false, "InvalidUnlockRequest"
 	end
 	local ok = pcall(function()
