@@ -111,13 +111,8 @@ function PlayerProfileSessionService:Destroy()
 		connection:Disconnect()
 	end
 	table.clear(self._connections)
-	local loadedPlayers = {}
-	for _, player in ipairs(self._players:GetPlayers()) do
-		if self._playerData:IsLoaded(player) then table.insert(loadedPlayers, player) end
-	end
-	for _, player in ipairs(loadedPlayers) do
-		self._playerData:ReleaseProfile(player)
-	end
+	-- PlayerDataService is the single owner of profile/lease release during
+	-- shutdown. This listener service only stops new PlayerAdded/Removing work.
 	table.clear(self._loading)
 	self.ProfileLoaded:Destroy()
 	return true
