@@ -201,6 +201,8 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	expect(#data.HazardZones:GetChildren(), #MapManifestCatalog.Get("HollowForest").Regions, "canonical hazard region volume count")
 	expect(#data.ThreatAbilityDefinitions:GetChildren(), #MapManifestCatalog.Get("HollowForest").ThreatAbilities, "canonical Threat ability definition count")
 	expect(#data.ShelterZones:GetChildren(), #MapManifestCatalog.Get("HollowForest").ShelterZones, "canonical shelter zone marker count")
+	expect(data.ShelterZones:IsDescendantOf(data.Model), true, "shelter placement markers belong to active map clone")
+	expect(data.ShelterZones:IsDescendantOf(storage), false, "shelter placement markers are not resolved from immutable template")
 	expect(data.ControllerAnchor, nil, "controller anchor")
 	loader:Destroy()
 	storage:Destroy()
