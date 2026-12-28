@@ -315,6 +315,8 @@ expect(repairedResume, true, "repaired cooldown ledger resumes")
 expect(repairedResumeReason, nil, "repaired cooldown resume reason")
 expect(runtime._movement.Paused, false, "movement resumes after ledger repair")
 
+resourcePolicy.RegenerationPerSecond = 0
+
 -- A deterministic adapter rejection is remembered by EffectId. Status lookup
 -- must return that rejection rather than interpreting an absent active hazard
 -- as NotFound and replaying the adapter mutation.
