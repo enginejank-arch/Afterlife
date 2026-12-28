@@ -1052,6 +1052,7 @@ function MatchService:_cleanupMatch()
 	local coreSteps = {
 		{ Name = "ThreatService", Run = function() return self._threats:DestroyMatch(matchId, "MatchCleanup") end },
 		{ Name = "CombatService", Run = function() return self._combat:DestroyMatch(matchId, "MatchCleanup") end },
+		{ Name = "WildfireSpreadService", Run = function() return self._wildfire:DestroyMatch(matchId) end },
 		{ Name = "MapHazardService", Run = function() return self._hazards:DestroyMatch(matchId, "MatchCleanup") end },
 		{ Name = "SurvivorStateService", Run = function() return self._participants:DestroyMatch(matchId, "MatchCleanup") end },
 	}
@@ -1071,7 +1072,6 @@ function MatchService:_cleanupMatch()
 		function() self._roles:FinalizeMatch(matchId) end,
 		function() self._disasterController:DestroyMatch(matchId) end,
 		function() self._monsterController:DestroyMatch(matchId) end,
-		function() self._wildfire:DestroyMatch(matchId) end,
 		function() self._objectives:ClearObjectives(matchId) end,
 		function() self._mapLoader:DestroyMap(matchId) end,
 		function() self._returns:DestroyMatch(matchId, "ReturnComplete") end,
@@ -1090,6 +1090,7 @@ function MatchService:Destroy()
 		local coreSteps = {
 			function() return self._threats:DestroyMatch(matchId, "MatchServiceDestroyed") end,
 			function() return self._combat:DestroyMatch(matchId, "MatchServiceDestroyed") end,
+			function() return self._wildfire:DestroyMatch(matchId) end,
 			function() return self._hazards:DestroyMatch(matchId, "MatchServiceDestroyed") end,
 			function() return self._participants:DestroyMatch(matchId, "MatchServiceDestroyed") end,
 		}
@@ -1106,7 +1107,6 @@ function MatchService:Destroy()
 		pcall(function() self._roles:ClearAssignments(matchId) end)
 		pcall(function() self._disasterController:DestroyMatch(matchId) end)
 		pcall(function() self._monsterController:DestroyMatch(matchId) end)
-		pcall(function() self._wildfire:DestroyMatch(matchId) end)
 		pcall(function() self._objectives:ClearObjectives(matchId) end)
 		pcall(function() self._mapLoader:DestroyMap(matchId) end)
 	end
