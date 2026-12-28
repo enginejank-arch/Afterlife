@@ -1,0 +1,63 @@
+--!strict
+-- Immutable participant outcome and contribution facts are derived only from
+-- canonical objective contributors and successfully committed Threat operations.
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
+local Builder = require(Services:WaitForChild("MatchResultSnapshotBuilder"))
+
+local matchRecord = {
+	MatchId = "result-builder-01",
+	MapId = "HollowForest",
+	RosterRevision = 7,
+	RosterUserIds = { 1001, 2001, 2002 },
+	PartyGroups = {},
+}
+local matchSnapshot = {
+	MapVersion = "HF_V1_TEST",
+	ThreatArchetypeId = "WARDEN",
+	ControllerMode = "EmbodiedHunter",
+	StartedAt = 100,
+	EndedAt = 220,
+	ResultDefinitionVersion = "RS_RESULT_V1_TEST",
+	PolicyRevision = "RS_POLICY_TEST",
+	SurvivorVictoryPolicyVersion = "RS_SVP_AT_LEAST_ONE_ESCAPED_V1",
+	DisconnectPolicyVersion = "RS_DISCONNECT_V1_TEST",
+	ThreatSnapshot = {
+		Requests = {
+			{ UserId = 1001, AbilityRequestId = "threat-op-1", State = "Applied" },
+			{ UserId = 1001, AbilityRequestId = "threat-op-1", State = "Applied" }, -- duplicate snapshot identity
+			{ UserId = 1001, AbilityRequestId = "threat-op-2", State = "Rejected" },
+		},
+	},
+}
+local participantSnapshot = {
+	Participants = {
+		{ UserId = 1001, Role = "Threat", ParticipationState = "Active" },
+		{ UserId = 2001, Role = "Survivor", ParticipationState = "Escaped" },
+		{ UserId = 2002, Role = "Survivor", ParticipationState = "Active" },
+	},
+}
+local objectiveSnapshot = {
+	Outcome = { ExtractionReady = true },
+	Objectives = {
+		{ ObjectiveId = "S_01", ObjectiveType = "Survivor", ContributorUserIds = { 2001, 2001 } },
+		{ ObjectiveId = "T_01", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
+	},
+}
+
+local built = Builder.Build(matchRecord, "SurvivorVictory", matchSnapshot, participantSnapshot, objectiveSnapshot, "AtLeastOneIndividualEscape")
+assert(built.Result ~= nil, "Immutable result is required")
+local participants = {}
+for _, participant in ipairs(built.Result.Participants) do participants[participant.UserId] = participant end
+assert(participants[1001].Outcome == "SurvivorVictory" and participants[1001].IndividualOutcome == "ThreatDefeat", "Threat individual outcome mismatch")
+assert(participants[1001].RewardEligible == true and participants[1001].ValidatedContribution.ThreatAbilitiesResolved == 1, "Only unique committed Threat ability operations count")
+assert(participants[2001].IndividualOutcome == "Escaped", "Escaped state must be preserved")
+assert(participants[2001].RewardEligible == true and participants[2001].ValidatedContribution.ObjectiveContributions == 1, "Unique validated Survivor objective must count once")
+assert(participants[2001].ValidatedContribution.SuccessfulEscapes == 1, "Individual escape contribution must be present")
+assert(participants[2002].IndividualOutcome == "Survived" and participants[2002].RewardEligible == false, "No-action Survivor must not receive a fabricated eligibility fact")
+assert(participantSnapshot.Participants[2].RewardEligible == nil, "Builder must not mutate canonical participant state")
+
+local aborted = Builder.Build(matchRecord, "AbortedNoContest", matchSnapshot, participantSnapshot, objectiveSnapshot, "MatchAbortedBeforeActive")
+for _, participant in ipairs(aborted.Result.Participants) do
+	assert(participant.RewardEligible == false, "Pre-start abort must not issue ordinary rewards")
+end
+print("MatchResultSnapshotBuilderTest: participant outcomes and validated contribution facts passed")
