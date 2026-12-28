@@ -7,7 +7,6 @@ local Service = {}
 Service.__index = Service
 
 local VALID_ROLES = table.freeze({ Threat = true, Survivor = true })
-local TERMINAL_STATES = table.freeze({ Escaped = true, Eliminated = true, MatchComplete = true })
 
 local function isFinite(value: any): boolean
 	return typeof(value) == "number" and value == value
@@ -81,12 +80,6 @@ local function freezeDeep(value: any): any
 	return table.freeze(value)
 end
 
-local function cloneArray(source: {any}): {any}
-	local output = {}
-	for _, value in ipairs(source) do table.insert(output, value) end
-	return output
-end
-
 function Service.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(typeof(dependencies.Now) == "function", "MonotonicNowRequired")
@@ -112,18 +105,42 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	if stateConfig.ReconnectEnabled and typeof(self._rejoinValidator) ~= "function" then
 		return "Rejected", nil, "ReconnectValidatorRequired"
 	end
-	local rosterIds, seen = {}, {}
+	local rosterKeys = {}
+	for key in pairs(roster) do
+		if not isPositiveInteger(key) then return "Rejected", nil, "InvalidRosterArray" end
+		table.insert(rosterKeys, key)
+	end
+	table.sort(rosterKeys)
+	if #rosterKeys ~= #roster then return "Rejected", nil, "InvalidRosterArray" end
+	for index, key in ipairs(rosterKeys) do
+		if key ~= index then return "Rejected", nil, "InvalidRosterArray" end
+	end
+	local rosterIds, seen, normalizedRoles = {}, {}, {}
 	local threatCount, survivorCount = 0, 0
-	for index, entry in ipairs(roster) do
-		local userId = if typeof(entry) == "table" then entry.UserId else entry
+	for _, key in ipairs(rosterKeys) do
+		local entry = roster[key]
+		local userId = if typeof(entry) == "Instance" then entry.UserId
+			elseif typeof(entry) == "table" then entry.UserId else entry
 		if not isPositiveInteger(userId) or seen[userId] then return "Rejected", nil, "InvalidRoster" end
-		local role = roleAssignments[userId]
+		local assignment = roleAssignments[userId]
+		local role = if typeof(assignment) == "table" then assignment.Role else assignment
+		if typeof(assignment) == "table" and assignment.UserId ~= nil and assignment.UserId ~= userId then
+			return "Rejected", nil, "RoleAssignmentIdentityMismatch"
+		end
 		if not VALID_ROLES[role] then return "Rejected", nil, "InvalidRoleAssignment" end
 		seen[userId] = true
+		normalizedRoles[userId] = role
 		table.insert(rosterIds, userId)
 		if role == "Threat" then threatCount += 1 else survivorCount += 1 end
 	end
-	if #rosterIds < 2 or #rosterIds > 12 or #rosterIds ~= #roster
+	local assignmentCount = 0
+	for userId in pairs(roleAssignments) do
+		if not isPositiveInteger(userId) or not seen[userId] then
+			return "Rejected", nil, "RoleAssignmentRosterMismatch"
+		end
+		assignmentCount += 1
+	end
+	if assignmentCount ~= #rosterIds or #rosterIds < 2 or #rosterIds > 12
 		or threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then
 		return "Rejected", nil, "InvalidMatchRoster"
 	end
@@ -134,7 +151,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		MapVersion = matchContext.MapVersion,
 		PhaseRevision = matchContext.PhaseRevision,
 		RosterUserIds = rosterIds,
-		Roles = roleAssignments,
+		Roles = normalizedRoles,
 		PolicyVersion = stateConfig.PolicyVersion,
 		DownedEnabled = stateConfig.DownedEnabled,
 		ReconnectEnabled = stateConfig.ReconnectEnabled,
@@ -153,6 +170,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 		DownedEnabled = stateConfig.DownedEnabled,
 		ReconnectEnabled = stateConfig.ReconnectEnabled,
 		InitializeFingerprint = fingerprint,
+		StateRevision = 1,
 		Participants = {},
 		Operations = {},
 		Destroyed = false,
@@ -160,7 +178,7 @@ function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: a
 	for _, userId in ipairs(rosterIds) do
 		match.Participants[userId] = {
 			UserId = userId,
-			Role = roleAssignments[userId],
+			Role = normalizedRoles[userId],
 			ParticipationState = "Active",
 			StateRevision = 1,
 			RosterRevision = matchContext.RosterRevision,
@@ -285,12 +303,15 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 		return "Rejected", self:_participantSnapshot(match, participant), "InvalidParticipantStateTransition"
 	end
 	local now = self._now()
+	if not isFinite(now) then return "Unavailable", nil, "ClockUnavailable" end
+	local previousState = participant.ParticipationState
 	participant.ParticipationState = nextState
 	participant.StateRevision += 1
+	match.StateRevision += 1
 	participant.LastTransition = {
 		OperationId = operationId,
 		OperationType = operationType,
-		FromState = if metadata and metadata.FromState then metadata.FromState else nil,
+		FromState = previousState,
 		ToState = nextState,
 		At = now,
 	}
@@ -376,8 +397,12 @@ function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity:
 	local ok, accepted, reason = pcall(self._rejoinValidator, match, player, transferIdentity)
 	if not ok then return "Unavailable", nil, "ReconnectValidationFailed" end
 	if accepted == "Pending" then
-		return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId, "ReconcileRejoin",
-			transferIdentity, { Disconnected = true, ReconnectPending = true }, "ReconnectPending")
+		if participant.ParticipationState == "Disconnected" then
+			return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId .. ":pending",
+				"ReconcileRejoinPending", transferIdentity, { Disconnected = true }, "ReconnectPending",
+				{ RejoinEligible = true })
+		end
+		return "Pending", self:_participantSnapshot(match, participant), reason or "ReconnectValidationPending"
 	end
 	if accepted ~= true then return "Rejected", self:_participantSnapshot(match, participant), reason or "ReconnectNotAuthorized" end
 	return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId, "ReconcileRejoin",
