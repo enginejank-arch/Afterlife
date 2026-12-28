@@ -42,6 +42,7 @@ function Coordinator.new(dependencies: any)
 		_destroyed = false,
 	}, Coordinator)
 	self.ReturnCompleted = Instance.new("BindableEvent")
+	self.ReturnReady = Instance.new("BindableEvent")
 	return self
 end
 
@@ -133,45 +134,63 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 	return "Pending", "ReturnLaunchOutcomeUnknown"
 end
 
-function Coordinator:_schedule(matchId: string)
+function Coordinator:_schedule(matchId: string, callback: (() -> ())?)
 	if self._retryScheduled[matchId] then return end
 	local attempt = (self._retryAttempts[matchId] or 0) + 1
 	self._retryAttempts[matchId] = attempt
+	local retry = callback or function()
+		if not self._destroyed then self:ReconcileReturn(matchId, self._matchRecords[matchId]) end
+	end
 	local ok, scheduled = pcall(self._scheduleRetry, matchId, attempt, function()
 		self._retryScheduled[matchId] = nil
-		if not self._destroyed then self:ReconcileReturn(matchId, self._matchRecords[matchId]) end
+		if not self._destroyed then retry() end
 	end)
 	self._retryScheduled[matchId] = ok and scheduled == true
 end
 
-function Coordinator:BeginReturn(matchRecord: any, resultAggregate: any)
+function Coordinator:BeginReturn(matchRecord: any, resultAggregate: any?)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
-	if typeof(matchRecord) ~= "table" or typeof(resultAggregate) ~= "table"
-		or typeof(resultAggregate.Result) ~= "table"
-		or not nonEmpty(resultAggregate.Result.MatchId)
-		or matchRecord.MatchId ~= resultAggregate.Result.MatchId
-		or not nonEmpty(resultAggregate.Result.ResultId) then
+	if typeof(matchRecord) ~= "table" or not nonEmpty(matchRecord.MatchId) then
 		return false, nil, "InvalidReturnContext"
 	end
-	local matchId = resultAggregate.Result.MatchId
+	local matchId = matchRecord.MatchId
 	self._matchRecords[matchId] = matchRecord
-	local status, aggregate, reason = self._repository:CreateReturnObligations(
-		matchId, self._policy.Version, resultAggregate.RecordRevision
+	local aggregate = resultAggregate
+	if aggregate == nil then
+		local readStatus, current, readReason = self:_read(matchId)
+		if current == nil then
+			local function retryBegin()
+				local began = self:BeginReturn(matchRecord)
+				if began then self.ReturnReady:Fire(matchId) end
+			end
+			self:_schedule(matchId, retryBegin)
+			return false, nil, readReason or readStatus or "ResultPersistencePending"
+		end
+		aggregate = current
+	end
+	if typeof(aggregate) ~= "table" or typeof(aggregate.Result) ~= "table"
+		or aggregate.Result.MatchId ~= matchId or not nonEmpty(aggregate.Result.ResultId) then
+		return false, nil, "InvalidReturnResult"
+	end
+
+	local status, updated, reason = self._repository:CreateReturnObligations(
+		matchId, self._policy.Version, aggregate.RecordRevision
 	)
 	if status ~= "Created" and status ~= "AlreadyCreated" then
 		local read, current, readReason = self:_read(matchId)
-		if read ~= nil and current.ReturnPolicyVersion == self._policy.Version
-			and current.ReturnObligationsCreatedAt ~= nil then
-			aggregate = current
-		else
-			self:_schedule(matchId)
+		if read ~= "Found" or current == nil or current.ReturnPolicyVersion ~= self._policy.Version
+			or current.ReturnObligationsCreatedAt == nil then
+			local function retryBegin()
+				local began = self:BeginReturn(matchRecord)
+				if began then self.ReturnReady:Fire(matchId) end
+			end
+			self:_schedule(matchId, retryBegin)
 			return false, nil, reason or readReason or "ReturnObligationsPending"
 		end
-	else
-		aggregate = aggregate
+		updated = current
 	end
 	local reconcileStatus, summary = self:ReconcileReturn(matchId, matchRecord)
-	return true, { Status = reconcileStatus, Summary = summary, RecordRevision = aggregate and aggregate.RecordRevision }, nil
+	return true, { Status = reconcileStatus, Summary = summary, RecordRevision = updated and updated.RecordRevision }, nil
 end
 
 function Coordinator:HandleVerifiedArrival(arrivalContext: any)
@@ -263,6 +282,7 @@ function Coordinator:Destroy()
 	table.clear(self._matchRecords)
 	table.clear(self._completed)
 	self.ReturnCompleted:Destroy()
+	self.ReturnReady:Destroy()
 	return true
 end
 
