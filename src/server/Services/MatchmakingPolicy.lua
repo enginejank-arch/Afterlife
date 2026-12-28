@@ -195,7 +195,8 @@ function Policy.EvaluateFill(match: any, now: number, expectedGeneration: number
 	end
 
 	local count = #match.RosterUserIds
-	local hasThreatCandidate = #match.ThreatEligibleUserIds > 0
+	local eligibleUserIds = match.ThreatEligibleUserIds or {}
+	local hasThreatCandidate = #eligibleUserIds > 0
 	local elapsed = now - match.CreatedAt
 	local deadlineReached = elapsed >= Policy.FillWindowSeconds
 	if count == Policy.MaximumMatchPlayers and hasThreatCandidate then
