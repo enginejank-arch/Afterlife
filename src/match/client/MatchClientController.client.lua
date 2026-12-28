@@ -754,7 +754,7 @@ local function closeObjectives()
 	objectivePanel.Visible = false
 	panel.Visible = true
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = objectiveLabel
+		GuiService.SelectedObject = if objectiveLabel.Visible then objectiveLabel else settingsButton
 	end
 end
 
@@ -1118,12 +1118,12 @@ local function render()
 			"%d ACTIVE · %d COMPLETE · %d FAILED",
 			activeCount, completedCount, failedCount
 		)
+		if #objectivePayload.Objectives == 0 then
+			objectivePanelSummary.Text = objectivePanelSummary.Text .. " · NO VISIBLE TASKS"
+		end
 		if lastObjectiveRevision ~= objectiveSnapshot.DomainRevision then
 			clearObjectiveRows()
-			if #objectivePayload.Objectives == 0 then
-				objectivePanelSummary.Text = objectivePanelSummary.Text .. " · NO VISIBLE TASKS"
-			else
-				for index, objective in ipairs(objectivePayload.Objectives) do
+			for index, objective in ipairs(objectivePayload.Objectives) do
 					if typeof(objective) == "table"
 						and typeof(objective.Name) == "string"
 						and typeof(objective.Description) == "string"
@@ -1131,7 +1131,13 @@ local function render()
 						and isFiniteNumber(objective.CurrentProgress)
 						and isFiniteNumber(objective.RequiredProgress)
 						and objective.RequiredProgress > 0
-						and isFiniteNumber(objective.RequiredPlayers) then
+						and objective.CurrentProgress >= 0
+						and objective.CurrentProgress <= objective.RequiredProgress
+						and isFiniteNumber(objective.RequiredPlayers)
+						and objective.RequiredPlayers > 0
+						and objective.RequiredPlayers % 1 == 0
+						and (objective.State == "Available" or objective.State == "InProgress"
+							or objective.State == "Completed" or objective.State == "Failed") then
 						addObjectiveRow(objective, index)
 					end
 				end
