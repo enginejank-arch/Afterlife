@@ -40,6 +40,7 @@ function Service.new(dependencies: any)
 		_continuityPolicy = dependencies.ContinuityPolicy,
 		_scheduleRetryPolicy = dependencies.ScheduleRetry,
 		_retryScheduled = {},
+		_retryAttempts = {},
 		_connections = {},
 		_destroyed = false,
 	}, Service)
@@ -51,7 +52,8 @@ end
 function Service:_queueRetry(userId: number, transfer: any)
 	local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
 	if self._retryScheduled[key] then return end
-	local ok, scheduled = pcall(self._scheduleRetryPolicy, userId, transfer.ReturnAttemptId, function()
+	local attempt = (self._retryAttempts[key] or 0) + 1
+	local ok, scheduled = pcall(self._scheduleRetryPolicy, transfer.MatchId, attempt, function()
 		self._retryScheduled[key] = nil
 		if not self._destroyed then
 			local currentPlayer = self._players:GetPlayerByUserId(userId)
@@ -59,6 +61,7 @@ function Service:_queueRetry(userId: number, transfer: any)
 		end
 	end)
 	self._retryScheduled[key] = ok and scheduled == true
+	if ok and scheduled == true then self._retryAttempts[key] = attempt end
 end
 
 function Service:HandleTransfer(userId: number, joinData: any)
@@ -148,6 +151,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 	if status == "Completed" then
 		local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
 		self._retryScheduled[key] = nil
+		self._retryAttempts[key] = nil
 		self.PlayerReturned:Fire(player, context)
 		return true, status
 	elseif status == "AlreadyCompleted" then
@@ -187,6 +191,7 @@ function Service:Destroy()
 	for _, connection in ipairs(self._connections) do connection:Disconnect() end
 	table.clear(self._connections)
 	table.clear(self._retryScheduled)
+	table.clear(self._retryAttempts)
 	self.PlayerReturned:Destroy()
 	return true
 end
