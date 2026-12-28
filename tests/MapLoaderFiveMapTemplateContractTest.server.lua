@@ -20,7 +20,7 @@ local function run(name: string, callback: () -> ())
 end
 
 local sequence = 0
-local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?)
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?)
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
@@ -88,21 +88,38 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	addFolder("ObjectiveDefinitions")
 	addFolder("ObjectivePoints")
 	addFolder("ExtractionPoints")
-	addFolder("ResourceSpawns")
+	if invalidResourceNodes ~= "MissingFolder" then
+		local resourceSpawns = Instance.new("Folder")
+		resourceSpawns.Name = "ResourceSpawns"
+		resourceSpawns.Parent = model
+		for index, nodeId in ipairs(MapManifestCatalog.Get(mapId).ResourceNodeIds) do
+			local actualId = if invalidResourceNodes == "DuplicateId" and index == 2
+				then MapManifestCatalog.Get(mapId).ResourceNodeIds[1]
+				elseif invalidResourceNodes == "UnexpectedId" and index == 1 then "UNAPPROVED_RESOURCE_NODE"
+				else nodeId
+			local node = Instance.new("Part")
+			node.Name = actualId
+			node.Anchored = true
+			node:SetAttribute("ManifestNodeId", actualId)
+			node:SetAttribute("NodeIdentityStatus", "CanonicalDesignIdentityOnly")
+			if invalidResourceNodes ~= "MissingId" then node:SetAttribute("NodeInstanceId", actualId) end
+			node.Parent = resourceSpawns
+		end
+	end
 	addFolder("ShelterZones")
 	addFolder("HazardZones", true)
 	addFolder("ThreatAbilityDefinitions")
 	return storage, world
 end
 
-local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?)
-	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames, invalidProtectedVolumes)
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?, nonCanonicalNames: boolean?, invalidProtectedVolumes: string?, invalidResourceNodes: string?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch, nonCanonicalNames, invalidProtectedVolumes, invalidResourceNodes)
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
-			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes }, nil
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false, SurvivorSpawnCandidates = MapManifestCatalog.Get(mapId).SurvivorSpawnCandidates, ProtectedVolumes = MapManifestCatalog.Get(mapId).ProtectedVolumes, ResourceNodeIds = MapManifestCatalog.Get(mapId).ResourceNodeIds }, nil
 		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
@@ -118,6 +135,9 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	expect(data.ThreatSpawn:IsA("BasePart"), true, "threat spawn")
 	expect(data.ProtectedVolumes:IsA("Folder"), true, "server-only protected volumes")
 	expect(data.ProtectedVolumes:IsDescendantOf(storage), true, "protected volumes retained in template")
+	expect(data.ResourceSpawns:IsA("Folder"), true, "server-only resource spawn identities")
+	expect(data.ResourceSpawns:IsDescendantOf(storage), true, "resource spawn identities retained in template")
+	expect(#data.ResourceSpawns:GetChildren(), #MapManifestCatalog.Get("HollowForest").ResourceNodeIds, "canonical resource node count")
 	expect(data.ControllerAnchor, nil, "controller anchor")
 	loader:Destroy()
 	storage:Destroy()
@@ -217,6 +237,42 @@ run("unexpected ProtectedVolumes VolumeId is rejected", function()
 	world:Destroy()
 end)
 
+run("missing ResourceSpawns folder is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, "MissingFolder")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("missing ResourceSpawns NodeInstanceId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, "MissingId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("duplicate ResourceSpawns NodeInstanceId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, "DuplicateId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+run("unexpected ResourceSpawns NodeInstanceId is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", nil, false, false, false, false, false, nil, "UnexpectedId")
+	expect(ok, false, "load")
+	expect(reason, "InvalidMapTemplate", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
 run("map version mismatch is rejected", function()
 	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, true)
 	expect(ok, false, "load")
@@ -244,4 +300,4 @@ run("version bundle mismatch is rejected", function()
 	world:Destroy()
 end)
 
-print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/14 passed", passed))
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/18 passed", passed))
