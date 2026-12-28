@@ -151,12 +151,12 @@ No final instrumentation, tempo, key, duration, stem count or loop length is fix
 
 ### Implemented in this branch
 
-- Shared semantic catalog in `src/shared/Audio/AudioCueCatalog.lua`.
+- Shared semantic catalog in `src/shared/Audio/AudioCueCatalog.lua` (81 semantic cues).\n- Proposed five-map AbilityId/phase mapping in `src/shared/Audio/AudioAbilityCueMap.lua`; it does not define timing or authorize gameplay events.
 - Pure adaptive mix policy in `src/shared/Audio/AudioMixPolicy.lua`.
 - Server-authorized relay in `src/server/Services/AudioCueService.lua`.
 - Client presentation in `src/match/client/AudioClient.client.lua` (source authored; not mapped to StarterPlayerScripts yet).
 - Shared modules are mapped into MatchPlace and the test place.
-- A catalog/mix contract test is registered.
+- Catalog/mix and server cue-policy/ability-map contract tests are registered.
 
 ### Not yet integrated
 
@@ -165,7 +165,7 @@ No final instrumentation, tempo, key, duration, stem count or loop length is fix
 - Agent 02/05 gameplay event owners have not yet bound phase/telegraph/objective/hazard transitions to semantic cue IDs.
 - Current runtime snapshots and privacy-authorized recipient policy must be confirmed before any threat cue is emitted.
 - No actual audio-object asset loader, map soundscape zone authoring, music stem manager, spatial emitter, occlusion adapter or surface-footstep runtime has been integrated.
-- No actual SoundId exists; client playback is skipped while captions remain available.
+- No actual SoundId exists; client playback is skipped while captions remain available.\n- The 81-key semantic cue/asset register is recorded in `Design/Agent07_AudioAssetRegister_2026-12-28.md`.
 
 ### Architecture constraints
 
