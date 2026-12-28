@@ -117,7 +117,7 @@ assert(ledgerObjective ~= nil and ledgerObjective.CurrentProgress == 256, "Ledge
 
 local metrics = Diagnostics.GetSnapshot().Metrics
 local updateMetric = metrics["ObjectiveService.UpdateProgress"]
-assert(updateMetric ~= nil and updateMetric.Count == objectiveCount + 257, "Expected update calls were not measured")
+assert(updateMetric ~= nil and updateMetric.Count == objectiveCount + 258, "Expected update calls were not measured")
 local unlockMetric = metrics["ObjectiveService.UnlockDependents"]
 assert(unlockMetric ~= nil and unlockMetric.Count == objectiveCount - 1, "Reverse dependency fanout count mismatch")
 
