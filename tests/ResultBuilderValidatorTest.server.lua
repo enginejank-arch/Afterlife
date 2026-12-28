@@ -109,8 +109,8 @@ mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
 local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
 assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
 
--- OD-067: a 2-3 person premade party remains a Survivor-only group. A solo
--- player may independently be the Threat Controller.
+-- OD-070: group identity remains atomic, while role assignment is independent.
+-- Any one party member may be the sole Threat; the remaining members are Survivors.
 local partyValidResult = makeResult(makeParticipants(2))
 local partySnapshot = {
 	{
@@ -163,8 +163,8 @@ threatInPartyResult.PartyGroups = table.clone(threatPartySnapshot)
 threatInPartyResult.PartyGroups[1] = table.clone(threatPartySnapshot[1])
 threatInPartyResult.PartyGroups[2] = table.clone(threatPartySnapshot[2])
 local threatPartyStatus, threatPartyReason = Validator.ValidateCandidate(threatInPartyResult, record, "SurvivorVictory")
-assert(threatPartyStatus == false and threatPartyReason == "ThreatRoleCannotJoinPremadeSurvivorParty",
-	"OD-067 must reject a Threat Controller inside a premade Survivor party")
+assert(threatPartyStatus == true and threatPartyReason == nil,
+	"OD-070 must allow exactly one Threat Controller inside an intact premade party")
 
 
 local cycle = {}
