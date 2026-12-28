@@ -1,0 +1,66 @@
+# Five-map greybox review checklist
+
+**Status:** Prototype review gate. All five generated maps remain non-runtime-ready.
+
+## Shared gates
+
+- [ ] Validate map boundary, streaming behavior and performance on the minimum supported device.
+- [ ] Confirm all mandatory spaces connect as a loop or have an approved alternate route.
+- [ ] Walk every required objective path with one Survivor; no simultaneous interaction or second-player gate.
+- [ ] Confirm Survivor opening pocket, first objective and first warning are protected.
+- [ ] Verify spawn candidates have safe ground, readable orientation and no immediate line-of-sight attack lane.
+- [ ] Check all doors, bridges, ladders, stairs, ramps and gaps physically; do not infer traversability from blockout silhouettes.
+- [ ] Confirm every region volume matches its actual gameplay footprint and does not overlap unrelated regions.
+- [ ] Validate shelters and extraction volumes against approved mechanics.
+- [ ] Review sightlines, cover, accessibility, low-graphics readability and mobile-scale landmarks.
+- [ ] Replace provisional geometry with reviewed geometry and record a revision before tuning.
+- [ ] Assign stable resource, shelter, objective interaction, hazard and ability definition IDs.
+- [ ] Author all required numeric tuning from approved decisions/playtests, not from the generator.
+- [ ] Validate objective DAG and deterministic fallback inputs for every required resource.
+- [ ] Complete solo 1v1 traversal and counterplay playtests.
+- [ ] Approve content/version bundle and only then set RuntimeReady=true.
+
+## Hollow Forest / Warden
+
+- [ ] Forest edge clearly orients to first access clue.
+- [ ] Woodland and facility form a loop; no forced dead end.
+- [ ] Facility interior and exterior transitions are legible.
+- [ ] Underground research remains optional.
+- [ ] Extraction corridor has a second approach/emergency bypass.
+- [ ] Warden den has no direct opening spawn line or immediate pounce lane.
+
+## Forgotten Valley / Tempest
+
+- [ ] Residential opening has visible landmark and first objective route.
+- [ ] Power/comms and evacuation-route branches can be completed sequentially.
+- [ ] Flood pressure cannot remove all valid routes.
+- [ ] High-ground shelter remains reachable; underground refuge is never the only safe option.
+- [ ] Controller anchor is command-only; no monster avatar/spawn dependency.
+- [ ] First hazard cannot damage the arrival pocket or opening interaction.
+
+## Rookery Fairgrounds / Bellman
+
+- [ ] Main Gate, Midway and attractions establish a readable loop.
+- [ ] Service Yard reachable via Midway or signed maintenance bypass.
+- [ ] Mirror Pavilion is never the sole mandatory route.
+- [ ] Perimeter Gate remains reachable if optional attraction content is disabled.
+- [ ] Bellman start is outside immediate spawn attack lanes.
+- [ ] False cues cannot imitate objective completion or system UI.
+
+## Ashglass Foundry / Breaker
+
+- [ ] Required spaces reachable without precision jumps or character-specific movement.
+- [ ] Furnace, casting floor and machinery establish readable attack lanes and cover.
+- [ ] Pump/cooling plant and maintenance tunnel create viable alternate route.
+- [ ] Heavy machinery cannot seal every mandatory path.
+- [ ] Breaker start has no straight-line opening charge.
+- [ ] Ambient machinery is distinct from player-controlled disaster hazards.
+
+## Cinderline Ridge / Wildfire
+
+- [ ] Water source and pump remain reachable throughout the encounter.
+- [ ] Main ridge road and quarry/creek bypass are both viable after route clearance.
+- [ ] Fire perimeter cannot close both evacuation routes simultaneously.
+- [ ] Smoke preserves essential navigation information.
+- [ ] Controller anchor is command-only.
+- [ ] First spot fire cannot pre-ignite the only water source or first interaction corridor.
