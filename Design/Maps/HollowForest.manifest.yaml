@@ -123,6 +123,14 @@ objectives:
       requiredProgress: TBD_POSITIVE_INTEGER
       requiredPlayers: TBD_POSITIVE_INTEGER
       interactionIds: [INT_HF_SAFE_ROUTE]
+resourceNodeIds:
+  - HF_NODE_WOOD_01
+  - HF_NODE_SCRAP_01
+  - HF_NODE_METAL_01
+  - HF_NODE_CLOTH_01
+  - HF_NODE_MEDICAL_01
+  - HF_NODE_ELECTRICAL_01
+  - HF_NODE_RESEARCH_01
 resources:
   nodes:
     - nodeId: HF_NODE_WOOD_01
