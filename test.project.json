@@ -161,6 +161,9 @@
         },
         "MatchResultsServiceTest": {
           "$path": "tests/MatchResultsServiceTest.server.lua"
+        },
+        "ObjectiveServiceOutcomeIdentityTest": {
+          "$path": "tests/ObjectiveServiceOutcomeIdentityTest.server.lua"
         }
       }
     }
