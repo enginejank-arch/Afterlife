@@ -28,7 +28,7 @@ The test project includes these suites alongside the existing matchmaking and fi
 
 ## Still not production-complete
 
-- No MatchPlace runtime composition root constructs and wires these services.
+- No MatchPlace runtime composition root constructs and wires these services. The current MatchPlaceBootstrap starts the arrival handshake only; it does not invoke MatchPlaceReadinessGate or start MatchRuntimeService.
 - ResultBuilder, ResultValidator, RewardPolicy, DisconnectPolicy, SurvivorVictoryPolicy, PartyContinuityPolicy, retry schedulers, StoreProvider, KeyBuilder, schema/key/claim policy and destination configuration remain explicit dependencies.
 - MatchRecordRepository, ThreatService, CombatService, SurvivorStateService and other readiness-gate modules remain missing or unresolved.
 - Inventory/resource/crafting/shelter/interaction modules are present from the gameplay transaction port but still need approved catalogs, adapters and composition.
