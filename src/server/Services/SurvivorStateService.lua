@@ -240,7 +240,8 @@ function Service:_outcomeSnapshot(match: any): any
 				counts.EscapedSurvivorCount += 1
 			elseif state == "Eliminated" then
 				counts.EliminatedSurvivorCount += 1
-			elseif state == "Disconnected" or state == "ReconnectPending" then
+			elseif state == "Disconnected" or state == "DisconnectedPending"
+				or state == "DisconnectedTerminal" or state == "ReconnectPending" then
 				counts.DisconnectedSurvivorCount += 1
 			end
 		end
@@ -319,12 +320,22 @@ function Service:_applyTransition(matchId: string, userId: number, operationId: 
 	}
 	if metadata then
 		for key, value in pairs(metadata) do
-			if key ~= "FromState" then participant[key] = copySafe(value) end
+			if key == "ClearDisconnectMetadata" and value == true then
+				participant.DisconnectId = nil
+				participant.DisconnectGraceDeadline = nil
+				participant.StateBeforeDisconnect = nil
+				participant.DisconnectedAt = nil
+			elseif key ~= "FromState" then
+				participant[key] = copySafe(value)
+			end
 		end
 	end
 	if nextState == "Escaped" then participant.EscapedAt = now end
 	if nextState == "Eliminated" then participant.EliminatedAt = now end
-	if nextState == "Disconnected" then participant.DisconnectedAt = now end
+	if nextState == "Disconnected" or nextState == "DisconnectedPending"
+		or nextState == "DisconnectedTerminal" then
+		participant.DisconnectedAt = now
+	end
 	local snapshot = self:_participantSnapshot(match, participant)
 	match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
 	return "Succeeded", snapshot, nil
@@ -373,11 +384,87 @@ function Service:MarkEscaped(matchId: string, userId: number, escapeOperationId:
 		{ Active = true, Revived = true }, "Escaped", { ExtractionContext = extractionContext })
 end
 
-function Service:MarkDisconnected(matchId: string, userId: number, disconnectId: string)
+function Service:MarkDisconnectedPending(matchId: string, userId: number, disconnectId: string, graceDeadline: number)
+	if not nonEmpty(disconnectId) or not isFinite(graceDeadline) then
+		return "Rejected", nil, "InvalidDisconnectContext"
+	end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotFound" end
-	return self:_applyTransition(matchId, userId, disconnectId, "MarkDisconnected", {},
-		{ Active = true, Revived = true, Downed = true, ReconnectPending = true }, "Disconnected")
+	local participant = match.Participants[userId]
+	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	if participant.Role ~= "Threat" and participant.Role ~= "Survivor" then
+		return "Rejected", nil, "InvalidParticipantRole"
+	end
+	local previousState = participant.ParticipationState
+	if previousState == "DisconnectedPending" or previousState == "Disconnected"
+		or previousState == "ReconnectPending" then
+		if participant.DisconnectId ~= disconnectId
+			or participant.DisconnectGraceDeadline ~= graceDeadline then
+			return "Conflict", self:_participantSnapshot(match, participant), "ConflictingDisconnectEvent"
+		end
+	end
+	if previousState ~= "Active" and previousState ~= "Revived" and previousState ~= "Downed"
+		and previousState ~= "DisconnectedPending" then
+		return "Rejected", self:_participantSnapshot(match, participant), "InvalidParticipantStateTransition"
+	end
+	local stateBeforeDisconnect = participant.StateBeforeDisconnect or previousState
+	return self:_applyTransition(matchId, userId, disconnectId, "MarkDisconnectedPending", {
+		DisconnectId = disconnectId,
+		GraceDeadline = graceDeadline,
+		StateBeforeDisconnect = stateBeforeDisconnect,
+	}, { Active = true, Revived = true, Downed = true }, "DisconnectedPending", {
+		DisconnectId = disconnectId,
+		DisconnectGraceDeadline = graceDeadline,
+		StateBeforeDisconnect = stateBeforeDisconnect,
+	})
+end
+
+-- Compatibility API for older callers which do not yet supply a grace deadline.
+-- New MatchPlace composition must call MarkDisconnectedPending.
+function Service:MarkDisconnected(matchId: string, userId: number, disconnectId: string, graceDeadline: number?)
+	if graceDeadline ~= nil then
+		return self:MarkDisconnectedPending(matchId, userId, disconnectId, graceDeadline)
+	end
+	if not nonEmpty(disconnectId) then return "Rejected", nil, "DisconnectIdRequired" end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	local participant = match.Participants[userId]
+	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	local previousState = participant.ParticipationState
+	return self:_applyTransition(matchId, userId, disconnectId, "MarkDisconnected", {}, {
+		Active = true, Revived = true, Downed = true, ReconnectPending = true,
+	}, "Disconnected", {
+		DisconnectId = disconnectId,
+		StateBeforeDisconnect = participant.StateBeforeDisconnect or previousState,
+	})
+end
+
+function Service:MarkDisconnectedTerminal(matchId: string, userId: number, disconnectId: string, graceDeadline: number, operationId: string?)
+	if not nonEmpty(disconnectId) or not isFinite(graceDeadline) then
+		return "Rejected", nil, "InvalidDisconnectContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	local participant = match.Participants[userId]
+	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	if participant.ParticipationState ~= "DisconnectedPending"
+		and participant.ParticipationState ~= "Disconnected"
+		and participant.ParticipationState ~= "ReconnectPending" then
+		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantNotDisconnectedPending"
+	end
+	if participant.DisconnectId ~= disconnectId
+		or participant.DisconnectGraceDeadline ~= graceDeadline then
+		return "Conflict", self:_participantSnapshot(match, participant), "DisconnectIdentityMismatch"
+	end
+	local stableOperationId = operationId or (disconnectId .. ":expired")
+	return self:_applyTransition(matchId, userId, stableOperationId, "MarkDisconnectedTerminal", {
+		DisconnectId = disconnectId,
+		GraceDeadline = graceDeadline,
+	}, {
+		DisconnectedPending = true,
+		Disconnected = true,
+		ReconnectPending = true,
+	}, "DisconnectedTerminal")
 end
 
 function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity: any)
@@ -395,7 +482,9 @@ function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity:
 	end
 	if typeof(self._rejoinValidator) ~= "function" then return "Unavailable", nil, "ReconnectValidatorUnavailable" end
 	local participant = match.Participants[player.UserId]
-	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorReconnectRequired" end
+	if participant == nil or (participant.Role ~= "Survivor" and participant.Role ~= "Threat") then
+		return "Rejected", nil, "ParticipantReconnectRequired"
+	end
 	local fingerprintOk, fingerprint = pcall(stableEncode, {
 		MatchId = matchId,
 		UserId = player.UserId,
@@ -408,23 +497,34 @@ function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity:
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationPayloadConflict" end
 		return "AlreadyApplied", previous.Snapshot, previous.Reason
 	end
-	if participant.ParticipationState ~= "Disconnected" and participant.ParticipationState ~= "ReconnectPending" then
+	if participant.ParticipationState ~= "Disconnected"
+		and participant.ParticipationState ~= "DisconnectedPending"
+		and participant.ParticipationState ~= "ReconnectPending" then
 		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantNotDisconnected"
 	end
 	local ok, accepted, reason = pcall(self._rejoinValidator, match, player, transferIdentity)
 	if not ok then return "Unavailable", nil, "ReconnectValidationFailed" end
 	if accepted == "Pending" then
-		if participant.ParticipationState == "Disconnected" then
+		if participant.ParticipationState == "Disconnected"
+			or participant.ParticipationState == "DisconnectedPending" then
 			return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId .. ":pending",
-				"ReconcileRejoinPending", transferIdentity, { Disconnected = true }, "ReconnectPending",
+				"ReconcileRejoinPending", transferIdentity,
+				{ Disconnected = true, DisconnectedPending = true }, "ReconnectPending",
 				{ RejoinEligible = true })
 		end
 		return "Pending", self:_participantSnapshot(match, participant), reason or "ReconnectValidationPending"
 	end
 	if accepted ~= true then return "Rejected", self:_participantSnapshot(match, participant), reason or "ReconnectNotAuthorized" end
+	local restoreState = participant.StateBeforeDisconnect
+	if restoreState ~= "Active" and restoreState ~= "Revived" and restoreState ~= "Downed" then
+		return "Rejected", self:_participantSnapshot(match, participant), "CanonicalRestoreStateUnavailable"
+	end
+	if restoreState == "Downed" and not match.DownedEnabled then
+		return "Rejected", self:_participantSnapshot(match, participant), "DownedStateNotEnabled"
+	end
 	return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId, "ReconcileRejoin",
-		transferIdentity, { Disconnected = true, ReconnectPending = true }, "Active",
-		{ RejoinEligible = true })
+		transferIdentity, { Disconnected = true, DisconnectedPending = true, ReconnectPending = true },
+		restoreState, { RejoinEligible = true, ClearDisconnectMetadata = true })
 end
 
 function Service:GetReadiness(matchId: string)

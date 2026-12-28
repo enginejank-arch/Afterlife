@@ -32,8 +32,16 @@ function Service:FinalizeMatch(matchRecord: any, outcome: string, terminalSnapsh
 		end
 		local validOk, valid, validationReason = pcall(self._validateCandidate, candidate, matchRecord, outcome)
 		if not validOk or valid ~= true then return "Invalid", nil, validationReason or "ResultValidationFailed" end
-		local planOk, plan, planReason = pcall(function() return self._rewardPolicy:BuildRewardPlan(candidate) end)
-		if not planOk or typeof(plan) ~= "table" then return "Invalid", nil, planReason or "RewardPlanBuildFailed" end
+		local planOk, plan, planReason, planStatus = pcall(function()
+			return self._rewardPolicy:BuildRewardPlan(candidate)
+		end)
+		if not planOk then return "Invalid", nil, "RewardPlanBuildFailed" end
+		if typeof(plan) ~= "table" then
+			if planStatus == "Pending" or planStatus == "Unavailable" then
+				return planStatus, nil, planReason or "RewardPlanNotReady"
+			end
+			return "Invalid", nil, planReason or "RewardPlanBuildFailed"
+		end
 		local opOk, opId = pcall(self._operationIdFactory, candidate)
 		if not opOk or not nonEmpty(opId) then return "Invalid", nil, "FinalizeOperationIdentityUnavailable" end
 		pending = { Candidate = candidate, RewardPlan = plan, OperationId = opId }

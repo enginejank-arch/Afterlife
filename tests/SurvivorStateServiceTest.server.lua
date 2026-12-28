@@ -86,6 +86,49 @@ local reconnectRejected = service:ReconcileRejoin(context.MatchId, Instance.new(
 })
 assert(reconnectRejected == "Rejected", "Reconnect must remain disabled unless explicitly configured")
 
+local disconnectNow = 300
+local disconnectService = SurvivorStateService.new({
+	Now = function() disconnectNow += 1; return disconnectNow end,
+})
+local disconnectInit = disconnectService:Initialize({
+	MatchId = "match-disconnect-state",
+	RosterRevision = 1,
+	MapVersion = "HOLLOW-FOREST-V1",
+	PhaseRevision = 1,
+}, { 1001, 2001 }, {
+	[1001] = { UserId = 1001, Role = "Threat" },
+	[2001] = { UserId = 2001, Role = "Survivor" },
+}, {
+	PolicyVersion = "RS_PARTICIPANT_STATE_V1",
+	DownedEnabled = false,
+	ReconnectEnabled = false,
+})
+assert(disconnectInit == "Succeeded", "Disconnect fixture initialization failed")
+local pendingStatus, pendingSnapshot = disconnectService:MarkDisconnectedPending(
+	"match-disconnect-state", 2001, "survivor-disconnect-001", 330
+)
+assert(pendingStatus == "Succeeded" and pendingSnapshot.ParticipationState == "DisconnectedPending",
+	"Disconnect pending transition failed")
+assert(pendingSnapshot.StateBeforeDisconnect == "Active"
+	and pendingSnapshot.DisconnectGraceDeadline == 330,
+	"Disconnect recovery context was not preserved")
+local pendingOutcomeStatus, pendingOutcome = disconnectService:GetOutcomeSnapshot("match-disconnect-state")
+assert(pendingOutcomeStatus == "Found"
+	and pendingOutcome.Counts.DisconnectedSurvivorCount == 1
+	and pendingOutcome.Counts.ActiveSurvivorCount == 0,
+	"Pending disconnect counts were incorrect")
+local terminalStatus, terminalSnapshot = disconnectService:MarkDisconnectedTerminal(
+	"match-disconnect-state", 2001, "survivor-disconnect-001", 330
+)
+assert(terminalStatus == "Succeeded"
+	and terminalSnapshot.ParticipationState == "DisconnectedTerminal",
+	"Disconnect grace expiry transition failed")
+local duplicateTerminalStatus = disconnectService:MarkDisconnectedTerminal(
+	"match-disconnect-state", 2001, "survivor-disconnect-001", 330
+)
+assert(duplicateTerminalStatus == "AlreadyApplied", "Disconnect expiry must be idempotent")
+disconnectService:Destroy()
+
 local disabledNow = 200
 local disabledService = SurvivorStateService.new({ Now = function() disabledNow += 1; return disabledNow end })
 local disabledConfig = table.clone(config)
