@@ -110,6 +110,11 @@ function MonsterControllerService:Initialize(matchContext: any, mapContext: any)
 		return false, nil, "InvalidMatchContext"
 	end
 	if self._contexts[matchContext.MatchId] ~= nil then return false, nil, "AlreadyInitialized" end
+	local mapDefinition = MapCatalog.GetDefinition(matchContext.MapId)
+	if mapDefinition == nil or mapDefinition.ControllerMode ~= "EmbodiedMonster"
+		or typeof(mapContext.ThreatSpawn) ~= "Instance" or not mapContext.ThreatSpawn:IsA("BasePart") then
+		return false, nil, "MonsterThreatSpawnMissing"
+	end
 	local definitionsFolder = mapContext.ThreatAbilityDefinitions
 	if typeof(definitionsFolder) ~= "Instance" or not definitionsFolder:IsA("Folder") then
 		return false, nil, "ThreatAbilityDefinitionsMissing"
