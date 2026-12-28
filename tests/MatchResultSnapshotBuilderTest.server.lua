@@ -32,6 +32,7 @@ local matchSnapshot = {
 		MatchId = "result-builder-01",
 		MapId = "HollowForest",
 		MapVersion = "HF_V1_TEST",
+		RosterRevision = 7,
 		ThreatUserId = 1001,
 		PhaseRevision = 2,
 		IsPaused = true,
@@ -59,6 +60,9 @@ local objectiveSnapshot = {
 	Outcome = {
 		MatchId = "result-builder-01",
 		MapId = "HollowForest",
+		MapVersion = "HF_V1_TEST",
+		RosterRevision = 7,
+		IsPaused = true,
 		ExtractionReady = true,
 	},
 	Objectives = {
