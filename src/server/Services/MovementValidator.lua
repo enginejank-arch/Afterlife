@@ -357,20 +357,12 @@ function MovementValidator:IsTrusted(player: Player): (boolean, string?)
 	return true, nil
 end
 
-function MovementValidator:GetReadiness(matchId: string)
+function MovementValidator:GetReadiness(matchId: string): (boolean, string?)
 	if self._destroyed or not self._started then
 		return false, "ServiceUnavailable"
 	end
 	if matchId ~= self._matchId then return false, "MatchIdMismatch" end
-	return true, {
-		Ready = true,
-		MatchId = self._matchId,
-		TrackedPlayerCount = (function()
-			local count = 0
-			for _ in pairs(self._states) do count += 1 end
-			return count
-		end)(),
-	}, nil
+	return true, nil
 end
 
 function MovementValidator:GetTrustSnapshot(player: Player): (any?, string?)
