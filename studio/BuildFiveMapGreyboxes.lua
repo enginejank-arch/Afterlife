@@ -263,7 +263,7 @@ local maps = {
 			{"HF_EXTRACTION_CORRIDOR","HF_FOREST_EDGE"},{"HF_DEEP_WOODLAND","HF_SHELTER_CLEARINGS"},
 			{"HF_SHELTER_CLEARINGS","HF_FACILITY_EXTERIOR"},{"HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY"},
 		},
-		spawns = {"HF_SURVIVOR_SPAWN_EDGE_A", "HF_SURVIVOR_SPAWN_EDGE_B"},
+		spawns = { "HF_SURVIVOR_SPAWN_01", "HF_SURVIVOR_SPAWN_02", "HF_SURVIVOR_SPAWN_03", "HF_SURVIVOR_SPAWN_04", "HF_SURVIVOR_SPAWN_05", "HF_SURVIVOR_SPAWN_06", "HF_SURVIVOR_SPAWN_07", "HF_SURVIVOR_SPAWN_08", "HF_SURVIVOR_SPAWN_09", "HF_SURVIVOR_SPAWN_10", "HF_SURVIVOR_SPAWN_11" },
 		threatSpawn = "HF_WARDEN_START_DEN", extraction = "HF_EXTRACTION_MARKER_01",
 		objectives = {
 			{"HF_DISCOVER_ACCESS","Discover facility access","Primary",""},
@@ -302,7 +302,7 @@ local maps = {
 			{"FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES"},{"FV_HIGH_GROUND_SHELTER_ZONES","FV_RESIDENTIAL_DISTRICT"},
 			{"FV_RESIDENTIAL_DISTRICT","FV_UNDERGROUND_SHELTER"},{"FV_UNDERGROUND_SHELTER","FV_FLOOD_CORRIDOR"},
 		},
-		spawns = {"FV_SURVIVOR_SPAWN_TOWN_A","FV_SURVIVOR_SPAWN_TOWN_B"},
+		spawns = { "FV_SURVIVOR_SPAWN_01", "FV_SURVIVOR_SPAWN_02", "FV_SURVIVOR_SPAWN_03", "FV_SURVIVOR_SPAWN_04", "FV_SURVIVOR_SPAWN_05", "FV_SURVIVOR_SPAWN_06", "FV_SURVIVOR_SPAWN_07", "FV_SURVIVOR_SPAWN_08", "FV_SURVIVOR_SPAWN_09", "FV_SURVIVOR_SPAWN_10", "FV_SURVIVOR_SPAWN_11" },
 		controllerAnchor = "FV_CONTROLLER_ANCHOR", extraction = "FV_EXTRACTION_MARKER_01",
 		objectives = {
 			{"FV_RESTORE_POWER","Restore emergency power","Primary",""},
@@ -342,13 +342,13 @@ local maps = {
 			{"RF_MAIN_GATE","RF_FIRST_AID_PAVILION"},{"RF_FIRST_AID_PAVILION","RF_SERVICE_YARD"},
 			{"RF_MIDWAY","RF_MAINTENANCE_TUNNEL"},{"RF_MAINTENANCE_TUNNEL","RF_SERVICE_YARD"},
 		},
-		spawns = {"RF_SURVIVOR_SPAWN_GATE_A","RF_SURVIVOR_SPAWN_GATE_B"},
+		spawns = { "RF_SURVIVOR_SPAWN_01", "RF_SURVIVOR_SPAWN_02", "RF_SURVIVOR_SPAWN_03", "RF_SURVIVOR_SPAWN_04", "RF_SURVIVOR_SPAWN_05", "RF_SURVIVOR_SPAWN_06", "RF_SURVIVOR_SPAWN_07", "RF_SURVIVOR_SPAWN_08", "RF_SURVIVOR_SPAWN_09", "RF_SURVIVOR_SPAWN_10", "RF_SURVIVOR_SPAWN_11" },
 		threatSpawn = "RF_BELLMAN_START_SERVICE", extraction = "RF_EXTRACTION_MARKER_01",
 		objectives = {
 			{"RF_FIND_MAINTENANCE_ACCESS","Find maintenance access","Primary",""},
 			{"RF_RESTORE_FAIR_POWER","Restore essential fairground power","Primary","RF_FIND_MAINTENANCE_ACCESS"},
 			{"RF_RELEASE_PERIMETER_GATE","Release the perimeter gate","Primary","RF_RESTORE_FAIR_POWER"},
-			{"RF_ACTIVATE_RESCUE_SIGNAL","Activate the rescue signal","Primary","RF_RELEASE_PERIMETER_GATE"},
+			{"RF_ACTIVATE_RESCUE_SIGNAL","Activate the rescue signal","Preparation","RF_RELEASE_PERIMETER_GATE"},
 			{"RF_EXTRACTION_READY","Extraction readiness","FinalEscape","RF_ACTIVATE_RESCUE_SIGNAL"},
 			{"RF_RECOVER_INCIDENT_LEDGER","Recover the incident ledger","Secondary",""},
 			{"RF_RESTORE_PUBLIC_LIGHTS","Restore public lights","Secondary",""},
@@ -383,7 +383,7 @@ local maps = {
 			{"AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT"},{"AF_CONTROL_LOFT","AF_SHIPPING_BAY"},
 			{"AF_RECEIVING_YARD","AF_BREAK_ROOM_SHELTER"},{"AF_BREAK_ROOM_SHELTER","AF_SHIPPING_BAY"},
 		},
-		spawns = {"AF_SURVIVOR_SPAWN_RECEIVING_A","AF_SURVIVOR_SPAWN_RECEIVING_B"},
+		spawns = { "AF_SURVIVOR_SPAWN_01", "AF_SURVIVOR_SPAWN_02", "AF_SURVIVOR_SPAWN_03", "AF_SURVIVOR_SPAWN_04", "AF_SURVIVOR_SPAWN_05", "AF_SURVIVOR_SPAWN_06", "AF_SURVIVOR_SPAWN_07", "AF_SURVIVOR_SPAWN_08", "AF_SURVIVOR_SPAWN_09", "AF_SURVIVOR_SPAWN_10", "AF_SURVIVOR_SPAWN_11" },
 		threatSpawn = "AF_BREAKER_START_FURNACE", extraction = "AF_EXTRACTION_MARKER_01",
 		objectives = {
 			{"AF_LOCATE_CONTROL_STATION","Locate the control station","Primary",""},
@@ -424,7 +424,7 @@ local maps = {
 			{"CR_NORTH_FIREBREAK","CR_LOOKOUT"},{"CR_LOOKOUT","CR_RIDGE_ROAD"},
 			{"CR_RANGER_STATION","CR_CAMPGROUND_SHELTER"},{"CR_CAMPGROUND_SHELTER","CR_QUARRY"},
 		},
-		spawns = {"CR_SURVIVOR_SPAWN_RANGER_A","CR_SURVIVOR_SPAWN_RANGER_B"},
+		spawns = { "CR_SURVIVOR_SPAWN_01", "CR_SURVIVOR_SPAWN_02", "CR_SURVIVOR_SPAWN_03", "CR_SURVIVOR_SPAWN_04", "CR_SURVIVOR_SPAWN_05", "CR_SURVIVOR_SPAWN_06", "CR_SURVIVOR_SPAWN_07", "CR_SURVIVOR_SPAWN_08", "CR_SURVIVOR_SPAWN_09", "CR_SURVIVOR_SPAWN_10", "CR_SURVIVOR_SPAWN_11" },
 		controllerAnchor = "CR_CONTROLLER_ANCHOR", extraction = "CR_EXTRACTION_MARKER_01",
 		objectives = {
 			{"CR_RESTORE_WATER_PUMP","Restore the water suppression system","Primary",""},
@@ -577,9 +577,25 @@ local function buildMap(root: Folder, map)
 		setAttributes(road, {PrototypeOnly = true, RouteReviewRequired = true, FromRegionId = link[1], ToRegionId = link[2]})
 	end
 
+	local survivorSpawnOffsets = {
+		Vector3.new(-30, 2, -25),
+		Vector3.new(-10, 2, -30),
+		Vector3.new(10, 2, -30),
+		Vector3.new(30, 2, -25),
+		Vector3.new(32, 2, -5),
+		Vector3.new(32, 2, 18),
+		Vector3.new(10, 2, 30),
+		Vector3.new(-10, 2, 30),
+		Vector3.new(-32, 2, 18),
+		Vector3.new(-32, 2, -5),
+		Vector3.new(0, 2, 18),
+	}
+	if #map.spawns ~= #survivorSpawnOffsets then
+		error("SurvivorSpawnCountMismatch:" .. map.id)
+	end
+	local region = map.regions[1]
 	for index, spawnName in ipairs(map.spawns) do
-		local region = map.regions[1]
-		local spawn = marker(survivorSpawns, spawnName, centers[region[1]] + Vector3.new((index - 1) * 12 - 6, 2, 18), {SpawnRole = "Survivor", PrototypeOnly = true})
+		local spawn = marker(survivorSpawns, spawnName, centers[region[1]] + survivorSpawnOffsets[index], {SpawnRole = "Survivor", PrototypeOnly = true})
 		spawn.Name = spawnName
 	end
 	if map.threatSpawn then
