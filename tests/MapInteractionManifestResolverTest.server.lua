@@ -257,6 +257,26 @@ run("rejects shelter interaction region mismatch", function()
 	resources:Destroy()
 end)
 
+run("rejects approved shelter buildables outside the candidate set", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.ShelterZones[1].AllowedBuildables = { "KIT_FLOOD_BARRIER" }
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "InvalidShelterZoneDefinition", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects duplicate shelter candidate buildable identities", function()
+	local mapData, manifest, model, resources = fixture()
+	manifest.ShelterZones[1].CandidateAllowedBuildables = { "KIT_NOISE_DECOY", "KIT_NOISE_DECOY" }
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "InvalidShelterZoneDefinition", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
 run("rejects ShelterPlace without BuildableId", function()
 	local mapData, manifest, model, resources = fixture()
 	manifest.Interactions = {
