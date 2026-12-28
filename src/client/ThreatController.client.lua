@@ -597,8 +597,12 @@ local function refresh()
 			local detail = if typeof(requestSnapshot) == "table"
 				then tostring(requestSnapshot.State or requestSnapshot.Stage or requestSnapshot.Status or "") else ""
 			local intelSnapshot = typeof(requestSnapshot) == "table" and requestSnapshot.EffectSnapshot or nil
+			local movementSnapshot = typeof(intelSnapshot) == "table" and intelSnapshot.Movement or nil
 			local intelHints = typeof(intelSnapshot) == "table" and intelSnapshot.Hints or nil
-			if typeof(intelHints) == "table" and #intelHints > 0 then
+			if typeof(movementSnapshot) == "table" then
+				statusLabel.Text = "MOVEMENT RESULT · " .. tostring(movementSnapshot.Mode or "MOVE")
+					.. " · " .. tostring(result.Status or requestSnapshot.Status or "PENDING")
+			elseif typeof(intelHints) == "table" and #intelHints > 0 then
 				local labels = {}
 				for _, hint in ipairs(intelHints) do
 					table.insert(labels, tostring(hint.RegionId) .. ": " .. tostring(hint.ActivityLevel))
