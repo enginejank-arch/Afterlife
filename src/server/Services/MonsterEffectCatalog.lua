@@ -219,6 +219,20 @@ local function rootSnare()
 end
 
 local function pounce()
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local humanoid = entry.Humanoid
+			if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = entry.WalkSpeed end
+		end
+	end
+	local function reapply(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local humanoid = entry.Humanoid
+			if humanoid ~= nil and humanoid.Parent ~= nil then
+				humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, entry.ActiveWalkSpeed)
+			end
+		end
+	end
 	return staged("Pounce",
 		function(_region, envelope)
 			local targetSpeed = envelope.TargetWalkSpeed
@@ -229,23 +243,35 @@ local function pounce()
 				local character = player and player.Character
 				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 				if humanoid ~= nil and humanoid.Health > 0 then
-					table.insert(snapshot, { Humanoid = humanoid, WalkSpeed = humanoid.WalkSpeed })
-					humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
+					local entry = { Humanoid = humanoid, WalkSpeed = humanoid.WalkSpeed }
+					entry.ActiveWalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
+					table.insert(snapshot, entry)
+					humanoid.WalkSpeed = entry.ActiveWalkSpeed
 				end
 			end
 			if #snapshot == 0 then error("PounceNoValidTargets") end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local humanoid = entry.Humanoid
-				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = entry.WalkSpeed end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) reapply(snapshot) end
 	)
 end
 
 local function shadowStep()
+	local function restore(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then part.Transparency = entry.Transparency end
+		end
+	end
+	local function reapply(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then part.Transparency = entry.ActiveTransparency end
+		end
+	end
 	return staged("ShadowStep",
 		function(_region, envelope)
 			local player = Players:GetPlayerByUserId(envelope.SourceUserId)
@@ -254,22 +280,33 @@ local function shadowStep()
 			local snapshot = {}
 			for _, instance in ipairs(character:GetDescendants()) do
 				if instance:IsA("BasePart") and instance.Name ~= "HumanoidRootPart" then
-					table.insert(snapshot, { Instance = instance, Transparency = instance.Transparency })
-					instance.Transparency = math.max(instance.Transparency, 0.7)
+					local entry = {
+						Instance = instance,
+						Transparency = instance.Transparency,
+						ActiveTransparency = math.max(instance.Transparency, 0.7),
+					}
+					table.insert(snapshot, entry)
+					instance.Transparency = entry.ActiveTransparency
 				end
 			end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local part = entry.Instance
-				if part ~= nil and part.Parent ~= nil then part.Transparency = entry.Transparency end
-			end
-		end
+		function(_region, snapshot) restore(snapshot) end,
+		nil,
+		function(_region, snapshot) restore(snapshot) end,
+		function(_region, snapshot) reapply(snapshot) end
 	)
 end
 
 local function falseCall()
+	local function stop(snapshot)
+		local sound = snapshot and snapshot.Sound
+		if sound ~= nil and sound.Parent ~= nil then sound:Stop() end
+	end
+	local function play(snapshot)
+		local sound = snapshot and snapshot.Sound
+		if sound ~= nil and sound.Parent ~= nil then sound:Play() end
+	end
 	return staged("FalseCall",
 		function(region)
 			local sound = findRequired(region, "FalseCallSound")
@@ -277,14 +314,30 @@ local function falseCall()
 			sound:Play()
 			return { Sound = sound }
 		end,
-		function(_region, snapshot)
-			local sound = snapshot and snapshot.Sound
-			if sound ~= nil and sound.Parent ~= nil then sound:Stop() end
-		end
+		function(_region, snapshot) stop(snapshot) end,
+		nil,
+		function(_region, snapshot) stop(snapshot) end,
+		function(_region, snapshot) play(snapshot) end
 	)
 end
 
 local function resonancePulse()
+	local function pause(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				if entry.Kind == "Sound" then instance:Stop() else instance.Enabled = false end
+			end
+		end
+	end
+	local function resume(snapshot)
+		for _, entry in ipairs(snapshot or {}) do
+			local instance = entry.Instance
+			if instance ~= nil and instance.Parent ~= nil then
+				if entry.Kind == "Sound" then instance:Play() else instance.Enabled = true end
+			end
+		end
+	end
 	return staged("ResonancePulse",
 		function(region)
 			local folder = findRequired(region, "ResonanceNodes")
@@ -301,18 +354,10 @@ local function resonancePulse()
 			if #snapshot == 0 then error("ResonanceNodesEmpty") end
 			return snapshot
 		end,
-		function(_region, snapshot)
-			for _, entry in ipairs(snapshot or {}) do
-				local instance = entry.Instance
-				if instance ~= nil and instance.Parent ~= nil then
-					if entry.Kind == "Sound" then
-						instance:Stop()
-					else
-						instance.Enabled = entry.Enabled
-					end
-				end
-			end
-		end
+		function(_region, snapshot) pause(snapshot) end,
+		nil,
+		function(_region, snapshot) pause(snapshot) end,
+		function(_region, snapshot) resume(snapshot) end
 	)
 end
 
