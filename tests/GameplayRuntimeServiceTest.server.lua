@@ -9,9 +9,23 @@ local function expect(condition: boolean, message: string)
 	if not condition then error("GameplayRuntimeServiceTest:" .. message) end
 end
 
+local versionBundle = {
+	MapVersion = "hollow-forest-test-v1",
+	ContentRevision = "content-test-v1",
+	ObjectiveGraphVersion = "objective-test-v1",
+	ItemCatalogVersion = "items-test-v1",
+	ResourceNodeSetVersion = "resources-test-v1",
+	RecipeCatalogVersion = "recipes-test-v1",
+	ShelterRegionSetVersion = "shelters-test-v1",
+	ThreatAbilityCatalogVersion = "threats-test-v1",
+	AccessibilityProfileVersion = "accessibility-test-v1",
+}
 local matchRecord = {
 	MatchId = "gameplay-runtime-test",
 	MapId = "HollowForest",
+	MapVersion = versionBundle.MapVersion,
+	MapVersionBundle = versionBundle,
+	RosterRevision = 1,
 	State = "Completed",
 	RosterUserIds = { 101, 202 },
 }
@@ -20,7 +34,13 @@ local matchService = {
 		return {
 			MatchId = matchRecord.MatchId,
 			MapId = matchRecord.MapId,
-			MapVersion = "hollow-forest-test-v1",
+			MapVersion = versionBundle.MapVersion,
+			MapVersionBundle = table.clone(versionBundle),
+			RosterRevision = matchRecord.RosterRevision,
+			Assignments = {
+				[101] = { UserId = 101, Role = "Threat" },
+				[202] = { UserId = 202, Role = "Survivor" },
+			},
 			Phase = "Lobby",
 		}
 	end,
@@ -90,7 +110,7 @@ local invalid = GameplayRuntimeService.new({
 })
 local invalidMatchService = {
 	GetMatchSnapshot = function()
-		return { MatchId = "wrong", MapId = "HollowForest", MapVersion = "map-v1", Phase = "Lobby" }
+		return { MatchId = "wrong", MapId = "HollowForest", MapVersion = versionBundle.MapVersion, MapVersionBundle = table.clone(versionBundle), RosterRevision = matchRecord.RosterRevision, Assignments = { [101] = { UserId = 101 }, [202] = { UserId = 202 } }, Phase = "Lobby" }
 	end,
 }
 local rejected = invalid:InitializeMatch(matchRecord, invalidMatchService)
