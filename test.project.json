@@ -242,6 +242,9 @@
         },
         "MatchClientPublicationFactoryTest": {
           "$path": "tests/MatchClientPublicationFactoryTest.server.lua"
+        },
+        "ReturnArrivalServiceFactoryTest": {
+          "$path": "tests/ReturnArrivalServiceFactoryTest.server.lua"
         }
       }
     },
