@@ -89,6 +89,63 @@ local duplicateTargetResult, duplicateTargetReason = Compiler.CompileManifest(du
 assert(duplicateTargetResult == nil and string.find(duplicateTargetReason, "DuplicateInteractionTarget:", 1, true) ~= nil,
 	"Duplicate interaction target IDs must fail")
 
+local mixedIntents = deepClone(base)
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_RESOURCE_WOOD", TargetStableId = "HF_NODE_WOOD_01",
+	IntentType = "Resource", ResourceNodeId = "HF_NODE_WOOD_01", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_CRAFT_TEST", TargetStableId = "INT_HF_CRAFT_TEST",
+	IntentType = "CraftBegin", RecipeId = "RECIPE_TEST", StationContext = { StationTag = "TEST_STATION" },
+	RegionId = "HF_FOREST_EDGE", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_SHELTER_TEST", TargetStableId = "INT_HF_SHELTER_TEST",
+	IntentType = "ShelterPlace", BuildableId = "KIT_CONCEALED_SHELTER",
+	Placement = { ZoneId = "HF_SHELTER_CLEARING" }, RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local mixedResult, mixedReason = Compiler.CompileManifest(mixedIntents, definition, { Purpose = "Authoring" })
+assert(mixedResult ~= nil and mixedReason == nil and mixedResult.InteractionCount == 9,
+	"Compiler must preserve supported Resource, CraftBegin and ShelterPlace interaction intents")
+assert(mixedResult.Interactions.INT_HF_RESOURCE_WOOD.ResourceNodeId == "HF_NODE_WOOD_01",
+	"Resource node identity must survive compilation")
+assert(mixedResult.Interactions.INT_HF_CRAFT_TEST.StationContext.StationTag == "TEST_STATION",
+	"Crafting station context must survive compilation")
+assert(mixedResult.Interactions.INT_HF_SHELTER_TEST.BuildableId == "KIT_CONCEALED_SHELTER",
+	"Shelter buildable identity must survive compilation")
+
+local invalidResourceInteraction = deepClone(base)
+table.insert(invalidResourceInteraction.Interactions, {
+	InteractionId = "INT_HF_RESOURCE_BAD", TargetStableId = "HF_NODE_WOOD_01",
+	IntentType = "Resource", ResourceNodeId = "HF_NODE_WRONG", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidResourceResult, invalidResourceReason = Compiler.CompileManifest(invalidResourceInteraction, definition, { Purpose = "Authoring" })
+assert(invalidResourceResult == nil and invalidResourceReason == "InvalidResourceInteraction:INT_HF_RESOURCE_BAD",
+	"Resource interaction node and target identities must match")
+
+local invalidCraftInteraction = deepClone(base)
+table.insert(invalidCraftInteraction.Interactions, {
+	InteractionId = "INT_HF_CRAFT_BAD", TargetStableId = "INT_HF_CRAFT_BAD",
+	IntentType = "CraftBegin", RecipeId = "RECIPE_TEST", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidCraftResult, invalidCraftReason = Compiler.CompileManifest(invalidCraftInteraction, definition, { Purpose = "Authoring" })
+assert(invalidCraftResult == nil and invalidCraftReason == "InvalidCraftInteraction:INT_HF_CRAFT_BAD",
+	"Craft interactions require a station context")
+
+local invalidShelterInteraction = deepClone(base)
+table.insert(invalidShelterInteraction.Interactions, {
+	InteractionId = "INT_HF_SHELTER_BAD", TargetStableId = "INT_HF_SHELTER_BAD",
+	IntentType = "ShelterPlace", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidShelterResult, invalidShelterReason = Compiler.CompileManifest(invalidShelterInteraction, definition, { Purpose = "Authoring" })
+assert(invalidShelterResult == nil and invalidShelterReason == "InvalidShelterInteraction:INT_HF_SHELTER_BAD",
+	"Shelter placement interactions require a buildable identity")
+
 local invalidRegion = deepClone(base)
 invalidRegion.HazardZones[1].RegionId = "UNKNOWN_REGION"
 local regionResult, regionReason = Compiler.CompileManifest(invalidRegion, definition, { Purpose = "Authoring" })
