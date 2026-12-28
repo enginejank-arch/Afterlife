@@ -499,7 +499,7 @@ function InventoryService:GetTransferStatus(player: any, operationId: string)
 	if userId == nil then
 		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
 		return status, nil, reason
-	end end
+	end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH then
 		return "Rejected", nil, "InvalidOperationId"
 	end
