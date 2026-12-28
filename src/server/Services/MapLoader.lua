@@ -30,6 +30,29 @@ local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
 	return true
 end
 
+local function hasStableHazardRegionVolumes(folder: Instance, expectedRegionIds: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedRegionIds) ~= "table" or #expectedRegionIds == 0 then return false end
+	local expected, found = {}, {}
+	for _, id in ipairs(expectedRegionIds) do
+		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
+		expected[id] = true
+	end
+	for _, regionFolder in ipairs(folder:GetChildren()) do
+		if not regionFolder:IsA("Folder") then return false end
+		local regionId = regionFolder:GetAttribute("RegionId")
+		if typeof(regionId) ~= "string" or regionId == "" or regionFolder.Name ~= regionId
+			or not expected[regionId] or found[regionId] then return false end
+		local volume = regionFolder:FindFirstChild("RegionVolume")
+		if volume == nil or not volume:IsA("BasePart") or not volume.Anchored
+			or volume.Size.X <= 0 or volume.Size.Y <= 0 or volume.Size.Z <= 0 then
+			return false
+		end
+		found[regionId] = true
+	end
+	for id in pairs(expected) do if not found[id] then return false end end
+	return #folder:GetChildren() == #expectedRegionIds
+end
+
 local function hasStableResourceNodeIds(folder: Instance, expectedIds: any): boolean
 	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
 	local expected, found = {}, {}
@@ -162,7 +185,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or not hasStableResourceNodeIds(resourceSpawns, compiledManifest.ResourceNodeIds)
 		or shelterZones == nil or not shelterZones:IsA("Folder")
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
-		or hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
+		or hazardZones == nil or not hazardZones:IsA("Folder")
+		or not hasStableHazardRegionVolumes(hazardZones, compiledManifest.Regions) or #hazardZones:GetChildren() == 0
 		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
 		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
 		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder") then
