@@ -1728,7 +1728,7 @@ local function refreshRemoteStatus(folder: Instance)
 		and isRemote(REMOTE_NAMES.MatchStatusResponse) then
 		remoteStatus = "MATCH READY · WAITING FOR SERVER STATE"
 	else
-		remoteStatus = "MATCH CONNECTION INCOMPLETE"
+		remoteStatus = "CONNECTION INCOMPLETE · REJOIN IF STUCK"
 	end
 	render()
 end
