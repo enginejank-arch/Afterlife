@@ -655,6 +655,7 @@ function Repository:CommitReservation(workerId: string, fence: number, reservati
 				GroupGeneration = group.GroupGeneration,
 				GroupKind = group.GroupKind,
 				RoleEligibility = group.RoleEligibility,
+				Members = cloneMembers(group.Members),
 				MapId = reservation.MapId,
 				State = "Pending",
 				Attempts = 0,
