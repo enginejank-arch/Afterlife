@@ -1,0 +1,270 @@
+--!strict
+-- RUINED SEASON | Deterministic map manifest compiler.
+-- Authoring compilation is prototype-only. Production compilation is fail-closed
+-- until the manifest, numeric tuning and full runtime version bundle are approved.
+
+local MapManifestCatalog = require(script.Parent:WaitForChild("MapManifestCatalog"))
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
+
+local Compiler = {}
+
+local function isFinite(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
+local function isPositiveInteger(value: any): boolean
+	return isFinite(value) and value > 0 and value % 1 == 0
+end
+
+local function copyStringArray(source: any, allowEmpty: boolean?): {string}?
+	if typeof(source) ~= "table" then return nil end
+	local keys = {}
+	for key in pairs(source) do
+		if not isPositiveInteger(key) then return nil end
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	if #keys ~= #source or (not allowEmpty and #keys == 0) then return nil end
+	local output, seen = {}, {}
+	for index, key in ipairs(keys) do
+		if key ~= index then return nil end
+		local value = source[key]
+		if typeof(value) ~= "string" or value == "" or seen[value] then return nil end
+		seen[value] = true
+		table.insert(output, value)
+	end
+	return output
+end
+
+local function denseArrayLength(source: any, allowEmpty: boolean?): number?
+	if typeof(source) ~= "table" then return nil end
+	local keys = {}
+	for key in pairs(source) do
+		if not isPositiveInteger(key) then return nil end
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	if #keys ~= #source or (not allowEmpty and #keys == 0) then return nil end
+	for index, key in ipairs(keys) do if key ~= index then return nil end end
+	return #keys
+end
+
+local function freezeDeep(value: any): any
+	if typeof(value) ~= "table" then return value end
+	for _, child in pairs(value) do freezeDeep(child) end
+	return table.freeze(value)
+end
+
+local function compileObjectives(manifest: any)
+	local requiredCount = denseArrayLength(manifest.RequiredObjectives)
+	local optionalCount = denseArrayLength(manifest.OptionalObjectives, true)
+	if requiredCount == nil or optionalCount == nil then return nil, "ObjectiveCollectionsMissing" end
+	local objectives, byId, requiredIds, finalCount = {}, {}, {}, 0
+	local function append(source: any, count: number, isOptional: boolean): (boolean, string?)
+		for index = 1, count do
+			local node = source[index]
+			if typeof(node) ~= "table" or typeof(node.ObjectiveId) ~= "string" or node.ObjectiveId == ""
+				or byId[node.ObjectiveId] ~= nil then
+				return false, "InvalidOrDuplicateObjectiveId"
+			end
+			local dependencies = copyStringArray(node.Dependencies, true)
+			if dependencies == nil then return false, "InvalidObjectiveDependencies:" .. node.ObjectiveId end
+			if node.RequiredPlayers ~= 1 or not isPositiveInteger(node.RequiredProgress) then
+				return false, "InvalidObjectiveTuning:" .. node.ObjectiveId
+			end
+			local objectiveType = node.ObjectiveType
+			if objectiveType ~= "RequiredObjective" and objectiveType ~= "OptionalObjective" and objectiveType ~= "FinalEscape" then
+				return false, "InvalidObjectiveType:" .. node.ObjectiveId
+			end
+			if objectiveType == "FinalEscape" then
+				finalCount += 1
+				if isOptional then return false, "FinalEscapeCannotBeOptional" end
+			elseif not isOptional and objectiveType == "OptionalObjective" then
+				return false, "RequiredObjectiveMarkedOptional:" .. node.ObjectiveId
+			end
+			local compiled = {
+				ObjectiveId = node.ObjectiveId,
+				Name = if typeof(node.Name) == "string" and node.Name ~= "" then node.Name else node.ObjectiveId,
+				Description = if typeof(node.Description) == "string" then node.Description else "",
+				ObjectiveType = objectiveType,
+				IsOptional = isOptional,
+				RequiredProgress = node.RequiredProgress,
+				RequiredPlayers = node.RequiredPlayers,
+				Dependencies = dependencies,
+			}
+			byId[node.ObjectiveId] = compiled
+			table.insert(objectives, compiled)
+			if not isOptional then requiredIds[node.ObjectiveId] = true end
+		end
+		return true, nil
+	end
+	local requiredOk, requiredReason = append(manifest.RequiredObjectives, requiredCount, false)
+	if not requiredOk then return nil, requiredReason end
+	local optionalOk, optionalReason = append(manifest.OptionalObjectives, optionalCount, true)
+	if not optionalOk then return nil, optionalReason end
+	if finalCount ~= 1 then return nil, "ExactlyOneFinalEscapeRequired" end
+	if manifest.ExtractionReadinessObjectiveId ~= manifest.RequiredObjectives[#manifest.RequiredObjectives].ObjectiveId
+		or byId[manifest.ExtractionReadinessObjectiveId] == nil
+		or byId[manifest.ExtractionReadinessObjectiveId].ObjectiveType ~= "FinalEscape"
+		or #byId[manifest.ExtractionReadinessObjectiveId].Dependencies == 0 then
+		return nil, "ExtractionReadinessObjectiveMismatch"
+	end
+	local finalEscapeId = manifest.ExtractionReadinessObjectiveId
+	for _, objective in ipairs(objectives) do
+		for _, dependencyId in ipairs(objective.Dependencies) do
+			if byId[dependencyId] == nil then return nil, "UnknownObjectiveDependency:" .. dependencyId end
+			if dependencyId == finalEscapeId then return nil, "ObjectiveDependsOnFinalEscape" end
+			if not objective.IsOptional and not requiredIds[dependencyId] then
+				return nil, "RequiredObjectiveDependsOnOptional:" .. objective.ObjectiveId
+			end
+		end
+	end
+	local visiting, visited = {}, {}
+	local function visit(id: string): boolean
+		if visiting[id] then return false end
+		if visited[id] then return true end
+		local objective = byId[id]
+		if objective == nil then return false end
+		visiting[id] = true
+		for _, dependencyId in ipairs(objective.Dependencies) do
+			if not visit(dependencyId) then return false end
+		end
+		visiting[id] = nil
+		visited[id] = true
+		return true
+	end
+	for id in pairs(byId) do if not visit(id) then return nil, "ObjectiveGraphCycle" end end
+	table.sort(objectives, function(a, b) return a.ObjectiveId < b.ObjectiveId end)
+	return objectives, nil
+end
+
+local function compileRegions(manifest: any)
+	local regions = copyStringArray(manifest.Regions)
+	if regions == nil then return nil, nil, "InvalidRegions" end
+	local regionSet = {}
+	for _, id in ipairs(regions) do regionSet[id] = true end
+	return regions, regionSet, nil
+end
+
+local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?)
+	local count = denseArrayLength(source)
+	if count == nil then return nil, "InvalidCollection:" .. idKey end
+	local output, seen = {}, {}
+	for index = 1, count do
+		local record = source[index]
+		if typeof(record) ~= "table" or typeof(record[idKey]) ~= "string" or record[idKey] == ""
+			or seen[record[idKey]] or not regionSet[record.RegionId] then
+			return nil, "InvalidOrDuplicateRecord:" .. idKey
+		end
+		seen[record[idKey]] = true
+		if idKey == "HazardId" and (typeof(record.HazardType) ~= "string" or record.HazardType == "") then
+			return nil, "HazardTypeMissing:" .. record[idKey]
+		end
+		local compiled = table.clone(record)
+		if itemIdsRequired then
+			local itemIds = copyStringArray(record.ItemIds)
+			if itemIds == nil then return nil, "InvalidResourceItemIds:" .. record[idKey] end
+			compiled.ItemIds = itemIds
+		end
+		table.insert(output, compiled)
+	end
+	return output, nil
+end
+
+function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
+	local purpose = if typeof(options) == "table" then options.Purpose else nil
+	if purpose == nil then purpose = "Authoring" end
+	if purpose ~= "Authoring" and purpose ~= "Production" then return nil, "InvalidCompilePurpose" end
+	if typeof(manifest) ~= "table" or typeof(definition) ~= "table" then return nil, "ManifestOrDefinitionMissing" end
+	if (manifest.ManifestStatus ~= "DesignOnly" and manifest.ManifestStatus ~= "Approved")
+		or typeof(manifest.RuntimeReady) ~= "boolean"
+		or typeof(manifest.MapVersion) ~= "string" or manifest.MapVersion == "" then
+		return nil, "InvalidManifestStatusOrVersion"
+	end
+	if manifest.MapId ~= definition.MapId or manifest.Pillar ~= definition.Pillar
+		or manifest.SurvivalPillar ~= definition.SurvivalPillar
+		or manifest.ThreatArchetypeId ~= definition.ThreatArchetypeId
+		or manifest.ControllerMode ~= definition.ControllerMode then
+		return nil, "MapIdentityMismatch"
+	end
+	if manifest.RuntimeReady == true and manifest.ManifestStatus ~= "Approved" then
+		return nil, "ManifestReadinessStateMismatch"
+	end
+	if purpose == "Production" then
+		if manifest.RuntimeReady ~= true or manifest.ManifestStatus ~= "Approved"
+			or manifest.NumericTuningApproved ~= true or manifest.MapVersion ~= definition.MapVersion
+			or not MapCatalog.IsVersionBundleReady(manifest.MapId) then
+			return nil, "ManifestNotProductionReady"
+		end
+	end
+
+	local regions, regionSet, regionReason = compileRegions(manifest)
+	if regions == nil then return nil, regionReason end
+	local objectives, objectiveReason = compileObjectives(manifest)
+	if objectives == nil then return nil, objectiveReason end
+	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false)
+	if hazardZones == nil then return nil, hazardReason end
+	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true)
+	if resources == nil then return nil, resourceReason end
+	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false)
+	if shelters == nil then return nil, shelterReason end
+	local threatAbilities = copyStringArray(manifest.ThreatAbilities)
+	local protectedVolumes = copyStringArray(manifest.ProtectedVolumes)
+	local spawnCandidates = copyStringArray(manifest.SurvivorSpawnCandidates)
+	if threatAbilities == nil or protectedVolumes == nil or spawnCandidates == nil then
+		return nil, "InvalidMapMarkerOrAbilityCatalog"
+	end
+	if typeof(manifest.ExtractionMarkerId) ~= "string" or manifest.ExtractionMarkerId == ""
+		or typeof(manifest.HazardRegionFolder) ~= "string" or manifest.HazardRegionFolder == "" then
+		return nil, "ExtractionOrHazardFolderMissing"
+	end
+	if definition.ControllerMode == "EmbodiedHunter" then
+		if typeof(manifest.ThreatStartMarkerId) ~= "string" or manifest.ThreatStartMarkerId == ""
+			or manifest.ControllerAnchorMarkerId ~= nil then return nil, "InvalidEmbodiedThreatMarker" end
+	elseif definition.ControllerMode == "EnvironmentController" then
+		if typeof(manifest.ControllerAnchorMarkerId) ~= "string" or manifest.ControllerAnchorMarkerId == ""
+			or manifest.ThreatStartMarkerId ~= nil then return nil, "InvalidEnvironmentControllerMarker" end
+	else
+		return nil, "UnsupportedControllerMode"
+	end
+
+	local versionBundle = MapCatalog.GetVersionBundle(manifest.MapId)
+	local compiled = {
+		MapId = manifest.MapId,
+		MapVersion = manifest.MapVersion,
+		ManifestStatus = manifest.ManifestStatus,
+		Pillar = manifest.Pillar,
+		SurvivalPillar = manifest.SurvivalPillar,
+		ThreatArchetypeId = manifest.ThreatArchetypeId,
+		ControllerMode = manifest.ControllerMode,
+		ThreatStartMarkerId = manifest.ThreatStartMarkerId,
+		ControllerAnchorMarkerId = manifest.ControllerAnchorMarkerId,
+		SurvivorSpawnCandidates = spawnCandidates,
+		ProtectedVolumes = protectedVolumes,
+		Regions = regions,
+		Objectives = objectives,
+		HazardZones = hazardZones,
+		Resources = resources,
+		ShelterZones = shelters,
+		ThreatAbilities = threatAbilities,
+		ExtractionMarkerId = manifest.ExtractionMarkerId,
+		ExtractionReadinessObjectiveId = manifest.ExtractionReadinessObjectiveId,
+		HazardRegionFolder = manifest.HazardRegionFolder,
+		VersionBundle = versionBundle,
+		Purpose = purpose,
+		PrototypeOnly = purpose == "Authoring",
+		RuntimeReady = purpose == "Production",
+		NumericTuningApproved = purpose == "Production",
+	}
+	return freezeDeep(compiled), nil
+end
+
+function Compiler.Compile(mapId: string, options: any?)
+	local manifest = MapManifestCatalog.Get(mapId)
+	local definition = MapCatalog.Get(mapId)
+	if manifest == nil or definition == nil then return nil, "UnknownMap" end
+	return Compiler.CompileManifest(manifest, definition, options)
+end
+
+return table.freeze(Compiler)
