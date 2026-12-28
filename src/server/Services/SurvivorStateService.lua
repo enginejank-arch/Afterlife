@@ -1,0 +1,411 @@
+--!strict
+-- RUINED SEASON | Canonical roster-scoped participant state machine.
+-- Numeric combat/revive tuning and reconnect admission are injected policy inputs;
+-- this service does not invent them or decide match victory.
+
+local Service = {}
+Service.__index = Service
+
+local VALID_ROLES = table.freeze({ Threat = true, Survivor = true })
+local TERMINAL_STATES = table.freeze({ Escaped = true, Eliminated = true, MatchComplete = true })
+
+local function isFinite(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
+local function isPositiveInteger(value: any): boolean
+	return isFinite(value) and value > 0 and value % 1 == 0
+end
+
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function stableEncode(value: any, ancestors: {[table]: boolean}?): string
+	local valueType = typeof(value)
+	if valueType == "nil" then return "nil" end
+	if valueType == "string" then return "s" .. tostring(#value) .. ":" .. value end
+	if valueType == "number" then
+		if not isFinite(value) then error("NonFiniteOperationValue") end
+		return "n" .. string.format("%.17g", value)
+	end
+	if valueType == "boolean" then return if value then "b1" else "b0" end
+	if valueType ~= "table" then error("UnsupportedOperationValue:" .. valueType) end
+	local seen = ancestors or {}
+	if seen[value] then error("CyclicOperationValue") end
+	seen[value] = true
+	local keys = {}
+	for key in pairs(value) do
+		local keyType = typeof(key)
+		if keyType ~= "string" and not (keyType == "number" and isFinite(key)) then
+			error("InvalidOperationKey")
+		end
+		table.insert(keys, key)
+	end
+	table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	local parts = { "t", tostring(#keys), ":" }
+	for _, key in ipairs(keys) do
+		table.insert(parts, stableEncode(key, seen))
+		table.insert(parts, stableEncode(value[key], seen))
+	end
+	seen[value] = nil
+	return table.concat(parts)
+end
+
+local function copySafe(value: any, ancestors: {[table]: boolean}?): any
+	local valueType = typeof(value)
+	if valueType == "nil" or valueType == "string" or valueType == "boolean" then return value end
+	if valueType == "number" then
+		if not isFinite(value) then error("NonFiniteSnapshotValue") end
+		return value
+	end
+	if valueType ~= "table" then error("UnsupportedSnapshotValue:" .. valueType) end
+	local seen = ancestors or {}
+	if seen[value] then error("CyclicSnapshotValue") end
+	seen[value] = true
+	local output = {}
+	for key, child in pairs(value) do
+		if typeof(key) ~= "string" and not (typeof(key) == "number" and isFinite(key)) then
+			error("InvalidSnapshotKey")
+		end
+		output[key] = copySafe(child, seen)
+	end
+	seen[value] = nil
+	return output
+end
+
+local function freezeDeep(value: any): any
+	if typeof(value) ~= "table" then return value end
+	for _, child in pairs(value) do freezeDeep(child) end
+	return table.freeze(value)
+end
+
+local function cloneArray(source: {any}): {any}
+	local output = {}
+	for _, value in ipairs(source) do table.insert(output, value) end
+	return output
+end
+
+function Service.new(dependencies: any)
+	assert(typeof(dependencies) == "table", "DependenciesRequired")
+	assert(typeof(dependencies.Now) == "function", "MonotonicNowRequired")
+	return setmetatable({
+		_now = dependencies.Now,
+		_rejoinValidator = dependencies.RejoinValidator,
+		_matches = {},
+		_destroyed = false,
+	}, Service)
+end
+
+function Service:Initialize(matchContext: any, roster: {any}, roleAssignments: any, stateConfig: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
+		or not isPositiveInteger(matchContext.RosterRevision) or not nonEmpty(matchContext.MapVersion)
+		or not isPositiveInteger(matchContext.PhaseRevision) or typeof(roster) ~= "table"
+		or typeof(roleAssignments) ~= "table" or typeof(stateConfig) ~= "table"
+		or not nonEmpty(stateConfig.PolicyVersion)
+		or typeof(stateConfig.DownedEnabled) ~= "boolean"
+		or typeof(stateConfig.ReconnectEnabled) ~= "boolean" then
+		return "Rejected", nil, "InvalidInitializationContext"
+	end
+	if stateConfig.ReconnectEnabled and typeof(self._rejoinValidator) ~= "function" then
+		return "Rejected", nil, "ReconnectValidatorRequired"
+	end
+	local rosterIds, seen = {}, {}
+	local threatCount, survivorCount = 0, 0
+	for index, entry in ipairs(roster) do
+		local userId = if typeof(entry) == "table" then entry.UserId else entry
+		if not isPositiveInteger(userId) or seen[userId] then return "Rejected", nil, "InvalidRoster" end
+		local role = roleAssignments[userId]
+		if not VALID_ROLES[role] then return "Rejected", nil, "InvalidRoleAssignment" end
+		seen[userId] = true
+		table.insert(rosterIds, userId)
+		if role == "Threat" then threatCount += 1 else survivorCount += 1 end
+	end
+	if #rosterIds < 2 or #rosterIds > 12 or #rosterIds ~= #roster
+		or threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then
+		return "Rejected", nil, "InvalidMatchRoster"
+	end
+	table.sort(rosterIds)
+	local fingerprint = stableEncode({
+		MatchId = matchContext.MatchId,
+		RosterRevision = matchContext.RosterRevision,
+		MapVersion = matchContext.MapVersion,
+		PhaseRevision = matchContext.PhaseRevision,
+		RosterUserIds = rosterIds,
+		Roles = roleAssignments,
+		PolicyVersion = stateConfig.PolicyVersion,
+		DownedEnabled = stateConfig.DownedEnabled,
+		ReconnectEnabled = stateConfig.ReconnectEnabled,
+	})
+	local existing = self._matches[matchContext.MatchId]
+	if existing then
+		if existing.InitializeFingerprint ~= fingerprint then return "Conflict", nil, "MatchInitializationConflict" end
+		return "AlreadyApplied", self:_outcomeSnapshot(existing), nil
+	end
+	local match = {
+		MatchId = matchContext.MatchId,
+		RosterRevision = matchContext.RosterRevision,
+		MapVersion = matchContext.MapVersion,
+		PhaseRevision = matchContext.PhaseRevision,
+		PolicyVersion = stateConfig.PolicyVersion,
+		DownedEnabled = stateConfig.DownedEnabled,
+		ReconnectEnabled = stateConfig.ReconnectEnabled,
+		InitializeFingerprint = fingerprint,
+		Participants = {},
+		Operations = {},
+		Destroyed = false,
+	}
+	for _, userId in ipairs(rosterIds) do
+		match.Participants[userId] = {
+			UserId = userId,
+			Role = roleAssignments[userId],
+			ParticipationState = "Active",
+			StateRevision = 1,
+			RosterRevision = matchContext.RosterRevision,
+			MapVersion = matchContext.MapVersion,
+			PhaseRevision = matchContext.PhaseRevision,
+			CreatedAt = self._now(),
+			LastTransition = nil,
+			EscapedAt = nil,
+			EliminatedAt = nil,
+			DisconnectedAt = nil,
+			ReasonCode = nil,
+			RejoinEligible = stateConfig.ReconnectEnabled,
+		}
+	end
+	self._matches[matchContext.MatchId] = match
+	return "Succeeded", self:_outcomeSnapshot(match), nil
+end
+
+function Service:_participantSnapshot(match: any, participant: any): any
+	local copy = copySafe(participant)
+	copy.MatchId = match.MatchId
+	copy.PolicyVersion = match.PolicyVersion
+	return freezeDeep(copy)
+end
+
+function Service:_outcomeSnapshot(match: any): any
+	local participants = {}
+	local counts = {
+		ParticipantCount = 0,
+		SurvivorCount = 0,
+		ActiveSurvivorCount = 0,
+		DownedSurvivorCount = 0,
+		EscapedSurvivorCount = 0,
+		EliminatedSurvivorCount = 0,
+		DisconnectedSurvivorCount = 0,
+		ThreatControllerUserId = nil,
+		ThreatControllerState = nil,
+	}
+	local userIds = {}
+	for userId in pairs(match.Participants) do table.insert(userIds, userId) end
+	table.sort(userIds)
+	local maxRevision = 0
+	for _, userId in ipairs(userIds) do
+		local participant = match.Participants[userId]
+		counts.ParticipantCount += 1
+		if participant.Role == "Threat" then
+			counts.ThreatControllerUserId = userId
+			counts.ThreatControllerState = participant.ParticipationState
+		else
+			counts.SurvivorCount += 1
+			local state = participant.ParticipationState
+			if state == "Active" or state == "Revived" then
+				counts.ActiveSurvivorCount += 1
+			elseif state == "Downed" then
+				counts.DownedSurvivorCount += 1
+			elseif state == "Escaped" then
+				counts.EscapedSurvivorCount += 1
+			elseif state == "Eliminated" then
+				counts.EliminatedSurvivorCount += 1
+			elseif state == "Disconnected" or state == "ReconnectPending" then
+				counts.DisconnectedSurvivorCount += 1
+			end
+		end
+		maxRevision = math.max(maxRevision, participant.StateRevision)
+		table.insert(participants, self:_participantSnapshot(match, participant))
+	end
+	return freezeDeep({
+		MatchId = match.MatchId,
+		RosterRevision = match.RosterRevision,
+		MapVersion = match.MapVersion,
+		PhaseRevision = match.PhaseRevision,
+		PolicyVersion = match.PolicyVersion,
+		SnapshotRevision = maxRevision,
+		Participants = participants,
+		Counts = counts,
+	})
+end
+
+function Service:GetParticipantSnapshot(matchId: string, userId: number)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	local participant = match.Participants[userId]
+	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	return "Found", self:_participantSnapshot(match, participant), nil
+end
+
+function Service:GetOutcomeSnapshot(matchId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	return "Found", self:_outcomeSnapshot(match), nil
+end
+
+function Service:_applyTransition(matchId: string, userId: number, operationId: string, operationType: string, payload: any, allowedStates: {[string]: boolean}, nextState: string, metadata: any?)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or not isPositiveInteger(userId) or not nonEmpty(operationId) then
+		return "Rejected", nil, "InvalidMutationContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return "NotFound", nil, "MatchNotFound" end
+	local participant = match.Participants[userId]
+	if participant == nil then return "NotFound", nil, "ParticipantNotFound" end
+	local fingerprintOk, fingerprint = pcall(stableEncode, {
+		MatchId = matchId,
+		UserId = userId,
+		OperationType = operationType,
+		Payload = payload,
+	})
+	if not fingerprintOk then return "Rejected", nil, tostring(fingerprint) end
+	local previous = match.Operations[operationId]
+	if previous then
+		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationPayloadConflict" end
+		return "AlreadyApplied", previous.Snapshot, previous.Reason
+	end
+	if participant.ParticipationState == nextState then
+		local snapshot = self:_participantSnapshot(match, participant)
+		match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
+		return "AlreadyApplied", snapshot, nil
+	end
+	if not allowedStates[participant.ParticipationState] then
+		return "Rejected", self:_participantSnapshot(match, participant), "InvalidParticipantStateTransition"
+	end
+	local now = self._now()
+	participant.ParticipationState = nextState
+	participant.StateRevision += 1
+	participant.LastTransition = {
+		OperationId = operationId,
+		OperationType = operationType,
+		FromState = if metadata and metadata.FromState then metadata.FromState else nil,
+		ToState = nextState,
+		At = now,
+	}
+	if metadata then
+		for key, value in pairs(metadata) do
+			if key ~= "FromState" then participant[key] = copySafe(value) end
+		end
+	end
+	if nextState == "Escaped" then participant.EscapedAt = now end
+	if nextState == "Eliminated" then participant.EliminatedAt = now end
+	if nextState == "Disconnected" then participant.DisconnectedAt = now end
+	local snapshot = self:_participantSnapshot(match, participant)
+	match.Operations[operationId] = { Fingerprint = fingerprint, Snapshot = snapshot, Reason = nil }
+	return "Succeeded", snapshot, nil
+end
+
+function Service:MarkDowned(matchId: string, userId: number, effectId: string)
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if not match.DownedEnabled then return "Rejected", nil, "DownedDisabled" end
+	local participant = match.Participants[userId]
+	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
+	return self:_applyTransition(matchId, userId, effectId, "MarkDowned", {}, { Active = true, Revived = true }, "Downed")
+end
+
+function Service:MarkRevived(matchId: string, userId: number, reviveOperationId: string)
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if not match.DownedEnabled then return "Rejected", nil, "DownedDisabled" end
+	local participant = match.Participants[userId]
+	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
+	return self:_applyTransition(matchId, userId, reviveOperationId, "MarkRevived", {}, { Downed = true }, "Revived")
+end
+
+function Service:MarkEliminated(matchId: string, userId: number, reasonCode: string, operationId: string)
+	if not nonEmpty(reasonCode) then return "Rejected", nil, "ReasonCodeRequired" end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	local participant = match.Participants[userId]
+	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
+	return self:_applyTransition(matchId, userId, operationId, "MarkEliminated", { ReasonCode = reasonCode },
+		{ Active = true, Revived = true, Downed = true, Disconnected = true, ReconnectPending = true },
+		"Eliminated", { ReasonCode = reasonCode })
+end
+
+function Service:MarkEscaped(matchId: string, userId: number, escapeOperationId: string, extractionContext: any)
+	if typeof(extractionContext) ~= "table" or not nonEmpty(extractionContext.ExtractionId)
+		or not nonEmpty(extractionContext.MapVersion) then
+		return "Rejected", nil, "InvalidExtractionContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if extractionContext.MapVersion ~= match.MapVersion then return "Rejected", nil, "ExtractionMapVersionMismatch" end
+	local participant = match.Participants[userId]
+	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorTargetRequired" end
+	return self:_applyTransition(matchId, userId, escapeOperationId, "MarkEscaped", extractionContext,
+		{ Active = true, Revived = true }, "Escaped", { ExtractionContext = extractionContext })
+end
+
+function Service:MarkDisconnected(matchId: string, userId: number, disconnectId: string)
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	return self:_applyTransition(matchId, userId, disconnectId, "MarkDisconnected", {},
+		{ Active = true, Revived = true, Downed = true }, "Disconnected")
+end
+
+function Service:ReconcileRejoin(matchId: string, player: any, transferIdentity: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
+	if typeof(player) ~= "Instance" or not isPositiveInteger(player.UserId)
+		or typeof(transferIdentity) ~= "table" or transferIdentity.MatchId ~= matchId
+		or not nonEmpty(transferIdentity.TransferId) then
+		return "Rejected", nil, "InvalidReconnectIdentity"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return "NotFound", nil, "MatchNotFound" end
+	if not match.ReconnectEnabled then return "Rejected", nil, "ReconnectDisabled" end
+	if typeof(self._rejoinValidator) ~= "function" then return "Unavailable", nil, "ReconnectValidatorUnavailable" end
+	local participant = match.Participants[player.UserId]
+	if participant == nil or participant.Role ~= "Survivor" then return "Rejected", nil, "SurvivorReconnectRequired" end
+	if participant.ParticipationState ~= "Disconnected" and participant.ParticipationState ~= "ReconnectPending" then
+		return "Rejected", self:_participantSnapshot(match, participant), "ParticipantNotDisconnected"
+	end
+	local ok, accepted, reason = pcall(self._rejoinValidator, match, player, transferIdentity)
+	if not ok then return "Unavailable", nil, "ReconnectValidationFailed" end
+	if accepted == "Pending" then
+		return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId, "ReconcileRejoin",
+			transferIdentity, { Disconnected = true, ReconnectPending = true }, "ReconnectPending")
+	end
+	if accepted ~= true then return "Rejected", self:_participantSnapshot(match, participant), reason or "ReconnectNotAuthorized" end
+	return self:_applyTransition(matchId, player.UserId, transferIdentity.TransferId, "ReconcileRejoin",
+		transferIdentity, { Disconnected = true, ReconnectPending = true }, "Active",
+		{ RejoinEligible = true })
+end
+
+function Service:GetReadiness(matchId: string)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return false, "MatchNotInitialized" end
+	return true, nil
+end
+
+function Service:DestroyMatch(matchId: string, reason: string?)
+	local match = self._matches[matchId]
+	if match == nil then return true, nil end
+	match.Destroyed = true
+	match.DestroyReason = reason or "MatchDestroyed"
+	self._matches[matchId] = nil
+	return true, nil
+end
+
+function Service:Destroy()
+	if self._destroyed then return true, nil end
+	self._destroyed = true
+	table.clear(self._matches)
+	return true, nil
+end
+
+return Service
