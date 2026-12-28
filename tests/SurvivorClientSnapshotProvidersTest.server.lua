@@ -67,9 +67,9 @@ local survivor = providers.SurvivorState:GetSafeSnapshot(player, context)
 expect(survivor ~= nil and survivor.SnapshotType == "SelfParticipantState", "build self participant snapshot")
 expect(survivor.DomainRevision == 4 and survivor.Payload.ParticipationState == "Downed",
 	"project participant state and revision")
-expect(survivor.Payload.UserId == nil and survivor.Payload.Role == nil
-	and survivor.Payload.ReasonCode == nil and survivor.Payload.RejoinEligible == nil,
-	"omit private participant fields")
+expect(survivor.Payload.Role == "Survivor", "project only the invoking player's server-assigned role")
+expect(survivor.Payload.UserId == nil and survivor.Payload.ReasonCode == nil
+	and survivor.Payload.RejoinEligible == nil, "omit private participant fields")
 expect(#survivorCalls == 1 and survivorCalls[1].UserId == player.UserId,
 	"query only invoking player's participant state")
 
