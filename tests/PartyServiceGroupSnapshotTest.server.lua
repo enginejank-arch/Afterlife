@@ -4,10 +4,26 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local PartyService = require(Services:WaitForChild("PartyService"))
 
-local lobbyChanged = Instance.new("BindableEvent")
+local function newSignal()
+	local listeners = {}
+	local signal = {}
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		return { Disconnect = function()
+			for index, existing in ipairs(listeners) do
+				if existing == callback then table.remove(listeners, index) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	return signal
+end
+local lobbyChanged = { Event = newSignal() }
 local partyService = PartyService.new({
 	Players = {},
-	LobbyService = { LobbyChanged = lobbyChanged },
+	LobbyService = { LobbyChanged = lobbyChanged.Event },
 	HttpService = { GenerateGUID = function() return "test-guid" end },
 	MapCatalog = {},
 	SourcePlaceId = 100,
@@ -54,5 +70,4 @@ local wrongLobby, wrongLobbyReason = partyService:GetGroupsForRoster("lobby-02",
 assert(wrongLobby == nil and wrongLobbyReason == "PartySnapshotUnavailable", "Cross-lobby party must be rejected")
 
 partyService:Destroy()
-lobbyChanged:Destroy()
 print("PartyServiceGroupSnapshot self-test: passed")
