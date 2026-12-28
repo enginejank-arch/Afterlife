@@ -26,6 +26,7 @@ function Service.new(dependencies: any)
 	assert(dependencies.DestinationPolicy ~= nil and nonEmpty(dependencies.DestinationPolicy.Version), "ReturnDestinationPolicyRequired")
 	assert(typeof(dependencies.DestinationPolicy.ValidateArrival) == "function", "ReturnArrivalValidatorRequired")
 	assert(dependencies.ContinuityPolicy ~= nil and typeof(dependencies.ContinuityPolicy.Restore) == "function", "ReturnContinuityPolicyRequired")
+	assert(typeof(dependencies.ScheduleRetry) == "function", "ReturnArrivalRetrySchedulerRequired")
 
 	local self = setmetatable({
 		_players = dependencies.Players,
@@ -36,11 +37,24 @@ function Service.new(dependencies: any)
 		_jobId = dependencies.JobId,
 		_destinationPolicy = dependencies.DestinationPolicy,
 		_continuityPolicy = dependencies.ContinuityPolicy,
+		_scheduleRetry = dependencies.ScheduleRetry,
+		_retryScheduled = {},
 		_connections = {},
 		_destroyed = false,
 	}, Service)
 	self.PlayerReturned = Instance.new("BindableEvent")
 	return self
+end
+
+
+function Service:_scheduleRetry(userId: number, transfer: any, joinData: any)
+	local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
+	if self._retryScheduled[key] then return end
+	local ok, scheduled = pcall(self._scheduleRetry, userId, transfer.ReturnAttemptId, function()
+		self._retryScheduled[key] = nil
+		if not self._destroyed then self:HandleTransfer(userId, joinData) end
+	end)
+	self._retryScheduled[key] = ok and scheduled == true
 end
 
 function Service:HandleTransfer(userId: number, joinData: any)
@@ -104,6 +118,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		self._continuityPolicy.Restore, player, context, entry, aggregate
 	)
 	if not continuityOk or continuityStatus ~= "Restored" then
+		if continuityStatus == "Pending" or continuityOk == false then self:_scheduleRetry(userId, transfer, joinData) end
 		return false, continuityReason or continuityStatus or "ReturnContinuityPending"
 	end
 
@@ -123,8 +138,13 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		aggregate.RecordRevision
 	)
 	if status == "Completed" or status == "AlreadyCompleted" then
+		local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
+		self._retryScheduled[key] = nil
 		self.PlayerReturned:Fire(player, context)
 		return true, status
+	end
+	if status == "Pending" or status == "Unavailable" or reason == "RevisionMismatch" then
+		self:_scheduleRetry(userId, transfer, joinData)
 	end
 	return false, reason or status
 end
@@ -156,6 +176,7 @@ function Service:Destroy()
 	self._destroyed = true
 	for _, connection in ipairs(self._connections) do connection:Disconnect() end
 	table.clear(self._connections)
+	table.clear(self._retryScheduled)
 	self.PlayerReturned:Destroy()
 	return true
 end
