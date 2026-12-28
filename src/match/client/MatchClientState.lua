@@ -104,17 +104,28 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.ProtocolVersion)
 		or not isNonEmptyString(envelope.EventId)
 		or not isNonEmptyString(envelope.MatchId)
+		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
+		or not isNonEmptyString(envelope.MatchConfigVersion)
+		or not isNonEmptyString(envelope.Phase)
+		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
-		or not isRevision(envelope.DomainRevision) then
+		or not isRevision(envelope.DomainRevision)
+		or typeof(envelope.ServerTimestamp) ~= "number"
+		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
+		or envelope.ServerTimestamp == math.huge
+		or envelope.ServerTimestamp == -math.huge then
 		return false, "InvalidNotificationEnvelope"
 	end
 	if self._matchId == nil then return false, "MatchSnapshotRequired" end
 	if envelope.ProtocolVersion ~= self._protocolVersion
 		or envelope.MatchId ~= self._matchId
-		or envelope.MapVersion ~= self._mapVersion then
+		or envelope.MapId ~= self._mapId
+		or envelope.MapVersion ~= self._mapVersion
+		or envelope.MatchConfigVersion ~= self._matchConfigVersion then
 		return false, "NotificationIdentityMismatch"
 	end
+	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
 	if self._seenEvents[envelope.EventId] then return false, "DuplicateEvent" end
 	local previousRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
@@ -124,6 +135,10 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 	if #self._seenEventOrder > 256 then
 		local expired = table.remove(self._seenEventOrder, 1)
 		self._seenEvents[expired] = nil
+	end
+	if envelope.PhaseRevision > self._phaseRevision then
+		self._phaseRevision = envelope.PhaseRevision
+		self._phase = envelope.Phase
 	end
 	self._domainRevisions[envelope.DomainType] = envelope.DomainRevision
 	self._lastNotification = {
