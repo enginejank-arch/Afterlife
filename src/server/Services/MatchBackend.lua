@@ -1102,11 +1102,37 @@ function MatchBackend:GetCompositeMatchRecord(matchId: string, privateServerId: 
 	}, nil
 end
 
+function MatchBackend:MarkCompositeAdmissionFailed(matchId: string, privateServerId: string, reasonCode: string)
+	if not self:_isAvailable() then return false, "BackendUnavailable" end
+	if not validCompositeId(matchId) or typeof(privateServerId) ~= "string"
+		or privateServerId == "" or typeof(reasonCode) ~= "string" or reasonCode == "" then
+		return false, "InvalidAdmissionFailure"
+	end
+	local updated, reason = self._repository:UpdateComposite(matchId, function(previous)
+		if previous == nil or previous.MatchId ~= matchId
+			or previous.ReservedServerId ~= privateServerId then return previous end
+		if previous.State == "AdmissionFailed" then return previous end
+		if previous.State ~= "Completed" then return previous end
+		local nextRecord = table.clone(previous)
+		nextRecord.State = "AdmissionFailed"
+		nextRecord.AdmissionFailureCode = reasonCode
+		nextRecord.AdmissionFailedAt = self:_now()
+		nextRecord.RecordRevision += 1
+		nextRecord.UpdatedAt = self:_now()
+		return nextRecord
+	end)
+	if updated == nil then return false, reason or "Pending" end
+	return updated.State == "AdmissionFailed", if updated.State == "AdmissionFailed" then nil else "AdmissionStateMismatch"
+end
+
 function MatchBackend:ReconcileCompositeTransfer(matchId: string)
 	if not self:_isAvailable() then return "Pending", nil, "BackendUnavailable" end
 	local record, reason = self._repository:ReadComposite(matchId)
 	if record == nil then return "Pending", nil, reason or "RecordUnavailable" end
 	if record.MatchId ~= matchId or record.SchemaVersion ~= 2 then return "Invalid", nil, "CompositeRecordInvalid" end
+	if record.State == "AdmissionFailed" then
+		return "AdmissionFailed", { MatchId = matchId, State = record.State, RecordRevision = record.RecordRevision }, record.AdmissionFailureCode
+	end
 	local arrived = 0
 	for _, userId in ipairs(record.RosterUserIds or {}) do
 		if record.Arrivals and record.Arrivals[tostring(userId)] ~= nil then arrived += 1 end
