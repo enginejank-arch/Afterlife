@@ -1390,6 +1390,9 @@ local function render()
 	if view.MatchId == nil then
 		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
+		if remoteStatus == "CONNECTION UNAVAILABLE" or remoteStatus == "CONNECTION INCOMPLETE" then
+			conditionLabel.Text = "REJOIN IF STUCK"
+		end
 		healthLabel.Text = "CONDITION · WAITING"
 		statusLabel.Text = "STATUS · WAITING"
 		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
