@@ -155,7 +155,7 @@ function Coordinator:Drain()
 	return self._state == "Complete", self:GetStatus()
 end
 
-function Coordinator:GetProcessInstance()
+function Coordinator.GetProcessInstance()
 	return singleton
 end
 
