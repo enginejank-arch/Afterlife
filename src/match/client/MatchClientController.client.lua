@@ -382,7 +382,9 @@ local function render()
 	local survivorSnapshot = state:GetDomainSnapshot("SurvivorState")
 	local survivorPayload = survivorSnapshot and survivorSnapshot.Payload
 	if typeof(survivorPayload) == "table" and typeof(survivorPayload.ParticipationState) == "string" then
-		conditionLabel.Text = "SURVIVOR · " .. string.upper(survivorPayload.ParticipationState)
+		local roleLabel = if typeof(survivorPayload.Role) == "string"
+			then string.upper(survivorPayload.Role) else "SURVIVOR"
+		conditionLabel.Text = "ROLE · " .. roleLabel .. "  |  " .. string.upper(survivorPayload.ParticipationState)
 	else
 		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
 	end
