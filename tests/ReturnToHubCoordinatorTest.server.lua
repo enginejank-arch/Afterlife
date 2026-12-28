@@ -76,7 +76,7 @@ local function fixture(participantCount: number?)
 	return coordinator, aggregate, repository, players, calls, policy
 end
 run("return obligations are durable before independent player dispatch", function()
-	local service, aggregate, _, _, calls = fixture()
+	local service, aggregate, _, _, calls = fixture(2)
 	local began, summary = service:BeginReturn({ MatchId = "M1" }, aggregate)
 	expect(began, true, "begin")
 	expect(aggregate.ReturnObligationsCreatedAt, 1, "obligations created")
@@ -119,20 +119,17 @@ run("verified arrival completes only its participant obligation", function()
 	service:Destroy()
 end)
 run("return completion event fires only after every participant arrives", function()
-	local service, aggregate, _, _, calls = fixture(2)
+	local service, aggregate, _, players, calls = fixture(2)
 	local completed = 0
 	service.ReturnCompleted.Event:Connect(function(matchId) if matchId == "M1" then completed += 1 end end)
 	service:BeginReturn({ MatchId = "M1" }, aggregate)
 	local a1 = aggregate.ReturnLedger["1"].ReturnAttemptId
 	service:HandleVerifiedArrival({ MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:1", UserId = 1,
 		ReturnAttemptId = a1, DestinationPlaceId = 2001, DestinationJobId = "JOB" })
-	players = nil
-	local a2 = aggregate.ReturnLedger["2"].ReturnAttemptId
 	-- Bring the second participant online only after the first arrival.
-	local p2 = { UserId = 2, Parent = true }
-	service._players.GetPlayerByUserId = function(_, id) return if id == 2 then p2 else nil end
+	players.Available[2] = { UserId = 2, Parent = true }
 	service:ReconcileReturn("M1")
-	local a2New = aggregate.ReturnLedger["2"].ReturnAttemptId or a2
+	local a2New = aggregate.ReturnLedger["2"].ReturnAttemptId
 	service:HandleVerifiedArrival({ MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:2", UserId = 2,
 		ReturnAttemptId = a2New, DestinationPlaceId = 2002, DestinationJobId = "JOB" })
 	expect(completed, 1, "completion event count")
