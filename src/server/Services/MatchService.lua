@@ -836,7 +836,8 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 			DeadlineReached = match.DeadlineReached == true,
 			ThreatForfeit = match.ThreatForfeit == true,
 			PreStartAborted = match.PreStartAborted == true,
-			InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true,
+			InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true
+				or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true,
 			InfrastructureTerminalFailure = match.InfrastructureTerminalFailure == true,
 			DownedEnabled = match.DownedEnabled == true,
 		}
@@ -1048,6 +1049,12 @@ function MatchService:_refreshDisconnectRecoveryFlags()
 	local match = self._match
 	if match == nil then return end
 	local hasPending = next(match.PendingDisconnectRequests or {}) ~= nil
+	for _, event in pairs(match.DisconnectEvents or {}) do
+		if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+			hasPending = true
+			break
+		end
+	end
 	match.DisconnectRecoveryPending = hasPending
 	if hasPending then
 		match.InfrastructureRecoveryPending = true
@@ -1063,7 +1070,16 @@ end
 function MatchService:_scheduleDisconnectRecoveryRetry()
 	local match = self._match
 	if match == nil or self._destroyed then return false, "MatchNotInitialized" end
-	if next(match.PendingDisconnectRequests or {}) == nil then
+	local hasOutstanding = next(match.PendingDisconnectRequests or {}) ~= nil
+	if not hasOutstanding then
+		for _, event in pairs(match.DisconnectEvents or {}) do
+			if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+				hasOutstanding = true
+				break
+			end
+		end
+	end
+	if not hasOutstanding then
 		self:_refreshDisconnectRecoveryFlags()
 		return true, nil
 	end
@@ -1159,7 +1175,12 @@ function MatchService:_attemptDisconnectRequest(userId: number, request: any)
 		end
 		local scheduled, scheduleReason = self:_scheduleDisconnectExpiry(userId, detail.DisconnectId, detail.GraceDeadline)
 		event.ExpiryScheduled = scheduled == true
-		if not scheduled then return false, scheduleReason or "DisconnectExpirySchedulingPending" end
+		if not scheduled then
+			match.DisconnectRecoveryPending = true
+			self:_scheduleDisconnectRecoveryRetry()
+			return false, scheduleReason or "DisconnectExpirySchedulingPending"
+		end
+		self:_refreshDisconnectRecoveryFlags()
 		return true, nil
 	end
 
@@ -1237,6 +1258,13 @@ function MatchService:RetryPendingDisconnects()
 		if request ~= nil then
 			local ok, reason = self:_attemptDisconnectRequest(userId, request)
 			if not ok then table.insert(failures, tostring(reason)) end
+		end
+	end
+	for userId, event in pairs(match.DisconnectEvents or {}) do
+		if event.ExpiryScheduled ~= true and finite(event.GraceDeadline) then
+			local ok, reason = self:_scheduleDisconnectExpiry(userId, event.DisconnectId, event.GraceDeadline)
+			event.ExpiryScheduled = ok == true
+			if not ok then table.insert(failures, tostring(reason or "DisconnectExpirySchedulingPending")) end
 		end
 	end
 	self._disconnectRecoveryProcessing = false
