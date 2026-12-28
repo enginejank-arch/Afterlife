@@ -125,6 +125,18 @@ expect(inventory ~= nil and inventory.SnapshotType == "SelfInventory" and invent
 expect(inventory.Payload.CurrentWeight == 2.5 and inventory.Payload.MaxWeight == 10
 	and inventory.Payload.Items[1].ItemId == "MEDKIT" and inventory.Payload.Items[1].Quantity == 2,
 	"project inventory items and capacity")
+
+dependencies.InventoryService.GetInventorySnapshot = function()
+	return {
+		MatchId = context.MatchId, UserId = player.UserId, Revision = 7,
+		CurrentWeight = 11, MaxWeight = 10, Items = {},
+	}
+end
+expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
+	"reject inventory weight beyond its authoritative capacity")
+dependencies.InventoryService.GetInventorySnapshot = function()
+	return inventorySnapshot
+end
 expect(inventory.Payload.UserId == nil and inventory.Payload.Items[1].UniqueId == nil
 	and inventory.Payload.Items[1].Metadata == nil, "omit inventory private identity and metadata")
 dependencies.InventoryService.GetInventorySnapshot = function()
