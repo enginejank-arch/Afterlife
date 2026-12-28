@@ -27,6 +27,7 @@ Research/56, /69, /89 and the PR #54 source were cross-checked. Research/57 and 
 - Finite-number/vector checks; invalid policy or samples fail closed.
 - `IsTrusted` and `GetTrustSnapshot` for gameplay authorization.
 - `GrantExemption` for explicitly authorized, bounded teleports/movement abilities. It must never be exposed through a client remote.
+- ObjectiveInteractionAdapter now requires the validator and gates objective progress on `IsTrusted(player)`; validator errors and unavailable samples reject the interaction.
 - `ResetPlayer` for server-owned recovery/respawn/teleport completion only.
 - A synchronous `OnViolation` hook. The hook may neutralize movement, but trust remains false until the authorized recovery path explicitly resets the player.
 - Cleanup of player state and RunService connections.
@@ -51,7 +52,7 @@ The OnViolation handler must be non-yielding and neutralize impact. It must call
 ## 4. Integration blockers discovered
 
 1. MatchPlaceBootstrap still does not construct the full MatchRuntime/gameplay graph.
-2. ObjectiveInteractionAdapter does not yet require MovementValidator trust.
+2. ObjectiveInteractionAdapter now requires MovementValidator trust, but the runtime composition root does not yet construct/inject either service.
 3. ResourceService, CraftingService and ShelterService source modules remain absent.
 4. CombatService/ThreatService/SurvivorStateService and the map traversal movement matrix still need movement-state policy coverage.
 5. No test-place or test-runner mapping automatically executes the authored movement test source.
@@ -63,7 +64,7 @@ The OnViolation handler must be non-yielding and neutralize impact. It must call
 Re-evaluate the B3/ F3 dependency graph in this order:
 
 1. Add a reviewed server-side movement-policy catalog with no guessed numeric values; source all movement states from approved gameplay mechanics.
-2. Integrate `MovementValidator:IsTrusted` into the ObjectiveInteractionAdapter's action gate, then carry the same trust check into collection, crafting, placement, combat and escape actions.
+2. Carry the same `MovementValidator:IsTrusted` precondition into collection, crafting, placement, combat and escape actions; objective interaction is now gated at source level.
 3. Implement ResourceService using the Research/57 and /89 node-claim → stable inventory operation → uncertain-outcome reconciliation flow.
 4. Implement CraftingService with preview-only BeginCraft and one atomic InventoryService commit. Defer timed crafting unless reservation/expiry/recovery is specified.
 5. Continue B0 backward acceptance: individual escape and terminal result/reward/return invariants.
