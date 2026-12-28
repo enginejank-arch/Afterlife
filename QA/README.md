@@ -80,3 +80,29 @@ The independent workflow run [52275567925](https://github.com/enginejank-arch/Af
 The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
 
 See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
+
+## Current OD-070 verification — 2026-12-28
+
+The current Agent 01 integration branch includes the owner-approved OD-070 role-independence implementation. The decision is documented in Obsidian vault PR [#107](https://github.com/enginejank-arch/obsidian-afterlife/pull/107); that PR remains open and the vault main decision register has not yet been updated. Keep this source/vault synchronization gate visible.
+
+Agent 08 updated three tests only:
+- `MatchmakingPolicyTest.server.lua`: party members are eligible for the single Threat role; added party 1v1, full-party roster and final-slot append cases.
+- `PartyContinuityPolicyTest.server.lua`: mixed-role intact party can requeue after every member's verified return.
+- `ResultBuilderValidatorTest.server.lua`: Threat-in-party result accepted; added a two-member party 1v1 result.
+
+All three updated tests passed.
+
+The latest completed run is [52279809811](https://github.com/enginejank-arch/Afterlife/actions/runs/52279809811), run 185, on QA head `5c433b34d6a39faed571d74d5d5c664790bb7e62` and source integration head `c349b3c5ea5cd79c172cc4ab98a1022af726c45d`.
+
+- Project inventory: **PASS** — 82 registered paths, 82 source scripts, no missing/duplicate paths, required coverage present.
+- Luau syntax: **PASS** — 229/229 files compiled.
+- Rojo: **PASS** — default/Junction, MatchPlace and test projects.
+- Lune: **FAIL** — 37 passed, 24 failed, 21 blocked (82 total).
+- Failure split: 12 assertion/contract, 9 runtime, 3 immutability.
+- Block split: 17 unsupported fake Instance classes, 4 scheduler emulation.
+- Advisory diagnostics completed; advisory only.
+- Studio, Team Test and isolated-universe service integration were not run.
+
+See [Agent08_OD070Verification_52279809811.md](Agent08_OD070Verification_52279809811.md) for exact per-test outcomes, blocked classes, signatures and owner routing. The previous completed 82-suite run [52279112256](https://github.com/enginejank-arch/Afterlife/actions/runs/52279112256) was on the pre-OD-070 source head and is retained as historical comparison only.
+
+The overall QA/release gate remains **NO-GO**. Do not treat emulator passes as Roblox engine verification.
