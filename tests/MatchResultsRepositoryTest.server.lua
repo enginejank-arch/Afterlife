@@ -23,8 +23,9 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
-	local store = { FailRead = false, FailUpdate = false }
-	function store:GetAsync(key)
+	local store = { FailRead = false, FailUpdate = false, FailAfterUpdate = false, LastGetOptions = nil }
+	function store:GetAsync(key, options)
+		self.LastGetOptions = options
 		if self.FailRead then error("ReadUnavailable") end
 		return clone(data[key])
 	end
@@ -32,12 +33,15 @@ local function fixture()
 		if self.FailUpdate then error("WriteUnavailable") end
 		local nextValue = transform(clone(data[key]))
 		if nextValue ~= nil then data[key] = clone(nextValue) end
-		return clone(data[key])
+		local result = clone(data[key])
+		if self.FailAfterUpdate then error("ResponseLostAfterCommit") end
+		return result
 	end
 	local repository = Repository.new({
 		Store = store,
 		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
 		SchemaVersion = "test-schema-v1",
+		GetOptions = { UseCache = false },
 		ClaimLeaseSeconds = 30,
 		Clock = function() return 1000 end,
 		ReturnFailurePolicy = function(failureClass)
@@ -51,6 +55,12 @@ local function fixture()
 		ResultRevision = 1,
 		ResultFingerprint = "result-fingerprint-1",
 		RosterRevision = 1,
+		Outcome = "SurvivorVictory",
+		MapId = "HollowForest",
+		MapVersion = "HF_TEST_V1",
+		ThreatArchetypeId = "WARDEN",
+		ControllerMode = "EmbodiedHunter",
+		ReachedActive = true,
 		Participants = {
 			{ UserId = 101, Role = "Survivor", Outcome = "Escaped" },
 			{ UserId = 202, Role = "Threat", Outcome = "ThreatVictory" },
@@ -86,6 +96,79 @@ local function fixture()
 	return repository, store, data, candidate, plan
 end
 
+run("durable verification reads bypass local GetAsync cache", function()
+	local repository, store, _, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	local status = repository:GetResult(candidate.MatchId)
+	expect(status, "Found", "result read")
+	expect(store.LastGetOptions ~= nil, true, "GetAsync options supplied")
+	expect(store.LastGetOptions.UseCache, false, "fresh backend read required")
+	repository:Destroy()
+end)
+
+run("terminal intent survives repository restart and upgrades atomically to result plus reward plan", function()
+	local repository, store, _, candidate, plan = fixture()
+	local stored, intent = repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1")
+	expect(stored, "IntentStored", "store intent")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "intent candidate fingerprint")
+	expect(intent.OperationId, "OP_FINALIZE_1", "intent operation identity")
+
+	local resultStatus, _, resultReason = repository:GetResult(candidate.MatchId)
+	expect(resultStatus, "Pending", "unfinalized result status")
+	expect(resultReason, "FinalizationIntentPending", "unfinalized result reason")
+	local intentStatus, recoveredIntent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(intentStatus, "Found", "intent read")
+	expect(recoveredIntent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "recovered candidate fingerprint")
+
+	expect(repository:Destroy(), true, "first repository shutdown")
+	local restarted = Repository.new({
+		Store = store,
+		KeyBuilder = function(matchId) return "RESULT:" .. matchId end,
+		SchemaVersion = "test-schema-v1",
+		GetOptions = { UseCache = false },
+		ClaimLeaseSeconds = 30,
+		Clock = function() return 1001 end,
+		ReturnFailurePolicy = function(failureClass) return failureClass == "Transient" end,
+	})
+	local restartStatus, restartIntent = restarted:GetFinalizationIntent(candidate.MatchId)
+	expect(restartStatus, "Found", "restart intent status")
+	expect(restartIntent.OperationId, "OP_FINALIZE_1", "restart operation identity")
+	local finalized, aggregate = restarted:FinalizeResult(candidate, plan, restartIntent.OperationId, 0)
+	expect(finalized, "Finalized", "result and plan commit after restart")
+	expect(aggregate.FinalizationIntent, nil, "intent cleared only on atomic result commit")
+	expect(aggregate.Result.ResultFingerprint, candidate.ResultFingerprint, "finalized result")
+	expect(aggregate.RewardPlan.Fingerprint, plan.Fingerprint, "finalized reward plan")
+	expect(restarted:GetResult(candidate.MatchId), "Found", "durable result read")
+	restarted:Destroy()
+end)
+
+run("terminal intent is immutable and cannot be replaced by a different candidate", function()
+	local repository, _, _, candidate = fixture()
+	expect(repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1"), "IntentStored", "initial intent")
+	local changed = clone(candidate)
+	changed.ResultFingerprint = "different-terminal-result"
+	local status, _, reason = repository:StoreFinalizationIntent(changed, "OP_FINALIZE_2")
+	expect(status, "Conflict", "replacement intent status")
+	expect(reason, "FinalizationIntentIdentityConflict", "replacement intent reason")
+	local readStatus, intent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(readStatus, "Found", "original intent remains")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "original candidate retained")
+	repository:Destroy()
+end)
+
+run("unknown terminal intent write is reconciled by reading the durable value", function()
+	local repository, store, _, candidate = fixture()
+	store.FailAfterUpdate = true
+	local status, _, reason = repository:StoreFinalizationIntent(candidate, "OP_FINALIZE_1")
+	expect(status, "Pending", "unknown write status")
+	expect(reason, "StoreWriteUnavailable", "unknown write reason")
+	store.FailAfterUpdate = false
+	local readStatus, intent = repository:GetFinalizationIntent(candidate.MatchId)
+	expect(readStatus, "Found", "read-after-unknown status")
+	expect(intent.Candidate.ResultFingerprint, candidate.ResultFingerprint, "read-after-unknown candidate")
+	repository:Destroy()
+end)
+
 run("finalization atomically stores immutable result plan and grant ledger", function()
 	local repository, _, data, candidate, plan = fixture()
 	local status, aggregate = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
@@ -95,6 +178,28 @@ run("finalization atomically stores immutable result plan and grant ledger", fun
 	expect(aggregate.RewardPlan.Fingerprint, plan.Fingerprint, "plan fingerprint")
 	expect(aggregate.GrantDeliveryLedger.GRANT_101.State, "Pending", "grant state")
 	expect(data["RESULT:MATCH_001"] ~= nil, true, "durable aggregate")
+	repository:Destroy()
+end)
+
+run("sparse participant arrays and reward grant arrays are rejected", function()
+	local repository, _, _, candidate, plan = fixture()
+	local sparseCandidate = clone(candidate)
+	sparseCandidate.Participants[3] = sparseCandidate.Participants[2]
+	sparseCandidate.Participants[2] = nil
+	local participantStatus, _, participantReason = repository:FinalizeResult(
+		sparseCandidate, plan, "OP_SPARSE_PARTICIPANTS", 0
+	)
+	expect(participantStatus, "Invalid", "sparse participant status")
+	expect(participantReason, "InvalidResultParticipants", "sparse participant reason")
+
+	local sparsePlan = clone(plan)
+	sparsePlan.Grants[3] = sparsePlan.Grants[2]
+	sparsePlan.Grants[2] = nil
+	local grantStatus, _, grantReason = repository:FinalizeResult(
+		candidate, sparsePlan, "OP_SPARSE_GRANTS", 0
+	)
+	expect(grantStatus, "Invalid", "sparse grant status")
+	expect(grantReason, "InvalidRewardPlan", "sparse grant reason")
 	repository:Destroy()
 end)
 
@@ -112,7 +217,12 @@ run("different result fingerprint conflicts with immutable result", function()
 	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
 	local changed = clone(candidate)
 	changed.ResultFingerprint = "different-result"
-	local status, _, reason = repository:FinalizeResult(changed, plan, "OP_FINALIZE_2", 0)
+	local changedPlan = clone(plan)
+	changedPlan.ResultFingerprint = changed.ResultFingerprint
+	for _, grant in ipairs(changedPlan.Grants) do
+		grant.Payload.ResultFingerprint = changed.ResultFingerprint
+	end
+	local status, _, reason = repository:FinalizeResult(changed, changedPlan, "OP_FINALIZE_2", 0)
 	expect(status, "Conflict", "status")
 	expect(reason, "ImmutableResultConflict", "reason")
 	repository:Destroy()
@@ -273,7 +383,30 @@ run("reconciliation rejects unknown ledger states", function()
 	data["RESULT:MATCH_001"].GrantDeliveryLedger.GRANT_101.State = "UnknownState"
 	local status, _, reason = repository:ReconcileAggregate(candidate.MatchId)
 	expect(status, "RecoveryRequired", "reconcile")
-	expect(reason, "GrantLedgerMismatch", "reason")
+	expect(reason, "GrantLedgerStateInvalid", "reason")
+	repository:Destroy()
+end)
+
+run("reads and mutations reject mismatched durable grant identities", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].GrantDeliveryLedger.GRANT_101.PayloadFingerprint = "WRONG_FINGERPRINT"
+	local readStatus, _, readReason = repository:GetResult(candidate.MatchId)
+	expect(readStatus, "RecoveryRequired", "read status")
+	expect(readReason, "GrantLedgerMismatch", "read reason")
+	local claimStatus, _, claimReason = repository:ClaimGrant(candidate.MatchId, "GRANT_101", "WORKER_A", 1)
+	expect(claimStatus, "RecoveryRequired", "claim status")
+	expect(claimReason, "GrantLedgerMismatch", "claim reason")
+	repository:Destroy()
+end)
+
+run("reads reject a reward plan bound to a different result", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].RewardPlan.ResultFingerprint = "WRONG_RESULT_FINGERPRINT"
+	local status, _, reason = repository:GetResult(candidate.MatchId)
+	expect(status, "RecoveryRequired", "read status")
+	expect(reason, "RewardPlanResultIdentityMismatch", "read reason")
 	repository:Destroy()
 end)
 
