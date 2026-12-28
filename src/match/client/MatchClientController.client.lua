@@ -32,10 +32,10 @@ local panel = Instance.new("Frame")
 panel.Name = "MatchStatusPanel"
 panel.AnchorPoint = Vector2.new(0, 0)
 panel.Position = UDim2.fromOffset(18, 18)
-panel.Size = UDim2.new(1, -36, 0, 168)
+panel.Size = UDim2.new(1, -36, 0, 230)
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 168)
-sizeConstraint.MaxSize = Vector2.new(320, 168)
+sizeConstraint.MinSize = Vector2.new(200, 230)
+sizeConstraint.MaxSize = Vector2.new(320, 230)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 panel.BackgroundTransparency = 0.12
@@ -146,6 +146,20 @@ statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 statusLabel.Text = "STATUS · WAITING"
 statusLabel.Parent = panel
 
+local inventoryLabel = Instance.new("TextLabel")
+inventoryLabel.Name = "InventorySummary"
+inventoryLabel.BackgroundTransparency = 1
+inventoryLabel.Position = UDim2.fromOffset(14, 164)
+inventoryLabel.Size = UDim2.new(1, -28, 0, 58)
+inventoryLabel.Font = Enum.Font.Gotham
+inventoryLabel.TextSize = 10
+inventoryLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+inventoryLabel.TextXAlignment = Enum.TextXAlignment.Left
+inventoryLabel.TextYAlignment = Enum.TextYAlignment.Top
+inventoryLabel.TextWrapped = true
+inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
+inventoryLabel.Parent = panel
+
 local settingsButton = Instance.new("TextButton")
 settingsButton.Name = "AccessibilitySettingsButton"
 settingsButton.AnchorPoint = Vector2.new(1, 0)
@@ -165,7 +179,7 @@ settingsButtonCorner.Parent = settingsButton
 
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
-settingsPanel.Position = UDim2.fromOffset(18, 196)
+settingsPanel.Position = UDim2.fromOffset(18, 258)
 settingsPanel.Size = UDim2.new(1, -36, 0, 400)
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
 settingsSizeConstraint.MinSize = Vector2.new(220, 400)
@@ -310,6 +324,7 @@ local function refreshSettings()
 	panel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	healthFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	inventoryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
 	local scale = settings:Get("TextScale")
 	title.TextSize = math.floor(16 * scale)
 	phase.TextSize = math.floor(13 * scale)
@@ -317,6 +332,7 @@ local function refreshSettings()
 	conditionLabel.TextSize = math.floor(11 * scale)
 	healthLabel.TextSize = math.floor(10 * scale)
 	statusLabel.TextSize = math.floor(10 * scale)
+	inventoryLabel.TextSize = math.floor(10 * scale)
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
@@ -351,6 +367,7 @@ local function render()
 		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
 		healthLabel.Text = "CONDITION · WAITING"
 		statusLabel.Text = "STATUS · WAITING"
+		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
 		return
 	end
@@ -403,6 +420,28 @@ local function render()
 		healthLabel.Text = "CONDITION · WAITING FOR SERVER STATE"
 		statusLabel.Text = "STATUS · WAITING"
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
+	end
+
+	local inventorySnapshot = state:GetDomainSnapshot("Inventory")
+	local inventoryPayload = inventorySnapshot and inventorySnapshot.Payload
+	if typeof(inventoryPayload) == "table" and typeof(inventoryPayload.Items) == "table"
+		and isFiniteNumber(inventoryPayload.CurrentWeight) and isFiniteNumber(inventoryPayload.MaxWeight) then
+		local itemLines = {}
+		for index, item in ipairs(inventoryPayload.Items) do
+			if index > 3 then break end
+			if typeof(item) == "table" and typeof(item.ItemId) == "string"
+				and isFiniteNumber(item.Quantity) then
+				table.insert(itemLines, string.format("%s ×%d", item.ItemId, math.floor(item.Quantity)))
+			end
+		end
+		if #inventoryPayload.Items > 3 then
+			table.insert(itemLines, string.format("+%d more", #inventoryPayload.Items - 3))
+		end
+		local carryLine = string.format("INVENTORY · CARRY %.1f / %.1f",
+			inventoryPayload.CurrentWeight, inventoryPayload.MaxWeight)
+		inventoryLabel.Text = carryLine .. (if #itemLines > 0 then "\n" .. table.concat(itemLines, "  ·  ") else "\nEMPTY")
+	else
+		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
 	end
 end
 
