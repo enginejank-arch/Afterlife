@@ -33,10 +33,10 @@ local panel = Instance.new("Frame")
 panel.Name = "MatchStatusPanel"
 panel.AnchorPoint = Vector2.new(0, 0)
 panel.Position = UDim2.fromOffset(18, 18)
-panel.Size = UDim2.new(1, -36, 0, 286)
+panel.Size = UDim2.new(1, -36, 0, 340)
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 286)
-sizeConstraint.MaxSize = Vector2.new(320, 286)
+sizeConstraint.MinSize = Vector2.new(200, 340)
+sizeConstraint.MaxSize = Vector2.new(320, 340)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 panel.BackgroundTransparency = 0.12
@@ -168,12 +168,29 @@ objectiveLabel.Text = "OBJECTIVES · WAITING FOR SERVER STATE"
 objectiveLabel.Visible = false
 objectiveLabel.Parent = panel
 
+local shelterLabel = Instance.new("TextButton")
+shelterLabel.Name = "ShelterSummary"
+shelterLabel.Selectable = true
+shelterLabel.AutoButtonColor = false
+shelterLabel.BackgroundTransparency = 1
+shelterLabel.Position = UDim2.fromOffset(14, 214)
+shelterLabel.Size = UDim2.new(1, -28, 0, 44)
+shelterLabel.Font = Enum.Font.GothamSemibold
+shelterLabel.TextSize = 10
+shelterLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+shelterLabel.TextXAlignment = Enum.TextXAlignment.Left
+shelterLabel.TextYAlignment = Enum.TextYAlignment.Center
+shelterLabel.TextWrapped = true
+shelterLabel.Text = "MY SHELTERS · WAITING FOR SERVER STATE"
+shelterLabel.Visible = false
+shelterLabel.Parent = panel
+
 local inventoryLabel = Instance.new("TextButton")
 inventoryLabel.Name = "InventorySummary"
 inventoryLabel.Selectable = true
 inventoryLabel.AutoButtonColor = false
 inventoryLabel.BackgroundTransparency = 1
-inventoryLabel.Position = UDim2.fromOffset(14, 214)
+inventoryLabel.Position = UDim2.fromOffset(14, 274)
 inventoryLabel.Size = UDim2.new(1, -28, 0, 58)
 inventoryLabel.Font = Enum.Font.Gotham
 inventoryLabel.TextSize = 10
@@ -429,6 +446,111 @@ objectiveScrollPadding.Parent = objectiveScroll
 local objectiveRows = {}
 local lastObjectiveRevision = nil
 
+local shelterPanel = Instance.new("Frame")
+shelterPanel.Name = "ShelterBoard"
+shelterPanel.Position = UDim2.fromOffset(18, 18)
+shelterPanel.Size = UDim2.new(1, -36, 0, 420)
+local shelterSizeConstraint = Instance.new("UISizeConstraint")
+shelterSizeConstraint.MinSize = Vector2.new(220, 420)
+shelterSizeConstraint.MaxSize = Vector2.new(320, 420)
+shelterSizeConstraint.Parent = shelterPanel
+shelterPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
+shelterPanel.BackgroundTransparency = 0.04
+shelterPanel.BorderSizePixel = 0
+shelterPanel.Visible = false
+shelterPanel.Active = true
+shelterPanel.Parent = gui
+local shelterPanelCorner = Instance.new("UICorner")
+shelterPanelCorner.CornerRadius = UDim.new(0, 8)
+shelterPanelCorner.Parent = shelterPanel
+local shelterPanelStroke = Instance.new("UIStroke")
+shelterPanelStroke.Color = Color3.fromRGB(83, 101, 119)
+shelterPanelStroke.Parent = shelterPanel
+
+local shelterHeader = Instance.new("Frame")
+shelterHeader.Name = "ShelterHeader"
+shelterHeader.BackgroundTransparency = 1
+shelterHeader.Position = UDim2.fromOffset(12, 4)
+shelterHeader.Size = UDim2.new(1, -24, 0, 48)
+shelterHeader.Parent = shelterPanel
+
+local shelterTitle = Instance.new("TextLabel")
+shelterTitle.BackgroundTransparency = 1
+shelterTitle.Position = UDim2.fromOffset(2, 2)
+shelterTitle.Size = UDim2.new(1, -82, 0, 20)
+shelterTitle.Font = Enum.Font.GothamSemibold
+shelterTitle.TextSize = 14
+shelterTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
+shelterTitle.TextXAlignment = Enum.TextXAlignment.Left
+shelterTitle.Text = "MY SHELTERS"
+shelterTitle.Parent = shelterHeader
+
+local shelterSubtitle = Instance.new("TextLabel")
+shelterSubtitle.BackgroundTransparency = 1
+shelterSubtitle.Position = UDim2.fromOffset(2, 24)
+shelterSubtitle.Size = UDim2.new(1, -82, 0, 14)
+shelterSubtitle.Font = Enum.Font.Gotham
+shelterSubtitle.TextSize = 8
+shelterSubtitle.TextColor3 = Color3.fromRGB(166, 181, 195)
+shelterSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+shelterSubtitle.Text = "YOUR STRUCTURES · READ ONLY"
+shelterSubtitle.Parent = shelterHeader
+
+local shelterCloseButton = Instance.new("TextButton")
+shelterCloseButton.Name = "CloseShelters"
+shelterCloseButton.AnchorPoint = Vector2.new(1, 0)
+shelterCloseButton.Position = UDim2.new(1, 0, 0, 2)
+shelterCloseButton.Size = UDim2.fromOffset(72, 44)
+shelterCloseButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+shelterCloseButton.BorderSizePixel = 0
+shelterCloseButton.Font = Enum.Font.GothamSemibold
+shelterCloseButton.TextSize = 10
+shelterCloseButton.TextColor3 = Color3.fromRGB(235, 239, 243)
+shelterCloseButton.Text = "CLOSE"
+shelterCloseButton.Selectable = true
+shelterCloseButton.Parent = shelterHeader
+local shelterCloseCorner = Instance.new("UICorner")
+shelterCloseCorner.CornerRadius = UDim.new(0, 5)
+shelterCloseCorner.Parent = shelterCloseButton
+
+local shelterPanelSummary = Instance.new("TextLabel")
+shelterPanelSummary.BackgroundTransparency = 1
+shelterPanelSummary.Position = UDim2.fromOffset(14, 56)
+shelterPanelSummary.Size = UDim2.new(1, -28, 0, 18)
+shelterPanelSummary.Font = Enum.Font.GothamSemibold
+shelterPanelSummary.TextSize = 10
+shelterPanelSummary.TextColor3 = Color3.fromRGB(191, 204, 216)
+shelterPanelSummary.TextXAlignment = Enum.TextXAlignment.Left
+shelterPanelSummary.Text = "WAITING FOR SERVER SHELTER STATE"
+shelterPanelSummary.Parent = shelterPanel
+
+local shelterScroll = Instance.new("ScrollingFrame")
+shelterScroll.Name = "ShelterItems"
+shelterScroll.Position = UDim2.fromOffset(12, 82)
+shelterScroll.Size = UDim2.new(1, -24, 1, -94)
+shelterScroll.BackgroundTransparency = 1
+shelterScroll.BorderSizePixel = 0
+shelterScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+shelterScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+shelterScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+shelterScroll.ScrollBarThickness = 6
+shelterScroll.Active = true
+shelterScroll.Selectable = true
+shelterScroll.Parent = shelterPanel
+local shelterRowsLayout = Instance.new("UIListLayout")
+shelterRowsLayout.Padding = UDim.new(0, 8)
+shelterRowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+shelterRowsLayout.Parent = shelterScroll
+local shelterScrollPadding = Instance.new("UIPadding")
+shelterScrollPadding.PaddingTop = UDim.new(0, 4)
+shelterScrollPadding.PaddingBottom = UDim.new(0, 8)
+shelterScrollPadding.PaddingLeft = UDim.new(0, 4)
+shelterScrollPadding.PaddingRight = UDim.new(0, 4)
+shelterScrollPadding.Parent = shelterScroll
+
+local shelterRows = {}
+local lastShelterRevision = nil
+
 local roleReveal = Instance.new("Frame")
 roleReveal.Name = "RoleReveal"
 roleReveal.Size = UDim2.fromScale(1, 1)
@@ -669,6 +791,8 @@ local function hideRoleReveal()
 		and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		if settingsPanel.Visible then
 			GuiService.SelectedObject = settingsCloseButton
+		elseif shelterPanel.Visible then
+			GuiService.SelectedObject = shelterCloseButton
 		elseif objectivePanel.Visible then
 			GuiService.SelectedObject = objectiveCloseButton
 		elseif inventoryPanel.Visible then
@@ -756,7 +880,9 @@ UserInputService.InputBegan:Connect(function(input)
 		return
 	end
 	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
-	if objectivePanel.Visible then
+	if shelterPanel.Visible then
+		closeShelters()
+	elseif objectivePanel.Visible then
 		closeObjectives()
 	elseif inventoryPanel.Visible then
 		closeInventory()
@@ -773,6 +899,14 @@ local function closeObjectives()
 	end
 end
 
+local function closeShelters()
+	shelterPanel.Visible = false
+	panel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = if shelterLabel.Visible then shelterLabel else settingsButton
+	end
+end
+
 objectiveLabel.Activated:Connect(function()
 	if not objectiveLabel.Visible then return end
 	panel.Visible = false
@@ -786,6 +920,21 @@ end)
 objectiveCloseButton.Activated:Connect(closeObjectives)
 objectiveCloseButton.NextSelectionDown = objectiveScroll
 objectiveScroll.NextSelectionUp = objectiveCloseButton
+
+shelterLabel.Activated:Connect(function()
+	if not shelterLabel.Visible then return end
+	panel.Visible = false
+	settingsPanel.Visible = false
+	inventoryPanel.Visible = false
+	objectivePanel.Visible = false
+	shelterPanel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = shelterCloseButton
+	end
+end)
+shelterCloseButton.Activated:Connect(closeShelters)
+shelterCloseButton.NextSelectionDown = shelterScroll
+shelterScroll.NextSelectionUp = shelterCloseButton
 
 local function clearObjectiveRows()
 	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
@@ -889,6 +1038,100 @@ local function addObjectiveRow(objective: any, order: number)
 	})
 end
 
+local function clearShelterRows()
+	for _, row in ipairs(shelterRows) do row.Frame:Destroy() end
+	table.clear(shelterRows)
+end
+
+local function addShelterRow(structure: any, order: number)
+	local highContrast = settings:Get("HighContrast")
+	local scale = settings:Get("TextScale")
+	local frame = Instance.new("Frame")
+	frame.Name = "ShelterRow"
+	frame.LayoutOrder = order
+	frame.Size = UDim2.new(1, -8, 0, 92)
+	frame.BackgroundColor3 = if highContrast then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
+	frame.BackgroundTransparency = 0.06
+	frame.BorderSizePixel = 0
+	frame.Parent = shelterScroll
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	stroke.Transparency = 0.45
+	stroke.Parent = frame
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Position = UDim2.fromOffset(10, 7)
+	titleLabel.Size = UDim2.new(1, -112, 0, 20)
+	titleLabel.Font = Enum.Font.GothamSemibold
+	titleLabel.TextSize = math.floor(12 * scale)
+	titleLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	titleLabel.Text = string.upper(string.gsub(structure.BuildableId, "_", " "))
+	titleLabel.Parent = frame
+
+	local regionLabel = Instance.new("TextLabel")
+	regionLabel.BackgroundTransparency = 1
+	regionLabel.AnchorPoint = Vector2.new(1, 0)
+	regionLabel.Position = UDim2.new(1, -10, 0, 8)
+	regionLabel.Size = UDim2.fromOffset(96, 18)
+	regionLabel.Font = Enum.Font.GothamSemibold
+	regionLabel.TextSize = math.floor(9 * scale)
+	regionLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	regionLabel.TextXAlignment = Enum.TextXAlignment.Right
+	regionLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	regionLabel.Text = string.upper(string.gsub(structure.RegionId, "_", " "))
+	regionLabel.Parent = frame
+
+	local stateLabel = Instance.new("TextLabel")
+	stateLabel.BackgroundTransparency = 1
+	stateLabel.Position = UDim2.fromOffset(10, 30)
+	stateLabel.Size = UDim2.new(1, -20, 0, 16)
+	stateLabel.Font = Enum.Font.GothamSemibold
+	stateLabel.TextSize = math.floor(9 * scale)
+	stateLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 204, 190)
+	stateLabel.TextXAlignment = Enum.TextXAlignment.Left
+	stateLabel.Text = string.upper(structure.State)
+	stateLabel.Parent = frame
+
+	local healthLabel = Instance.new("TextLabel")
+	healthLabel.BackgroundTransparency = 1
+	healthLabel.Position = UDim2.fromOffset(10, 48)
+	healthLabel.Size = UDim2.new(1, -20, 0, 14)
+	healthLabel.Font = Enum.Font.Gotham
+	healthLabel.TextSize = math.floor(9 * scale)
+	healthLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	healthLabel.TextXAlignment = Enum.TextXAlignment.Left
+	healthLabel.Text = string.format("%.0f / %.0f HEALTH", structure.Health, structure.MaximumHealth)
+	healthLabel.Parent = frame
+
+	local progressBar = Instance.new("Frame")
+	progressBar.Position = UDim2.fromOffset(10, 70)
+	progressBar.Size = UDim2.new(1, -20, 0, 8)
+	progressBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
+	progressBar.BorderSizePixel = 0
+	progressBar.ClipsDescendants = true
+	progressBar.Parent = frame
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(math.clamp(structure.Health / structure.MaximumHealth, 0, 1), 0, 1, 0)
+	fill.BackgroundColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	fill.BorderSizePixel = 0
+	fill.Parent = progressBar
+	table.insert(shelterRows, {
+		Frame = frame,
+		Stroke = stroke,
+		Title = titleLabel,
+		Region = regionLabel,
+		State = stateLabel,
+		Health = healthLabel,
+		Fill = fill,
+	})
+end
+
 local function clearInventoryRows()
 	for _, row in ipairs(inventoryRows) do row:Destroy() end
 	table.clear(inventoryRows)
@@ -936,6 +1179,21 @@ local function refreshSettings()
 	inventoryPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
 	objectivePanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	objectivePanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	shelterPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	shelterPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	shelterTitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+	shelterSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	shelterPanelSummary.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	shelterLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	for _, row in ipairs(shelterRows) do
+		row.Frame.BackgroundColor3 = if contrast then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
+		row.Stroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+		row.Title.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+		row.Region.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+		row.State.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 204, 190)
+		row.Health.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+		row.Fill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	end
 	objectiveTitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
 	objectiveSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	objectivePanelSummary.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
@@ -972,6 +1230,11 @@ local function refreshSettings()
 	objectivePanelSummary.TextSize = math.floor(10 * scale)
 	objectiveCloseButton.TextSize = math.floor(10 * scale)
 	objectiveLabel.TextSize = math.floor(10 * scale)
+	shelterTitle.TextSize = math.floor(14 * scale)
+	shelterSubtitle.TextSize = math.floor(8 * scale)
+	shelterPanelSummary.TextSize = math.floor(10 * scale)
+	shelterCloseButton.TextSize = math.floor(10 * scale)
+	shelterLabel.TextSize = math.floor(10 * scale)
 	settingsSubtitle.TextSize = math.floor(8 * scale)
 	settingsSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	roleRevealTitle.TextSize = math.floor(12 * scale)
@@ -995,6 +1258,12 @@ local function refreshSettings()
 		row.State.TextSize = math.floor(9 * scale)
 		row.Description.TextSize = math.floor(10 * scale)
 		row.Progress.TextSize = math.floor(9 * scale)
+	end
+	for _, row in ipairs(shelterRows) do
+		row.Title.TextSize = math.floor(12 * scale)
+		row.Region.TextSize = math.floor(9 * scale)
+		row.State.TextSize = math.floor(9 * scale)
+		row.Health.TextSize = math.floor(9 * scale)
 	end
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
@@ -1192,6 +1461,62 @@ local function render()
 	else
 		objectiveLabel.Visible = false
 		if objectivePanel.Visible then closeObjectives() end
+	end
+
+	local shelterSnapshot = state:GetDomainSnapshot("Shelters")
+	local shelterPayload = shelterSnapshot and shelterSnapshot.Payload
+	shelterLabel.Visible = isSurvivorInPlay
+	if isSurvivorInPlay and typeof(shelterPayload) == "table" and shelterPayload.Eligible == true
+		and typeof(shelterPayload.Structures) == "table" then
+		local activeCount = if isFiniteNumber(shelterPayload.ActiveCount)
+			and shelterPayload.ActiveCount >= 0 and shelterPayload.ActiveCount % 1 == 0
+			then shelterPayload.ActiveCount else 0
+		local damagedCount = if isFiniteNumber(shelterPayload.DamagedCount)
+			and shelterPayload.DamagedCount >= 0 and shelterPayload.DamagedCount % 1 == 0
+			then shelterPayload.DamagedCount else 0
+		local destroyedCount = if isFiniteNumber(shelterPayload.DestroyedCount)
+			and shelterPayload.DestroyedCount >= 0 and shelterPayload.DestroyedCount % 1 == 0
+			then shelterPayload.DestroyedCount else 0
+		shelterLabel.Text = string.format(
+			"MY SHELTERS · %d ACTIVE · %d DAMAGED\n%d DESTROYED · SELECT TO VIEW",
+			activeCount, damagedCount, destroyedCount
+		)
+		shelterPanelSummary.Text = string.format(
+			"%d ACTIVE · %d DAMAGED · %d DESTROYED",
+			activeCount, damagedCount, destroyedCount
+		)
+		if #shelterPayload.Structures == 0 then
+			shelterPanelSummary.Text = shelterPanelSummary.Text .. " · NO OWNED STRUCTURES"
+		end
+		if lastShelterRevision ~= shelterSnapshot.DomainRevision then
+			clearShelterRows()
+			for index, structure in ipairs(shelterPayload.Structures) do
+				if typeof(structure) == "table"
+					and typeof(structure.BuildableId) == "string"
+					and typeof(structure.RegionId) == "string"
+					and isFiniteNumber(structure.Health)
+					and isFiniteNumber(structure.MaximumHealth)
+					and structure.MaximumHealth > 0
+					and structure.Health >= 0 and structure.Health <= structure.MaximumHealth
+					and isFiniteNumber(structure.Revision)
+					and structure.Revision > 0 and structure.Revision % 1 == 0
+					and (structure.State == "Active" or structure.State == "Damaged"
+						or structure.State == "Destroyed") then
+					addShelterRow(structure, index)
+				end
+			end
+			lastShelterRevision = shelterSnapshot.DomainRevision
+		end
+	elseif isSurvivorInPlay then
+		shelterLabel.Text = "MY SHELTERS · WAITING FOR SERVER STATE\nSELECT WHEN READY"
+		shelterPanelSummary.Text = "WAITING FOR SERVER SHELTER STATE"
+		if lastShelterRevision ~= nil then
+			clearShelterRows()
+			lastShelterRevision = nil
+		end
+	else
+		shelterLabel.Visible = false
+		if shelterPanel.Visible then closeShelters() end
 	end
 
 	local inventorySnapshot = state:GetDomainSnapshot("Inventory")
