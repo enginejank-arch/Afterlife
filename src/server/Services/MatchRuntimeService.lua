@@ -12,6 +12,7 @@ local RETRYABLE = table.freeze({
 	RoleHistoryCommitFailed = true,
 	PersistencePending = true,
 	GameplayRuntimePending = true,
+	GameplayPublicationPending = true,
 })
 
 function MatchRuntimeService.new(dependencies: any)
@@ -24,6 +25,7 @@ function MatchRuntimeService.new(dependencies: any)
 		and typeof(dependencies.GameplayRuntimeService.InitializeMatch) == "function"
 		and typeof(dependencies.GameplayRuntimeService.DestroyMatch) == "function",
 		"GameplayRuntimeServiceRequired")
+	assert(dependencies.PrepareGameplay == nil or typeof(dependencies.PrepareGameplay) == "function", "PrepareGameplayInvalid")
 	assert(dependencies.StartRetryScheduler ~= nil
 		and typeof(dependencies.StartRetryScheduler.ScheduleStartRetry) == "function"
 		and typeof(dependencies.StartRetryScheduler.GetStatus) == "function"
@@ -38,6 +40,9 @@ function MatchRuntimeService.new(dependencies: any)
 	self._gameplayRuntime = dependencies.GameplayRuntimeService
 	self._startRetry = dependencies.StartRetryScheduler
 	self._rewardService = dependencies.RewardService
+	self._prepareGameplay = dependencies.PrepareGameplay
+	self._publicationPrepared = false
+	self._publicationCleanup = nil
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
 	self._initialized = false
@@ -85,6 +90,17 @@ end
 function MatchRuntimeService:_unwindMatch()
 	if self._unwound then return true end
 	local failures = {}
+	-- Domain bridges/providers may depend on per-match services owned by the
+	-- GameplayRuntimeFactory. Tear them down before destroying that runtime.
+	if self._publicationCleanup ~= nil then
+		local cleanupOk, cleaned, cleanupReason = pcall(self._publicationCleanup)
+		if not cleanupOk or cleaned ~= true then
+			table.insert(failures, "GameplayPublication:" .. tostring(cleanupReason or cleaned or "CleanupUnconfirmed"))
+			return false, table.concat(failures, ";")
+		end
+		self._publicationCleanup = nil
+		self._publicationPrepared = false
+	end
 	if self._matchRecord ~= nil then
 		local gameplayOk, gameplayDestroyed, gameplayReason = pcall(function()
 			return self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId)
@@ -150,7 +166,30 @@ function MatchRuntimeService:_tryStart()
 		end
 
 		if self._initialized then
+			-- Prepare client-safe domain providers only after the per-match factory
+			-- has created its owned services, and before MatchService starts phases.
+			if reason == nil and self._gameplayInitialized
+				and self._prepareGameplay ~= nil and not self._publicationPrepared then
+				local prepareOk, prepared, cleanup, prepareReason = pcall(
+					self._prepareGameplay,
+					self._matchRecord,
+					self._matchService,
+					self._gameplayRuntime
+				)
+				if not prepareOk then
+					reason = "GameplayPublicationPreparationFailed"
+				elseif prepared ~= true then
+					reason = prepareReason or "GameplayPublicationNotReady"
+				elseif typeof(cleanup) ~= "function" then
+					reason = "GameplayPublicationCleanupRequired"
+				else
+					self._publicationCleanup = cleanup
+					self._publicationPrepared = true
+				end
+			end
+
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
+ Reconcile
 			-- those departures before StartMatch so no admitted participant is
 			-- silently omitted from the authoritative match lifecycle.
 			for userId, removedPlayer in pairs(self._pendingRemovals) do
