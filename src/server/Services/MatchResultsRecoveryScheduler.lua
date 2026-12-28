@@ -23,6 +23,8 @@ function Scheduler.new(dependencies: any)
 		"PageContinuationDelayRequired")
 	assert(finitePositive(dependencies.Config.FullSweepIntervalSeconds),
 		"FullSweepIntervalRequired")
+	assert(finitePositive(dependencies.Config.PendingRecoveryIntervalSeconds),
+		"PendingRecoveryIntervalRequired")
 	assert(typeof(dependencies.ScheduleDelay) == "function", "RecoveryDelaySchedulerRequired")
 	assert(dependencies.CancelDelay == nil or typeof(dependencies.CancelDelay) == "function",
 		"RecoveryDelayCancellationInvalid")
@@ -31,6 +33,7 @@ function Scheduler.new(dependencies: any)
 		_version = dependencies.Config.Version,
 		_pageDelay = dependencies.Config.PageContinuationDelaySeconds,
 		_sweepDelay = dependencies.Config.FullSweepIntervalSeconds,
+		_pendingDelay = dependencies.Config.PendingRecoveryIntervalSeconds,
 		_scheduleDelay = dependencies.ScheduleDelay,
 		_cancelDelay = dependencies.CancelDelay,
 		_pending = nil,
@@ -47,7 +50,14 @@ function Scheduler:ScheduleNextPass(cursor: string?, reasonCode: string?, callba
 	end
 	if self._pending ~= nil then return false, "RecoveryPassAlreadyScheduled" end
 
-	local delaySeconds = if reasonCode == "ContinueResultKeyScan" then self._pageDelay else self._sweepDelay
+	local delaySeconds
+	if reasonCode == "ContinueResultKeyScan" then
+		delaySeconds = self._pageDelay
+	elseif reasonCode == "RetryPendingResultRecovery" then
+		delaySeconds = self._pendingDelay
+	else
+		delaySeconds = self._sweepDelay
+	end
 	local token = {}
 	self._pending = { Token = token, Handle = nil, Cursor = cursor, ReasonCode = reasonCode }
 	local fired = false
