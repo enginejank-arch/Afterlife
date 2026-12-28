@@ -164,6 +164,10 @@ function Backend:GetAttemptStatus(returnId: string, returnAttemptId: string)
 	return "Found", table.clone(active.Snapshot), nil
 end
 
+function Backend:ReconcileReturnAttempt(returnId: string, returnAttemptId: string)
+	return self:GetAttemptStatus(returnId, returnAttemptId)
+end
+
 function Backend:OnTeleportInitFailed(player: any, teleportOptions: any, errorMessage: string, placeId: number, teleportResult: any?)
 	if player == nil or not positiveInteger(player.UserId) then return "StaleEvent", "InvalidPlayer" end
 	local key = self._attemptKeyByUserId[player.UserId]
