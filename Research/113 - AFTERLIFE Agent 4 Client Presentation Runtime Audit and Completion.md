@@ -43,7 +43,7 @@ The client remains presentation-only. The server is authoritative for roles, mat
 
 - Captions were shown as a live setting although no caption cue provider was connected. The interactive control is removed and replaced with an explicit unavailable state until an approved source exists.
 - Low-effects and reduced-motion session preferences now suppress role-reveal animation. The controller also respects Roblox's GuiService.ReducedMotionEnabled.
-- Text scaling combines the session preference with GuiService.PreferredTextSize.
+- Session TextScale adjusts base text sizes; GuiService.PreferredTextSize is applied by Roblox's text-rendering pipeline.
 - Major presentation surfaces respond to GuiService.PreferredTransparency.
 - Music/SFX controls continue to apply to SoundGroups named Music and SFX when present.
 - MicroGamepad is identified separately from standard Gamepad for accurate input hints and focus treatment.
