@@ -61,3 +61,12 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Status snapshots are defensive copies.
 - Adds a deterministic test for single registration, ordering, deadline exhaustion, exception handling and no success promotion.
 - The module is present but not yet constructed by MatchPlaceBootstrap; composition must register the approved profile/session/match/return drains.
+
+
+## Centralized BindToClose wiring
+- LobbyPlace `WaitingRoomBootstrap` and MatchPlace `MatchPlaceBootstrap` now construct the same process-wide ShutdownCoordinator module and register exactly one owned-service cleanup drain each.
+- Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
+- `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
+- Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 15 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.

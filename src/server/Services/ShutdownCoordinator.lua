@@ -37,6 +37,7 @@ function Coordinator.new(dependencies: any)
 		_budgetSeconds = dependencies.DrainBudgetSeconds,
 		_task = taskApi,
 		_clock = clock,
+		_warn = dependencies.Warn or warn,
 		_hooks = {} :: {DrainHook},
 		_hookNames = {} :: {[string]: boolean},
 		_bindRegistered = false,
@@ -152,7 +153,12 @@ function Coordinator:Drain()
 	end
 
 	self._state = if #self._pending == 0 and #self._failed == 0 then "Complete" else "Incomplete"
-	return self._state == "Complete", self:GetStatus()
+	local status = self:GetStatus()
+	if self._state ~= "Complete" then
+		local details = "pending=" .. table.concat(self._pending, ",") .. ";failed=" .. table.concat(self._failed, ",")
+		self._warn("[ShutdownCoordinator] Drain incomplete: " .. details)
+	end
+	return self._state == "Complete", status
 end
 
 function Coordinator.GetProcessInstance()

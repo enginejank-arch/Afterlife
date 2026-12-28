@@ -19,6 +19,10 @@ local Config = {
 	ReadinessPolicy = "AllReady",
 	ReadinessPolicyStatus = "Provisional",
 
+	-- PROVISIONAL: 25 seconds leaves a 5-second margin under Roblox's
+	-- 30-second BindToClose window. The single ShutdownCoordinator owns the budget.
+	ShutdownDrainBudgetSeconds = 25,
+
 	-- PROVISIONAL default; keep centralized so it can be changed without
 	-- editing service logic.
 	InviteTtlSeconds = 120,
@@ -111,6 +115,7 @@ function Config.Validate(config: any?): (boolean, string?)
 		"ThreatCount",
 		"MatchmakingFillSeconds",
 		"InviteTtlSeconds",
+		"ShutdownDrainBudgetSeconds",
 		"LobbyPlaceId",
 		"MatchPlaceId",
 	}
@@ -134,6 +139,10 @@ function Config.Validate(config: any?): (boolean, string?)
 	end
 	if value.ThreatCount ~= 1 then return false, "InvalidThreatCount" end
 	if value.InviteTtlSeconds <= 0 then return false, "InvalidInviteTtl" end
+	if value.ShutdownDrainBudgetSeconds < 1 or value.ShutdownDrainBudgetSeconds > 25
+		or value.ShutdownDrainBudgetSeconds % 1 ~= 0 then
+		return false, "InvalidShutdownDrainBudget"
+	end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
 	if typeof(value.RewardRecovery) ~= "table"
 		or not isFiniteNumber(value.RewardRecovery.MaxAttempts)
