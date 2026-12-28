@@ -52,6 +52,8 @@ The context resolver must return only authoritative envelope identity fields:
 
 It must return nil for players who are not admitted to an active match. It must not use client-supplied identity or phase.
 
+The current open service branches disagree on whether MapVersion is represented as a string or number. The publisher and client preserve either finite numeric or non-empty string identity without coercion. This is a temporary compatibility tolerance, not a final schema decision; service owners must canonicalize the field before production contract freeze.
+
 ## Domain provider contract
 
 Each service owner registers its own stable DomainType exactly once:
