@@ -1788,6 +1788,9 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 		if previous.Status == "Succeeded" then
 			return "AlreadyApplied", self:_structureSnapshot(structureId), nil
 		end
+		if previous.Status == "Rejected" then
+			return "Rejected", self:_structureSnapshot(structureId), previous.Reason or "DamageEffectRejected"
+		end
 		if previous.StructureId ~= structureId then
 			return "Conflict", self:_structureSnapshot(structureId), "DamageEffectStructureConflict"
 		end
