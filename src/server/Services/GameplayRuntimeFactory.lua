@@ -94,6 +94,9 @@ function Factory.new(dependencies: any)
 		_isPlayer = dependencies.IsPlayer or function(player)
 			return defaultIsPlayer(player, dependencies.Players)
 		end,
+		_isInstance = dependencies.IsInstance or function(value)
+			return typeof(value) == "Instance"
+		end,
 		_workspace = dependencies.Workspace,
 		_runService = dependencies.RunService,
 		_mapLoader = dependencies.MapLoader,
@@ -184,7 +187,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local buildableDefinitions, buildableReason = modules.GameplayCatalog.CompileBuildableDefinitions(bindings.GameplayCatalogApproval, matchRecord.MapId)
 	if buildableDefinitions == nil then return nil, buildableReason or "ApprovedBuildableDefinitionsUnavailable" end
 	local template, templateReason = self._mapLoader:GetTemplate(matchRecord.MapId)
-	if typeof(template) ~= "Instance" or not template:IsA("Model") then
+	if not self._isInstance(template) or not template:IsA("Model") then
 		return nil, templateReason or "MapTemplateUnavailableForResourceCompilation"
 	end
 	-- ResourceSpawns and ProtectedVolumes are intentionally server-only folders
