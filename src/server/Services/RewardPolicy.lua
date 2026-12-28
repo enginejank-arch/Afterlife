@@ -89,7 +89,8 @@ local function freezeConfig(input: any)
 			end
 		end
 	end
-	return table.freeze(config), nil
+	-- safeCopy recursively freezes every nested table and the root.
+	return config, nil
 end
 
 local function buildParticipantGrant(config: any, result: any, participant: any)
