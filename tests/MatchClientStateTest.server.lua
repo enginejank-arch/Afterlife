@@ -122,4 +122,25 @@ accepted, reason = state:ApplyNotification({
 })
 expect(accepted and state:GetView().Phase == "Results", "apply terminal phase notification for immediate render")
 
+accepted, reason = state:ApplyNotification({
+	ProtocolVersion = "1", EventId = "event-backward", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Active", PhaseRevision = 4, DomainType = "Match", DomainRevision = 4, ServerTimestamp = 106,
+})
+expect(not accepted and reason == "InvalidPhaseTransition", "reject backward notification phase")
+accepted, reason = state:ApplySnapshot(snapshot({ Phase = "Active", PhaseRevision = 4, DomainRevision = 4 }))
+expect(not accepted and reason == "InvalidPhaseTransition", "reject backward snapshot phase")
+
+local skippedPhaseState = MatchClientState.new()
+accepted, reason = skippedPhaseState:ApplySnapshot(snapshot({ Phase = "Active", PhaseRevision = 2 }))
+expect(accepted, "initialize independent phase transition state")
+accepted, reason = skippedPhaseState:ApplySnapshot(snapshot({ Phase = "FinalObjective", PhaseRevision = 4 }))
+expect(accepted and skippedPhaseState:GetView().Phase == "FinalObjective", "accept forward phase snapshot when skipped phases form a legal server path")
+
+local impossiblePhaseState = MatchClientState.new()
+accepted, reason = impossiblePhaseState:ApplySnapshot(snapshot({ Phase = "Active", PhaseRevision = 2 }))
+expect(accepted, "initialize impossible transition state")
+accepted, reason = impossiblePhaseState:ApplySnapshot(snapshot({ Phase = "Preparation", PhaseRevision = 3 }))
+expect(not accepted and reason == "InvalidPhaseTransition", "reject impossible backward transition")
+
 print("MatchClientStateTest: passed")
