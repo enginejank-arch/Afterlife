@@ -1785,16 +1785,16 @@ function ShelterService:ApplyDamage(structureId: string, effectId: string, amoun
 				return "Pending", self:_structureSnapshot(structureId), "StructureMutationInProgress"
 			end
 			local newHealth = math.max(0, record.Health - amount)
-		previous = {
-			StructureId = structureId,
-			MatchId = record.MatchId,
-			Fingerprint = fingerprint,
-			Status = "Pending",
-			NewHealth = newHealth,
-			NewState = if newHealth <= 0 then "Destroyed" else "Active",
-			NewRevision = record.Revision + 1,
-			DamageType = damageType,
-		}
+			previous = {
+				StructureId = structureId,
+				MatchId = record.MatchId,
+				Fingerprint = fingerprint,
+				Status = "Pending",
+				NewHealth = newHealth,
+				NewState = if newHealth <= 0 then "Destroyed" else "Active",
+				NewRevision = record.Revision + 1,
+				DamageType = damageType,
+			}
 			record.PendingDamageEffectId = effectId
 			self._damageByEffectId[effectId] = previous
 		end
