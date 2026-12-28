@@ -39,6 +39,7 @@ wrongRemote.Parent = existingFolder
 local invalidFolder, invalidRemotes, invalidReason = MatchRemoteProvisioner.GetOrCreate(remoteConflictRoot)
 expect(invalidFolder == nil and invalidRemotes == nil and invalidReason == "RemoteClassConflict:MatchIntent",
 	"fail on remote class conflict")
+expect(existingFolder:FindFirstChild("MatchSnapshot") == nil, "avoid partial provisioning after collision")
 
 root:Destroy()
 conflictRoot:Destroy()
