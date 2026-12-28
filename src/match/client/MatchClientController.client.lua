@@ -870,26 +870,7 @@ inventoryCloseButton.Activated:Connect(closeInventory)
 inventoryCloseButton.NextSelectionDown = inventoryScroll
 inventoryScroll.NextSelectionUp = inventoryCloseButton
 
-UserInputService.InputBegan:Connect(function(input)
-	if roleReveal.Visible and (
-		input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space
-		or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Escape
-		or input.KeyCode == Enum.KeyCode.ButtonB
-	) then
-		hideRoleReveal()
-		return
-	end
-	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
-	if shelterPanel.Visible then
-		closeShelters()
-	elseif objectivePanel.Visible then
-		closeObjectives()
-	elseif inventoryPanel.Visible then
-		closeInventory()
-	elseif settingsPanel.Visible then
-		closeSettings()
-	end
-end)
+
 
 local function closeObjectives()
 	objectivePanel.Visible = false
@@ -935,6 +916,27 @@ end)
 shelterCloseButton.Activated:Connect(closeShelters)
 shelterCloseButton.NextSelectionDown = shelterScroll
 shelterScroll.NextSelectionUp = shelterCloseButton
+
+UserInputService.InputBegan:Connect(function(input)
+	if roleReveal.Visible and (
+		input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space
+		or input.KeyCode == Enum.KeyCode.ButtonA or input.KeyCode == Enum.KeyCode.Escape
+		or input.KeyCode == Enum.KeyCode.ButtonB
+	) then
+		hideRoleReveal()
+		return
+	end
+	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
+	if shelterPanel.Visible then
+		closeShelters()
+	elseif objectivePanel.Visible then
+		closeObjectives()
+	elseif inventoryPanel.Visible then
+		closeInventory()
+	elseif settingsPanel.Visible then
+		closeSettings()
+	end
+end)
 
 local function clearObjectiveRows()
 	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
@@ -1567,6 +1569,10 @@ UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 	if objectivePanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = objectiveCloseButton
+	end
+	if shelterPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		and GuiService.SelectedObject == nil then
+		GuiService.SelectedObject = shelterCloseButton
 	end
 	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		and GuiService.SelectedObject == nil then
