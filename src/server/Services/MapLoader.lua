@@ -13,6 +13,58 @@ local function isFolder(parent: Instance, name: string): boolean
 	return child ~= nil and child:IsA("Folder")
 end
 
+local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
+	local expected, found = {}, {}
+	for _, id in ipairs(expectedIds) do
+		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
+		expected[id] = true
+	end
+	for _, child in ipairs(folder:GetChildren()) do
+		if not child:IsA("BasePart") then return false end
+		local id = child:GetAttribute("VolumeId") or child.Name
+		if typeof(id) ~= "string" or id == "" or found[id] or not expected[id] then return false end
+		found[id] = true
+	end
+	for id in pairs(expected) do if not found[id] then return false end end
+	return true
+end
+
+local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any): boolean
+	if not folder:IsA("Folder") or typeof(expectedZones) ~= "table" or #expectedZones == 0 then return false end
+	local expected, found = {}, {}
+	for _, zone in ipairs(expectedZones) do
+		if typeof(zone) ~= "table" or typeof(zone.ZoneId) ~= "string" or zone.ZoneId == ""
+			or typeof(zone.RegionId) ~= "string" or zone.RegionId == ""
+			or typeof(zone.CandidateAllowedBuildables) ~= "table" or #zone.CandidateAllowedBuildables == 0
+			or expected[zone.ZoneId] then return false end
+		expected[zone.ZoneId] = {
+			RegionId = zone.RegionId,
+			CandidateAllowedBuildables = table.concat(zone.CandidateAllowedBuildables, ","),
+		}
+	end
+	for _, marker in ipairs(folder:GetChildren()) do
+		if not marker:IsA("BasePart") then return false end
+		local zoneId = marker:GetAttribute("ZoneId")
+		local definition = expected[zoneId]
+		if typeof(zoneId) ~= "string" or marker.Name ~= zoneId or definition == nil or found[zoneId]
+			or marker:GetAttribute("RegionId") ~= definition.RegionId
+			or marker:GetAttribute("CandidateAllowedBuildables") ~= definition.CandidateAllowedBuildables then
+			return false
+		end
+		local approvedBuildables = zone.AllowedBuildables
+		local physicalApprovedBuildables = marker:GetAttribute("AllowedBuildables")
+		if approvedBuildables == nil then
+			if physicalApprovedBuildables ~= nil then return false end
+		elseif typeof(approvedBuildables) ~= "table" or physicalApprovedBuildables ~= table.concat(approvedBuildables, ",") then
+			return false
+		end
+		found[zoneId] = true
+	end
+	for zoneId in pairs(expected) do if not found[zoneId] then return false end end
+	return #folder:GetChildren() == #expectedZones
+end
+
 local function hasStableThreatAbilityIds(folder: Instance, expectedIds: any): boolean
 	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
 	local expected, found = {}, {}
@@ -99,33 +151,10 @@ local function hasCanonicalSurvivorSpawns(folder: Instance, expectedCandidates: 
 	return true
 end
 
-local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
-	if not folder:IsA("Folder") or typeof(expectedIds) ~= "table" or #expectedIds == 0 then return false end
-	local expected, found = {}, {}
-	for _, id in ipairs(expectedIds) do
-		if typeof(id) ~= "string" or id == "" or expected[id] then return false end
-		expected[id] = true
-	end
-	for _, child in ipairs(folder:GetChildren()) do
-		if not child:IsA("BasePart") then return false end
-		local id = child:GetAttribute("VolumeId")
-		if typeof(id) ~= "string" or id == "" or found[id] or not expected[id] then return false end
-		found[id] = true
-	end
-	for id in pairs(expected) do if not found[id] then return false end end
-	return true
-end
-
 local function safeMatchSuffix(matchId: string): string?
 	if typeof(matchId) ~= "string" or #matchId < 1 or #matchId > 64 then return nil end
 	if string.match(matchId, "^[%w%-]+$") == nil then return nil end
 	return matchId
-end
-
--- Keep the spawn marker's authored rotation while applying the character's local vertical offset.
--- Exposed as a small deterministic seam so the placement transform can be tested without a live Player.
-function MapLoader.ComputeCharacterSpawnPivot(spawnPart: BasePart): CFrame
-	return spawnPart.CFrame * CFrame.new(0, 3, 0)
 end
 
 function MapLoader.new(dependencies: any)
@@ -135,7 +164,7 @@ function MapLoader.new(dependencies: any)
 	local self = setmetatable({}, MapLoader)
 	self._serverStorage = dependencies.ServerStorage
 	self._workspace = dependencies.Workspace
-	self._templateFolderName = dependencies.TemplateFolderName or "AfterlifeMaps"
+	self._templateFolderName = dependencies.TemplateFolderName or "RuinedSeasonMaps"
 	self._isMapRuntimeReady = dependencies.IsMapRuntimeReady or MapCatalog.IsRuntimeReady
 	assert(typeof(self._isMapRuntimeReady) == "function", "InvalidMapReadinessValidator")
 	self._compileManifest = dependencies.CompileManifest or MapManifestCompiler.Compile
@@ -185,8 +214,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 			return false, nil, "MapVersionBundleMismatch"
 		end
 	end
-	local protectedVolumes = template:FindFirstChild("ProtectedVolumes")
 	local hazardZones = template:FindFirstChild("HazardZones")
+	local protectedVolumes = template:FindFirstChild("ProtectedVolumes")
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
@@ -208,11 +237,12 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
 		or not hasStableResourceNodeIds(resourceSpawns, compiledManifest.ResourceNodeIds)
 		or shelterZones == nil or not shelterZones:IsA("Folder")
-		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
-		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
+		or not hasStableShelterZoneMarkers(shelterZones, compiledManifest.ShelterZones)
 		or typeof(mapVersion) ~= "string" or mapVersion == ""
 		or hazardZones == nil or not hazardZones:IsA("Folder")
 		or not hasStableHazardRegionVolumes(hazardZones, compiledManifest.Regions) or #hazardZones:GetChildren() == 0
+		or protectedVolumes == nil or not protectedVolumes:IsA("Folder")
+		or not hasStableVolumeIds(protectedVolumes, compiledManifest.ProtectedVolumes)
 		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder")
 		or not hasStableThreatAbilityIds(threatAbilityDefinitions, compiledManifest.ThreatAbilities) then
 		return false, nil, "InvalidMapTemplate"
@@ -228,7 +258,6 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		"ObjectiveDefinitions",
 		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
-		"ShelterZones",
 	}) do
 		local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
 		if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
@@ -242,8 +271,8 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		VersionBundle = MapCatalog.GetVersionBundle(mapId),
 		Manifest = compiledManifest,
 		ControllerMode = controllerMode,
-		ProtectedVolumes = protectedVolumes,
 		HazardZones = clone:FindFirstChild("HazardZones"),
+		ProtectedVolumes = protectedVolumes,
 		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
@@ -253,7 +282,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
 		ExtractionPoints = clone:FindFirstChild("ExtractionPoints"),
 		ResourceSpawns = resourceSpawns,
-		ShelterZones = shelterZones,
+		ShelterZones = clone:FindFirstChild("ShelterZones"),
 	}
 	self._loadedData[matchId] = mapData
 	return true, mapData, nil
@@ -315,7 +344,7 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
 			return false, "CharacterNotReady"
 		end
-		character:PivotTo(MapLoader.ComputeCharacterSpawnPivot(spawnPart))
+		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
 		return true, nil
 	end
 
