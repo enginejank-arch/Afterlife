@@ -138,6 +138,13 @@ function MatchBackend:_read(lobbyId: string)
 	return self._repository:Read(lobbyId)
 end
 
+function MatchBackend:_readFresh(lobbyId: string)
+	if typeof(self._repository.ReadFresh) == "function" then
+		return self._repository:ReadFresh(lobbyId)
+	end
+	return self:_read(lobbyId)
+end
+
 function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
 	return self._repository:Update(lobbyId, transform)
 end
@@ -260,7 +267,7 @@ function MatchBackend:ReconcileStart(lobbyId: string, startToken: string)
 	if typeof(lobbyId) ~= "string" or typeof(startToken) ~= "string" then
 		return "Rejected", nil, "InvalidStartIdentity"
 	end
-	local record = self:_read(lobbyId)
+	local record = self:_readFresh(lobbyId)
 	if record == nil then return "Pending", nil, "RecordUnavailable" end
 	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
 		return "Rejected", nil, "StartTokenMismatch"
@@ -457,7 +464,7 @@ function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, u
 	end
 end
 
-function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string)
+function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: any, privateServerId: string, attemptData: any)
 	if not self:_isAvailable() then return false, "BackendUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
 		return false, "InvalidPlayer"
@@ -467,6 +474,9 @@ function MatchBackend:RecordArrival(lobbyId: string, matchId: string, player: an
 	end
 	local updated, reason = self:_write(lobbyId, function(previous)
 		if previous == nil or previous.MatchId ~= matchId or previous.ReservedServerId ~= privateServerId then
+			return previous
+		end
+		if not TransferAttemptCorrelation.MatchesArrival(previous, attemptData, player.UserId) then
 			return previous
 		end
 		local allowed = previous.State == "LaunchRequested"
@@ -526,7 +536,7 @@ function MatchBackend:GetMatchRecord(lobbyId: string, matchId: string, privateSe
 		or typeof(privateServerId) ~= "string" then
 		return nil, "InvalidMatchIdentity"
 	end
-	local record, reason = self:_read(lobbyId)
+	local record, reason = self:_readFresh(lobbyId)
 	if record == nil then return nil, reason or "MatchNotFound" end
 	if record.MatchId ~= matchId or record.ReservedServerId ~= privateServerId then
 		return nil, "MatchIdentityMismatch"
@@ -679,7 +689,7 @@ end
 
 function MatchBackend:ReconcileTransfer(lobbyId: string, startToken: string)
 	if not self:_isAvailable() then return "Pending", "BackendUnavailable" end
-	local record = self:_read(lobbyId)
+	local record = self:_readFresh(lobbyId)
 	if record == nil then return "Pending", "RecordUnavailable" end
 	if record.LobbyId ~= lobbyId or record.StartToken ~= startToken then
 		return "Pending", "StartTokenMismatch"
