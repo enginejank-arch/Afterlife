@@ -35,8 +35,8 @@ local INTENSITY: {[string]: Gains} = {
 local POLICY = table.freeze({
 	MinimumGain = 0,
 	MaximumGain = 1,
-	CriticalFloor = 0.92,
-	UIIndependentOfWorldDucking = true,
+	CriticalProtectedFromStateDucking = true,
+	UIProtectedFromWorldDucking = true,
 	CaptionsIndependentOfVolume = true,
 })
 
@@ -69,10 +69,6 @@ function MixPolicy.Resolve(profile: DeviceProfile?, state: MixState?): Gains
 		for bus, scale in pairs(current.userScale) do
 			if gains[bus] ~= nil and finite(scale) then gains[bus] *= clamp(scale, 0, 1) end
 		end
-	end
-	gains.Critical = math.max(gains.Critical, POLICY.CriticalFloor)
-	if POLICY.UIIndependentOfWorldDucking then
-		gains.UI = math.max(gains.UI, BASE.UI * DEVICE[selectedProfile].UI)
 	end
 	for bus, value in pairs(gains) do gains[bus] = clamp(value, 0, 1) end
 	return gains
