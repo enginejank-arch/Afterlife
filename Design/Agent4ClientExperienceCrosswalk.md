@@ -125,3 +125,10 @@ The imported ThreatController now consumes the same session-only MatchClientSett
 Two Agent 2 contracts remain open and were raised on PR #66:
 - The current Threat ability snapshot includes Resource, Cooldowns, PendingOperations and IsPaused, but no ongoing self-only movement state. The HUD can show movement effect results, not current movement state between effects. A safe server projection is needed if that state should be visible.
 - The HUD disables abilities unless Phase == Active, but the current ThreatService/ThreatAbilityRuntime snapshot does not expose an allowed-phase set or CanActivate projection. Agent 2 must confirm whether this is intentionally Active-only or whether Escalation/FinalObjective are supported. Agent 4 will not invent a field or override server policy.
+
+
+## Threat target-selection UX refinement — 2026-12-28
+
+Target selection now temporarily suppresses the Survivor HUD while the Threat target overlay is active, preventing overlapping client panels from intercepting touch/mouse world selection. The Threat HUD shows a dedicated prompt and 44px cancel control; touch can cancel by tapping the target button/cancel control, keyboard can cancel with Escape, and gamepad can cancel with ButtonB. Gamepad/keyboard center-ray targeting bypasses UI hit-testing while touch/mouse rejects any visible GUI hit. Target raycast failure is reported in the visible prompt. This remains client-side aim feedback; server validation remains authoritative.
+
+GitHub Actions run [#176](https://github.com/enginejank-arch/Afterlife/actions/runs/52271963469) passed on the latest code head: three Rojo builds, 107 Luau files compiled and 35 registered test paths validated. No runtime input/device behavior is claimed.
