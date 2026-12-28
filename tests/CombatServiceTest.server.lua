@@ -217,6 +217,9 @@ local unsynchronizedSnapshotStatus, _, unsynchronizedReason =
 assert(unsynchronizedSnapshotStatus == "Unavailable"
 	and unsynchronizedReason == "ParticipantPhaseRevisionMismatch",
 	"Combat snapshot must fail closed before Combat phase fan-out")
+local phaseGapStatus, _, phaseGapReason = combat:ApplyMatchPhase(context.MatchId, "Escalation", 4)
+assert(phaseGapStatus == "Conflict" and phaseGapReason == "PhaseRevisionGap",
+	"Combat service must reject skipped phase revisions")
 local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Escalation", 3)
 assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Escalation"
 	and phaseSnapshot.PhaseRevision == 3, "Combat phase fan-out failed")
