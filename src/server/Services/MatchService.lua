@@ -698,7 +698,7 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 		self._match.DeadlineReached = true
 		self:EvaluateMatchOutcome()
 	elseif phase == "Results" then
-		local began = self._returns:BeginReturn(self._match.MatchRecord)
+		local began = self._returns:BeginReturn(self._match.MatchRecord, self._match.ResultAggregate)
 		if began then self:_setPhase("Returning") end
 		-- When result/return persistence is uncertain, the coordinator's injected
 		-- retry policy fires ReturnReady only after obligations are durable.
