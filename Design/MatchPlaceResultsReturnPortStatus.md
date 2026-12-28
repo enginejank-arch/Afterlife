@@ -1,0 +1,40 @@
+# MatchPlace Results, Rewards and Returns — Port Status
+
+**Source:** Afterlife PR #18 and PR #19, based on the existing MatchPlace composition branch.  
+**Target:** This branch extends the five-map loader contract and gameplay transaction service port.  
+**Status:** Result/reward/return modules and deterministic tests are present; the runtime is not composed.
+
+## Ported source modules
+
+- `MatchResultsRepository.lua` — immutable Result + RewardPlan aggregate, per-grant delivery ledger, per-player ReturnLedger, deterministic UpdateAsync transforms and explicit claim/retention policies.
+- `MatchResultsService.lua` — result candidate validation/finalization, cached immutable candidates and retry reconciliation.
+- `RewardService.lua` — ledger-backed grant claims and profile-lease-bound durable grants.
+- `ReturnToHubCoordinator.lua` — per-player return obligations, claim/attempt correlation and fail-closed destination policy.
+- `ReturnTransferBackend.lua` — allowlisted teleport transport, exact attempt correlation and failure classification.
+- `ReturnArrivalService.lua` — source/attempt/destination verification and idempotent arrival acknowledgement.
+- `RequeueCoordinator.lua` — requeue only after verified return, with party-leader and full-party-return checks.
+- Updated `MatchService.lua`, `PlayerDataService.lua`, `WaitingRoomServer.lua` and `MatchPlaceReadinessGate.lua` from PR #19.
+
+## Ported deterministic suites
+
+- MatchResultsRepositoryTest
+- MatchResultsRewardIntegrationTest
+- ReturnToHubCoordinatorTest
+- ReturnArrivalServiceTest
+- RequeueCoordinatorTest
+- ReturnTransferBackendTest
+
+The test project includes these suites alongside the existing matchmaking and five-map loader contract tests. They are authored/registered, not executed here.
+
+## Still not production-complete
+
+- No MatchPlace runtime composition root constructs and wires these services.
+- ResultBuilder, ResultValidator, RewardPolicy, DisconnectPolicy, SurvivorVictoryPolicy, PartyContinuityPolicy, retry schedulers, StoreProvider, KeyBuilder, schema/key/claim policy and destination configuration remain explicit dependencies.
+- MatchRecordRepository, ThreatService, CombatService, SurvivorStateService and other readiness-gate modules remain missing or unresolved.
+- Inventory/resource/crafting/shelter/interaction modules are present from the gameplay transaction port but still need approved catalogs, adapters and composition.
+- LobbyPlace ReturnArrivalService and WaitingRoomBootstrap are not yet composed with the return and requeue coordinators.
+- No live DataStore, TeleportService, MessagingService, Studio or end-to-end test is claimed.
+
+## Source ownership
+
+The original Afterlife PRs #18 and #19 remain the source branches for these revisions. This branch is an integration port and does not modify those source PRs.
