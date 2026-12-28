@@ -90,7 +90,7 @@ local function resultFixture()
 				Participants = { { UserId = 10, Role = "Survivor" }, { UserId = 20, Role = "Threat" } } }
 		end,
 		ValidateCandidate = function(candidate) return candidate.MatchId == "M1", nil end,
-		RewardPolicy = { BuildRewardPlan = function(candidate)
+		RewardPolicy = { BuildRewardPlan = function(_self, candidate)
 			planCalls += 1
 			return {
 				RewardPlanId = "P1",
@@ -125,8 +125,8 @@ local function resultFixture()
 end
 run("result and complete reward plan commit together", function()
 	local service, _, counts = resultFixture()
-	local status, aggregate = service:FinalizeMatch({ MatchId = "M1" }, "SurvivorVictory", { Marker = "A" })
-	expect(status, "Finalized", "status"); expect(aggregate.Result.ResultId, "R1", "result id")
+	local status, aggregate, reason = service:FinalizeMatch({ MatchId = "M1" }, "SurvivorVictory", { Marker = "A" })
+	expect(status, "Finalized", "status (reason=" .. tostring(reason) .. ")"); expect(aggregate.Result.ResultId, "R1", "result id")
 	expect(aggregate.RewardPlan.Grants[1].GrantId, "G1", "grant id")
 	local builderCalls, planCalls = counts(); expect(builderCalls, 1, "builder calls"); expect(planCalls, 1, "plan calls")
 	service:Destroy()
@@ -153,7 +153,7 @@ run("conflicting result identity is never overwritten", function()
 				Participants = { { UserId = 10, Role = "Survivor" } } }
 		end,
 		ValidateCandidate = function() return true end,
-		RewardPolicy = { BuildRewardPlan = function(candidate)
+		RewardPolicy = { BuildRewardPlan = function(_self, candidate)
 			return {
 				RewardPlanId = "P2",
 				RewardDefinitionVersion = "injected",
