@@ -105,3 +105,24 @@ The Monster and Disaster effect adapters now export Pause/Resume hooks as well a
 The PR #67 BoundedRetryScheduler currently exposes Schedule(key, attempt, callback) and requires injected Config.Version, IntervalSeconds and MaximumAttempts. It clears the active scheduled token before invoking the callback, while preserving the last attempt number. This matches the disconnect retry adapter shape. Agent 1 should inject the adapter from the existing scheduler owner, not create a second bounded scheduler.
 
 After the injected maximum is exhausted, MatchService intentionally retains pending request/event state and exposes RetryPendingDisconnects() for an explicit supervisor/manual call. This direct recovery call does not reset or bypass the configured automatic retry ceiling; it only allows an operator to retry the canonical transition after fixing the underlying cause.
+
+
+## Result-finalization retry hardening — 2026-12-28
+
+The Agent 2 result pipeline was re-audited from the Results/reward boundary backwards. A source gap was found in `MatchResultsService`: when RewardPolicy returned Pending/Unavailable, the service had not yet retained its validated candidate. A later retry could therefore rebuild that candidate. Although MatchService retains its terminal snapshot, the result service now independently enforces the boundary.
+
+Implemented on the Agent 2 branch:
+- Retain the first validated result candidate before reward-plan construction.
+- Bind the per-MatchId pending result to a stable canonical encoding of MatchRecord + outcome + terminal snapshot.
+- Reject changed retries as `FinalizationRequestIdentityConflict`.
+- Retain the first candidate-bound reward plan and finalization operation ID once available.
+- Verify the reward plan references the exact candidate MatchId, ResultId, ResultRevision and ResultFingerprint.
+- Register `tests/MatchResultsServiceTest.server.lua`; align `MatchResultsRewardIntegrationTest` to the candidate-bound plan contract.
+
+The new test project registers 51 server suites; every registered test source path is present. A pinned GitHub Actions workflow was added to compile every Luau source/test file, build `default.project.json`, `match.project.json`, and `test.project.json` with Rojo 7.8.1, and validate unique registered test paths.
+
+**CI evidence:** workflow `Luau syntax and project validation` passed on latest code head `f8af93441747c7a5529a7753523f3317522f5c73` and on later research/index heads `6308c6ac53455d79fdf410f9088c74f0acae46b9` and `db8b060f39ce8e70a1ca8d749a0974d778bbfc65`. See https://github.com/enginejank-arch/Afterlife/actions/runs/52269849276.
+
+The workflow does not execute TestEZ, Roblox Studio, multiplayer, live DataStore/TeleportService, publish or deployment. No such execution is claimed.
+
+Related research: [[114 - AFTERLIFE Immutable Result Candidate Retry Fencing and Roblox Persistence Reliability]].
