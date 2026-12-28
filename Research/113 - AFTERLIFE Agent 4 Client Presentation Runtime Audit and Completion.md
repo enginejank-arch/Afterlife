@@ -207,3 +207,10 @@ MatchClientState now mirrors the current MatchService ALLOWED_TRANSITIONS graph.
 - MatchClientState now mirrors MatchService.ALLOWED_TRANSITIONS and validates both snapshots and notifications. It permits only legal forward paths with sufficient revision delta, rejecting backward/unreachable phases and same-revision conflicts.
 - The test project now registers 36 unique test paths. GitHub Actions run [#251](https://github.com/enginejank-arch/Afterlife/actions/runs/52273620750) passed three Rojo builds, compiled 109 Luau files and validated all 36 paths. Tests were not executed in TestEZ/Studio.
 - PR #69 remains blocked by unconstructed required services in MatchPlaceBootstrap, missing remote provisioning, missing provider/bridge registration, missing Match provider registration, ObjectiveService:SetRoster's missing fourth baseContext argument, and the missing ThreatController project mapping. Agent 1 has the consolidated handoff on PR #69.
+
+
+## Threat terminal and reward status presentation — 2026-12-28
+
+Threat HUD now switches to a compact MATCH STATUS panel during Results, Returning and Closed, hiding in-play objective/hazard/resource/target/ability controls and cancelling target selection. Survivor Results separately shows summary pending and reward status unavailable; Returning remains pending until hub handoff. No result, reward grant or teleport completion is inferred.
+
+GitHub Actions run [#284](https://github.com/enginejank-arch/Afterlife/actions/runs/52274589676) passed three Rojo builds, compiled 109 Luau files and validated 36 unique registered test paths. This remains static validation only.
