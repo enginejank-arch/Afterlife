@@ -1410,6 +1410,7 @@ local function render()
 	local participantRole = if typeof(projectedRole) == "string" then projectedRole
 		elseif typeof(survivorPayload) == "table" and typeof(survivorPayload.Role) == "string"
 		then survivorPayload.Role else nil
+	screenGui:SetAttribute("OwnRole", participantRole)
 	local isSurvivor = participantRole == "Survivor"
 	local participationState = if typeof(survivorPayload) == "table"
 		then survivorPayload.ParticipationState else nil
