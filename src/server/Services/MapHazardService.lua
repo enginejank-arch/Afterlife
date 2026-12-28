@@ -537,7 +537,19 @@ end
 function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
 	local match = self._matches[matchId]
 	if match == nil then return true, nil end
-	if next(match.PendingEffects) ~= nil then return false, "HazardEffectOutcomeUncertain" end
+	local pendingIds = {}
+	for effectId in pairs(match.PendingEffects) do table.insert(pendingIds, effectId) end
+	table.sort(pendingIds)
+	for _, effectId in ipairs(pendingIds) do
+		local status, _, reason = self:ReconcilePendingHazard(
+			matchId,
+			effectId,
+			reasonCode or "MatchDestroyed"
+		)
+		if status ~= "Succeeded" and status ~= "AlreadyReconciled" then
+			return false, reason or "HazardPendingEffectReconciliationRequired:" .. effectId
+		end
+	end
 	for effectId, effect in pairs(match.Effects) do
 		if effect.State ~= "Cleared" then
 			local definition = match.Definitions[effect.EffectDefinitionId]
