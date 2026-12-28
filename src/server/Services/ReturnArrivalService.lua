@@ -37,7 +37,7 @@ function Service.new(dependencies: any)
 		_jobId = dependencies.JobId,
 		_destinationPolicy = dependencies.DestinationPolicy,
 		_continuityPolicy = dependencies.ContinuityPolicy,
-		_scheduleRetry = dependencies.ScheduleRetry,
+		_scheduleRetryPolicy = dependencies.ScheduleRetry,
 		_retryScheduled = {},
 		_connections = {},
 		_destroyed = false,
@@ -47,10 +47,10 @@ function Service.new(dependencies: any)
 end
 
 
-function Service:_scheduleRetry(userId: number, transfer: any, joinData: any)
+function Service:_queueRetry(userId: number, transfer: any, joinData: any)
 	local key = transfer.MatchId .. ":" .. transfer.ReturnId .. ":" .. transfer.ReturnAttemptId
 	if self._retryScheduled[key] then return end
-	local ok, scheduled = pcall(self._scheduleRetry, userId, transfer.ReturnAttemptId, function()
+	local ok, scheduled = pcall(self._scheduleRetryPolicy, userId, transfer.ReturnAttemptId, function()
 		self._retryScheduled[key] = nil
 		if not self._destroyed then self:HandleTransfer(userId, joinData) end
 	end)
@@ -118,7 +118,7 @@ function Service:HandleTransfer(userId: number, joinData: any)
 		self._continuityPolicy.Restore, player, context, entry, aggregate
 	)
 	if not continuityOk or continuityStatus ~= "Restored" then
-		if continuityStatus == "Pending" or continuityOk == false then self:_scheduleRetry(userId, transfer, joinData) end
+		if continuityStatus == "Pending" or continuityOk == false then self:_queueRetry(userId, transfer, joinData) end
 		return false, continuityReason or continuityStatus or "ReturnContinuityPending"
 	end
 
