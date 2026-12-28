@@ -128,3 +128,8 @@ Do not mark the client complete while the composition root, service providers, T
 A full tree comparison between PR #62 head and PR #65 head found that PR #65 did not contain 14 PR #62 files despite using the PR #62 branch as its base label: the settings module, remote provisioner, Survivor publication bridge, Survivor snapshot/objective/shelter providers, two design contracts and six associated test files. These have now been restored on this Agent 4 continuation branch. `test.project.json` now registers 35 unique tests (the 29 retained by PR #65 plus the six omitted PR #62 tests) and maps MatchClientSettings into ReplicatedStorage.
 
 A further server interface mismatch remains open: `SurvivorClientPublicationBridge` requires `Publisher.PublishAll(player)` and `Publisher.PublishDomain(player, domainType)`, while the current MatchSnapshotPublisher exposes `PublishAll()` and `PublishPlayer(player)` and does not expose PublishDomain. Agent 1 has been notified on PR #69. No replacement publication protocol was invented in Agent 4.
+
+
+## Latest static validation — 2026-12-28
+
+GitHub Actions run [#53](https://github.com/enginejank-arch/Afterlife/actions/runs/52270358261) completed successfully on the latest branch head. It built `default.project.json`, `match.project.json` and `test.project.json`; compiled 106 Luau source/test files with pinned Luau CLI 0.751; and validated 35 unique registered test paths. This is static/build validation only. It does not execute the registered Roblox tests or establish Studio, device, multiplayer or live-service behavior.
