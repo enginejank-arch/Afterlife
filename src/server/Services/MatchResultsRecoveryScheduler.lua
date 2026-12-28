@@ -48,6 +48,12 @@ function Scheduler:ScheduleNextPass(cursor: string?, reasonCode: string?, callba
 		or not nonEmpty(reasonCode) or typeof(callback) ~= "function" then
 		return false, "InvalidRecoveryPassSchedule"
 	end
+	if reasonCode ~= "ContinueResultKeyScan"
+		and reasonCode ~= "RetryPendingResultRecovery"
+		and reasonCode ~= "InitialDiscovery"
+		and reasonCode ~= "NextFullReconciliationSweep" then
+		return false, "UnknownRecoveryPassReason"
+	end
 	if self._pending ~= nil then return false, "RecoveryPassAlreadyScheduled" end
 
 	local delaySeconds
