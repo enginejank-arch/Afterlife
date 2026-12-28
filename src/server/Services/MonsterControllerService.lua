@@ -154,7 +154,7 @@ function MonsterControllerService:GetAbilityCatalog(player: Player)
 		Status = "Ready",
 		MapId = context.MapId,
 		MapVersion = context.MapVersion,
-		ControllerMode = "EmbodiedMonster",
+		ControllerMode = "EmbodiedHunter",
 		Abilities = abilities,
 	}
 end
@@ -167,7 +167,7 @@ function MonsterControllerService:Initialize(matchContext: any, mapContext: any)
 	end
 	if self._contexts[matchContext.MatchId] ~= nil then return false, nil, "AlreadyInitialized" end
 	local mapDefinition = MapCatalog.GetDefinition(matchContext.MapId)
-	if mapDefinition == nil or mapDefinition.ControllerMode ~= "EmbodiedMonster"
+	if mapDefinition == nil or mapDefinition.ControllerMode ~= "EmbodiedHunter"
 		or typeof(mapContext.ThreatSpawn) ~= "Instance" or not mapContext.ThreatSpawn:IsA("BasePart") then
 		return false, nil, "MonsterThreatSpawnMissing"
 	end
