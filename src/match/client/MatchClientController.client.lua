@@ -179,7 +179,7 @@ settingsButtonCorner.Parent = settingsButton
 
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
-settingsPanel.Position = UDim2.fromOffset(18, 258)
+settingsPanel.Position = UDim2.fromOffset(18, 18)
 settingsPanel.Size = UDim2.new(1, -36, 0, 400)
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
 settingsSizeConstraint.MinSize = Vector2.new(220, 400)
@@ -296,6 +296,7 @@ settingButtons.TextScale.Button.NextSelectionUp = settingsCloseButton
 
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
+	panel.Visible = not settingsPanel.Visible
 	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = settingButtons.TextScale.Button
 	elseif not settingsPanel.Visible then
@@ -305,6 +306,7 @@ end)
 
 settingsCloseButton.Activated:Connect(function()
 	settingsPanel.Visible = false
+	panel.Visible = true
 	GuiService.SelectedObject = settingsButton
 end)
 
