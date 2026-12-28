@@ -83,7 +83,6 @@ local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
 			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
 		end
 	end
-	destroyOwned(startupCoordinator, "MatchPlaceStartupCoordinator")
 	destroyOwned(arrivalService, "MatchArrivalService")
 	destroyOwned(monetizationService, "MonetizationService")
 	destroyOwned(matchSnapshotPublisher, "MatchSnapshotPublisher")
