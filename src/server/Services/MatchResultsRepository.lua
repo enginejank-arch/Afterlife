@@ -120,6 +120,128 @@ local function validateFinalization(candidate: any, rewardPlan: any): (boolean, 
 	return true, nil
 end
 
+local function validateAggregate(record: any, matchId: string, schemaVersion: string): (boolean, string?)
+	if typeof(record) ~= "table" or record.MatchId ~= matchId
+		or record.SchemaVersion ~= schemaVersion
+		or not isInteger(record.RecordRevision) or record.RecordRevision < 1
+		or not isFinite(record.CreatedAt) or not isFinite(record.UpdatedAt) then
+		return false, "AggregateShapeInvalid"
+	end
+
+	local result = record.Result
+	local rewardPlan = record.RewardPlan
+	local finalizationValid, finalizationReason = validateFinalization(result, rewardPlan)
+	if not finalizationValid then return false, finalizationReason or "AggregateResultPlanInvalid" end
+
+	local _, participantCount = participantSet(result.Participants)
+	local participantIds = {}
+	for _, participant in ipairs(result.Participants) do
+		participantIds[participant.UserId] = true
+	end
+
+	local grantLedger = record.GrantDeliveryLedger
+	if typeof(grantLedger) ~= "table" then return false, "GrantLedgerMissing" end
+	local ledgerCount = 0
+	for grantId, entry in pairs(grantLedger) do
+		if not nonEmpty(grantId) or typeof(entry) ~= "table" then
+			return false, "GrantLedgerEntryInvalid"
+		end
+		ledgerCount += 1
+	end
+
+	local plannedGrantIds = {}
+	for _, grant in ipairs(rewardPlan.Grants) do
+		if plannedGrantIds[grant.GrantId] then return false, "DuplicatePlannedGrant" end
+		plannedGrantIds[grant.GrantId] = true
+		local entry = grantLedger[grant.GrantId]
+		if typeof(entry) ~= "table" or entry.GrantId ~= grant.GrantId
+			or entry.UserId ~= grant.UserId
+			or entry.PayloadFingerprint ~= grant.PayloadFingerprint
+			or not isInteger(entry.AttemptCount) or entry.AttemptCount < 0 then
+			return false, "GrantLedgerMismatch"
+		end
+		if entry.State == "Pending" then
+			if entry.ClaimIdentity ~= nil or entry.ClaimUntil ~= nil then
+				return false, "RewardPendingLedgerHasClaim"
+			end
+		elseif entry.State == "Claimed" then
+			if not nonEmpty(entry.ClaimIdentity) or not isFinite(entry.ClaimUntil)
+				or entry.AttemptCount < 1 then
+				return false, "RewardClaimLeaseIdentityInvalid"
+			end
+		elseif entry.State == "Applied" then
+			if not isInteger(entry.ProfileRevision) or entry.ProfileRevision < 0
+				or entry.ClaimUntil ~= nil then
+				return false, "RewardAppliedLedgerInvalid"
+			end
+		elseif entry.State == "Conflict" then
+			if not nonEmpty(entry.LastReason) or entry.ClaimUntil ~= nil then
+				return false, "RewardConflictLedgerInvalid"
+			end
+		else
+			return false, "GrantLedgerStateInvalid"
+		end
+	end
+	if ledgerCount ~= #rewardPlan.Grants then return false, "GrantLedgerSetMismatch" end
+	for grantId in pairs(grantLedger) do
+		if not plannedGrantIds[grantId] then return false, "UnexpectedGrantLedgerEntry" end
+	end
+
+	local returnLedger = record.ReturnLedger
+	if typeof(returnLedger) ~= "table" then return false, "ReturnLedgerMissing" end
+	local returnCount = 0
+	for userKey, entry in pairs(returnLedger) do
+		if typeof(userKey) ~= "string" or typeof(entry) ~= "table"
+			or not nonEmpty(entry.ReturnId) or not isInteger(entry.UserId)
+			or entry.UserId <= 0 or userKey ~= tostring(entry.UserId)
+			or participantIds[entry.UserId] ~= true
+			or entry.ReturnId ~= matchId .. ":return:" .. tostring(entry.UserId)
+			or entry.MatchId ~= matchId or entry.ResultId ~= result.ResultId
+			or entry.TargetDestinationPolicyVersion ~= record.ReturnPolicyVersion
+			or not isInteger(entry.AttemptCount) or entry.AttemptCount < 0 then
+			return false, "ReturnLedgerMismatch"
+		end
+		if entry.State == "Claimed" then
+			if not nonEmpty(entry.ReturnAttemptId) or not nonEmpty(entry.ClaimIdentity)
+				or not isFinite(entry.ClaimUntil) or entry.AttemptCount < 1 then
+				return false, "ReturnClaimLeaseInvalid"
+			end
+		elseif entry.State == "Completed" then
+			if not isFinite(entry.ArrivalVerifiedAt)
+				or not isInteger(entry.DestinationPlaceId) or entry.DestinationPlaceId <= 0
+				or not nonEmpty(entry.DestinationJobId) or entry.ClaimUntil ~= nil then
+				return false, "ReturnArrivalLedgerInvalid"
+			end
+		elseif entry.State == "RetryEligible" or entry.State == "Failed" then
+			if not nonEmpty(entry.LastFailureAttemptId)
+				or not nonEmpty(entry.LastFailureClass) or entry.ClaimUntil ~= nil then
+				return false, "ReturnFailureLedgerInvalid"
+			end
+		elseif entry.State == "Pending" then
+			if entry.ClaimUntil ~= nil then return false, "ReturnPendingLedgerHasClaim" end
+		elseif entry.State ~= "TeleportRequested" and entry.State ~= "ArrivalVerified"
+			and entry.State ~= "Disconnected" and entry.State ~= "RecoveryRequired" then
+			return false, "ReturnLedgerStateInvalid"
+		end
+		returnCount += 1
+	end
+
+	if record.ReturnObligationsCreatedAt ~= nil then
+		if not isFinite(record.ReturnObligationsCreatedAt)
+			or not nonEmpty(record.ReturnPolicyVersion) then
+			return false, "ReturnPolicyVersionMissing"
+		end
+		if returnCount ~= participantCount then return false, "ReturnLedgerCountMismatch" end
+		for userId in pairs(participantIds) do
+			if returnLedger[tostring(userId)] == nil then return false, "ReturnObligationMissing" end
+		end
+	elseif returnCount ~= 0 or record.ReturnPolicyVersion ~= nil then
+		return false, "ReturnLedgerWithoutObligations"
+	end
+
+	return true, nil
+end
+
 function Repository.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Store ~= nil, "StoreRequired")
