@@ -181,6 +181,16 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 		ThreatUserId = threatUserId,
 		ThreatRole = threatRole,
 		Purpose = purpose,
+		ManifestIdentity = {
+			MapId = manifest.MapId,
+			MapVersion = manifest.MapVersion,
+			ThreatArchetypeId = manifest.ThreatArchetypeId,
+			ControllerMode = manifest.ControllerMode,
+			ThreatAbilities = manifest.ThreatAbilities,
+			RuntimeReady = manifest.RuntimeReady,
+			PrototypeOnly = manifest.PrototypeOnly,
+			NumericTuningApproved = manifest.NumericTuningApproved,
+		},
 	})
 	if existing then
 		if existing.InitializeFingerprint ~= fingerprint then return "Conflict", nil, "ThreatInitializationConflict" end
@@ -409,10 +419,16 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 	end
 	local requestIdOk, abilityRequestId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityRequest")
 	local effectIdOk, effectId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityEffect")
-	if not requestIdOk or not effectIdOk or not nonEmpty(abilityRequestId) or not nonEmpty(effectId)
-		or abilityRequestId == effectId or match.Requests[abilityRequestId] ~= nil then
-		return "Unavailable", nil, "ThreatOperationIdUnavailableOrCollision"
+	local operationCollision = not requestIdOk or not effectIdOk or not nonEmpty(abilityRequestId)
+		or not nonEmpty(effectId) or abilityRequestId == effectId
+		or match.Requests[abilityRequestId] ~= nil
+	for _, existingRecord in pairs(match.Requests) do
+		if existingRecord.EffectId == effectId or existingRecord.AbilityRequestId == abilityRequestId then
+			operationCollision = true
+			break
+		end
 	end
+	if operationCollision then return "Unavailable", nil, "ThreatOperationIdUnavailableOrCollision" end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "ThreatClockUnavailable" end
 	local record = {
