@@ -117,7 +117,8 @@ function Repository:FinalizeResult(resultCandidate: any, rewardPlan: any, operat
 		or typeof(resultCandidate.Participants) ~= "table" or #resultCandidate.Participants < 2
 		or typeof(rewardPlan) ~= "table" or not validId(rewardPlan.Version, 96)
 		or not validId(rewardPlan.Fingerprint, 512) or typeof(rewardPlan.Grants) ~= "table"
-		or #rewardPlan.Grants ~= #resultCandidate.Participants or not validId(operationId) then
+		or #rewardPlan.Grants ~= (if resultCandidate.Outcome == "InvalidMatch" then 0 else #resultCandidate.Participants)
+		or not validId(operationId) then
 		return "Invalid", nil, "InvalidResultCandidate"
 	end
 	local matchId = resultCandidate.MatchId
