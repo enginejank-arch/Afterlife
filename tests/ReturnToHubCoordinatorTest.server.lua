@@ -83,6 +83,9 @@ local function fixture(participantCount: number?)
 		calls.Reconcile += 1
 		return calls.AttemptStatus or "Found", calls.AttemptSnapshot or { State = "TeleportRequested" }, nil
 	end
+	function backend:ReconcileReturnAttempt(returnId, attemptId)
+		return self:GetAttemptStatus(returnId, attemptId)
+	end
 	local http = { nextId = 0 }
 	function http:GenerateGUID(_) self.nextId += 1; return "ID_" .. tostring(self.nextId) end
 	local policy = { Version = "POLICY_1", Deterministic = true }
