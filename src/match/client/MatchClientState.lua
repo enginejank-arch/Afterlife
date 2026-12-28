@@ -17,6 +17,42 @@ local VALID_PHASES = table.freeze({
 	Closed = true,
 })
 
+local ALLOWED_PHASE_TRANSITIONS = table.freeze({
+	Lobby = { Preparation = true, Results = true },
+	Preparation = { Active = true, Results = true },
+	Active = { Escalation = true, Results = true },
+	Escalation = { FinalObjective = true, Results = true },
+	FinalObjective = { Results = true },
+	Results = { Returning = true },
+	Returning = { Closed = true },
+	Closed = {},
+})
+
+local function getMinimumPhaseTransitionDistance(fromPhase: string, toPhase: string): number?
+	if fromPhase == toPhase then return nil end
+	local queue = { { Phase = fromPhase, Distance = 0 } }
+	local visited = { [fromPhase] = true }
+	local index = 1
+	while index <= #queue do
+		local current = queue[index]
+		index += 1
+		for nextPhase in pairs(ALLOWED_PHASE_TRANSITIONS[current.Phase] or {}) do
+			if nextPhase == toPhase then return current.Distance + 1 end
+			if not visited[nextPhase] then
+				visited[nextPhase] = true
+				table.insert(queue, { Phase = nextPhase, Distance = current.Distance + 1 })
+			end
+		end
+	end
+	return nil
+end
+
+local function isValidPhaseAdvance(currentPhase: string?, currentRevision: number, nextPhase: string, nextRevision: number): boolean
+	if currentPhase == nil then return true end
+	local distance = getMinimumPhaseTransitionDistance(currentPhase, nextPhase)
+	return distance ~= nil and (nextRevision - currentRevision) >= distance
+end
+
 local VALID_STATUSES = table.freeze({
 	Accepted = true,
 	Succeeded = true,
@@ -94,6 +130,14 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
 	if envelope.PhaseRevision == self._phaseRevision and self._phase ~= nil and envelope.Phase ~= self._phase then
 		return false, "PhaseRevisionConflict"
+	end
+	if envelope.PhaseRevision > self._phaseRevision
+		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
+		return false, "InvalidPhaseTransition"
+	end
+	if envelope.PhaseRevision > self._phaseRevision
+		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
+		return false, "InvalidPhaseTransition"
 	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
