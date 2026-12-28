@@ -64,3 +64,19 @@ A missing artifact, disabled workflow, empty status, skipped job, unexecuted scr
 ## First independent-run evidence
 
 The first full independent job on the earlier 76-suite checkpoint reported 30/76 Lune scripts passed and 46/76 non-passing. Per-script logs contained 17 unsupported fake Instance classes, 3 scheduler/yield limitations, 2 MatchBackend source parse errors, 3 freeze/readonly-table exceptions and 21 other assertion, contract or runtime failures. The runner now classifies known emulator limitations as blocked; any blocked or failed suite still fails the overall gate. Assertions remain unchanged.
+
+
+## Latest independent PR #78 run — 2026-12-28
+
+The independent workflow run [52275567925](https://github.com/enginejank-arch/Afterlife/actions/runs/52275567925) checked out merge commit `8f9f50e7a5e5417f6f45955e7e99404fe0178c20`, combining QA head `d12a889975602c9aaa1ae8dfa7e1a5bbe92c1cc2` with base `6d7d574b84f4e5498f3ebae63b2e6e4cdf818563`.
+
+- Project inventory: **PASS** — 78 registered server scripts.
+- Official Luau syntax compilation: **PASS** — 223 files.
+- Rojo builds: **PASS** — Junction/default, MatchPlace, and test projects.
+- Lune: **FAIL** — 33 passed, 25 failed, 20 blocked (78 total).
+- Advisory diagnostics completed but do not count as release verification.
+- Roblox Studio, Team Test, isolated-universe service integration, physical map validation and device/accessibility verification remain external gates.
+
+The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
+
+See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
