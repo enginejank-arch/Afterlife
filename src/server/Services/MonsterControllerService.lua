@@ -128,8 +128,8 @@ function MonsterControllerService:Initialize(matchContext: any, mapContext: any)
 	end
 	if self._threatService == nil then return false, nil, "ThreatServiceNotInjected" end
 	if self._contexts[matchContext.MatchId] ~= nil then return false, nil, "AlreadyInitialized" end
-	local status, threatSnapshot = self._threatService:GetThreatSnapshot(matchContext.MatchId)
-	if status ~= "Succeeded" or typeof(threatSnapshot) ~= "table"
+	local threatSnapshot = self._threatService:GetThreatSnapshot(matchContext.MatchId)
+	if typeof(threatSnapshot) ~= "table"
 		or threatSnapshot.MapId ~= matchContext.MapId
 		or threatSnapshot.ControllerMode ~= "EmbodiedHunter" then
 		return false, nil, "EmbodiedThreatRuntimeNotReady"
