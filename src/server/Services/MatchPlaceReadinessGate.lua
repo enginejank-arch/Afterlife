@@ -49,6 +49,7 @@ local REQUIRED_MODULES = table.freeze({
 	"ReturnFailurePolicy",
 	"ShutdownCoordinator",
 	"MatchRuntimeService",
+	"MatchStartRetryScheduler",
 })
 
 local function isModuleScript(value: any): boolean
