@@ -82,7 +82,7 @@ local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, d
 		TemplateFolderName = "RuinedSeasonMaps",
 		IsMapRuntimeReady = function(_) return true end,
 	})
-	local ok, data, reason = loader:LoadMap(mapId, "MATCH_CONTRACT_" .. tostring(sequence))
+	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
 	return loader, storage, world, ok, data, reason
 end
 
