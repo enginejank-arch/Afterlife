@@ -165,3 +165,6 @@ The repository includes a manual Studio-only generator at `studio/BuildFiveMapGr
 
 
 The greybox generator also creates four provisional boundary walls per map and two non-enforcing opening review volumes: the Survivor opening pocket and the first required objective interaction. These volumes carry `GameplayProtectionImplemented=false`; they are visual/layout review aids only and do not prevent hazards or threat abilities from affecting those areas.
+
+
+Each greybox model carries the complete version-bundle attribute set from the shared manifest contract. Every value remains `TBD`; the model is `RuntimeReady=false` and `ManifestStatus=DesignOnly`. The generator records only stable map identity/pillar/threat metadata and does not infer catalog versions from prototype geometry.
