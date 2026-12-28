@@ -410,8 +410,16 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	if effect.State == "Cleared" then return "AlreadyApplied", copySnapshot(effect), nil end
 	local definition = match.Definitions[effect.EffectDefinitionId]
 	local region = match.Regions[effect.RegionId]
-	local clearOk = pcall(definition.Clear, region, effect.UndoState, reasonCode)
-	if not clearOk then return "Unavailable", nil, "HazardCleanupFailed" end
+	if typeof(definition) ~= "table" or typeof(definition.Clear) ~= "function" then
+		return "Unavailable", nil, "HazardCleanupDefinitionUnavailable:" .. tostring(effect.EffectDefinitionId)
+	end
+	if region == nil or typeof(region) ~= "Instance" or region.Parent == nil then
+		return "Unavailable", nil, "HazardCleanupRegionUnavailable:" .. tostring(effect.RegionId)
+	end
+	local clearOk, clearResult, clearReason = pcall(definition.Clear, region, effect.UndoState, reasonCode)
+	if not clearOk or clearResult == false then
+		return "Unavailable", nil, clearReason or "HazardCleanupFailed"
+	end
 	effect.State = "Cleared"
 	match.EffectsByRegion[effect.RegionId][effectId] = nil
 	self:_refreshRegion(match, effect.RegionId)
@@ -464,8 +472,16 @@ function MapHazardService:DestroyMatch(matchId: string, reasonCode: string?)
 		if effect.State ~= "Cleared" then
 			local definition = match.Definitions[effect.EffectDefinitionId]
 			local region = match.Regions[effect.RegionId]
-			local clearOk = pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
-			if not clearOk then return false, "HazardCleanupFailed:" .. effectId end
+			if typeof(definition) ~= "table" or typeof(definition.Clear) ~= "function" then
+				return false, "HazardCleanupDefinitionUnavailable:" .. effectId
+			end
+			if region == nil or typeof(region) ~= "Instance" or region.Parent == nil then
+				return false, "HazardCleanupRegionUnavailable:" .. effect.RegionId
+			end
+			local clearOk, clearResult = pcall(definition.Clear, region, effect.UndoState, reasonCode or "MatchDestroyed")
+			if not clearOk or clearResult == false then
+				return false, "HazardCleanupFailed:" .. effectId
+			end
 			effect.State = "Cleared"
 		end
 	end
