@@ -57,6 +57,7 @@ do
 	local profiles = { ProfileLoaded = signal() }
 	function profiles:IsLoaded(candidate) return candidate == player end
 	local matchService = {}
+	function matchService:ResumePendingFinalization() return true, "NotFound" end
 	function matchService:InitializeMatch() table.insert(order, "match-init") return true end
 	function matchService:GetPhase() return "Lobby" end
 	function matchService:StartMatch() table.insert(order, "match-start") return true end
@@ -128,6 +129,7 @@ do
 	function profiles:IsLoaded(candidate) return candidate == player end
 	local startCalls, gameplayDestroyCalls, matchDestroyCalls = 0, 0, 0
 	local matchService = {
+		ResumePendingFinalization = function() return true, "NotFound" end,
 		InitializeMatch = function() return true end,
 		GetPhase = function() return "Lobby" end,
 		StartMatch = function() startCalls += 1 return true end,
@@ -169,6 +171,7 @@ do
 	local profiles = { ProfileLoaded = signal() }
 	function profiles:IsLoaded(candidate) return candidate == player end
 	local matchService = {
+		ResumePendingFinalization = function() return true, "NotFound" end,
 		InitializeMatch = function() table.insert(order, "match-init") return true end,
 		GetPhase = function() return "Lobby" end,
 		StartMatch = function() table.insert(order, "match-start") return true end,
