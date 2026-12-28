@@ -37,12 +37,16 @@ function Admission.new(dependencies: any)
 	assert(dependencies.LobbyService ~= nil, "LobbyServiceRequired")
 	assert(dependencies.PartyService ~= nil, "PartyServiceRequired")
 	assert(dependencies.Repository ~= nil, "QueueRepositoryRequired")
+	if dependencies.DispatchConsumerReady ~= nil then
+		assert(typeof(dependencies.DispatchConsumerReady) == "function", "InvalidDispatchConsumerReadiness")
+	end
 
 	local self = setmetatable({}, Admission)
 	self._players = dependencies.Players
 	self._lobbies = dependencies.LobbyService
 	self._parties = dependencies.PartyService
 	self._repository = dependencies.Repository
+	self._dispatchConsumerReady = dependencies.DispatchConsumerReady or function() return false, "MatchmakingDispatchUnavailable" end
 	self._knownTickets = {}
 	self._inFlight = {}
 	self._pendingInvalidations = {}
@@ -138,6 +142,10 @@ end
 function Admission:Enqueue(player: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if not self:_isConnected(player) then return false, nil, "InvalidPlayer" end
+	local readyOk, dispatchReady, readinessReason = pcall(self._dispatchConsumerReady)
+	if not readyOk or dispatchReady ~= true then
+		return false, nil, tostring(readinessReason or dispatchReady or "MatchmakingDispatchUnavailable")
+	end
 
 	local ticket, findReason = self:_findQueuedTicket(player)
 	if findReason ~= nil then return false, nil, findReason end
