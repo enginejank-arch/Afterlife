@@ -603,9 +603,26 @@ function MatchService:_setPhase(nextPhase: string)
 	if not ALLOWED_TRANSITIONS[match.Phase] or ALLOWED_TRANSITIONS[match.Phase][nextPhase] ~= true then
 		return false, "InvalidPhaseTransition"
 	end
+	local nextRevision = match.PhaseRevision + 1
+	local phaseServices = {
+		{ Service = self._participants, Name = "SurvivorStateService" },
+		{ Service = self._combat, Name = "CombatService" },
+		{ Service = self._threats, Name = "ThreatService" },
+	}
+	for _, entry in ipairs(phaseServices) do
+		local ok, status, _, reason = pcall(
+			entry.Service.ApplyMatchPhase, entry.Service, match.MatchId, nextPhase, nextRevision
+		)
+		if not ok or (status ~= "Succeeded" and status ~= "AlreadyApplied") then
+			return false, reason or (entry.Name .. "PhaseSynchronizationPending")
+		end
+	end
+	local now = self:_now()
 	match.Phase = nextPhase
-	match.PhaseStartedAt = self:_now()
+	match.PhaseRevision = nextRevision
+	match.PhaseStartedAt = now
 	match.PhaseDeadline = nil
+	table.insert(match.PhaseHistory, { Phase = nextPhase, PhaseRevision = nextRevision, At = now })
 	self:_stopTimer()
 	self.PhaseChanged:Fire(nextPhase, self:_snapshot())
 
@@ -623,7 +640,10 @@ function MatchService:_setPhase(nextPhase: string)
 	elseif nextPhase == "Returning" then
 		self:_schedulePhaseTimer(nextPhase, timings.ReturningSeconds)
 	end
-	if nextPhase == "Closed" then self:_cleanupMatch() end
+	if nextPhase == "Closed" then
+		local cleaned, cleanupReason = self:_cleanupMatch()
+		if not cleaned then return false, cleanupReason or "MatchCleanupPending" end
+	end
 	return true, nil
 end
 
