@@ -76,7 +76,7 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 	if entry.State == "Completed" then return "Completed", nil end
 	if entry.State == "Failed" or entry.State == "RecoveryRequired" then return entry.State, entry.LastFailureClass end
 	if entry.State == "Claimed" then
-		local reconcileOk, reconcileStatus = pcall(function()
+		local reconcileOk, reconcileStatus, failureClass = pcall(function()
 			return self._backend:ReconcileReturnAttempt({
 				MatchId = aggregate.Result.MatchId,
 				ResultId = aggregate.Result.ResultId,
@@ -86,10 +86,20 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 				ClaimIdentity = entry.ClaimIdentity,
 			})
 		end)
-		if not reconcileOk or (reconcileStatus ~= "NotLaunched" and reconcileStatus ~= "RetrySafe") then
-			-- Launched/unknown remains claimed. Never issue a second teleport on ambiguity.
-			return "Pending", "ReturnLaunchUncertain"
+		if reconcileOk and reconcileStatus == "NotLaunched" and nonEmpty(failureClass) then
+			local failureStatus = self._repository:RecordReturnFailure(
+				aggregate.Result.MatchId, userId, entry.ReturnAttemptId, failureClass, aggregate.RecordRevision
+			)
+			if failureStatus == "Failed" then return "RecoveryRequired", failureClass end
+			if failureStatus == "RetryEligible" then return "Pending", failureClass end
+			local readStatus, current = self._repository:GetResult(aggregate.Result.MatchId)
+			local currentEntry = if readStatus == "Found" and current ~= nil
+				then current.ReturnLedger[tostring(userId)] else nil
+			if currentEntry ~= nil and currentEntry.State == "Failed" then return "RecoveryRequired", failureClass end
+			return "Pending", "ReturnFailurePersistencePending"
 		end
+		-- Launched/unknown remains claimed. Never issue a second teleport on ambiguity.
+		return "Pending", "ReturnLaunchUncertain"
 	end
 
 	local player = self._players:GetPlayerByUserId(userId)
