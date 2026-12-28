@@ -367,3 +367,10 @@ No production-ready map or complete runtime is claimed.
 **Regression coverage:** MatchmakingPolicyTest, PartyServiceGroupSnapshotTest, MatchServiceInitialRoleEligibilityTest, ResultBuilderValidatorTest and PartyContinuityPolicyTest are registered in the test project and QA coverage contract.
 
 **Remaining verification:** Workflow status must be refreshed against the current branch head; TestEZ and multiplayer role-selection/party-continuity tests have not been run in Studio. OD-070 does not clear separate transfer, queue dispatch, MatchPlace composition, map production, PlaceId, role-history store, or external configuration gates.
+
+
+### C22 — Disconnect-expiry replay idempotency
+
+The latest Agent 7 Lune artifact found a production defect in MarkDisconnectedTerminal: current participant-state validation occurred before the stable operation ledger. After successful expiry moved the participant to DisconnectedTerminal, an exact retry was rejected rather than returning AlreadyApplied. The method now routes existing operation IDs through _applyTransition before current-state checks. The stored fingerprint still rejects changed payloads under the same operation ID; new operations remain subject to disconnect identity and allowed-state checks.
+
+The concurrent Agent 1 branch has already corrected the ThreatService terminal-rejection test counter to remain unchanged after recovery; no duplicate edit is made here.
