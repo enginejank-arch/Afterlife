@@ -65,6 +65,9 @@
         },
         "MatchResultsRecoveryWorkerTest": {
           "$path": "tests/MatchResultsRecoveryWorkerTest.server.lua"
+        },
+        "MatchResultsStoreProviderTest": {
+          "$path": "tests/MatchResultsStoreProviderTest.server.lua"
         }
       }
     }
