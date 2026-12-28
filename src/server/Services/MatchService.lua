@@ -267,6 +267,8 @@ function MatchService:_snapshot()
 		MatchId = match.MatchId,
 		MapId = match.MapId,
 		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		MapVersionBundle = if match.MapData ~= nil and typeof(match.MapData.VersionBundle) == "table"
+			then table.clone(match.MapData.VersionBundle) else nil,
 		ThreatArchetypeId = MapCatalog.GetThreatRole(match.MapId),
 		ControllerMode = mapDefinition and mapDefinition.ControllerMode or nil,
 		Phase = match.Phase,
