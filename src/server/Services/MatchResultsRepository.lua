@@ -308,8 +308,12 @@ function Repository:ListMatchIds(cursor: string?, pageSize: number)
 
 	local matchIds, seen = {}, {}
 	for _, keyInfo in ipairs(currentPage) do
-		local keyName = if typeof(keyInfo) == "table" then keyInfo.KeyName else nil
-		if not nonEmpty(keyName) or string.sub(keyName, 1, #self._listKeyPrefix) ~= self._listKeyPrefix then
+		local keyName = nil
+		local keyReadOk = pcall(function()
+			keyName = keyInfo.KeyName
+		end)
+		if not keyReadOk or not nonEmpty(keyName)
+			or string.sub(keyName, 1, #self._listKeyPrefix) ~= self._listKeyPrefix then
 			return "RecoveryRequired", nil, cursor, false, "ResultKeyPrefixMismatch"
 		end
 
