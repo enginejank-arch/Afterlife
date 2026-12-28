@@ -32,6 +32,7 @@ local function domainRevision(value: any): boolean
 end
 
 local SAFE_VALUE_TYPES = table.freeze({
+	vector = true, -- Lune immutable Vector3 alias; live Roblox reports Vector3.
 	Vector2 = true,
 	Vector3 = true,
 	Vector2int16 = true,
