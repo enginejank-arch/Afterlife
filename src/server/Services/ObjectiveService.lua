@@ -319,7 +319,7 @@ function ObjectiveService:CompleteObjective(matchId: string, objectiveId: string
 	objective.CompletedAt = self:_now()
 	if objective.IsFinalEscape then match.FinalEscapeComplete = true end
 	self.ObjectiveChanged:Fire("Completed", matchId, safeCopy(objective))
-	self:_unlockDependents(match)
+	self:_unlockDependents(match, objectiveId)
 	return true, safeCopy(objective), nil
 end
 
