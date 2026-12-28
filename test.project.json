@@ -168,11 +168,11 @@
         "ShelterServiceTest": {
           "$path": "tests/ShelterServiceTest.server.lua"
         },
-        "MatchPlaceRuntimeCompositionTest": {
-          "$path": "tests/MatchPlaceRuntimeCompositionTest.server.lua"
+        "MatchPlaceStartupCoordinatorTest": {
+          "$path": "tests/MatchPlaceStartupCoordinatorTest.server.lua"
         },
-        "MatchGameplayRuntimeCoordinatorTest": {
-          "$path": "tests/MatchGameplayRuntimeCoordinatorTest.server.lua"
+        "GameplayRuntimeServiceTest": {
+          "$path": "tests/GameplayRuntimeServiceTest.server.lua"
         }
       }
     }
