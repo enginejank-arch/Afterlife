@@ -284,6 +284,19 @@ local maps = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_SHELTER_CLEARINGS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
+		resources = {
+			{"HF_NODE_WOOD_01","MAT_WOOD","HF_FOREST_EDGE"},
+			{"HF_NODE_SCRAP_01","MAT_SCRAP","HF_FACILITY_EXTERIOR"},
+			{"HF_NODE_METAL_01","MAT_METAL","HF_UNDERGROUND_FACILITY"},
+			{"HF_NODE_CLOTH_01","MAT_CLOTH","HF_FACILITY_INTERIOR"},
+			{"HF_NODE_MEDICAL_01","SUPPLY_MEDICAL","HF_FACILITY_INTERIOR"},
+			{"HF_NODE_ELECTRICAL_01","MAT_ELECTRICAL","HF_UNDERGROUND_FACILITY"},
+			{"HF_NODE_RESEARCH_01","ITEM_RESEARCH_SAMPLE","HF_FACILITY_INTERIOR"},
+		},
+		shelters = {
+			{id="HF_SHELTER_FOREST_EDGE",region="HF_FOREST_EDGE",buildables={"KIT_NOISE_DECOY","KIT_NOISE_DAMPENER","KIT_CONCEALED_SHELTER"}},
+			{id="HF_SHELTER_CLEARING",region="HF_SHELTER_CLEARINGS",buildables={"KIT_NOISE_DECOY","KIT_NOISE_DAMPENER","KIT_CONCEALED_SHELTER"}},
+		},
 	},
 	{
 		id = "ForgottenValley", display = "The Forgotten Valley", threat = "Tempest", mode = "EnvironmentController",
@@ -323,6 +336,21 @@ local maps = {
 			FV_RESTORE_BEACONS = "FV_CIVIC_EMERGENCY_DISTRICT",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
+		resources = {
+			{"FV_NODE_WOOD_01","MAT_WOOD","FV_RESIDENTIAL_DISTRICT"},
+			{"FV_NODE_SCRAP_01","MAT_SCRAP","FV_RESIDENTIAL_DISTRICT"},
+			{"FV_NODE_METAL_01","MAT_METAL","FV_UTILITY_DISTRICT"},
+			{"FV_NODE_CLOTH_01","MAT_CLOTH","FV_RESIDENTIAL_DISTRICT"},
+			{"FV_NODE_FOOD_01","SUPPLY_FOOD","FV_CIVIC_EMERGENCY_DISTRICT"},
+			{"FV_NODE_MEDICAL_01","SUPPLY_MEDICAL","FV_CIVIC_EMERGENCY_DISTRICT"},
+			{"FV_NODE_ELECTRICAL_01","MAT_ELECTRICAL","FV_UTILITY_DISTRICT"},
+			{"FV_NODE_FUEL_01","MAT_FUEL","FV_UTILITY_DISTRICT"},
+		},
+		shelters = {
+			{id="FV_SHELTER_RESIDENTIAL",region="FV_RESIDENTIAL_DISTRICT",buildables={"KIT_FLOOD_BARRIER","KIT_EMERGENCY_LIGHT","KIT_REINFORCED_SHELTER"}},
+			{id="FV_SHELTER_HIGH_GROUND",region="FV_HIGH_GROUND_SHELTER_ZONES",buildables={"KIT_SIGNAL_BEACON","KIT_EMERGENCY_LIGHT","KIT_REINFORCED_SHELTER"}},
+			{id="FV_SHELTER_UNDERGROUND",region="FV_UNDERGROUND_SHELTER",buildables={"KIT_FLOOD_BARRIER","KIT_EMERGENCY_LIGHT","KIT_REINFORCED_SHELTER"}},
+		},
 	},
 	{
 		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedHunter",
@@ -363,6 +391,19 @@ local maps = {
 			RF_RESTORE_PUBLIC_LIGHTS = "RF_MIDWAY",
 		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
+		resources = {
+			{"RF_NODE_WOOD_01","MAT_WOOD","RF_SERVICE_YARD"},
+			{"RF_NODE_SCRAP_01","MAT_SCRAP","RF_MAINTENANCE_TUNNEL"},
+			{"RF_NODE_METAL_01","MAT_METAL","RF_SERVICE_YARD"},
+			{"RF_NODE_CLOTH_01","MAT_CLOTH","RF_FIRST_AID_PAVILION"},
+			{"RF_NODE_MEDICAL_01","SUPPLY_MEDICAL","RF_FIRST_AID_PAVILION"},
+			{"RF_NODE_ELECTRICAL_01","MAT_ELECTRICAL","RF_MIDWAY"},
+			{"RF_NODE_LEDGER_01","ITEM_INCIDENT_LEDGER","RF_MIRROR_PAVILION"},
+		},
+		shelters = {
+			{id="RF_SHELTER_MAIN",region="RF_FIRST_AID_PAVILION",buildables={"KIT_CROWD_BARRIER","KIT_EMERGENCY_LIGHT","KIT_REINFORCED_SHELTER"}},
+			{id="RF_SHELTER_SERVICE",region="RF_SERVICE_YARD",buildables={"KIT_CROWD_BARRIER","KIT_EMERGENCY_LIGHT"}},
+		},
 	},
 	{
 		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedHunter",
@@ -404,6 +445,19 @@ local maps = {
 			AF_RECOVER_SHIFT_RECORDS = "AF_BREAK_ROOM_SHELTER",
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
+		resources = {
+			{"AF_NODE_WOOD_01","MAT_WOOD","AF_RECEIVING_YARD"},
+			{"AF_NODE_SCRAP_01","MAT_SCRAP","AF_RECEIVING_YARD"},
+			{"AF_NODE_METAL_01","MAT_METAL","AF_CASTING_FLOOR"},
+			{"AF_NODE_CLOTH_01","MAT_CLOTH","AF_BREAK_ROOM_SHELTER"},
+			{"AF_NODE_MEDICAL_01","SUPPLY_MEDICAL","AF_BREAK_ROOM_SHELTER"},
+			{"AF_NODE_ELECTRICAL_01","MAT_ELECTRICAL","AF_CONTROL_LOFT"},
+			{"AF_NODE_FUEL_01","MAT_FUEL","AF_PUMP_COOLING_PLANT"},
+		},
+		shelters = {
+			{id="AF_SHELTER_BREAKROOM",region="AF_BREAK_ROOM_SHELTER",buildables={"KIT_COOLANT_LINE","KIT_WORKLIGHT","KIT_REINFORCED_SHELTER"}},
+			{id="AF_SHELTER_CONTROL",region="AF_CONTROL_LOFT",buildables={"KIT_FIRE_SUPPRESSION","KIT_WORKLIGHT"}},
+		},
 	},
 	{
 		id = "CinderlineRidge", display = "Cinderline Ridge", threat = "Wildfire", mode = "EnvironmentController",
@@ -445,6 +499,20 @@ local maps = {
 			CR_ACTIVATE_LOOKOUT_BEACON = "CR_LOOKOUT",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
+		resources = {
+			{"CR_NODE_WOOD_01","MAT_WOOD","CR_CAMPGROUND_SHELTER"},
+			{"CR_NODE_SCRAP_01","MAT_SCRAP","CR_RANGER_STATION"},
+			{"CR_NODE_METAL_01","MAT_METAL","CR_QUARRY"},
+			{"CR_NODE_CLOTH_01","MAT_CLOTH","CR_RANGER_STATION"},
+			{"CR_NODE_FOOD_01","SUPPLY_FOOD","CR_CAMPGROUND_SHELTER"},
+			{"CR_NODE_MEDICAL_01","SUPPLY_MEDICAL","CR_RANGER_STATION"},
+			{"CR_NODE_FUEL_01","MAT_FUEL","CR_RANGER_STATION"},
+			{"CR_NODE_ELECTRICAL_01","MAT_ELECTRICAL","CR_WATER_TANK_CREEK"},
+		},
+		shelters = {
+			{id="CR_SHELTER_CAMPGROUND",region="CR_CAMPGROUND_SHELTER",buildables={"KIT_SMOKE_FILTER","KIT_WATER_HOSE","KIT_REINFORCED_SHELTER"}},
+			{id="CR_SHELTER_RANGER",region="CR_RANGER_STATION",buildables={"KIT_SMOKE_FILTER","KIT_EMERGENCY_BEACON"}},
+		},
 	},
 }
 
@@ -638,18 +706,34 @@ local function buildMap(root: Folder, map)
 		child.CFrame = CFrame.new(centers[map.regions[#map.regions][1]] + Vector3.new(0, 2, 0))
 	end
 
-	-- Resource and shelter marker placeholders intentionally carry no invented item IDs or yields.
-	for index, region in ipairs(map.regions) do
-		local resource = marker(resourceSpawns, "ResourceNodeCandidate_" .. index, centers[region[1]] + Vector3.new(22, 2, 12), {ResourceKind = "TBD", Yield = "TBD", PrototypeOnly = true})
+	-- Canonical design-manifest resource nodes are represented as prototype-only markers.
+	-- ResourceId, NodeInstanceId, Quantity and respawn policy remain unset until service-owner approval.
+	local resourceCountsByRegion = {}
+	for _, resourceDefinition in ipairs(map.resources or {}) do
+		local nodeId, itemId, regionId = resourceDefinition[1], resourceDefinition[2], resourceDefinition[3]
+		local center = centers[regionId]
+		if center == nil then error("ResourceNodeRegionMissing:" .. tostring(nodeId) .. ":" .. tostring(regionId)) end
+		local regionIndex = (resourceCountsByRegion[regionId] or 0) + 1
+		resourceCountsByRegion[regionId] = regionIndex
+		local offset = Vector3.new(18 + ((regionIndex - 1) % 2) * 8, 2, 12 + math.floor((regionIndex - 1) / 2) * 8)
+		local resource = marker(resourceSpawns, nodeId, center + offset, {
+			ManifestNodeId = nodeId, ItemId = itemId, RegionId = regionId, PrototypeOnly = true,
+			ResourceIdMappingStatus = "OwnerReviewRequired", QuantityStatus = "Unapproved", RespawnStatus = "Unapproved",
+		})
 		resource.Material = Enum.Material.Slate
-		if string.find(region[1], "SHELTER") or string.find(region[1], "shelter") then
-			local shelter = marker(shelterZones, "ShelterCandidate_" .. index, centers[region[1]] + Vector3.new(-20, 2, 12), {ShelterProfile = "TBD", PrototypeOnly = true})
-			shelter.Transparency = 0.55
-		end
+		addLabel(resource, nodeId .. " / " .. itemId .. " / PROTOTYPE")
 	end
-	if #shelterZones:GetChildren() == 0 then
-		local shelter = marker(shelterZones, "ShelterCandidate_TBD", centers[map.regions[1][1]] + Vector3.new(-22, 2, -18), {ShelterProfile = "TBD", PrototypeOnly = true})
+	for _, shelterDefinition in ipairs(map.shelters or {}) do
+		local center = centers[shelterDefinition.region]
+		if center == nil then error("ShelterZoneRegionMissing:" .. tostring(shelterDefinition.id)) end
+		local shelter = marker(shelterZones, shelterDefinition.id, center + Vector3.new(-20, 2, -14), {
+			ZoneId = shelterDefinition.id, RegionId = shelterDefinition.region,
+			AllowedBuildables = table.concat(shelterDefinition.buildables, ","),
+			FootprintBoundsStatus = "TBD_MAP_ASSET", StructureLimitStatus = "TBD_POSITIVE_INTEGER",
+			PlacementValidationImplemented = false, PrototypeOnly = true,
+		})
 		shelter.Transparency = 0.55
+		addLabel(shelter, shelterDefinition.id .. " / FOOTPRINT TBD")
 	end
 
 	for _, abilityId in ipairs(map.abilities) do
