@@ -56,11 +56,11 @@ The current open service branches disagree on whether MapVersion is represented 
 
 ## Live domain publication handoff
 
-The #62 stack's SurvivorStateService and CombatService do not expose change BindableEvents. The MatchPlace composition must call `PublishDomain(player, "SurvivorState")` / `PublishDomain(player, "Combat")` from the authoritative mutation call sites after successful state/effect/revive commits, and publish both after a completed phase fan-out. Do not assume a generic Changed signal exists.
+The #62 stack's SurvivorStateService and CombatService do not expose change BindableEvents. The MatchPlace composition can use `SurvivorClientPublicationBridge.new({ Publisher, InventoryService, ObjectiveService, GetPlayerMatchContext, GetPlayersForMatch, IsPlayer? })`. It subscribes to InventoryChanged and ObjectiveChanged, and exposes `PublishAll(player)` for admission/reconnect plus `PublishParticipant(player, "SurvivorState"|"Combat")` for successful participant-state/effect/revive commits. The composition must call `PublishParticipant` from authoritative mutation call sites and publish both domains after completed phase fan-out. Do not assume a generic Changed signal exists.
 
 InventoryService exposes `InventoryChanged:Fire(player, snapshot, operationId, sourceService)`; subscribe and publish the changed player's Inventory domain. ObjectiveService exposes `ObjectiveChanged:Fire(eventType, matchId, objective)`; after constructing the #62 Objective provider, subscribe and publish the Objectives domain to each admitted Survivor in that MatchId. The provider increments its per-match revision from this event, so construct it before the publisher event subscription.
 
-Call `PublishAll(player)` after initial MatchPlace admission/reconnect only once the player is fully admitted and the server-derived match context is available. The five remotes being provisioned does not itself deliver the initial snapshot.
+Call `bridge:PublishAll(player)` after initial MatchPlace admission/reconnect only once the player is fully admitted and the server-derived match context is available. Call `bridge:Destroy()` on runtime cleanup. The five remotes being provisioned does not itself deliver the initial snapshot.
 
 ## Phase revision synchronization
 
