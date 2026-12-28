@@ -244,6 +244,8 @@ local recoveryService = MatchService.new({
 	Clock = os.clock,
 })
 recoveryService._match = {
+	RosterUserIds = {},
+	PhaseHistory = {},
 	MatchId = recoveryCandidate.MatchId,
 	MapId = "HollowForest",
 	MapVersion = "HF_RECOVERY_TEST_1",
@@ -295,6 +297,8 @@ recoveryOutcome.ValidateStoredCandidate = function()
 	error("FinalizedHistoricalOutcomeMustNotBeReevaluated")
 end
 recoveryService._match = {
+	RosterUserIds = {},
+	PhaseHistory = {},
 	MatchId = recoveryCandidate.MatchId,
 	MapId = "HollowForest",
 	MapVersion = "HF_RECOVERY_TEST_1",
