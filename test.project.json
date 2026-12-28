@@ -35,6 +35,9 @@
         "$className": "StarterPlayerScripts",
         "ShopBridgeTest": {
           "$path": "tests/ShopBridgeTest.client.lua"
+        },
+        "LobbyControllerMapVoteSyncTest": {
+          "$path": "tests/LobbyControllerMapVoteSyncTest.client.lua"
         }
       }
     }
