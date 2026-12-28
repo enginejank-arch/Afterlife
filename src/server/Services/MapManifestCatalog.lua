@@ -66,8 +66,8 @@ local manifests = {
 			{ ResourceId = "HF_ELECTRICAL_CACHE", RegionId = "HF_FACILITY_INTERIOR", ItemIds = { "ITEM_ELECTRICAL_COMPONENT" } },
 		},
 		ShelterZones = {
-			{ ZoneId = "HF_SHELTER_CLEARING_A", RegionId = "HF_SHELTER_CLEARINGS" },
-			{ ZoneId = "HF_SHELTER_CLEARING_B", RegionId = "HF_FOREST_EDGE" },
+			{ ZoneId = "HF_SHELTER_FOREST_EDGE", RegionId = "HF_FOREST_EDGE", CandidateAllowedBuildables = { "KIT_NOISE_DECOY", "KIT_NOISE_DAMPENER", "KIT_CONCEALED_SHELTER" } },
+			{ ZoneId = "HF_SHELTER_CLEARING", RegionId = "HF_SHELTER_CLEARINGS", CandidateAllowedBuildables = { "KIT_NOISE_DECOY", "KIT_NOISE_DAMPENER", "KIT_CONCEALED_SHELTER" } },
 		},
 	},
 	RookeryFairgrounds = {
@@ -116,7 +116,10 @@ local manifests = {
 			{ ResourceId = "RF_MEDICAL_CACHE", RegionId = "RF_FIRST_AID_PAVILION", ItemIds = { "ITEM_MEDICAL_SUPPLY" } },
 			{ ResourceId = "RF_SERVICE_ELECTRICAL_CACHE", RegionId = "RF_SERVICE_YARD", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL" } },
 		},
-		ShelterZones = { { ZoneId = "RF_FIRST_AID_SHELTER", RegionId = "RF_FIRST_AID_PAVILION" } },
+		ShelterZones = {
+			{ ZoneId = "RF_SHELTER_MAIN", RegionId = "RF_FIRST_AID_PAVILION", CandidateAllowedBuildables = { "KIT_CROWD_BARRIER", "KIT_EMERGENCY_LIGHT", "KIT_REINFORCED_SHELTER" } },
+			{ ZoneId = "RF_SHELTER_SERVICE", RegionId = "RF_SERVICE_YARD", CandidateAllowedBuildables = { "KIT_CROWD_BARRIER", "KIT_EMERGENCY_LIGHT" } },
+		},
 	},
 	AshglassFoundry = {
 		MapId = "AshglassFoundry",
@@ -164,7 +167,10 @@ local manifests = {
 			{ ResourceId = "AF_FURNACE_COMPONENT_CACHE", RegionId = "AF_FURNACE_HALL", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_FUEL_CELL" } },
 			{ ResourceId = "AF_PUMP_REPAIR_CACHE", RegionId = "AF_PUMP_COOLING_PLANT", ItemIds = { "ITEM_REPAIR_KIT", "ITEM_METAL" } },
 		},
-		ShelterZones = { { ZoneId = "AF_BREAK_ROOM_SHELTER", RegionId = "AF_BREAK_ROOM_SHELTER" } },
+		ShelterZones = {
+			{ ZoneId = "AF_SHELTER_BREAKROOM", RegionId = "AF_BREAK_ROOM_SHELTER", CandidateAllowedBuildables = { "KIT_COOLANT_LINE", "KIT_WORKLIGHT", "KIT_REINFORCED_SHELTER" } },
+			{ ZoneId = "AF_SHELTER_CONTROL", RegionId = "AF_CONTROL_LOFT", CandidateAllowedBuildables = { "KIT_FIRE_SUPPRESSION", "KIT_WORKLIGHT" } },
+		},
 	},
 	ForgottenValley = {
 		MapId = "ForgottenValley",
@@ -215,8 +221,9 @@ local manifests = {
 			{ ResourceId = "FV_FLOOD_CORRIDOR_SALVAGE", RegionId = "FV_FLOOD_CORRIDOR", ItemIds = { "ITEM_WOOD", "ITEM_SCRAP" } },
 		},
 		ShelterZones = {
-			{ ZoneId = "FV_HIGH_GROUND_SHELTER_A", RegionId = "FV_HIGH_GROUND_SHELTER_ZONES" },
-			{ ZoneId = "FV_HIGH_GROUND_SHELTER_B", RegionId = "FV_RESIDENTIAL_DISTRICT" },
+			{ ZoneId = "FV_SHELTER_RESIDENTIAL", RegionId = "FV_RESIDENTIAL_DISTRICT", CandidateAllowedBuildables = { "KIT_FLOOD_BARRIER", "KIT_EMERGENCY_LIGHT", "KIT_REINFORCED_SHELTER" } },
+			{ ZoneId = "FV_SHELTER_HIGH_GROUND", RegionId = "FV_HIGH_GROUND_SHELTER_ZONES", CandidateAllowedBuildables = { "KIT_SIGNAL_BEACON", "KIT_EMERGENCY_LIGHT", "KIT_REINFORCED_SHELTER" } },
+			{ ZoneId = "FV_SHELTER_UNDERGROUND", RegionId = "FV_UNDERGROUND_SHELTER", CandidateAllowedBuildables = { "KIT_FLOOD_BARRIER", "KIT_EMERGENCY_LIGHT", "KIT_REINFORCED_SHELTER" } },
 		},
 	},
 	CinderlineRidge = {
@@ -266,7 +273,10 @@ local manifests = {
 			{ ResourceId = "CR_WATER_PUMP_COMPONENTS", RegionId = "CR_WATER_TANK_CREEK", ItemIds = { "ITEM_ELECTRICAL_COMPONENT", "ITEM_METAL" } },
 			{ ResourceId = "CR_QUARRY_SALVAGE", RegionId = "CR_QUARRY", ItemIds = { "ITEM_WOOD", "ITEM_SCRAP", "ITEM_METAL" } },
 		},
-		ShelterZones = { { ZoneId = "CR_CAMPGROUND_SHELTER", RegionId = "CR_CAMPGROUND_SHELTER" } },
+		ShelterZones = {
+			{ ZoneId = "CR_SHELTER_CAMPGROUND", RegionId = "CR_CAMPGROUND_SHELTER", CandidateAllowedBuildables = { "KIT_SMOKE_FILTER", "KIT_WATER_HOSE", "KIT_REINFORCED_SHELTER" } },
+			{ ZoneId = "CR_SHELTER_RANGER", RegionId = "CR_RANGER_STATION", CandidateAllowedBuildables = { "KIT_SMOKE_FILTER", "KIT_EMERGENCY_BEACON" } },
+		},
 	},
 }
 
