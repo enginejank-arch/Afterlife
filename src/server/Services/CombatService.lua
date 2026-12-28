@@ -348,13 +348,18 @@ function Service:GetParticipantCombatSnapshot(matchId: string, player: any)
 		end
 	end
 	local participantState = raw.ParticipantState
+	if typeof(participantState) ~= "table"
+		or participantState.PhaseRevision ~= match.PhaseRevision then
+		return "Unavailable", nil, "ParticipantPhaseRevisionMismatch"
+	end
 	return "Found", freezeDeep({
 		MatchId = match.MatchId,
 		Health = raw.Health,
 		MaxHealth = raw.MaxHealth,
 		StatusEffects = statusEffects,
 		ParticipationState = if typeof(participantState) == "table" then participantState.ParticipationState else nil,
-		ParticipantStateRevision = if typeof(participantState) == "table" then participantState.StateRevision else nil,
+		ParticipantStateRevision = participantState.StateRevision,
+		ParticipantPhaseRevision = participantState.PhaseRevision,
 		CombatRevision = match.Revision,
 		PhaseRevision = match.PhaseRevision,
 	}), nil
