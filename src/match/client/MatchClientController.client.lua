@@ -291,8 +291,15 @@ for index, row in ipairs(settingRows) do
 	settingButtons[row.Key] = { Button = button, Label = row.Label }
 end
 
-settingsCloseButton.NextSelectionDown = settingButtons.TextScale.Button
-settingButtons.TextScale.Button.NextSelectionUp = settingsCloseButton
+local previousSelection = settingsCloseButton
+for _, row in ipairs(settingRows) do
+	local currentButton = settingButtons[row.Key].Button
+	previousSelection.NextSelectionDown = currentButton
+	currentButton.NextSelectionUp = previousSelection
+	previousSelection = currentButton
+end
+previousSelection.NextSelectionDown = settingsCloseButton
+settingsCloseButton.NextSelectionUp = previousSelection
 
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
@@ -330,6 +337,9 @@ local function refreshSettings()
 	local scale = settings:Get("TextScale")
 	title.TextSize = math.floor(16 * scale)
 	phase.TextSize = math.floor(13 * scale)
+	settingsTitle.TextSize = math.floor(14 * scale)
+	settingsCloseButton.TextSize = math.floor(10 * scale)
+	settingsButton.TextSize = math.floor(10 * scale)
 	detail.TextSize = math.floor(11 * scale)
 	conditionLabel.TextSize = math.floor(11 * scale)
 	healthLabel.TextSize = math.floor(10 * scale)
