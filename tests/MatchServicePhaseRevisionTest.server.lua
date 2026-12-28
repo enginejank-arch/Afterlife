@@ -23,7 +23,9 @@ local config = {
 	end,
 }
 
+local objectiveChanged = Instance.new("BindableEvent")
 local objectiveService = {
+	ObjectiveChanged = objectiveChanged,
 	GetOutcomeSnapshot = function()
 		return {
 			ExtractionReady = false,
@@ -81,6 +83,8 @@ expect(active.PhaseRevision == 3, "second phase transition increments revision")
 
 service._destroyed = true
 service:_stopTimer()
+service._objectiveConnection:Disconnect()
 service.PhaseChanged:Destroy()
+objectiveChanged:Destroy()
 
 print("MatchServicePhaseRevisionTest: passed")
