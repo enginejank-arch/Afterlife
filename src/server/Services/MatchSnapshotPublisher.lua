@@ -172,10 +172,14 @@ function MatchSnapshotPublisher:PublishAll(player: Player): (boolean, string?)
 	for domainType in pairs(self._providers) do table.insert(domains, domainType) end
 	if #domains == 0 then return false, "NoDomainsRegistered" end
 	table.sort(domains)
+	local failures = {}
 	for _, domainType in ipairs(domains) do
 		local published, reason = self:PublishDomain(player, domainType)
-		if not published then return false, domainType .. ":" .. tostring(reason) end
+		if not published then
+			table.insert(failures, domainType .. ":" .. tostring(reason))
+		end
 	end
+	if #failures > 0 then return false, table.concat(failures, ";") end
 	return true, nil
 end
 
