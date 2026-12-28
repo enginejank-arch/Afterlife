@@ -35,7 +35,10 @@ local function fixture()
 		ResultId = "RESULT_1",
 		ResultRevision = 1,
 		ResultFingerprint = "result-fingerprint-1",
-		Participants = { { UserId = 2001, Role = "Survivor" } },
+		Participants = {
+			{ UserId = 2001, Role = "Survivor" },
+			{ UserId = 2002, Role = "Threat" },
+		},
 	}
 	local grant = {
 		GrantId = "MATCH_1:2001:REWARD_V1",
