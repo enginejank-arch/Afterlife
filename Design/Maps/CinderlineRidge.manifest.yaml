@@ -33,8 +33,17 @@ map:
     ThreatAbilityDefinitions: Folder
   spawnMarkers:
     survivor:
-      - CR_SURVIVOR_SPAWN_RANGER_A
-      - CR_SURVIVOR_SPAWN_RANGER_B
+      - CR_SURVIVOR_SPAWN_01
+      - CR_SURVIVOR_SPAWN_02
+      - CR_SURVIVOR_SPAWN_03
+      - CR_SURVIVOR_SPAWN_04
+      - CR_SURVIVOR_SPAWN_05
+      - CR_SURVIVOR_SPAWN_06
+      - CR_SURVIVOR_SPAWN_07
+      - CR_SURVIVOR_SPAWN_08
+      - CR_SURVIVOR_SPAWN_09
+      - CR_SURVIVOR_SPAWN_10
+      - CR_SURVIVOR_SPAWN_11
     controller: CR_CONTROLLER_ANCHOR
   regions:
     - CR_RANGER_STATION
