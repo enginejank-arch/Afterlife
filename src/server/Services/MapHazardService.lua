@@ -57,7 +57,9 @@ function MapHazardService.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	self._matches = {}
 	self._destroyed = false
-	self.HazardChanged = Instance.new("BindableEvent")
+	self.HazardChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
 	return self
 end
 
