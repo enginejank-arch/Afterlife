@@ -725,7 +725,8 @@ function MatchService:HandlePlayerRemoving(player: any)
 	local grace = self._config.DisconnectGraceSeconds or 45
 	task.delay(grace, function()
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
-			or self._match.Outcome ~= nil or not self._match.PendingDisconnectUserIds[userId] then
+			or self._match.Outcome ~= nil or self._match.ResolutionPending
+			or not self._match.PendingDisconnectUserIds[userId] then
 			return
 		end
 		self._match.PendingDisconnectUserIds[userId] = nil
