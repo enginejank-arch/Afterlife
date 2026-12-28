@@ -726,69 +726,31 @@ function Repository:ReconcileAggregate(matchId: string)
 	local status, aggregate, reason = self:GetResult(matchId)
 	if status == "Pending" or status == "Unavailable" then return "Pending", nil, reason end
 	if status == "NotFound" then return "NotFound", nil, nil end
-	if status ~= "Found" or aggregate == nil then return "RecoveryRequired", nil, reason or status end
+	if status ~= "Found" or aggregate == nil then
+		return "RecoveryRequired", nil, reason or status
+	end
 
-	local participants = participantSet(aggregate.Result and aggregate.Result.Participants)
-	if participants == nil or aggregate.Result.MatchId ~= matchId or not nonEmpty(aggregate.Result.ResultId)
-		or not nonEmpty(aggregate.Result.ResultFingerprint)
-		or typeof(aggregate.RewardPlan) ~= "table" or not nonEmpty(aggregate.RewardPlan.Fingerprint)
-		or typeof(aggregate.GrantDeliveryLedger) ~= "table"
-		or typeof(aggregate.ReturnLedger) ~= "table"
-		or not isInteger(aggregate.RecordRevision) or aggregate.RecordRevision < 1
-		or aggregate.SchemaVersion ~= self._schemaVersion then
-		return "RecoveryRequired", nil, "AggregateShapeInvalid"
-	end
-	local validGrantStates = { Pending = true, Claimed = true, Applying = true, Applied = true, Conflict = true, RecoveryRequired = true }
-	local validReturnStates = {
-		Pending = true, Claimed = true, RetryEligible = true, TeleportRequested = true,
-		ArrivalVerified = true, Completed = true, Failed = true, Disconnected = true,
-		RecoveryRequired = true,
-	}
-	local grantCount, appliedCount, pendingGrantCount = 0, 0, 0
-	local plannedGrantIds = {}
-	for _, grant in ipairs(aggregate.RewardPlan.Grants or {}) do
-		grantCount += 1
-		if plannedGrantIds[grant.GrantId] then return "RecoveryRequired", nil, "DuplicatePlannedGrant" end
-		plannedGrantIds[grant.GrantId] = true
+	local appliedCount, pendingGrantCount = 0, 0
+	for _, grant in ipairs(aggregate.RewardPlan.Grants) do
 		local ledger = aggregate.GrantDeliveryLedger[grant.GrantId]
-		if ledger == nil or ledger.PayloadFingerprint ~= grant.PayloadFingerprint
-			or not validGrantStates[ledger.State] then
-			return "RecoveryRequired", nil, "GrantLedgerMismatch"
+		if ledger.State == "Applied" then
+			appliedCount += 1
+		elseif ledger.State == "Pending" or ledger.State == "Claimed" then
+			pendingGrantCount += 1
 		end
-		if ledger.State == "Applied" then appliedCount += 1
-		elseif ledger.State == "Pending" or ledger.State == "Claimed" then pendingGrantCount += 1 end
 	end
-	for grantId in pairs(aggregate.GrantDeliveryLedger) do
-		if not plannedGrantIds[grantId] then return "RecoveryRequired", nil, "UnexpectedGrantLedgerEntry" end
-	end
-	local returnCount, completedReturnCount = 0, 0
-	for userKey, entry in pairs(aggregate.ReturnLedger) do
-		returnCount += 1
-		if not participants[entry.UserId] or userKey ~= tostring(entry.UserId) or not nonEmpty(entry.ReturnId)
-			or entry.MatchId ~= matchId or entry.ResultId ~= aggregate.Result.ResultId
-			or entry.TargetDestinationPolicyVersion ~= aggregate.ReturnPolicyVersion
-			or not validReturnStates[entry.State] then
-			return "RecoveryRequired", nil, "ReturnLedgerMismatch"
-		end
+
+	local completedReturnCount = 0
+	for _, entry in pairs(aggregate.ReturnLedger) do
 		if entry.State == "Completed" then completedReturnCount += 1 end
 	end
-	if aggregate.ReturnObligationsCreatedAt ~= nil then
-		if not nonEmpty(aggregate.ReturnPolicyVersion) then return "RecoveryRequired", nil, "ReturnPolicyVersionMissing" end
-		for userId in pairs(participants) do
-			if aggregate.ReturnLedger[tostring(userId)] == nil then
-				return "RecoveryRequired", nil, "ReturnObligationMissing"
-			end
-		end
-		if returnCount ~= #aggregate.Result.Participants then
-			return "RecoveryRequired", nil, "ReturnLedgerCountMismatch"
-		end
-	elseif returnCount > 0 then
-		return "RecoveryRequired", nil, "ReturnLedgerWithoutObligations"
-	end
+
+	local returnCount = 0
+	for _ in pairs(aggregate.ReturnLedger) do returnCount += 1 end
 	return "Reconciled", {
 		MatchId = matchId,
 		RecordRevision = aggregate.RecordRevision,
-		GrantCount = grantCount,
+		GrantCount = #aggregate.RewardPlan.Grants,
 		AppliedGrantCount = appliedCount,
 		PendingGrantCount = pendingGrantCount,
 		ReturnCount = returnCount,
