@@ -108,6 +108,14 @@
         "MatchClientPublicationFactoryTest.server.lua",
         "SurvivorClientPublicationBridgeTest.server.lua"
       ]
+    },
+    "security-and-trust": {
+      "owner": "Agent 6",
+      "required": [
+        "MovementValidatorTest.server.lua",
+        "ProximityPromptMovementSecurityTest.server.lua",
+        "TrustedInteractionAdapterSecurityTest.server.lua"
+      ]
     }
   },
   "crossAgentContracts": {
