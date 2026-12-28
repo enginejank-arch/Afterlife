@@ -33,6 +33,21 @@ for _, mapId in ipairs(ids) do
 	for _, objective in ipairs(compiled.Objectives) do
 		assert(objective.RequiredProgress == nil, "Unapproved objective progress must remain unset")
 	end
+	for _, hazard in ipairs(compiled.HazardZones) do
+		assert(typeof(hazard.HazardType) == "string", "Hazard type identity must survive compilation")
+		assert(hazard.PrototypeOnly == true and hazard.RuntimeEffectImplemented == false,
+			"Hazard effect readiness must remain explicitly false")
+		assert(hazard.FuelLoad == nil and hazard.FloodEligible == nil and hazard.FirebreakActive == nil,
+			"Unapproved hazard tuning and eligibility flags must not leak into compiled output")
+	end
+	for _, zone in ipairs(compiled.ShelterZones) do
+		assert(zone.PrototypeOnly == true and zone.PlacementValidationImplemented == false,
+			"Shelter placement must remain explicitly prototype-only")
+	end
+	for _, resource in ipairs(compiled.Resources) do
+		assert(resource.PrototypeOnly == true and resource.Quantity == nil,
+			"Resource definitions must remain identity-only until quantity approval")
+	end
 	assert(table.isfrozen(compiled) and table.isfrozen(compiled.Objectives) and table.isfrozen(compiled.Interactions),
 		"Compiled output must be deeply frozen")
 	local production, productionReason = Compiler.Compile(mapId, { Purpose = "Production" })
@@ -145,6 +160,12 @@ table.insert(invalidShelterInteraction.Interactions, {
 local invalidShelterResult, invalidShelterReason = Compiler.CompileManifest(invalidShelterInteraction, definition, { Purpose = "Authoring" })
 assert(invalidShelterResult == nil and invalidShelterReason == "InvalidShelterInteraction:INT_HF_SHELTER_BAD",
 	"Shelter placement interactions require a buildable identity")
+
+local missingHazardType = deepClone(base)
+missingHazardType.HazardZones[1].HazardType = nil
+local missingHazardResult, missingHazardReason = Compiler.CompileManifest(missingHazardType, definition, { Purpose = "Authoring" })
+assert(missingHazardResult == nil and missingHazardReason == "HazardTypeMissing:" .. base.HazardZones[1].HazardId,
+	"Hazard definitions require explicit type identity")
 
 local invalidRegion = deepClone(base)
 invalidRegion.HazardZones[1].RegionId = "UNKNOWN_REGION"
