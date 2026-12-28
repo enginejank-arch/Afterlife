@@ -778,12 +778,35 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	local match = self._match
 	if match.Phase == "Returning" or match.Phase == "Closed" then return false, "MatchAlreadyClosed" end
 	if not VALID_OUTCOMES[outcome] then return false, "InvalidOutcome" end
+	if self._resolving then return false, "ResolutionPending" end
 	if match.Outcome ~= nil then
-		return match.Outcome == outcome, if match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
+		if match.Outcome ~= outcome then return false, "OutcomeAlreadyCommitted" end
+		if self._resultRetryScheduled then return false, "ResolutionPending" end
+		if match.RewardHandoffPending == true then
+			local activationOk, activated, activationReason = pcall(
+				self._rewards.SetActiveMatch, self._rewards, match.MatchId
+			)
+			if not activationOk or activated ~= true then
+				self:_scheduleResultRetry(outcome)
+				return false, activationReason or "RewardHandoffPending"
+			end
+			match.RewardHandoffPending = false
+			task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+		end
+		if match.Phase ~= "Results" then
+			match.ResultTransitionPending = true
+			local transitioned, transitionReason = self:_setPhase("Results")
+			if not transitioned then
+				self:_scheduleResultRetry(outcome)
+				return false, transitionReason or "ResultsPhaseTransitionPending"
+			end
+			match.ResultTransitionPending = false
+		end
+		return true, nil
 	end
 	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
 	if match.PendingOutcome ~= nil and match.PendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
-	if self._resolving or self._resultRetryScheduled then return false, "ResolutionPending" end
+	if self._resultRetryScheduled then return false, "ResolutionPending" end
 
 	if match.PendingOutcome == nil then
 		local context = table.clone(match.RuntimeContext)
@@ -885,11 +908,27 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	match.ResultAggregate = resultAggregate
 	match.PendingOutcome = nil
 	self._pendingOutcome = nil
-	pcall(function() self._rewards:SetActiveMatch(match.MatchId) end)
+	local activationOk, activated, activationReason = pcall(
+		self._rewards.SetActiveMatch, self._rewards, match.MatchId
+	)
+	if not activationOk or activated ~= true then
+		match.RewardHandoffPending = true
+		match.ResultTransitionPending = true
+		self._resolving = false
+		self:_scheduleResultRetry(outcome)
+		return false, activationReason or "RewardHandoffPending"
+	end
+	match.RewardHandoffPending = false
 	task.spawn(function() pcall(function() self._rewards:DeliverPending(match.MatchId) end) end)
+	match.ResultTransitionPending = true
 	local transitioned, phaseReason = self:_setPhase("Results")
+	if not transitioned then
+		self._resolving = false
+		self:_scheduleResultRetry(outcome)
+		return false, phaseReason or "ResultsPhaseTransitionPending"
+	end
+	match.ResultTransitionPending = false
 	self._resolving = false
-	if not transitioned then return false, phaseReason end
 	return true, nil
 end
 
