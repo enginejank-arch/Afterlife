@@ -102,15 +102,27 @@ expect(initial.DomainRevision == 0 and initial.Payload.Eligible == true,
 expect(#initial.Payload.Objectives == 2 and initial.Payload.ActiveCount == 1
 	and initial.Payload.CompletedCount == 1,
 	"include only visible Survivor objectives")
-expect(initial.Payload.Objectives[1].ObjectiveId == "HF_GEN_00"
-	or initial.Payload.Objectives[1].ObjectiveId == "HF_GEN_01",
-	"preserve stable objective identities")
+local initialIds = {}
+for _, item in ipairs(initial.Payload.Objectives) do initialIds[item.ObjectiveId] = true end
+expect(initialIds.HF_GEN_00 == true and initialIds.HF_GEN_01 == true,
+	"preserve stable visible objective identities")
 for _, item in ipairs(initial.Payload.Objectives) do
 	expect(item.Dependencies == nil and item.ContributorUserIds == nil and item.CreatedAt == nil,
 		"omit dependency graph, contributor identities and timestamps")
 	expect(item.ObjectiveType ~= "Threat" and item.State ~= "Locked",
 		"omit Threat-only and locked objectives")
 end
+
+objectiveChanged:Fire("ProgressUpdated", "other-match", {
+	ObjectiveId = "HF_GEN_01", MapId = "HollowForest",
+	ObjectiveType = "Primary", State = "InProgress",
+})
+local otherMatchContext = { MatchId = "other-match", MapId = "HollowForest", PhaseRevision = 2 }
+expect(provider:GetSafeSnapshot(survivor, otherMatchContext) == nil,
+	"scope a provider instance to its first runtime match")
+local unchanged = provider:GetSafeSnapshot(survivor, context)
+expect(unchanged ~= nil and unchanged.DomainRevision == 0,
+	"ignore objective events from another match")
 
 local progressObjective = {
 	ObjectiveId = "HF_GEN_01",
@@ -122,10 +134,13 @@ objectiveChanged:Fire("ProgressUpdated", "match-1", progressObjective)
 objectives[1].State = "InProgress"
 objectives[1].CurrentProgress = 1
 local progressed = provider:GetSafeSnapshot(survivor, context)
-expect(progressed ~= nil and progressed.DomainRevision == 1
-	and progressed.Payload.Objectives[2].CurrentProgress == 1
-	or progressed ~= nil and progressed.DomainRevision == 1
-		and progressed.Payload.Objectives[1].CurrentProgress == 1,
+local progressedValue = nil
+if progressed ~= nil then
+	for _, item in ipairs(progressed.Payload.Objectives) do
+		if item.ObjectiveId == "HF_GEN_01" then progressedValue = item.CurrentProgress end
+	end
+end
+expect(progressed ~= nil and progressed.DomainRevision == 1 and progressedValue == 1,
 	"advance board revision on visible objective progress")
 
 local failedVisible = {
