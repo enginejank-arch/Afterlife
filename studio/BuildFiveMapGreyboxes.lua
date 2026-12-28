@@ -462,7 +462,7 @@ local function buildMap(root: Folder, map)
 		local midpoint = (a + b) * 0.5
 		local road = makePart(geometry, "PrototypeRoute_" .. index, Vector3.new(18, 1, math.max(12, delta.Magnitude)), CFrame.lookAt(midpoint + Vector3.new(0, 0.5, 0), b), Enum.Material.Asphalt, DARK_COLOR)
 		road.CanCollide = true
-		setAttributes(road, {PrototypeOnly = true, RouteReviewRequired = true})
+		setAttributes(road, {PrototypeOnly = true, RouteReviewRequired = true, FromRegionId = link[1], ToRegionId = link[2]})
 	end
 
 	for index, spawnName in ipairs(map.spawns) do
