@@ -25,20 +25,64 @@ for _, spec in ipairs(mapSpecs) do
 	local mapVersion = spec.Id .. "_EFFECT_TEST_1"
 	local zones = Instance.new("Folder")
 	zones.Name = "HazardZones"
+	zones.Parent = game:GetService("Workspace")
 	local region = Instance.new("Folder")
 	region.Name = "REGION_TEST"
-	local warnings = Instance.new("Folder")
-	warnings.Name = "HazardWarnings"
-	warnings.Parent = region
-	local warningPart = Instance.new("Part")
-	warningPart.Name = "WarningMarker"
-	warningPart.Anchored = true
-	warningPart.Parent = warnings
+	region.Parent = zones
+
+	local function addPart(folderName: string, partName: string): BasePart
+		local folder = Instance.new("Folder")
+		folder.Name = folderName
+		folder.Parent = region
+		local part = Instance.new("Part")
+		part.Name = partName
+		part.Anchored = true
+		part.Parent = folder
+		return part
+	end
+	local function addEmitter(folderName: string, emitterName: string)
+		local part = addPart(folderName, folderName .. "Node")
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = emitterName
+		emitter.Enabled = false
+		emitter.Parent = part
+		return emitter
+	end
+
+	local warningPart = addPart("HazardWarnings", "WarningMarker")
 	local warningEmitter = Instance.new("ParticleEmitter")
 	warningEmitter.Name = "WarningEmitter"
 	warningEmitter.Enabled = false
 	warningEmitter.Parent = warningPart
-	region.Parent = zones
+	addPart("RootSnareTraps", "RootTrap")
+	local resonanceEmitter = addEmitter("ResonanceNodes", "ResonancePulse")
+	local resonanceSound = Instance.new("Sound")
+	resonanceSound.Name = "ResonanceSound"
+	resonanceSound.Parent = resonanceEmitter.Parent
+	addPart("MirrorLureVisuals", "MirrorLure")
+	local ride = addPart("RideMechanisms", "RideMechanism")
+	ride:SetAttribute("ReversibleMechanic", true)
+	ride:SetAttribute("RuinedSeasonReversed", false)
+	addPart("ShowtimeStage", "ShowtimeStagePart")
+	local forge = addPart("ForgeControls", "ForgeControl")
+	forge:SetAttribute("ThreatLockable", true)
+	forge:SetAttribute("RuinedSeasonLocked", false)
+	addEmitter("WindEffects", "Wind")
+	local flood = addPart("FloodSurface", "FloodSurface")
+	flood:SetAttribute("FloodRiseStuds", 1)
+	flood:SetAttribute("FloodRiseSeconds", 0.01)
+	local light = addPart("PowerLights", "PowerLight")
+	local pointLight = Instance.new("PointLight")
+	pointLight.Parent = light
+	local structural = addPart("StructuralShockBlockers", "ShockBlocker")
+	structural.CanCollide = false
+	structural:SetAttribute("ThreatEffectEligible", true)
+	addEmitter("FuelNodes", "Fuel")
+	addEmitter("SmokeEffects", "Smoke")
+	local timber = addPart("FallingTimber", "Timber")
+	timber:SetAttribute("FallAxis", Vector3.new(0, 1, 0))
+	timber:SetAttribute("FallAngleRadians", 0.1)
+	timber:SetAttribute("FallDurationSeconds", 0.01)
 
 	local service = MapHazardService.new({ Clock = function() return now end })
 	local context = {
@@ -84,8 +128,31 @@ for _, spec in ipairs(mapSpecs) do
 		expect(applied, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " warning application: " .. tostring(applyReason))
 		local cleared, _, clearReason = service:ClearHazard(matchId, effectId, "TestCleanup")
 		expect(cleared, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " warning cleanup: " .. tostring(clearReason))
+
+		if ability.EffectRoute == "MapHazard" then
+			local activeEffectId = "ACTIVE_" .. spec.Id .. "_" .. ability.AbilityId
+			local activeStatus, _, activeReason = service:ApplyHazard(matchId, {
+				EffectId = activeEffectId,
+				EffectDefinitionId = ability.EffectDefinitionId,
+				EffectDefinitionVersion = "TEST_1",
+				MapVersion = mapVersion,
+				RegionId = "REGION_TEST",
+				TargetId = "REGION_TEST",
+				SourceUserId = 1001,
+				PhaseRevision = 1,
+				State = "Active",
+				ExpiresAt = now + 10,
+				PayloadFingerprint = "ACTIVE_" .. activeEffectId,
+				TargetWalkSpeed = 8,
+				TargetUserIds = {},
+			})
+			expect(activeStatus, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active effect: " .. tostring(activeReason))
+			local activeCleared, _, activeClearReason = service:ClearHazard(matchId, activeEffectId, "TestCleanup")
+			expect(activeCleared, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active cleanup: " .. tostring(activeClearReason))
+		end
 		count += 1
 	end
+	task.wait(0.05)
 	local readiness = service:GetReadiness(matchId)
 	expect(readiness.PendingEffectCount, 0, spec.Id .. " pending telegraph effects")
 	expect(service:DestroyMatch(matchId, "CoverageTest"), true, spec.Id .. " hazard match cleanup")
