@@ -140,6 +140,9 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 
 	local self = setmetatable({}, ObjectiveInteractionAdapter)
 	self._players = dependencies.Players or game:GetService("Players")
+	self._isPlayer = dependencies.IsPlayer or function(player)
+		return typeof(player) == "Instance" and player:IsA("Player") and player.Parent == self._players
+	end
 	self._workspace = dependencies.Workspace or workspace
 	self._objectives = dependencies.ObjectiveService
 	self._roles = dependencies.RoleService
@@ -212,7 +215,7 @@ function ObjectiveInteractionAdapter:_onTriggered(matchId: string, markerId: str
 	if self._destroyed or match == nil or descriptor == nil then
 		return self:_reject(matchId, markerId, player, "InteractionUnavailable")
 	end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+	if not self._isPlayer(player) or player.Parent ~= self._players then
 		return self:_reject(matchId, markerId, nil, "InvalidPlayer")
 	end
 	if not self:_consumeToken(player.UserId) then
