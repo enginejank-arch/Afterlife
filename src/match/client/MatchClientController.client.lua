@@ -234,31 +234,46 @@ local function inputLabel(): string
 	return "KEYBOARD / MOUSE"
 end
 
+local remoteStatus = "MATCH CHANNELS OFFLINE"
+local boundRemotes = {}
+
 local function render()
 	local view = state:GetView()
-	if view.MatchId == nil then return end
+	if view.MatchId == nil then
+		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
+		return
+	end
+	remoteStatus = "LIVE SNAPSHOT"
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
-	detail.Text = string.format("%s  |  PHASE REV %d  |  MAP %s",
-		inputLabel(), view.PhaseRevision, tostring(view.MapVersion or "—"))
+	detail.Text = string.format("%s  |  %s · REV %d  |  MAP %s",
+		inputLabel(), remoteStatus, view.PhaseRevision, tostring(view.MapVersion or "—"))
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(render)
 
 local function bindRemote(remote: Instance)
-	if not remote:IsA("RemoteEvent") then return end
+	if boundRemotes[remote] or not remote:IsA("RemoteEvent") then return end
+	if remote.Name ~= REMOTE_NAMES.MatchSnapshot
+		and remote.Name ~= REMOTE_NAMES.MatchNotification
+		and remote.Name ~= REMOTE_NAMES.MatchStatusResponse then return end
+	boundRemotes[remote] = true
 	if remote.Name == REMOTE_NAMES.MatchSnapshot then
 		remote.OnClientEvent:Connect(function(envelope)
 			local accepted = state:ApplySnapshot(envelope)
-			if accepted then render() end
+			if accepted then render() else
+				local _, reason = state:ApplySnapshot(envelope)
+				if reason ~= nil then remoteStatus = "SNAPSHOT REJECTED" end
+			end
 		end)
 	elseif remote.Name == REMOTE_NAMES.MatchNotification then
 		remote.OnClientEvent:Connect(function(envelope)
 			local accepted = state:ApplyNotification(envelope)
 			if accepted then
 				local view = state:GetView()
-				detail.Text = string.format("%s · revision %d",
-					view.LastNotification.EventType, view.LastNotification.DomainRevision)
+				remoteStatus = view.LastNotification.EventType
+				detail.Text = string.format("%s  |  %s · REV %d",
+					inputLabel(), remoteStatus, view.LastNotification.DomainRevision)
 			end
 		end)
 	elseif remote.Name == REMOTE_NAMES.MatchStatusResponse then
@@ -272,6 +287,15 @@ local function bindRemoteFolder(folder: Instance)
 	if not folder:IsA("Folder") or folder.Name ~= "RuinedSeasonRemotes" then return end
 	for _, child in ipairs(folder:GetChildren()) do bindRemote(child) end
 	folder.ChildAdded:Connect(bindRemote)
+	local snapshotReady = folder:FindFirstChild(REMOTE_NAMES.MatchSnapshot)
+	local notificationReady = folder:FindFirstChild(REMOTE_NAMES.MatchNotification)
+	local responseReady = folder:FindFirstChild(REMOTE_NAMES.MatchStatusResponse)
+	if snapshotReady and notificationReady and responseReady then
+		remoteStatus = "CHANNELS READY · WAITING FOR SNAPSHOT"
+	else
+		remoteStatus = "CHANNELS INCOMPLETE"
+	end
+	render()
 end
 
 local remoteFolder = ReplicatedStorage:FindFirstChild("RuinedSeasonRemotes")
