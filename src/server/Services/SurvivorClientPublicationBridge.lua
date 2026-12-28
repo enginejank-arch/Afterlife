@@ -9,6 +9,11 @@ local PARTICIPANT_DOMAINS = table.freeze({
 	SurvivorState = true,
 	Combat = true,
 })
+local SHELTER_EVENTS = table.freeze({
+	PlacementCommitted = true,
+	StructureDamaged = true,
+	StructureRepaired = true,
+})
 
 local function nonEmpty(value: any, maxLength: number): boolean
 	return typeof(value) == "string" and value ~= "" and #value <= maxLength
@@ -35,6 +40,11 @@ function Bridge.new(dependencies: any)
 	assert(typeof(dependencies.GetPlayerMatchContext) == "function", "GetPlayerMatchContextRequired")
 	assert(typeof(dependencies.GetPlayersForMatch) == "function", "GetPlayersForMatchRequired")
 	assert(dependencies.IsPlayer == nil or typeof(dependencies.IsPlayer) == "function", "IsPlayerInvalid")
+	if dependencies.ShelterService ~= nil then
+		assert(isBindableEvent(dependencies.ShelterService.StructureChanged),
+			"StructureChangedBindableEventRequired")
+		assert(nonEmpty(dependencies.MatchId, 128), "ShelterMatchIdRequired")
+	end
 
 	local self = setmetatable({}, Bridge)
 	self._publisher = dependencies.Publisher
@@ -43,6 +53,7 @@ function Bridge.new(dependencies: any)
 	self._getPlayerMatchContext = dependencies.GetPlayerMatchContext
 	self._getPlayersForMatch = dependencies.GetPlayersForMatch
 	self._isPlayer = dependencies.IsPlayer or isPlayerInstance
+	self._matchId = dependencies.MatchId
 	self._connections = {}
 	self._destroyed = false
 
@@ -60,6 +71,22 @@ function Bridge.new(dependencies: any)
 			self:_publishDomain(player, "Objectives", matchId)
 		end
 	end))
+	if dependencies.ShelterService ~= nil then
+		table.insert(self._connections, dependencies.ShelterService.StructureChanged.Event:Connect(function(
+			eventType: any,
+			structure: any
+		)
+			if self._destroyed or not SHELTER_EVENTS[eventType]
+				or typeof(structure) ~= "table" or structure.MatchId ~= self._matchId then
+				return
+			end
+			local ok, players = pcall(self._getPlayersForMatch, self._matchId)
+			if not ok or typeof(players) ~= "table" then return end
+			for _, player in ipairs(players) do
+				self:_publishDomain(player, "Shelters", self._matchId)
+			end
+		end))
+	end
 
 	return self
 end
