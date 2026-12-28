@@ -7,6 +7,13 @@ local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 local MatchArrivalService = {}
 MatchArrivalService.__index = MatchArrivalService
 
+local function mapsEqual(left: any, right: any): boolean
+	if typeof(left) ~= "table" or typeof(right) ~= "table" then return false end
+	for key, value in pairs(left) do if right[key] ~= value then return false end end
+	for key, value in pairs(right) do if left[key] ~= value then return false end end
+	return true
+end
+
 function MatchArrivalService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -68,7 +75,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		return false, "UntrustedTeleportSource"
 	end
 	local transferData = joinData.TeleportData
-	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
+	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string"
+		or typeof(transferData.LaunchAttemptId) ~= "string" or transferData.LaunchAttemptId == "" then
 		return false, "InvalidTransferData"
 	end
 
@@ -87,6 +95,17 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		player:SetAttribute("AfterlifeMatchAdmissionReason", "MapNotRuntimeReady")
 		return false, "Pending"
 	end
+	local mapDefinition = MapCatalog.GetDefinition(matchRecord.MapId)
+	local expectedBundle = MapCatalog.GetVersionBundle(matchRecord.MapId)
+	if typeof(mapDefinition) ~= "table" or typeof(expectedBundle) ~= "table"
+		or MapCatalog.IsVersionBundleReady(matchRecord.MapId) ~= true
+		or typeof(matchRecord.MapVersion) ~= "string"
+		or matchRecord.MapVersion ~= mapDefinition.MapVersion
+		or not mapsEqual(matchRecord.MapVersionBundle, expectedBundle)
+		or typeof(matchRecord.RosterRevision) ~= "number"
+		or matchRecord.RosterRevision < 1 or matchRecord.RosterRevision % 1 ~= 0 then
+		return false, "MatchVersionIdentityMismatch"
+	end
 	player:SetAttribute("AfterlifeMatchAdmissionReason", nil)
 
 	-- TeleportData is only a lookup hint. MatchBackend verifies the durable
@@ -97,7 +116,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 			transferData.LobbyId,
 			transferData.MatchId,
 			player,
-			self._privateServerId
+			self._privateServerId,
+			transferData.LaunchAttemptId
 		)
 		if accepted then
 			if typeof(result) == "table" then
