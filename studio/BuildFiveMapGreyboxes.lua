@@ -224,6 +224,7 @@ local function landmark(parent: Instance, kind: string, center: Vector3)
 		makePart(parent, "LoftSupport", Vector3.new(6, 20, 6), CFrame.new(center + Vector3.new(-12, 10, 0)), Enum.Material.Metal, DARK_COLOR)
 		makePart(parent, "LoftPlatform", Vector3.new(36, 3, 26), CFrame.new(center + Vector3.new(0, 20, 0)), Enum.Material.Metal, LIGHT_COLOR)
 		makePart(parent, "LoftConsole", Vector3.new(18, 8, 6), CFrame.new(center + Vector3.new(0, 25, -7)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "LoftAccessRamp", Vector3.new(14, 2, 30), CFrame.new(center + Vector3.new(0, 8, 26)) * CFrame.Angles(math.rad(-28), 0, 0), Enum.Material.Metal, BLOCKOUT_COLOR)
 	elseif kind == "BreakRoomShelter" then
 		makePart(parent, "BreakRoomShell", Vector3.new(30, 14, 24), CFrame.new(center + Vector3.new(0, 8, 0)), Enum.Material.Concrete, LIGHT_COLOR)
 		makePart(parent, "BreakRoomRoof", Vector3.new(34, 3, 28), CFrame.new(center + Vector3.new(0, 16, 0)), Enum.Material.Metal, DARK_COLOR)
@@ -235,12 +236,13 @@ local function landmark(parent: Instance, kind: string, center: Vector3)
 		makePart(parent, "CampCabin", Vector3.new(22, 12, 18), CFrame.new(center + Vector3.new(-12, 7, 0)), Enum.Material.WoodPlanks, DARK_COLOR)
 		for index = 1, 2 do
 			local tent = makePart(parent, "CampTent_" .. index, Vector3.new(14, 8, 12), CFrame.new(center + Vector3.new(12, 5, (index - 1.5) * 18)), Enum.Material.Fabric, LIGHT_COLOR)
-			tent.Shape = Enum.PartType.Ball
+			tent.Shape = Enum.PartType.Wedge
 		end
 	elseif kind == "EvacStaging" then
 		makePart(parent, "EvacStagingPad", Vector3.new(42, 2, 34), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, LIGHT_COLOR)
 		makePart(parent, "EvacSignalMast", Vector3.new(3, 28, 3), CFrame.new(center + Vector3.new(16, 15, -10)), Enum.Material.Metal, DARK_COLOR)
 	end
+	return base
 end
 
 local maps = {
@@ -542,7 +544,8 @@ local function buildMap(root: Folder, map)
 		local tile = makePart(geometry, regionId .. "_GreyboxFloor", Vector3.new(78, 2, 68), CFrame.new(center + Vector3.new(0, 0, 0)), Enum.Material.Concrete, BLOCKOUT_COLOR)
 		setAttributes(tile, {RegionId = regionId, PrototypeOnly = true})
 		addLabel(tile, label)
-		landmark(geometry, landmarkKind, center)
+		local landmarkBase = landmark(geometry, landmarkKind, center)
+		landmarkBase.Name = regionId .. "_LandmarkBase"
 		local regionFolder = makeFolder(regions, regionId)
 		setAttributes(regionFolder, {RegionId = regionId, Purpose = label, PrototypeOnly = true})
 		local volume = makePart(regionFolder, "RegionVolume", Vector3.new(82, 48, 72), CFrame.new(center + Vector3.new(0, 22, 0)), Enum.Material.ForceField, BLOCKOUT_COLOR)
