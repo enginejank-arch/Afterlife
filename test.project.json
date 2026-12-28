@@ -71,6 +71,9 @@
         },
         "AudioCueCatalogTest": {
           "$path": "tests/AudioCueCatalogTest.server.lua"
+        },
+        "AudioCueServicePolicyTest": {
+          "$path": "tests/AudioCueServicePolicyTest.server.lua"
         }
       }
     }
