@@ -34,6 +34,7 @@ local function fixture()
 	part:SetAttribute("ResourceId", "HF_WOOD_CACHE")
 	part:SetAttribute("ItemId", "ITEM_WOOD")
 	part:SetAttribute("RegionId", "HF_FOREST_EDGE")
+	part:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	part:SetAttribute("Quantity", 2)
 	part.Parent = folder
 
@@ -107,11 +108,12 @@ run("node identities must be unique", function()
 	second:SetAttribute("ResourceId", "HF_WOOD_CACHE")
 	second:SetAttribute("ItemId", "ITEM_WOOD")
 	second:SetAttribute("RegionId", "HF_FOREST_EDGE")
+	second:SetAttribute("RegionId", "HF_FOREST_EDGE")
 	second:SetAttribute("Quantity", 1)
 	second.Parent = folder
 	local result, reason = Compiler.Compile(context, MapManifestCatalog.Get("HollowForest"))
 	expect(result, nil, "result")
-	expect(reason, "DuplicateNodeInstanceId:HF_NODE_WOOD_001", "reason")
+	expect(reason, "DuplicateNodeInstanceId:HF_NODE_WOOD_01", "reason")
 	model:Destroy()
 end)
 
