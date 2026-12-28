@@ -262,6 +262,7 @@ run("constructs only auxiliary gameplay services after MatchService core readine
 	local factory = Factory.new({
 		Modules = modules, BindingsProvider = function() return "Ready", bindings end,
 		Players = players, Workspace = workspace, RunService = { IsServer = function(_self) return true end }, MapLoader = mapLoader,
+		IsInstance = function(value) return typeof(value) == "table" and value.ClassName ~= nil end,
 		RoleService = {}, MapHazardService = hazards, ObjectiveService = objectives,
 	})
 	local record = {
