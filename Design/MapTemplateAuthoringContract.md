@@ -211,3 +211,8 @@ HazardWarnings/HazardEffects instances, per-region wildfire FuelLoad/SpreadDelay
 The server-only `ThreatAbilityDefinitions` folder must contain exactly one Configuration per compiled manifest ThreatAbilities entry. Each Configuration must have Name=AbilityId, with no missing, duplicate or unexpected IDs. MapLoader validates this exact set before admitting a template. This is identity parity only; the Configuration's AuthoringStatus remains prototype and does not define target-region eligibility, effect assets, telegraph data or numeric ability tuning.
 
 Approved per-map profiles, AllowedRegionIds, resource/cooldown policies, telegraph effect definition IDs/versions and target/effect eligibility remain Agent 2/catalog-owner requirements.
+
+
+## Objective interaction marker contract (2026-12-28)
+
+For every compiled Objective interaction, the generated ObjectivePoints marker must expose MarkerId=TargetStableId, ObjectiveId equal to the compiled ObjectiveId, and RegionId equal to the compiled RegionId. The interaction resolver rejects missing/duplicate/ambiguous marker identities and verifies the active map clone contains the resolved target. The current source crosswalk confirms all 30 map interaction tuples match the generator's objective marker definitions.
