@@ -58,10 +58,19 @@ end
 
 local function copyTarget(target: any): any
 	if typeof(target) ~= "table" then return nil end
-	local ids = {}
-	for _, player in ipairs(target.TargetPlayers or {}) do
-		if typeof(player) == "Instance" and player:IsA("Player") then
-			table.insert(ids, player.UserId)
+	local ids, seen = {}, {}
+	for _, userId in ipairs(target.TargetUserIds or {}) do
+		if positive(userId) and userId % 1 == 0 and not seen[userId] then
+			seen[userId] = true
+			table.insert(ids, userId)
+		end
+	end
+	if #ids == 0 then
+		for _, player in ipairs(target.TargetPlayers or {}) do
+			if typeof(player) == "Instance" and player:IsA("Player") and not seen[player.UserId] then
+				seen[player.UserId] = true
+				table.insert(ids, player.UserId)
+			end
 		end
 	end
 	table.sort(ids)
@@ -102,11 +111,6 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 		or typeof(profile.AllowedRegionIds) ~= "table" or #profile.AllowedRegionIds == 0 then
 		return false, "ThreatTelegraphOrTargetProfileMissing"
 	end
-	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
-		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
-			or not nonEmpty(profile.EffectDefinitionVersion) then
-			return false, "ThreatMapEffectProfileMissing"
-		end
 	if definition.AbilityId == "HF_POUNCE" or definition.AbilityId == "AF_RIPPER_CHARGE" then
 		local movement = profile.MovementParameters
 		local expectedMode = if definition.AbilityId == "HF_POUNCE" then "Pounce" else "Charge"
@@ -117,6 +121,11 @@ local function validProfile(profile: any, definition: any, context: any): (boole
 			return false, "ThreatEmbodiedMovementProfileMissing"
 		end
 	end
+	if profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement" then
+		if profile.EffectDefinitionId ~= definition.EffectDefinitionId
+			or not nonEmpty(profile.EffectDefinitionVersion) then
+			return false, "ThreatMapEffectProfileMissing"
+		end
 	if definition.AbilityId == "HF_ROOT_SNARE" then
 		local parameters = profile.EffectParameters
 		if typeof(parameters) ~= "table" or not positive(parameters.TargetWalkSpeed) then
@@ -148,7 +157,8 @@ function Runtime.new(dependencies: any)
 	assert(dependencies.RoleService ~= nil, "RoleServiceRequired")
 	assert(dependencies.MapHazardService ~= nil, "MapHazardServiceRequired")
 	assert(dependencies.CombatService ~= nil, "CombatServiceRequired")
-	assert(dependencies.MovementService ~= nil, "ThreatMovementServiceRequired")
+	assert(typeof(dependencies.MovementService) == "table", "ThreatMovementServiceRequired")
+	assert(typeof(dependencies.MovementService.SetMatchPaused) == "function", "ThreatMovementPauseRequired")
 	assert(typeof(dependencies.AbilityConfigProvider) == "table", "AbilityConfigProviderRequired")
 	assert(typeof(dependencies.AbilityConfigProvider.GetAbilityProfile) == "function", "GetAbilityProfileRequired")
 	assert(typeof(dependencies.AbilityConfigProvider.GetResourcePolicy) == "function", "GetResourcePolicyRequired")
@@ -182,7 +192,8 @@ function Runtime:_getMatch(context: any, threatUserId: number)
 	local existing = self._matches[matchId]
 	if existing ~= nil then
 		if existing.MapId ~= context.MapId or existing.MapVersion ~= context.MapVersion
-			or existing.RosterRevision ~= context.RosterRevision or existing.ThreatUserId ~= threatUserId then
+			or existing.RosterRevision ~= context.RosterRevision or existing.ThreatUserId ~= threatUserId
+			or existing.ControllerMode ~= context.ControllerMode then
 			return nil, "ThreatRuntimeContextConflict"
 		end
 		return existing, nil
@@ -206,6 +217,11 @@ function Runtime:_getMatch(context: any, threatUserId: number)
 		MapId = context.MapId,
 		MapVersion = context.MapVersion,
 		RosterRevision = context.RosterRevision,
+		ThreatUserId = threatUserId,
+		ControllerMode = context.ControllerMode,
+		IsPaused = false,
+		PausedAt = nil,
+		Revision = 1,
 		ResourcePolicy = policy,
 		Balance = policy.InitialBalance,
 		LastRegeneratedAt = now,
@@ -221,10 +237,55 @@ end
 function Runtime:_refreshResource(match: any)
 	local now = self._now()
 	if not finite(now) or now < match.LastRegeneratedAt then return false, "ThreatResourceClockInvalid" end
+	if match.IsPaused == true then return true, nil end
 	local elapsed = now - match.LastRegeneratedAt
 	match.Balance = math.min(match.ResourcePolicy.MaximumBalance,
 		match.Balance + elapsed * match.ResourcePolicy.RegenerationPerSecond)
 	match.LastRegeneratedAt = now
+	return true, nil
+end
+
+function Runtime:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if not nonEmpty(matchId) or typeof(paused) ~= "boolean" then
+		return false, "InvalidPauseContext"
+	end
+	local match = self._matches[matchId]
+	if match == nil or match.Destroyed then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._now()
+	if not finite(now) then return false, "ThreatResourceClockUnavailable" end
+	if paused then
+		local refreshed, refreshReason = self:_refreshResource(match)
+		if not refreshed then return false, refreshReason end
+		now = self._now()
+		if not finite(now) or now < match.LastRegeneratedAt then return false, "ThreatPauseClockInvalid" end
+		if match.ControllerMode == "EmbodiedHunter" then
+			local movementPaused, movementReason = self._movement:SetMatchPaused(matchId, true)
+			if movementPaused ~= true then return false, movementReason or "ThreatMovementPausePending" end
+		end
+		match.IsPaused = true
+		match.PausedAt = now
+		match.Revision += 1
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if not finite(pausedAt) or now < pausedAt then return false, "ThreatPauseClockInvalid" end
+	if match.ControllerMode == "EmbodiedHunter" then
+		local movementResumed, movementReason = self._movement:SetMatchPaused(matchId, false)
+		if movementResumed ~= true then return false, movementReason or "ThreatMovementResumePending" end
+	end
+	local pausedDuration = now - pausedAt
+	for cooldownKey, untilAt in pairs(match.Cooldowns) do
+		if not finite(untilAt) then return false, "ThreatCooldownClockInvalid" end
+		if untilAt > pausedAt then
+			match.Cooldowns[cooldownKey] = untilAt + pausedDuration
+		end
+	end
+	match.LastRegeneratedAt = now
+	match.PausedAt = nil
+	match.IsPaused = false
+	match.Revision += 1
 	return true, nil
 end
 
@@ -279,6 +340,11 @@ function Runtime:ValidateMapReadiness(context: any, definitions: {any})
 		seen[definition.AbilityId] = true
 		local profile, profileReason = self:_loadProfile(context, definition)
 		if profile == nil then return false, profileReason or "ThreatAbilityProfileUnavailable" end
+		local requiresActiveMapEffect = profile.EffectRoute == "MapHazard" or profile.EffectRoute == "Movement"
+		local effectReady, effectReason = self._hazards:ValidateEffectDefinition(
+			context.MatchId, profile.TelegraphEffectDefinitionId, requiresActiveMapEffect
+		)
+		if effectReady ~= true then return false, effectReason or ("ThreatTelegraphEffectMissing:" .. definition.AbilityId) end
 		if sharedCooldownStartPolicy == nil then
 			sharedCooldownStartPolicy = profile.CooldownStartPolicy
 		elseif sharedCooldownStartPolicy ~= profile.CooldownStartPolicy then
@@ -333,6 +399,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	if isThreat ~= true then return "Rejected", nil, "ThreatControllerRequired" end
 	local match, matchReason = self:_getMatch(context, player.UserId)
 	if match == nil then return "Unavailable", nil, matchReason end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	local profile, profileReason = self:_loadProfile(context, definition)
 	if profile == nil then return "Unavailable", nil, profileReason end
 	local targetOk, target, targetReason = pcall(
@@ -404,6 +471,7 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 		Profile = profile,
 		Target = copyTarget(target),
 		TargetPlayers = targetPlayers,
+		CombatOperations = {},
 		ResourceCost = profile.ResourceCost,
 		ResourceState = "Reserved",
 		CooldownKey = cooldownKey,
@@ -426,6 +494,7 @@ function Runtime:StartTelegraph(context: any, player: any, definition: any, rese
 		or reservation.AbilityRequestId ~= abilityRequestId or reservation.EffectId ~= effectId then
 		return "Rejected", nil, "ThreatReservationMissing"
 	end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
@@ -508,25 +577,22 @@ end
 function Runtime:_applyCombatEffect(context: any, player: any, definition: any, reservation: any)
 	local profile = reservation.Profile
 	local results, appliedCount, skippedCount = {}, 0, 0
+	reservation.CombatOperations = reservation.CombatOperations or {}
 	for _, userId in ipairs(reservation.Target.TargetUserIds) do
-		local effectId = reservation.EffectId .. ":" .. tostring(userId)
-		local existingStatus, existingRecord, existingReason = self._combat:GetEffectStatus(context.MatchId, effectId)
-		if existingStatus == "Found" and typeof(existingRecord) == "table" then
-			if existingRecord.Status ~= "Succeeded" and existingRecord.Status ~= "AlreadyApplied" then
-				return existingRecord.Status, { TargetResults = results }, existingRecord.Reason
-			end
+		local childEffectId = reservation.EffectId .. ":" .. tostring(userId)
+		local operation = reservation.CombatOperations[userId]
+		if operation ~= nil and operation.Status == "Succeeded" then
 			appliedCount += 1
-			table.insert(results, { UserId = userId, Snapshot = existingRecord.Snapshot })
-		elseif existingStatus == "Unavailable" then
-			return "Unavailable", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusUnavailable"
-		elseif existingStatus == "NotFound" then
+			table.insert(results, { UserId = userId, Snapshot = operation.Snapshot })
+		elseif operation ~= nil and operation.Status == "Rejected" then
+			skippedCount += 1
+			table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
+		else
 			local targetPlayer = findPlayer(self._players, userId)
-			if targetPlayer == nil then
-				-- A participant who has left before this child effect commits is skipped.
-				-- Existing child EffectIds are still reconciled above and never replayed.
+			if operation == nil and targetPlayer == nil then
 				skippedCount += 1
 				table.insert(results, { UserId = userId, Status = "SkippedDisconnected" })
-			else
+			elseif operation == nil then
 				local targetRoleOk, targetRoleMatches = pcall(function()
 					if profile.TargetRole == "Survivor" then return self._roles:IsSurvivor(targetPlayer) end
 					if profile.TargetRole == "Threat" then return self._roles:IsThreat(targetPlayer) end
@@ -537,38 +603,93 @@ function Runtime:_applyCombatEffect(context: any, player: any, definition: any, 
 					skippedCount += 1
 					table.insert(results, { UserId = userId, Status = "SkippedIneligible" })
 				else
-					local status, snapshot, reason = self._combat:ApplyEffect(context.MatchId, targetPlayer, {
-						EffectId = effectId,
-						EffectDefinitionId = profile.CombatEffectDefinitionId,
-						EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
-						SourceContext = {
-							SourceService = "ThreatService",
-							SourceUserId = player.UserId,
-							AbilityId = definition.AbilityId,
-							AbilityRequestId = reservation.AbilityRequestId,
-							ParentEffectId = reservation.EffectId,
-							TargetUserId = userId,
-						},
+					local fingerprint = stableEncode({
+						MatchId = context.MatchId,
 						MapVersion = context.MapVersion,
 						PhaseRevision = context.PhaseRevision,
+						RosterRevision = context.RosterRevision,
+						ParentEffectId = reservation.EffectId,
+						ChildEffectId = childEffectId,
+						TargetUserId = userId,
+						EffectDefinitionId = profile.CombatEffectDefinitionId,
+						EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
 					})
-					if status == "Succeeded" or status == "AlreadyApplied" then
+					operation = { Fingerprint = fingerprint, EffectId = childEffectId, Status = "Pending" }
+					reservation.CombatOperations[userId] = operation
+					reservation.PartialCommit = true
+					local applyOk, status, snapshot, reason = pcall(
+						self._combat.ApplyEffect,
+						self._combat,
+						context.MatchId,
+						targetPlayer,
+						{
+							EffectId = childEffectId,
+							EffectDefinitionId = profile.CombatEffectDefinitionId,
+							EffectDefinitionVersion = profile.CombatEffectDefinitionVersion,
+							SourceContext = {
+								SourceService = "ThreatService",
+								SourceUserId = player.UserId,
+								AbilityId = definition.AbilityId,
+								AbilityRequestId = reservation.AbilityRequestId,
+								ParentEffectId = reservation.EffectId,
+								TargetUserId = userId,
+							},
+							MapVersion = context.MapVersion,
+							PhaseRevision = context.PhaseRevision,
+						}
+					)
+					if not applyOk then
+						return "Pending", { TargetResults = results }, "ThreatCombatEffectOutcomeUncertain"
+					elseif status == "Succeeded" or status == "AlreadyApplied" then
+						operation.Status = "Succeeded"
+						operation.Snapshot = snapshot
 						appliedCount += 1
 						table.insert(results, { UserId = userId, Snapshot = snapshot })
-					elseif status == "Pending" or status == "Unavailable" then
-						return status, { TargetResults = results }, reason or "ThreatCombatEffectPending"
+					elseif status == "Rejected" then
+						operation.Status = "Rejected"
+						operation.Reason = reason
+						if profile.MovementParameters == nil then
+							local hasPartialOperation = false
+						for _, prior in pairs(reservation.CombatOperations) do
+							if prior.Status == "Pending" or prior.Status == "Succeeded" then hasPartialOperation = true break end
+						end
+						reservation.PartialCommit = hasPartialOperation
+						end
+						skippedCount += 1
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
 					elseif status == "Conflict" then
 						return "Conflict", { TargetResults = results }, reason or "ThreatCombatEffectIdentityConflict"
 					else
-						-- One target may become ineligible while other child effects have
-						-- committed. Preserve the parent operation and reconcile all IDs.
-					skippedCount += 1
-					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = reason })
+						return "Pending", { TargetResults = results }, reason or "ThreatCombatEffectOutcomeUncertain"
 					end
 				end
+			else
+				-- A prior ApplyEffect call may have mutated health before failing to
+				-- record its ledger entry. Never replay it when status is NotFound.
+				local statusOk, status, recordSnapshot, reason = pcall(
+					self._combat.GetEffectStatus, self._combat, context.MatchId, childEffectId
+				)
+				if not statusOk then return "Pending", { TargetResults = results }, "ThreatCombatEffectReconciliationUnavailable" end
+				if status == "Found" and typeof(recordSnapshot) == "table" then
+					if recordSnapshot.Status == "Succeeded" or recordSnapshot.Status == "AlreadyApplied" then
+						operation.Status = "Succeeded"
+						operation.Snapshot = recordSnapshot.Snapshot
+						appliedCount += 1
+						table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+					elseif recordSnapshot.Status == "Rejected" then
+						operation.Status = "Rejected"
+						operation.Reason = recordSnapshot.Reason
+						skippedCount += 1
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = recordSnapshot.Reason })
+					else
+						return "Pending", { TargetResults = results }, "ThreatCombatEffectOutcomeUncertain"
+					end
+				elseif status == "Conflict" then
+					return "Conflict", { TargetResults = results }, reason or "ThreatCombatEffectIdentityConflict"
+				else
+					return "Pending", { TargetResults = results }, reason or "ThreatCombatEffectOutcomeUncertain"
+				end
 			end
-		else
-			return "Pending", { TargetResults = results }, existingReason or "ThreatCombatEffectStatusPending"
 		end
 	end
 	if appliedCount == 0 and skippedCount > 0 then
@@ -590,6 +711,7 @@ function Runtime:CommitEffect(context: any, player: any, definition: any, reserv
 		if previous.Fingerprint ~= reservation.Fingerprint then return "Conflict", nil, "ThreatEffectPayloadConflict" end
 		if previous.Status == "Succeeded" then return "AlreadyApplied", previous.Snapshot, nil end
 	end
+	if match.IsPaused == true then return "Pending", nil, "MatchPaused" end
 	if reservation.PhaseRevision ~= context.PhaseRevision then
 		return "Rejected", nil, "StaleThreatPhaseRevision"
 	end
@@ -715,21 +837,59 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 			movementSnapshot = movementRecord.Snapshot
 		end
 		local results = {}
+		reservation.CombatOperations = reservation.CombatOperations or {}
 		for _, userId in ipairs(reservation.Target.TargetUserIds) do
 			local childId = effectId .. ":" .. tostring(userId)
-			local status, recordSnapshot, reason = self._combat:GetEffectStatus(matchId, childId)
-			if status == "NotFound" then return "NotFound", nil, reason end
-			if status ~= "Found" or typeof(recordSnapshot) ~= "table" then
-				return status, nil, reason or "ThreatCombatEffectStatusPending"
+			local operation = reservation.CombatOperations[userId]
+			if operation == nil then
+				operation = { EffectId = childId, Status = "Unknown" }
+				reservation.CombatOperations[userId] = operation
 			end
-			if recordSnapshot.Status ~= "Succeeded" then
-				if movementSnapshot ~= nil and recordSnapshot.Status == "Rejected" then
-					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = recordSnapshot.Reason })
+			if operation.Status == "Succeeded" then
+				table.insert(results, { UserId = userId, Snapshot = operation.Snapshot })
+			elseif operation.Status == "Rejected" then
+				if movementSnapshot ~= nil then
+					table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
 				else
-					return recordSnapshot.Status, nil, recordSnapshot.Reason
+					return "Rejected", nil, operation.Reason or "ThreatCombatTargetRejected"
 				end
 			else
-				table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+				local statusOk, status, recordSnapshot, reason = pcall(
+					self._combat.GetEffectStatus, self._combat, matchId, childId
+				)
+				if not statusOk then return "Pending", nil, "ThreatCombatEffectReconciliationUnavailable" end
+				if status == "NotFound" then
+					if operation.Status == "Pending" then
+						return "Pending", nil, "ThreatCombatEffectOutcomeUncertain"
+					end
+					if operation.Status == "Unknown" then reservation.CombatOperations[userId] = nil end
+					return "NotFound", nil, reason
+				end
+				if status ~= "Found" or typeof(recordSnapshot) ~= "table" then
+					return status == "Conflict" and "Conflict" or "Pending", nil, reason or "ThreatCombatEffectStatusPending"
+				end
+				if recordSnapshot.Status == "Succeeded" or recordSnapshot.Status == "AlreadyApplied" then
+					operation.Status = "Succeeded"
+					operation.Snapshot = recordSnapshot.Snapshot
+					table.insert(results, { UserId = userId, Snapshot = recordSnapshot.Snapshot })
+				elseif recordSnapshot.Status == "Rejected" then
+					operation.Status = "Rejected"
+					operation.Reason = recordSnapshot.Reason
+					if movementSnapshot == nil then
+						local hasPartialOperation = false
+						for _, prior in pairs(reservation.CombatOperations) do
+							if prior.Status == "Pending" or prior.Status == "Succeeded" then hasPartialOperation = true break end
+						end
+						reservation.PartialCommit = hasPartialOperation
+					end
+					if movementSnapshot ~= nil then
+						table.insert(results, { UserId = userId, Status = "SkippedIneligible", Reason = operation.Reason })
+					else
+						return "Rejected", nil, operation.Reason or "ThreatCombatTargetRejected"
+					end
+				else
+					return "Pending", nil, "ThreatCombatEffectOutcomeUncertain"
+				end
 			end
 		end
 		local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
@@ -782,7 +942,8 @@ end
 function Runtime:GetResourceSnapshot(matchId: string, userId: number)
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
-	local ok, reason = self:_refreshResource(match)
+	local ok, reason = true, nil
+	if match.IsPaused ~= true then ok, reason = self:_refreshResource(match) end
 	if not ok then return "Unavailable", nil, reason end
 	return "Found", {
 		MatchId = matchId,
@@ -790,6 +951,7 @@ function Runtime:GetResourceSnapshot(matchId: string, userId: number)
 		Balance = match.Balance,
 		MaximumBalance = match.ResourcePolicy.MaximumBalance,
 		PolicyVersion = match.ResourcePolicy.PolicyVersion,
+		IsPaused = match.IsPaused == true,
 	}, nil
 end
 
@@ -797,9 +959,11 @@ function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
 	if self._destroyed then return nil end
 	local match = self._matches[matchId]
 	if match == nil or not positive(userId) or userId % 1 ~= 0 then return nil end
-	local ok = self:_refreshResource(match)
+	local ok = true
+	if match.IsPaused ~= true then ok = self:_refreshResource(match) end
 	if not ok then return nil end
-	local now = self._now()
+	local now = if match.IsPaused == true then match.PausedAt else self._now()
+	if not finite(now) then return nil end
 	local cooldowns = {}
 	local prefix = tostring(userId) .. ":"
 	for cooldownKey, untilAt in pairs(match.Cooldowns) do
@@ -830,6 +994,7 @@ function Runtime:GetPlayerSnapshot(matchId: string, userId: number)
 		},
 		Cooldowns = cooldowns,
 		PendingOperations = pending,
+		IsPaused = match.IsPaused == true,
 	}
 end
 
