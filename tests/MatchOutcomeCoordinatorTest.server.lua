@@ -77,7 +77,8 @@ local context = {
 local initialized, _, initializeReason = coordinator:Initialize(context)
 expect(initialized, "Succeeded", "outcome initialization")
 expect(initializeReason, nil, "outcome initialization reason")
-expect(coordinator:GetReadiness(context), true, "candidate algorithm test readiness")
+local readiness, readinessReason = coordinator:GetReadiness(context)
+expect(readiness, true, "candidate algorithm test readiness: " .. tostring(readinessReason))
 
 local storedCandidate = {
 	MatchId = context.MatchId,
