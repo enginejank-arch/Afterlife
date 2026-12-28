@@ -219,25 +219,25 @@ local inventoryHeader = Instance.new("Frame")
 inventoryHeader.Name = "InventoryHeader"
 inventoryHeader.BackgroundTransparency = 1
 inventoryHeader.Position = UDim2.fromOffset(12, 4)
-inventoryHeader.Size = UDim2.new(1, -24, 0, 40)
+inventoryHeader.Size = UDim2.new(1, -24, 0, 48)
 inventoryHeader.Parent = inventoryPanel
 
 local inventoryTitle = Instance.new("TextLabel")
 inventoryTitle.BackgroundTransparency = 1
-inventoryTitle.Position = UDim2.fromOffset(2, 8)
+inventoryTitle.Position = UDim2.fromOffset(2, 12)
 inventoryTitle.Size = UDim2.new(1, -82, 0, 24)
 inventoryTitle.Font = Enum.Font.GothamSemibold
 inventoryTitle.TextSize = 14
 inventoryTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 inventoryTitle.TextXAlignment = Enum.TextXAlignment.Left
-inventoryTitle.Text = "INVENTORY"
+inventoryTitle.Text = "INVENTORY · READ ONLY"
 inventoryTitle.Parent = inventoryHeader
 
 local inventoryCloseButton = Instance.new("TextButton")
 inventoryCloseButton.Name = "CloseInventory"
 inventoryCloseButton.AnchorPoint = Vector2.new(1, 0)
-inventoryCloseButton.Position = UDim2.new(1, 0, 0, 4)
-inventoryCloseButton.Size = UDim2.fromOffset(72, 32)
+inventoryCloseButton.Position = UDim2.new(1, 0, 0, 2)
+inventoryCloseButton.Size = UDim2.fromOffset(72, 44)
 inventoryCloseButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
 inventoryCloseButton.BorderSizePixel = 0
 inventoryCloseButton.Font = Enum.Font.GothamSemibold
@@ -252,7 +252,7 @@ inventoryCloseCorner.Parent = inventoryCloseButton
 
 local inventoryCarryLabel = Instance.new("TextLabel")
 inventoryCarryLabel.BackgroundTransparency = 1
-inventoryCarryLabel.Position = UDim2.fromOffset(14, 48)
+inventoryCarryLabel.Position = UDim2.fromOffset(14, 56)
 inventoryCarryLabel.Size = UDim2.new(1, -28, 0, 18)
 inventoryCarryLabel.Font = Enum.Font.GothamSemibold
 inventoryCarryLabel.TextSize = 11
@@ -262,7 +262,7 @@ inventoryCarryLabel.Text = "CARRY · WAITING FOR SERVER STATE"
 inventoryCarryLabel.Parent = inventoryPanel
 
 local inventoryWeightBar = Instance.new("Frame")
-inventoryWeightBar.Position = UDim2.fromOffset(14, 70)
+inventoryWeightBar.Position = UDim2.fromOffset(14, 78)
 inventoryWeightBar.Size = UDim2.new(1, -28, 0, 7)
 inventoryWeightBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
 inventoryWeightBar.BorderSizePixel = 0
@@ -276,8 +276,8 @@ inventoryWeightFill.Parent = inventoryWeightBar
 
 local inventoryScroll = Instance.new("ScrollingFrame")
 inventoryScroll.Name = "InventoryItems"
-inventoryScroll.Position = UDim2.fromOffset(12, 86)
-inventoryScroll.Size = UDim2.new(1, -24, 1, -98)
+inventoryScroll.Position = UDim2.fromOffset(12, 94)
+inventoryScroll.Size = UDim2.new(1, -24, 1, -106)
 inventoryScroll.BackgroundTransparency = 1
 inventoryScroll.BorderSizePixel = 0
 inventoryScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -452,7 +452,7 @@ local function addInventoryRow(textValue: string, order: number)
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -8, 0, 34)
 	row.BackgroundColor3 = if settings:Get("HighContrast")
-		then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(36, 47, 60)
+		then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
 	row.BackgroundTransparency = 0.08
 	row.BorderSizePixel = 0
 	row.Font = Enum.Font.Gotham
@@ -488,9 +488,8 @@ local function refreshSettings()
 	inventoryPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
 	inventoryCarryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
 	inventoryWeightFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
-	inventoryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
 	for _, row in ipairs(inventoryRows) do
-		row.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(36, 47, 60)
+		row.BackgroundColor3 = if contrast then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
 		row.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(220, 228, 235)
 	end
 	healthFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
@@ -509,7 +508,6 @@ local function refreshSettings()
 	conditionLabel.TextSize = math.floor(11 * scale)
 	healthLabel.TextSize = math.floor(10 * scale)
 	statusLabel.TextSize = math.floor(10 * scale)
-	inventoryLabel.TextSize = math.floor(10 * scale)
 	for _, row in ipairs(inventoryRows) do row.TextSize = math.floor(12 * scale) end
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
@@ -629,7 +627,7 @@ local function render()
 		local carryLine = string.format("INVENTORY · CARRY %.1f / %.1f",
 			inventoryPayload.CurrentWeight, inventoryPayload.MaxWeight)
 		inventoryLabel.Text = carryLine .. string.format("\n%d STACKS · SELECT TO VIEW", itemCount)
-		inventoryCarryLabel.Text = string.format("CARRY WEIGHT · %.1f / %.1f",
+		inventoryCarryLabel.Text = string.format("CARRY WEIGHT · %.1f / %.1f · READ ONLY",
 			inventoryPayload.CurrentWeight, inventoryPayload.MaxWeight)
 		inventoryWeightFill.Size = UDim2.new(
 			math.clamp(inventoryPayload.CurrentWeight / inventoryPayload.MaxWeight, 0, 1), 0, 1, 0
