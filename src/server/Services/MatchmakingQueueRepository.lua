@@ -492,6 +492,8 @@ function Repository:GetPendingLockRequests(workerId: string, fence: number)
 						GroupId = group.GroupId,
 						LobbyId = group.LobbyId,
 						LobbyRevision = group.LobbyRevision,
+						GroupRevision = group.GroupRevision,
+						GroupGeneration = group.GroupGeneration,
 						SourcePlaceId = group.SourcePlaceId,
 						SourceJobId = group.SourceJobId,
 						Members = cloneMembers(group.Members),
