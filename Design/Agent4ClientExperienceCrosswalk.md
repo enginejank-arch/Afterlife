@@ -95,3 +95,10 @@ Still required:
 ## Verification boundary
 
 Source changes and tests are committed to this branch. Tests are authored/registered; they have not yet been executed in Roblox Studio. No real device, multiplayer, reserved-server, DataStore, MessagingService, TeleportService, publishing or deployment validation is claimed. The Agent 4 branch is a child of PR #65 and must be reconciled with Agent 1's PR #67/#69 stack; it is not independently production-ready.
+
+
+## Stack reconciliation findings — 2026-12-28
+
+A full tree comparison between PR #62 head and PR #65 head found that PR #65 did not contain 14 PR #62 files despite using the PR #62 branch as its base label: the settings module, remote provisioner, Survivor publication bridge, Survivor snapshot/objective/shelter providers, two design contracts and six associated test files. These have now been restored on this Agent 4 continuation branch. `test.project.json` now registers 35 unique tests (the 29 retained by PR #65 plus the six omitted PR #62 tests) and maps MatchClientSettings into ReplicatedStorage.
+
+A further server interface mismatch remains open: `SurvivorClientPublicationBridge` requires `Publisher.PublishAll(player)` and `Publisher.PublishDomain(player, domainType)`, while the current MatchSnapshotPublisher exposes `PublishAll()` and `PublishPlayer(player)` and does not expose PublishDomain. Agent 1 has been notified on PR #69. No replacement publication protocol was invented in Agent 4.
