@@ -24,7 +24,7 @@ local function fixture()
 	node.Anchored = true
 	node:SetAttribute("NodeInstanceId", "HF_NODE_WOOD_01")
 	node.Parent = resourceSpawns
-	local mapData = { MapId = "HollowForest", MapVersion = "HF-V1", Model = model, ResourceSpawns = resourceSpawns }
+	local mapData = { MapId = "HollowForest", MapVersion = "HF-V1", Model = model, ResourceSpawns = resourceSpawns, ObjectivePoints = points }
 	local manifest = {
 		MapId = "HollowForest", MapVersion = "HF-V1",
 		Interactions = {
@@ -74,6 +74,17 @@ run("rejects missing stable marker rather than searching by instance name", func
 	local result, reason = Resolver.Resolve(mapData, manifest)
 	expect(result, nil, "result")
 	expect(reason, "InteractionMarkerMissing:INT_NOT_PRESENT", "reason")
+	model:Destroy()
+	resources:Destroy()
+end)
+
+run("rejects objective marker outside ObjectivePoints", function()
+	local mapData, manifest, model, resources = fixture()
+	local marker = model:FindFirstChild("ObjectivePoints"):FindFirstChild("NotUsedForLookup")
+	marker.Parent = model
+	local result, reason = Resolver.Resolve(mapData, manifest)
+	expect(result, nil, "result")
+	expect(reason, "ObjectiveMarkerOutsideObjectivePoints:INT_HF_ACCESS", "reason")
 	model:Destroy()
 	resources:Destroy()
 end)
@@ -146,4 +157,4 @@ run("rejects missing server-only resource node identity", function()
 	resources:Destroy()
 end)
 
-print(string.format("MapInteractionManifestResolver self-test: %d/8 passed", passed))
+print(string.format("MapInteractionManifestResolver self-test: %d/9 passed", passed))
