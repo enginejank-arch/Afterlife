@@ -30,13 +30,24 @@ local function hasStableVolumeIds(folder: Instance, expectedIds: any): boolean
 	return true
 end
 
-local function hasElevenDistinctSurvivorSpawns(folder: Instance): boolean
+local function hasCanonicalSurvivorSpawns(folder: Instance, expectedCandidates: any): boolean
+	if typeof(expectedCandidates) ~= "table" or #expectedCandidates ~= 11 then return false end
+	local expected = {}
+	for _, name in ipairs(expectedCandidates) do
+		if typeof(name) ~= "string" or name == "" or expected[name] then return false end
+		expected[name] = true
+	end
 	local children = folder:GetChildren()
 	if #children ~= 11 then return false end
 	local seen = {}
 	for _, child in ipairs(children) do
-		if not child:IsA("BasePart") or child.Name == "" or seen[child.Name] then return false end
+		if not child:IsA("BasePart") or child.Name == "" or not expected[child.Name] or seen[child.Name] then
+			return false
+		end
 		seen[child.Name] = true
+	end
+	for name in pairs(expected) do
+		if not seen[name] then return false end
 	end
 	return true
 end
@@ -116,7 +127,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local resourceSpawns = template:FindFirstChild("ResourceSpawns")
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
-		or not hasElevenDistinctSurvivorSpawns(survivorSpawns)
+		or not hasCanonicalSurvivorSpawns(survivorSpawns, compiledManifest.SurvivorSpawnCandidates)
 		or (controllerMode == "EmbodiedHunter" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
 		or (controllerMode == "EnvironmentController" and (threatSpawn ~= nil or controllerAnchor == nil or not controllerAnchor:IsA("BasePart")))
 		or (controllerMode == "EmbodiedHunter" and controllerAnchor ~= nil)
