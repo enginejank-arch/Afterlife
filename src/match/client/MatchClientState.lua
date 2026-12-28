@@ -153,14 +153,14 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 
 	self._seenEvents[envelope.EventId] = true
 	self._domainRevisions[envelope.DomainType] = envelope.DomainRevision
-	self._lastNotification = {
+	self._lastNotification = table.freeze({
 		DomainType = envelope.DomainType,
 		DomainRevision = envelope.DomainRevision,
 		EventId = envelope.EventId,
 		EventType = envelope.EventType,
 		Payload = freezeDeep(envelope.Payload),
 		OperationId = envelope.OperationId,
-	}
+	})
 	return true, nil
 end
 
