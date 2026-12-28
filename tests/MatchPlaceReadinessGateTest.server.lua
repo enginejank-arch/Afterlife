@@ -15,7 +15,7 @@ local function run(name: string, callback: () -> ())
 	passed += 1
 	print("PASS " .. name)
 end
-local function fixture(readyMapIds: {string}?)
+local function fixture(readyMapIds: {string}?, catalogMapIds: {string}?)
 	local modules = {}
 	for _, name in ipairs(Gate.GetRequiredModuleNames()) do
 		modules[name] = { IsA = function(_, className) return className == "ModuleScript" end }
@@ -26,14 +26,22 @@ local function fixture(readyMapIds: {string}?)
 	local ready = {}
 	for _, mapId in ipairs(readyMapIds or {}) do ready[mapId] = true end
 	local catalog = {
-		GetIds = function() return { "HollowForest", "ForgottenValley" } end,
+		GetIds = function()
+			return table.clone(catalogMapIds or {
+				"AshglassFoundry", "CinderlineRidge", "ForgottenValley",
+				"HollowForest", "RookeryFairgrounds",
+			})
+		end,
 		IsRuntimeReady = function(mapId) return ready[mapId] == true end,
 	}
 	return folder, catalog, modules
 end
 
-run("complete dependency inventory and one ready map pass", function()
-	local folder, catalog = fixture({ "HollowForest" })
+run("complete dependency inventory and all five ready maps pass", function()
+	local folder, catalog = fixture({
+		"AshglassFoundry", "CinderlineRidge", "ForgottenValley",
+		"HollowForest", "RookeryFairgrounds",
+	})
 	local ready, report, reason = Gate.Validate(folder, catalog)
 	expect(ready, true, "readiness")
 	expect(#report.MissingModules, 0, "missing modules")
@@ -89,7 +97,7 @@ run("complete dependency inventory and one ready map pass", function()
 		expect(combatConfigRequired, true, "CombatConfigProvider is required")
 		expect(gameplayCatalogRequired, true, "GameplayCatalog is required")
 		expect(resourceCompilerRequired, true, "MapResourceDefinitionCompiler is required")
-	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
+	expect(#report.RuntimeReadyMapIds, 5, "ready map count")
 	expect(reason, nil, "reason")
 end)
 
@@ -109,7 +117,7 @@ run("no runtime-ready map blocks admission", function()
 	local ready, report = Gate.Validate(folder, catalog)
 	expect(ready, false, "readiness")
 	expect(report.Blockers[1], "NoRuntimeReadyMaps", "map blocker")
-	expect(#report.NotRuntimeReadyMapIds, 2, "not-ready map inventory")
+	expect(#report.NotRuntimeReadyMapIds, 5, "not-ready map inventory")
 end)
 
 run("wrong instance class does not satisfy a required module", function()
