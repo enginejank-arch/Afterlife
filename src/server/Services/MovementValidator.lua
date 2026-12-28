@@ -42,7 +42,7 @@ local function validatePolicy(value: any): (any?, string?)
 		MaxHorizontalSpeed = maxSpeed,
 		BurstAllowanceStuds = burstCapacity,
 		BurstRefillStudsPerSecond = refillRate,
-		MatchId = matchId,
+		MatchId = if typeof(value.MatchId) == "string" then value.MatchId else nil,
 	}, nil
 end
 
