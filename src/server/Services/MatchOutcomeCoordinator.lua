@@ -74,6 +74,14 @@ function Coordinator:_policies(context: any)
 	if status ~= "Found" or typeof(policies) ~= "table" then
 		return nil, reason or "OwnerApprovedOutcomePoliciesRequired"
 	end
+	-- A non-candidate configuration string is not sufficient: the executable
+	-- policy implementation and its immutable version must also match exactly.
+	if policies.SurvivorVictoryPolicyVersion ~= self._victoryPolicy.Version then
+		return nil, "SurvivorVictoryPolicyImplementationMismatch"
+	end
+	if policies.DisconnectPolicyVersion ~= self._disconnectPolicy.Version then
+		return nil, "DisconnectPolicyImplementationMismatch"
+	end
 	return policies, nil
 end
 
