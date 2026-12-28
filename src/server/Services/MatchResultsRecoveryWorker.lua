@@ -16,6 +16,15 @@ local function isInteger(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge and value % 1 == 0
 end
 
+local function isBudgetUnavailable(reasonCode: any): boolean
+	return reasonCode == "StandardReadBudgetUnavailable"
+		or reasonCode == "StandardReadBudgetExhausted"
+		or reasonCode == "StandardWriteBudgetUnavailable"
+		or reasonCode == "StandardWriteBudgetExhausted"
+		or reasonCode == "StandardListBudgetUnavailable"
+		or reasonCode == "StandardListBudgetExhausted"
+end
+
 function Worker.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Repository ~= nil, "MatchResultsRepositoryRequired")
@@ -125,6 +134,13 @@ function Worker:RunPass(cursor: string?)
 	local passReason = nil
 
 	for pageIndex = 1, self._maxPagesPerPass do
+		if self._destroyed then
+			passStatus = "Unavailable"
+			passReason = "ServiceUnavailable"
+			nextCursor = currentCursor
+			break
+		end
+		local pageBudgetBlocked = false
 		local listStatus, matchIds, pageCursor, finished, listReason =
 			self._repository:ListMatchIds(currentCursor, self._pageSize)
 
@@ -143,10 +159,23 @@ function Worker:RunPass(cursor: string?)
 
 		summary.Pages += 1
 		for _, matchId in ipairs(matchIds) do
+			if self._destroyed then
+				passStatus = "Unavailable"
+				passReason = "ServiceUnavailable"
+				nextCursor = currentCursor
+				pageBudgetBlocked = true
+				break
+			end
 			summary.Discovered += 1
 			local readStatus, aggregate, readReason = self._repository:GetResultFresh(matchId)
 			if readStatus ~= "Found" or aggregate == nil then
-				if readStatus == "NotFound" then
+				if isBudgetUnavailable(readReason) then
+					passStatus = "Pending"
+					passReason = readReason
+					summary.Unavailable += 1
+					pageBudgetBlocked = true
+					break
+				elseif readStatus == "NotFound" then
 					summary.Unavailable += 1
 				elseif readStatus == "UnsupportedSchema" or readStatus == "Conflict" then
 					summary.RecoveryRequired += 1
@@ -170,6 +199,10 @@ function Worker:RunPass(cursor: string?)
 				summary.Unavailable += 1
 				if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
 				passReason = reconcileReason or reconcileStatus
+				if isBudgetUnavailable(reconcileReason) then
+					pageBudgetBlocked = true
+					break
+				end
 				continue
 			else
 				summary.RecoveryRequired += 1
@@ -196,6 +229,11 @@ function Worker:RunPass(cursor: string?)
 			else
 				summary.RewardsPending += 1
 				if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
+				if isBudgetUnavailable(rewardReason) then
+					passReason = rewardReason
+					pageBudgetBlocked = true
+					break
+				end
 			end
 
 			if self._returns ~= nil and aggregate.ReturnObligationsCreatedAt ~= nil then
@@ -209,6 +247,11 @@ function Worker:RunPass(cursor: string?)
 				else
 					summary.ReturnsPending += 1
 					if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
+					if isBudgetUnavailable(returnReason) then
+						passReason = returnReason
+						pageBudgetBlocked = true
+						break
+					end
 				end
 
 				-- A fresh server does not possess the old in-memory MatchRecord.
@@ -237,6 +280,14 @@ function Worker:RunPass(cursor: string?)
 			end
 		end
 
+		if self._destroyed or pageBudgetBlocked then
+			nextCursor = currentCursor
+			if self._destroyed then
+				passStatus = "Unavailable"
+				passReason = "ServiceUnavailable"
+			end
+			break
+		end
 		currentCursor = pageCursor
 		nextCursor = pageCursor
 		isFinished = finished
@@ -244,6 +295,10 @@ function Worker:RunPass(cursor: string?)
 	end
 
 	self._running = false
+	if self._destroyed then
+		self._cursor = currentCursor
+		return "Unavailable", summary, "ServiceUnavailable"
+	end
 	self._cursor = if isFinished then nil else nextCursor
 
 	local scheduled, scheduleReason = self:_schedule(self._cursor,
@@ -264,13 +319,26 @@ function Worker:RunPass(cursor: string?)
 	return passStatus, summary, passReason
 end
 
+function Worker:GetStatus()
+	return {
+		Started = self._started,
+		Running = self._running,
+		Destroyed = self._destroyed,
+		Scheduled = self._scheduled,
+		Cursor = self._cursor,
+		PassNumber = self._passNumber,
+	}
+end
+
 function Worker:Destroy()
-	if self._destroyed then return true end
-	self._destroyed = true
-	self._scheduled = false
-	self._started = false
+	if not self._destroyed then
+		self._destroyed = true
+		self._scheduled = false
+		self._started = false
+	end
+	if self._running then return false, "RecoveryPassStillRunning" end
 	self._cursor = nil
-	return true
+	return true, nil
 end
 
 return Worker
