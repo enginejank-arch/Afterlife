@@ -80,3 +80,18 @@ The independent workflow run [52275567925](https://github.com/enginejank-arch/Af
 The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
 
 See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
+
+## Latest verified QA baseline — 2026-12-28
+
+Last successful full run: [52285087398](https://github.com/enginejank-arch/Afterlife/actions/runs/52285087398), run 422.
+
+- Inventory: **PASS** — 83 registered/source scripts, 85 mappings, no missing/duplicate paths, required coverage present.
+- Luau syntax: **PASS** — 230/230 compiled.
+- Rojo: **PASS** — all three project builds.
+- Lune: **FAIL** — 54 passed, 11 failed, 18 blocked.
+- Four OD-070-focused tests passed, including the explicit two-member premade-party 1v1 result case.
+- The MapLoader CFrame orientation test is now capability-probed and explicitly blocked when Lune lacks the required semantics.
+
+The QA runner's explicit-block reason regex and `BLOCKED` console label were corrected after run 422. Local Node regex verification passed. GitHub Actions attempts [52285383186](https://github.com/enginejank-arch/Afterlife/actions/runs/52285383186), [52285615941](https://github.com/enginejank-arch/Afterlife/actions/runs/52285615941) and [52285660383](https://github.com/enginejank-arch/Afterlife/actions/runs/52285660383) failed before any job steps/logs/artifacts, so the runner change is still pending CI verification.
+
+See [Agent08_IndependentRun_52285087398.md](Agent08_IndependentRun_52285087398.md) and [DefectRegister_52285087398.md](DefectRegister_52285087398.md). The source branch has advanced since the tested SHA. This QA contribution remains draft until rebased and rerun on the final integration head. Release remains **NO-GO**.
