@@ -64,7 +64,7 @@ function runOne(testPath) {
     child.on('close', (code, signal) => {
       const output = stdout + (stderr ? '\n[stderr]\n' + stderr : '');
       fs.writeFileSync(path.join(logDirectory, path.basename(testPath) + '.log'), output);
-      const explicitBlock = output.match(/LUNE_TEST_BLOCKED:\s*([^\\r\\n]+)/);
+      const explicitBlock = output.match(/LUNE_TEST_BLOCKED:\s*([^\r\n]+)/);
       const classification = explicitBlock
         ? 'blocked:explicit-engine-capability:' + explicitBlock[1]
         : (code === 0 ? 'passed' : classifyFailure(output));
@@ -89,7 +89,7 @@ async function worker() {
     const testPath = uniquePaths[index];
     console.log('RUN ' + testPath);
     results[index] = await runOne(testPath);
-    console.log((results[index].status === 'passed' ? 'PASS ' : 'FAIL ') + testPath);
+    console.log((results[index].status === 'passed' ? 'PASS ' : results[index].status === 'blocked' ? 'BLOCKED ' : 'FAIL ') + testPath);
   }
 }
 
