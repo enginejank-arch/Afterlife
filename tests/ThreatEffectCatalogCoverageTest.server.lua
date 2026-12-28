@@ -149,6 +149,10 @@ for _, spec in ipairs(mapSpecs) do
 			local activeEffectId = "ACTIVE_" .. spec.Id .. "_" .. ability.AbilityId
 			local activeStatus, _, activeReason = applyCatalogEffect(activeEffectId, ability, "Active", now + 10)
 			expect(activeStatus, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active effect: " .. tostring(activeReason))
+			local paused, pauseReason = service:SetMatchPaused(matchId, true)
+			expect(paused, true, spec.Id .. " " .. ability.AbilityId .. " active adapter pause: " .. tostring(pauseReason))
+			local resumed, resumeReason = service:SetMatchPaused(matchId, false)
+			expect(resumed, true, spec.Id .. " " .. ability.AbilityId .. " active adapter resume: " .. tostring(resumeReason))
 			local activeCleared, _, activeClearReason = service:ClearHazard(matchId, activeEffectId, "TestCleanup")
 			expect(activeCleared, "Succeeded", spec.Id .. " " .. ability.AbilityId .. " active cleanup: " .. tostring(activeClearReason))
 		end
