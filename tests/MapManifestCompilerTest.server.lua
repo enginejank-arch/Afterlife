@@ -20,7 +20,21 @@ for _, mapId in ipairs(ids) do
 	assert(compiled ~= nil and reason == nil, "Authoring compile failed for " .. mapId .. ": " .. tostring(reason))
 	assert(compiled.PrototypeOnly == true and compiled.RuntimeReady == false, "Authoring compile must remain prototype-only")
 	assert(#compiled.Regions > 0 and #compiled.Objectives > 0, "Compiled map graph is empty")
-	assert(table.isfrozen(compiled) and table.isfrozen(compiled.Objectives), "Compiled output must be deeply frozen")
+	assert(compiled.InteractionCount == 6, "Every map must compile six authored objective interactions")
+	local interactionCount = 0
+	for interactionId, interaction in pairs(compiled.Interactions) do
+		interactionCount += 1
+		assert(interactionId == interaction.InteractionId, "Interaction registry key mismatch")
+		assert(interaction.TargetStableId ~= nil and interaction.IntentType == "Objective", "Stable objective interaction identity missing")
+		assert(interaction.ProgressAmount == nil and interaction.MaxDistance == nil and interaction.CooldownSeconds == nil,
+			"Unapproved interaction tuning must remain unset")
+	end
+	assert(interactionCount == 6, "Compiled interaction registry count mismatch")
+	for _, objective in ipairs(compiled.Objectives) do
+		assert(objective.RequiredProgress == nil, "Unapproved objective progress must remain unset")
+	end
+	assert(table.isfrozen(compiled) and table.isfrozen(compiled.Objectives) and table.isfrozen(compiled.Interactions),
+		"Compiled output must be deeply frozen")
 	local production, productionReason = Compiler.Compile(mapId, { Purpose = "Production" })
 	assert(production == nil and productionReason == "ManifestNotProductionReady", "Design-only map must fail production compile")
 end
@@ -45,6 +59,30 @@ sparseObjectives.RequiredObjectives = {
 }
 local sparseResult, sparseReason = Compiler.CompileManifest(sparseObjectives, definition, { Purpose = "Authoring" })
 assert(sparseResult == nil and sparseReason == "ObjectiveCollectionsMissing", "Sparse objective collections must fail")
+
+local invalidInteractionTarget = deepClone(base)
+invalidInteractionTarget.Interactions[1].TargetStableId = ""
+local invalidTargetResult, invalidTargetReason = Compiler.CompileManifest(invalidInteractionTarget, definition, { Purpose = "Authoring" })
+assert(invalidTargetResult == nil and invalidTargetReason == "InvalidOrDuplicateInteractionDefinition",
+	"Missing stable interaction target must fail")
+
+local invalidInteractionObjective = deepClone(base)
+invalidInteractionObjective.Interactions[1].ObjectiveId = "UNKNOWN_OBJECTIVE"
+local invalidObjectiveResult, invalidObjectiveReason = Compiler.CompileManifest(invalidInteractionObjective, definition, { Purpose = "Authoring" })
+assert(invalidObjectiveResult == nil and invalidObjectiveReason == "InteractionObjectiveReferenceInvalid:INT_HF_FACILITY_ACCESS",
+	"Interaction must reference a known non-final objective")
+
+local missingInteractionCoverage = deepClone(base)
+table.remove(missingInteractionCoverage.Interactions, 1)
+local missingCoverageResult, missingCoverageReason = Compiler.CompileManifest(missingInteractionCoverage, definition, { Purpose = "Authoring" })
+assert(missingCoverageResult == nil and string.find(missingCoverageReason, "ObjectiveInteractionMissing:", 1, true) ~= nil,
+	"Every non-final objective must have an authored interaction")
+
+local duplicateInteractionTarget = deepClone(base)
+duplicateInteractionTarget.Interactions[2].TargetStableId = duplicateInteractionTarget.Interactions[1].TargetStableId
+local duplicateTargetResult, duplicateTargetReason = Compiler.CompileManifest(duplicateInteractionTarget, definition, { Purpose = "Authoring" })
+assert(duplicateTargetResult == nil and string.find(duplicateTargetReason, "DuplicateInteractionTarget:", 1, true) ~= nil,
+	"Duplicate interaction target IDs must fail")
 
 local invalidRegion = deepClone(base)
 invalidRegion.HazardZones[1].RegionId = "UNKNOWN_REGION"
