@@ -85,8 +85,10 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
-	if envelope.DomainRevision == previousDomainRevision and self._domainSnapshots[envelope.DomainType] ~= nil then
-		return false, "DuplicateSnapshot"
+	local existingDomainSnapshot = self._domainSnapshots[envelope.DomainType]
+	local duplicateDomainSnapshot = envelope.DomainRevision == previousDomainRevision and existingDomainSnapshot ~= nil
+	if duplicateDomainSnapshot and existingDomainSnapshot.SnapshotType ~= envelope.SnapshotType then
+		return false, "SnapshotTypeConflict"
 	end
 
 	if self._matchId == nil then
@@ -101,6 +103,7 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		self._phaseRevision = envelope.PhaseRevision
 		self._phase = envelope.Phase
 	end
+	if duplicateDomainSnapshot then return true, nil end
 	self._domainRevisions[envelope.DomainType] = envelope.DomainRevision
 	self._domainSnapshots[envelope.DomainType] = {
 		SnapshotType = envelope.SnapshotType,
