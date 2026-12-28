@@ -112,6 +112,12 @@ function Coordinator:_dispatch(matchRecord: any, aggregate: any, participant: an
 		or claimedEntry.ReturnAttemptId ~= attemptId then
 		return "Pending", "ReturnClaimIdentityMismatch"
 	end
+	local requestStatus, requested, requestReason = self._repository:MarkReturnTeleportRequested(
+		aggregate.Result.MatchId, userId, attemptId, claimIdentity, claimed.RecordRevision
+	)
+	if requestStatus ~= "Requested" and requestStatus ~= "AlreadyRequested" then
+		return "Pending", requestReason or requestStatus or "ReturnTeleportRequestPending"
+	end
 
 	local launchOk, launchStatus, launchReason = pcall(function()
 		return self._backend:LaunchReturn(player, {
