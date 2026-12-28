@@ -319,3 +319,8 @@ Vault-authored Lua/Luau prototypes are preserved under [`prototypes/`](prototype
 ## Atomic inventory implementation slice — 2026-12-27
 
 `src/server/Services/InventoryService.lua` adds match-local inventory snapshots, item checks, atomic input/output transactions, revision preconditions, deterministic payload fingerprints, per-player operation ledgers, and an atomic two-player transfer path. Item definitions and capacity/ledger rules are dependency-injected; the module does not invent weights, stack limits, slot capacity, starting loadouts or item grants. It is not yet constructed by MatchPlaceBootstrap and no ResourceService, CraftingService or ShelterService exists in runtime source. No Luau typecheck or Studio execution occurred. The API follows Research/69 and Research/89; DataStore persistence is intentionally outside match-local inventory ownership.
+
+
+## Server-observed movement validation — 2026-12-27
+
+`src/server/Services/MovementValidator.lua` adds a server-only horizontal movement validator with a server-owned policy provider, configurable leaky-bucket tolerance, bounded authorized movement exemptions, trust snapshots and an explicit recovery hook. It does not trust `Humanoid.WalkSpeed`, invent movement tuning, or kick/ban players. The service is not yet wired into MatchPlaceBootstrap or ObjectiveInteractionAdapter; vertical movement policy and staging latency calibration remain open. Seven deterministic policy cases are authored but no automated test runner, Luau analysis or Studio execution is yet connected. See [Research/104](Research/104%20-%20AFTERLIFE%20Server-Observed%20Movement%20Validation%20and%20B3%20Security%20Work.md).
