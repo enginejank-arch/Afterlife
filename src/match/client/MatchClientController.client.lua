@@ -1614,6 +1614,7 @@ local function bindRemote(remote: Instance)
 		remote.OnClientEvent:Connect(function(envelope)
 			local accepted = state:ApplyNotification(envelope)
 			if accepted then
+				render()
 				local view = state:GetView()
 				remoteStatus = string.format("%s DOMAIN UPDATED", tostring(view.LastNotification.DomainType))
 				detail.Text = string.format("%s  |  %s · REV %d",
