@@ -466,7 +466,20 @@ function WildfireSpreadService:DestroyMatch(matchId: string)
 			local callOk, status, _, reason = pcall(
 				self._hazards.GetHazardStatus, self._hazards, matchId, entry.EffectId
 			)
-			if not callOk or status == "Pending" or status == "Unavailable" then
+			if (not callOk or status == "Pending" or status == "Unavailable")
+				and typeof(self._hazards.ReconcilePendingHazard) == "function" then
+				local reconcileOk, reconcileStatus, _, reconcileReason = pcall(
+					self._hazards.ReconcilePendingHazard,
+					self._hazards,
+					matchId,
+					entry.EffectId,
+					"WildfireMatchTeardown"
+				)
+				if not reconcileOk or (reconcileStatus ~= "Succeeded" and reconcileStatus ~= "AlreadyReconciled") then
+					return false, reconcileReason or reason or "WildfireSpreadOutcomeUncertain:" .. targetId
+				end
+				status = "Rejected"
+			elseif not callOk or status == "Pending" or status == "Unavailable" then
 				return false, reason or "WildfireSpreadOutcomeUncertain:" .. targetId
 			elseif status == "Conflict" then
 				return false, reason or "WildfireSpreadIdentityConflict:" .. targetId
