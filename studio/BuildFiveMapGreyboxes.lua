@@ -708,8 +708,9 @@ local function buildMap(root: Folder, map)
 		overlapParams.RespectCanCollide = true
 		local bestPosition: Vector3? = nil
 		local bestClearance = -1
-		for candidateIndex = 0, 23 do
-			local angle = math.rad(-90 + candidateIndex * 15)
+		local candidateCount = 72
+		for candidateIndex = 0, candidateCount - 1 do
+			local angle = math.rad(-90 + candidateIndex * (360 / candidateCount))
 			local candidate = center + Vector3.new(math.cos(angle) * 32, 2, math.sin(angle) * 28)
 			local overlaps = workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(8, 6, 8), overlapParams)
 			if #overlaps == 0 then

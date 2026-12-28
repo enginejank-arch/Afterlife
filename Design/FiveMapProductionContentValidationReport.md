@@ -214,7 +214,7 @@ No claim is made that routes are physically traversable, hazard volumes are tune
 
 The prior generator put every interaction marker at the center of its assigned region. In regions with multiple objectives, prompts could occupy identical coordinates; the extraction point could share the same location. Fixed resource offsets could also crowd the eleven-Survivor opening spawn ring.
 
-The generator now allocates all eleven Survivor spawns and each map's ThreatSpawn/ControllerAnchor through a deterministic 24-candidate perimeter search. Objective interactions are sorted by stable ID and allocated next, followed by extraction, resources and shelters. A candidate must have a clear 8×6×8-stud query volume against collidable part bounding boxes and remain at least 10 studs from every already reserved marker. Generation fails closed when no free slot exists.
+The generator now allocates all eleven Survivor spawns and each map's ThreatSpawn/ControllerAnchor through a deterministic 72-candidate perimeter search. Objective interactions are sorted by stable ID and allocated next, followed by extraction, resources and shelters. A candidate must have a clear 8×6×8-stud query volume against collidable part bounding boxes and remain at least 10 studs from every already reserved marker. Generation fails closed when no free slot exists.
 
 The Studio validator independently checks:
 - marker center is inside its assigned RegionVolume;
