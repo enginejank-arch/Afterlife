@@ -228,39 +228,39 @@ objectivePoints:
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_POWER_CONTROL
-    objectiveId: RF_FIND_MAINTENANCE_ACCESS
-    regionId: RF_MAINTENANCE_TUNNEL
+    objectiveId: RF_RESTORE_FAIR_POWER
+    regionId: RF_SERVICE_YARD
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_PERIMETER_RELEASE
-    objectiveId: RF_FIND_MAINTENANCE_ACCESS
-    regionId: RF_MAINTENANCE_TUNNEL
+    objectiveId: RF_RELEASE_PERIMETER_GATE
+    regionId: RF_PERIMETER_GATE
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_RESCUE_SIGNAL
-    objectiveId: RF_FIND_MAINTENANCE_ACCESS
-    regionId: RF_MAINTENANCE_TUNNEL
+    objectiveId: RF_ACTIVATE_RESCUE_SIGNAL
+    regionId: RF_PERIMETER_GATE
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_INCIDENT_LEDGER
-    objectiveId: RF_FIND_MAINTENANCE_ACCESS
-    regionId: RF_MAINTENANCE_TUNNEL
+    objectiveId: RF_RECOVER_INCIDENT_LEDGER
+    regionId: RF_FIRST_AID_PAVILION
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_RF_PUBLIC_LIGHTS
-    objectiveId: RF_FIND_MAINTENANCE_ACCESS
-    regionId: RF_MAINTENANCE_TUNNEL
+    objectiveId: RF_RESTORE_PUBLIC_LIGHTS
+    regionId: RF_MIDWAY
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
 extraction:
   markers:
     - markerId: RF_EXTRACTION_MARKER_01
-      regionId: RF_PERIMETER_GATE
+      regionId: RF_MIDWAY
       worldInstanceId: TBD_AUTHORED_PART
       requiresObjective: RF_EXTRACTION_READY
       handledBy: EscapeCoordinator
