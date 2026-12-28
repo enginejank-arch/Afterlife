@@ -203,7 +203,7 @@ local function refresh()
 			task.wait(0.25)
 			controllerMode = player:GetAttribute("AfterlifeControllerMode")
 		end
-		if controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController" then
+		if controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController" then
 			clearGui()
 			return
 		end
