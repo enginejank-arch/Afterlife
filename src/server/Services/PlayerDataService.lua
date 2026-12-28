@@ -242,7 +242,12 @@ function PlayerDataService:_updateUnqueued(userId: number, transform: (any, any?
 			if normalizeFailure ~= nil then return nil, normalizeFailure end
 			return result, nil
 		end
-		if attempt < MAX_RETRIES then task.wait(attempt) end
+		if attempt < MAX_RETRIES then
+			-- Keep the existing bounded attempt count and delay envelope while
+			-- spreading concurrent profile retries across the DataStore queue.
+			local backoff = math.min(2, attempt)
+			task.wait(backoff * Random.new():NextNumber(0.5, 1.0))
+		end
 	end
 	return nil, "DataStoreUnavailable"
 end
