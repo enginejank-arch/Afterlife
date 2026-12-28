@@ -83,7 +83,7 @@ The discovery path does not add a second DataStore index or alter the existing r
 - Return recovery inspects only existing `Claimed` entries. It can record exact failed attempts or expired ambiguous claims as `RecoveryRequired`; it does not create a new return attempt by default. A new attempt can only be considered when an explicitly injected `BuildReturnContext` reconstructs an authoritative match context and the already-approved return policy accepts it.
 - The worker is sequential and bounded by injected `PageSize` and `MaxPagesPerPass`. It preserves the current page cursor when the read/write/list budget is exhausted, then resumes that page.
 - `MatchResultsRecoveryScheduler` uses separate injected delays for page continuation, pending/budget recovery, and complete-store sweeps. It does not reuse a finite retry counter for periodic discovery and does not invent cadence values.
-- Worker destruction returns an incomplete result while a pass is still yielding. It stops before beginning further reward or return work once shutdown is requested.
+- Repository listing, fresh reads, aggregate reconciliation and return reconciliation are protected against adapter exceptions; a failed dependency leaves the worker pending rather than stuck in `_running`. Worker destruction returns an incomplete result while a pass is still yielding. It stops before beginning further reward or return work once shutdown is requested.
 
 `MatchResultsStoreProvider` preserves Agent 1's lifecycle API (`Open`, `GetReadiness`, `GetRepositoryDependencies`, `GetStoreIdentity`, `Destroy`) and requires the explicit `StoreName`, `Scope`, `KeyPrefix`, `SchemaVersion` and `ClaimLeaseSeconds` values. Recovery additionally requires `MatchIdFromKey` and the deterministic `ReturnFailurePolicy`. The provider must be opened before repository dependencies are retrieved. It derives the canonical key as `KeyPrefix .. MatchId` and injects Roblox's modern `StandardRead`, `StandardWrite` and `StandardList` request-budget queries. No store name, scope, schema, key prefix/parser, claim duration or policy is defaulted.
 
@@ -184,7 +184,11 @@ Registered in `test.project.json`:
 - `PlayerDataServiceRewardIdempotencyTest.server.lua`: first application, exact replay, changed-payload reuse of a transaction ID, legacy tombstone without payload evidence, and injected bounded UpdateAsync retry.
 - `MatchRecordRepositoryTest.server.lua`: pre-commit failure, commit-then-lost-response, no blind second write, and cache-bypassing reconciliation.
 - `MatchResultsRepositoryTest.server.lua`: commit-then-lost-response, fresh read, idempotent re-finalization, no duplicate revision, expired return claim, and malformed claim-lease recovery.
-- `MatchResultsRewardIntegrationTest.server.lua`: invalid aggregate blocks profile mutation before grant delivery.
+- `MatchResultsRewardIntegrationTest.server.lua`: invalid aggregate blocks profile mutation before grant delivery; reward dispatcher uses fresh aggregate reads.
+- `MatchResultsKeyDiscoveryTest.server.lua`: multi-page canonical key discovery, deleted-key exclusion, and StandardList/Read/Write budget gates.
+- `MatchResultsStoreProviderTest.server.lua`: provider lifecycle compatibility, explicit store identity, parser/policy requirements, and modern request-budget adapters.
+- `MatchResultsRecoverySchedulerTest.server.lua`: separately injected full-sweep/page/pending cadence, single callback, cancellation, synchronous callback and unknown-reason behavior.
+- `MatchResultsRecoveryWorkerTest.server.lua`: bounded paging, pending return visibility, shared repository assertions, budget cursor preservation, shutdown draining, and throwing adapter containment.
 - `ReturnTransferBackendTest.server.lua`: mismatched return attempt data is ignored; existing stale-event test remains.
 
 Existing repository, return, queue, matchmaking, and readiness-gate suites are retained. These tests are authored and registered; they have **not** been executed in Roblox Studio or against live Roblox DataStores/TeleportService in this work session. A registered Rojo project is not proof of an executed test run.
