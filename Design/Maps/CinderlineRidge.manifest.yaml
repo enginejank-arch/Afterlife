@@ -1,0 +1,318 @@
+# RUINED SEASON V1 Map Manifest — Cinderline Ridge
+# DESIGN DRAFT ONLY. Not consumed by MapLoader; all unresolved tuning and assets remain explicit blockers.
+schemaVersion: 1
+manifestStatus: design-only
+runtimeReady: false
+map:
+  mapId: CinderlineRidge
+  mapVersion: TBD
+  contentRevision: TBD
+  objectiveGraphVersion: TBD
+  itemCatalogVersion: TBD
+  resourceNodeSetVersion: TBD
+  recipeCatalogVersion: TBD
+  shelterRegionSetVersion: TBD
+  threatAbilityCatalogVersion: TBD
+  accessibilityProfileVersion: TBD
+  displayName: "Cinderline Ridge"
+  theme: "A remote mountain recreation corridor overtaken by a fast-moving wildfire, where wind, smoke and falling timber threaten the evacuation network."
+  threatArchetypeId: WILDFIRE
+  pillar: Disaster
+  controllerMode: EnvironmentController
+  survivalPillar: DisasterSurvival
+  mapModelName: "CinderlineRidge"
+  requiredRuntimeFolders:
+    SurvivorSpawns: Folder
+    ControllerAnchor: BasePart
+    ObjectiveDefinitions: Folder
+    ObjectivePoints: Folder
+    ExtractionPoints: Folder
+    ResourceSpawns: Folder
+    ShelterZones: Folder
+    HazardZones: Folder
+    ThreatAbilityDefinitions: Folder
+  spawnMarkers:
+    survivor:
+      - CR_SURVIVOR_SPAWN_01
+      - CR_SURVIVOR_SPAWN_02
+      - CR_SURVIVOR_SPAWN_03
+      - CR_SURVIVOR_SPAWN_04
+      - CR_SURVIVOR_SPAWN_05
+      - CR_SURVIVOR_SPAWN_06
+      - CR_SURVIVOR_SPAWN_07
+      - CR_SURVIVOR_SPAWN_08
+      - CR_SURVIVOR_SPAWN_09
+      - CR_SURVIVOR_SPAWN_10
+      - CR_SURVIVOR_SPAWN_11
+    controller: CR_CONTROLLER_ANCHOR
+  regions:
+    - CR_RANGER_STATION
+    - CR_WATER_TANK_CREEK
+    - CR_NORTH_FIREBREAK
+    - CR_QUARRY
+    - CR_RIDGE_ROAD
+    - CR_LOOKOUT
+    - CR_CAMPGROUND_SHELTER
+    - CR_EVAC_STAGING
+protectedVolumes:
+  - volumeId: CR_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: CR_RANGER_STATION
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: CR_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: CR_WATER_TANK_CREEK
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+objectives:
+  finalObjectiveSemantics: extraction-readiness-only
+  individualEscapeOwner: EscapeCoordinator
+  individualEscapeRecordOwner: SurvivorStateService
+  required:
+    - objectiveId: CR_RESTORE_WATER_PUMP
+      objectiveType: Primary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_WATER_PUMP]
+    - objectiveId: CR_ESTABLISH_FIREBREAK
+      objectiveType: Primary
+      dependencies: [CR_RESTORE_WATER_PUMP]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_FIREBREAK]
+    - objectiveId: CR_CLEAR_RIDGE_ROUTE
+      objectiveType: Primary
+      dependencies: [CR_RESTORE_WATER_PUMP]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_RIDGE_ROUTE]
+    - objectiveId: CR_SIGNAL_EVACUATION
+      objectiveType: Preparation
+      dependencies: [CR_ESTABLISH_FIREBREAK, CR_CLEAR_RIDGE_ROUTE]
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_EVAC_SIGNAL]
+    - objectiveId: CR_EXTRACTION_READY
+      objectiveType: FinalEscape
+      dependencies: [CR_SIGNAL_EVACUATION]
+      isFinalEscape: true
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: []
+      escapeMarkerIds: [CR_EXTRACTION_MARKER_01]
+  optional:
+    - objectiveId: CR_RESCUE_CAMPERS
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_RESCUE_CAMPERS]
+    - objectiveId: CR_ACTIVATE_LOOKOUT_BEACON
+      objectiveType: Secondary
+      dependencies: []
+      isFinalEscape: false
+      requiredProgress: TBD_POSITIVE_INTEGER
+      requiredPlayers: TBD_POSITIVE_INTEGER
+      interactionIds: [INT_CR_LOOKOUT_BEACON]
+resourceNodeIds:
+  - CR_NODE_WOOD_01
+  - CR_NODE_SCRAP_01
+  - CR_NODE_METAL_01
+  - CR_NODE_CLOTH_01
+  - CR_NODE_FOOD_01
+  - CR_NODE_MEDICAL_01
+  - CR_NODE_FUEL_01
+  - CR_NODE_ELECTRICAL_01
+resources:
+  nodes:
+    - nodeId: CR_NODE_WOOD_01
+      itemId: MAT_WOOD
+      regionId: CR_CAMPGROUND_SHELTER
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_SCRAP_01
+      itemId: MAT_SCRAP
+      regionId: CR_RANGER_STATION
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_METAL_01
+      itemId: MAT_METAL
+      regionId: CR_QUARRY
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_CLOTH_01
+      itemId: MAT_CLOTH
+      regionId: CR_RANGER_STATION
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_FOOD_01
+      itemId: SUPPLY_FOOD
+      regionId: CR_CAMPGROUND_SHELTER
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_MEDICAL_01
+      itemId: SUPPLY_MEDICAL
+      regionId: CR_RANGER_STATION
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_FUEL_01
+      itemId: MAT_FUEL
+      regionId: CR_RANGER_STATION
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+    - nodeId: CR_NODE_ELECTRICAL_01
+      itemId: MAT_ELECTRICAL
+      regionId: CR_WATER_TANK_CREEK
+      yield: TBD_POSITIVE_INTEGER
+      respawn: TBD_POLICY
+shelters:
+  zones:
+    - zoneId: CR_SHELTER_CAMPGROUND
+      regionId: CR_CAMPGROUND_SHELTER
+      footprintBounds: TBD_MAP_ASSET
+      candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_WATER_HOSE, KIT_REINFORCED_SHELTER]
+      structureLimit: TBD_POSITIVE_INTEGER
+    - zoneId: CR_SHELTER_RANGER
+      regionId: CR_RANGER_STATION
+      footprintBounds: TBD_MAP_ASSET
+      candidateAllowedBuildables: [KIT_SMOKE_FILTER, KIT_EMERGENCY_BEACON]
+      structureLimit: TBD_POSITIVE_INTEGER
+interactions:
+  - interactionId: INT_CR_WATER_PUMP
+    actionType: Repair
+    objectiveId: CR_RESTORE_WATER_PUMP
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_FIREBREAK
+    actionType: Repair
+    objectiveId: CR_ESTABLISH_FIREBREAK
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_RIDGE_ROUTE
+    actionType: Repair
+    objectiveId: CR_CLEAR_RIDGE_ROUTE
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_EVAC_SIGNAL
+    actionType: Interact
+    objectiveId: CR_SIGNAL_EVACUATION
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [FinalObjective]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_RESCUE_CAMPERS
+    actionType: Interact
+    objectiveId: CR_RESCUE_CAMPERS
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+  - interactionId: INT_CR_LOOKOUT_BEACON
+    actionType: Interact
+    objectiveId: CR_ACTIVATE_LOOKOUT_BEACON
+    progressDelta: TBD_SERVER_CATALOG
+    allowedRoles: [Survivor]
+    allowedPhases: [Active, Escalation]
+    requiredItems: TBD_ITEM_RULE
+    range: TBD_SERVER_RANGE
+    lineOfSight: REQUIRED
+    cooldown: TBD_SERVER_COOLDOWN
+objectivePoints:
+  - pointId: INT_CR_WATER_PUMP
+    objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_FIREBREAK
+    objectiveId: CR_ESTABLISH_FIREBREAK
+    regionId: CR_NORTH_FIREBREAK
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_RIDGE_ROUTE
+    objectiveId: CR_CLEAR_RIDGE_ROUTE
+    regionId: CR_RIDGE_ROAD
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_EVAC_SIGNAL
+    objectiveId: CR_SIGNAL_EVACUATION
+    regionId: CR_EVAC_STAGING
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_RESCUE_CAMPERS
+    objectiveId: CR_RESCUE_CAMPERS
+    regionId: CR_CAMPGROUND_SHELTER
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+  - pointId: INT_CR_LOOKOUT_BEACON
+    objectiveId: CR_ACTIVATE_LOOKOUT_BEACON
+    regionId: CR_LOOKOUT
+    worldInstanceId: TBD_AUTHORED_PART
+    promptEnabled: false
+    progressDelta: TBD_SERVER_CATALOG
+extraction:
+  markers:
+    - markerId: CR_EXTRACTION_MARKER_01
+      regionId: CR_LOOKOUT
+      worldInstanceId: TBD_AUTHORED_PART
+      requiresObjective: CR_EXTRACTION_READY
+      handledBy: EscapeCoordinator
+threat:
+  abilityCatalogVersion: TBD
+  abilityIds:
+    - CR_WIND_SHIFT
+    - CR_SPOT_FIRE
+    - CR_SMOKE_SURGE
+    - CR_FALLING_TIMBER
+  constraints:
+    noPermanentRequiredRouteBlock: true
+    telegraphAndCounterplayRequired: true
+    noVoiceRequiredCounterplay: true
+    noUnavoidableGlobalWipe: true
+accessibility:
+  criticalCuesHaveVisualEquivalent: true
+  criticalCuesHaveAudioEquivalent: true
+  captionsForCriticalAudio: REQUIRED
+  lowEffectsPreservesTelegraphReadability: true
+unapproved:
+  - mapCoordinatesAndDimensions
+  - requiredProgressAndRequiredPlayers
+  - resourceYieldsAndRespawn
+  - recipeCostsAndQuantities
+  - shelterBoundsAndLimits
+  - interactionRangeCooldownAndProgressDelta
+  - threatAbilityCostsCooldownsAndDurations
+  - assetIdsLightingAndAudioIds
+  - matchAndPhaseTimings

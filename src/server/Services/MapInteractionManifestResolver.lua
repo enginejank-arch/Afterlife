@@ -92,10 +92,53 @@ local function indexResourceNodes(folder: any)
 	return index, nil
 end
 
+local function indexShelterZones(folder: any, expectedZones: any)
+	if typeof(folder) ~= "Instance" or not folder:IsA("Folder") or typeof(expectedZones) ~= "table" or #expectedZones == 0 then
+		return nil, "ShelterZonesUnavailable"
+	end
+	local expected, index = {}, {}
+	for _, zone in ipairs(expectedZones) do
+		if typeof(zone) ~= "table" or not validToken(zone.ZoneId, 80) or not validToken(zone.RegionId, 128)
+			or typeof(zone.CandidateAllowedBuildables) ~= "table" or #zone.CandidateAllowedBuildables == 0
+			or expected[zone.ZoneId] then
+			return nil, "InvalidShelterZoneDefinition"
+		end
+		expected[zone.ZoneId] = zone
+	end
+	for _, marker in ipairs(folder:GetChildren()) do
+		if not marker:IsA("BasePart") then return nil, "InvalidShelterZoneMarker" end
+		local zoneId = marker:GetAttribute("ZoneId")
+		local definition = expected[zoneId]
+		if not validToken(zoneId, 80) or marker.Name ~= zoneId or definition == nil or index[zoneId] ~= nil
+			or marker:GetAttribute("RegionId") ~= definition.RegionId
+			or marker:GetAttribute("CandidateAllowedBuildables") ~= table.concat(definition.CandidateAllowedBuildables, ",") then
+			return nil, "ShelterZoneMarkerMismatch:" .. tostring(zoneId)
+		end
+		local approved = definition.AllowedBuildables
+		local physicalApproved = marker:GetAttribute("AllowedBuildables")
+		if approved == nil then
+			if physicalApproved ~= nil then return nil, "UnapprovedShelterBuildablesPresent:" .. zoneId end
+		elseif typeof(approved) ~= "table" or physicalApproved ~= table.concat(approved, ",") then
+			return nil, "ShelterApprovedBuildablesMismatch:" .. zoneId
+		end
+		index[zoneId] = marker
+	end
+	for zoneId in pairs(expected) do if index[zoneId] == nil then return nil, "ShelterZoneMarkerMissing:" .. zoneId end end
+	if #folder:GetChildren() ~= #expectedZones then return nil, "ShelterZoneCountMismatch" end
+	return index, nil
+end
+
+local function containsString(values: any, expected: string): boolean
+	if typeof(values) ~= "table" then return false end
+	for _, value in ipairs(values) do if value == expected then return true end end
+	return false
+end
+
 local function validateDefinition(interactionId: any, definition: any)
 	if not validToken(interactionId, 128) or typeof(definition) ~= "table"
 		or not validToken(definition.TargetStableId, 128)
 		or not validToken(definition.IntentType, 32)
+		or not validToken(definition.RegionId, 128)
 		or ALLOWED_INTENTS[definition.IntentType] ~= true
 		or not positive(definition.MaxDistance)
 		or not finite(definition.CooldownSeconds) or definition.CooldownSeconds < 0 then
@@ -135,6 +178,7 @@ local function validateDefinition(interactionId: any, definition: any)
 		InteractionId = interactionId,
 		TargetStableId = definition.TargetStableId,
 		IntentType = intent,
+		RegionId = definition.RegionId,
 		ObjectiveId = definition.ObjectiveId,
 		ProgressAmount = definition.ProgressAmount,
 		ResourceNodeId = definition.ResourceNodeId,
@@ -163,6 +207,8 @@ function Resolver.Resolve(mapData: any, manifest: any)
 	if markerIndex == nil then return nil, markerReason end
 	local resourceIndex, resourceReason = indexResourceNodes(mapData.ResourceSpawns)
 	if resourceIndex == nil then return nil, resourceReason end
+	local shelterIndex, shelterReason = indexShelterZones(mapData.ShelterZones, manifest.ShelterZones)
+	if shelterIndex == nil then return nil, shelterReason end
 
 	local resolved, seenTargets, count = {}, {}, 0
 	for interactionId, definition in pairs(manifest.Interactions) do
@@ -173,9 +219,24 @@ function Resolver.Resolve(mapData: any, manifest: any)
 		seenTargets[targetId] = true
 
 		if compiled.IntentType == "Resource" then
-			if resourceIndex[compiled.ResourceNodeId] == nil then
-				return nil, "ResourceNodeReferenceMissing:" .. compiled.ResourceNodeId
+			local resourceNode = resourceIndex[compiled.ResourceNodeId]
+			if resourceNode == nil then return nil, "ResourceNodeReferenceMissing:" .. compiled.ResourceNodeId end
+			if resourceNode:GetAttribute("RegionId") ~= compiled.RegionId then
+				return nil, "ResourceNodeRegionMismatch:" .. compiled.ResourceNodeId
 			end
+		elseif compiled.IntentType == "ShelterPlace" then
+			local shelterZone = shelterIndex[targetId]
+			if shelterZone == nil then return nil, "ShelterZoneReferenceMissing:" .. targetId end
+			if shelterZone:GetAttribute("RegionId") ~= compiled.RegionId then
+				return nil, "ShelterZoneRegionMismatch:" .. targetId
+			end
+			local zoneDefinition
+			for _, zone in ipairs(manifest.ShelterZones) do if zone.ZoneId == targetId then zoneDefinition = zone break end end
+			local eligibleBuildables = zoneDefinition and (zoneDefinition.AllowedBuildables or zoneDefinition.CandidateAllowedBuildables)
+			if not containsString(eligibleBuildables, compiled.BuildableId) then
+				return nil, "ShelterBuildableNotAllowed:" .. compiled.BuildableId
+			end
+			compiled.Instance = shelterZone
 		else
 			local instance = markerIndex[targetId]
 			if instance == nil then return nil, "InteractionMarkerMissing:" .. targetId end
@@ -187,6 +248,10 @@ function Resolver.Resolve(mapData: any, manifest: any)
 				if typeof(objectivePoints) ~= "Instance" or not objectivePoints:IsA("Folder")
 					or not instance:IsDescendantOf(objectivePoints) then
 					return nil, "ObjectiveMarkerOutsideObjectivePoints:" .. targetId
+				end
+				if instance:GetAttribute("ObjectiveId") ~= compiled.ObjectiveId
+					or instance:GetAttribute("RegionId") ~= compiled.RegionId then
+					return nil, "ObjectiveMarkerDefinitionMismatch:" .. targetId
 				end
 			end
 			compiled.Instance = instance

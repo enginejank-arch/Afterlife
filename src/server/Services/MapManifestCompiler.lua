@@ -56,7 +56,7 @@ local function freezeDeep(value: any): any
 	return table.freeze(value)
 end
 
-local function compileObjectives(manifest: any)
+local function compileObjectives(manifest: any, purpose: string)
 	local requiredCount = denseArrayLength(manifest.RequiredObjectives)
 	local optionalCount = denseArrayLength(manifest.OptionalObjectives, true)
 	if requiredCount == nil or optionalCount == nil then return nil, "ObjectiveCollectionsMissing" end
@@ -70,7 +70,9 @@ local function compileObjectives(manifest: any)
 			end
 			local dependencies = copyStringArray(node.Dependencies, true)
 			if dependencies == nil then return false, "InvalidObjectiveDependencies:" .. node.ObjectiveId end
-			if node.RequiredPlayers ~= 1 or not isPositiveInteger(node.RequiredProgress) then
+			if node.RequiredPlayers ~= 1
+				or (node.RequiredProgress ~= nil and not isPositiveInteger(node.RequiredProgress))
+				or (purpose == "Production" and not isPositiveInteger(node.RequiredProgress)) then
 				return false, "InvalidObjectiveTuning:" .. node.ObjectiveId
 			end
 			local objectiveType = node.ObjectiveType
@@ -147,7 +149,13 @@ local function compileRegions(manifest: any)
 	return regions, regionSet, nil
 end
 
-local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?)
+local function compileResourceNodeIds(source: any)
+	local ids = copyStringArray(source)
+	if ids == nil or #ids == 0 then return nil, "ResourceNodeManifestMissing" end
+	return ids, nil
+end
+
+local function compileRecords(source: any, idKey: string, regionSet: {[string]: boolean}, itemIdsRequired: boolean?, purpose: string)
 	local count = denseArrayLength(source)
 	if count == nil then return nil, "InvalidCollection:" .. idKey end
 	local output, seen = {}, {}
@@ -161,15 +169,171 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 		if idKey == "HazardId" and (typeof(record.HazardType) ~= "string" or record.HazardType == "") then
 			return nil, "HazardTypeMissing:" .. record[idKey]
 		end
-		local compiled = table.clone(record)
+		local compiled = {
+			[idKey] = record[idKey],
+			RegionId = record.RegionId,
+			PrototypeOnly = purpose ~= "Production",
+		}
+		if idKey == "HazardId" then
+			compiled.HazardType = record.HazardType
+			compiled.EffectDefinitionId = record.EffectDefinitionId
+			compiled.EffectDefinitionVersion = record.EffectDefinitionVersion
+			compiled.RuntimeEffectImplemented = record.RuntimeEffectImplemented == true
+			if purpose == "Production" and (record.RuntimeEffectImplemented ~= true
+				or typeof(record.EffectDefinitionId) ~= "string" or record.EffectDefinitionId == ""
+				or typeof(record.EffectDefinitionVersion) ~= "string" or record.EffectDefinitionVersion == "") then
+				return nil, "HazardEffectDefinitionMissing:" .. record[idKey]
+			end
+			if compiled.RuntimeEffectImplemented ~= true then compiled.PrototypeOnly = true end
+		elseif idKey == "ZoneId" then
+			local candidateBuildables = copyStringArray(record.CandidateAllowedBuildables)
+			if candidateBuildables == nil or #candidateBuildables == 0 then
+				return nil, "InvalidCandidateAllowedBuildables:" .. record[idKey]
+			end
+			compiled.CandidateAllowedBuildables = candidateBuildables
+			local allowedBuildables = copyStringArray(record.AllowedBuildables)
+			if allowedBuildables ~= nil then compiled.AllowedBuildables = allowedBuildables end
+			compiled.PlacementValidationImplemented = record.PlacementValidationImplemented == true
+			if purpose == "Production" and (compiled.PlacementValidationImplemented ~= true
+				or allowedBuildables == nil or #allowedBuildables == 0) then
+				return nil, "ShelterPlacementDefinitionMissing:" .. record[idKey]
+			end
+			if compiled.PlacementValidationImplemented ~= true then compiled.PrototypeOnly = true end
+		end
 		if itemIdsRequired then
 			local itemIds = copyStringArray(record.ItemIds)
 			if itemIds == nil then return nil, "InvalidResourceItemIds:" .. record[idKey] end
 			compiled.ItemIds = itemIds
+			if purpose == "Production" and record.ResourceDefinitionStatus ~= "Approved" then
+				return nil, "ResourceDefinitionNotApproved:" .. record[idKey]
+			end
 		end
 		table.insert(output, compiled)
 	end
 	return output, nil
+end
+
+local function compileInteractions(manifest: any, objectives: any, regionSet: {[string]: boolean}, purpose: string, shelterZones: any)
+	local count = denseArrayLength(manifest.Interactions)
+	if count == nil then return nil, nil, "InvalidCollection:InteractionId" end
+
+	local objectiveById, coveredObjectives, shelterById = {}, {}, {}
+	for _, objective in ipairs(objectives) do objectiveById[objective.ObjectiveId] = objective end
+	for _, zone in ipairs(shelterZones) do shelterById[zone.ZoneId] = zone end
+	local output, seenIds, seenTargets = {}, {}, {}
+	local allowedRoles = { Survivor = true, Threat = true }
+	local allowedPhases = {
+		Preparation = true, Active = true, Escalation = true, FinalObjective = true,
+	}
+	local allowedActions = { Interact = true, Repair = true, Deliver = true }
+	local allowedIntents = {
+		Objective = true, Resource = true, Craft = true, CraftBegin = true, CraftCommit = true,
+		ShelterPlace = true, ShelterCommit = true, ShelterRepair = true,
+	}
+
+	for index = 1, count do
+		local record = manifest.Interactions[index]
+		local interactionId = if typeof(record) == "table" then record.InteractionId else nil
+		local intent = if typeof(record) == "table" then record.IntentType else nil
+		if typeof(record) ~= "table" or typeof(interactionId) ~= "string" or interactionId == ""
+			or seenIds[interactionId] or typeof(record.TargetStableId) ~= "string" or record.TargetStableId == ""
+			or not allowedIntents[intent] or not regionSet[record.RegionId] then
+			return nil, nil, "InvalidOrDuplicateInteractionDefinition"
+		end
+		if seenTargets[record.TargetStableId] then
+			return nil, nil, "DuplicateInteractionTarget:" .. record.TargetStableId
+		end
+
+		local roles = copyStringArray(record.AllowedRoles)
+		local phases = copyStringArray(record.AllowedPhases)
+		if roles == nil or phases == nil then return nil, nil, "InvalidInteractionAllowlist:" .. interactionId end
+		for _, role in ipairs(roles) do
+			if not allowedRoles[role] then return nil, nil, "InvalidInteractionRole:" .. interactionId end
+		end
+		for _, phase in ipairs(phases) do
+			if not allowedPhases[phase] then return nil, nil, "InvalidInteractionPhase:" .. interactionId end
+		end
+		if record.ActionType ~= nil and not allowedActions[record.ActionType] then
+			return nil, nil, "InvalidInteractionActionType:" .. interactionId
+		end
+
+		if intent == "Objective" then
+			local objective = objectiveById[record.ObjectiveId]
+			if objective == nil or objective.ObjectiveType == "FinalEscape" then
+				return nil, nil, "InteractionObjectiveReferenceInvalid:" .. interactionId
+			end
+			if record.ActionType == nil then return nil, nil, "InteractionActionTypeMissing:" .. interactionId end
+			if record.ProgressAmount ~= nil and not (isFinite(record.ProgressAmount) and record.ProgressAmount > 0) then
+				return nil, nil, "InvalidInteractionProgress:" .. interactionId
+			end
+			coveredObjectives[record.ObjectiveId] = true
+		elseif intent == "Resource" then
+			if typeof(record.ResourceNodeId) ~= "string" or record.ResourceNodeId == ""
+				or record.ResourceNodeId ~= record.TargetStableId then
+				return nil, nil, "InvalidResourceInteraction:" .. interactionId
+			end
+		elseif intent == "Craft" or intent == "CraftBegin" then
+			if typeof(record.RecipeId) ~= "string" or record.RecipeId == ""
+				or typeof(record.StationContext) ~= "table" then
+				return nil, nil, "InvalidCraftInteraction:" .. interactionId
+			end
+		elseif intent == "ShelterPlace" then
+			if typeof(record.BuildableId) ~= "string" or record.BuildableId == "" then
+				return nil, nil, "InvalidShelterInteraction:" .. interactionId
+			end
+			local zone = shelterById[record.TargetStableId]
+			if zone == nil then return nil, nil, "ShelterZoneReferenceMissing:" .. interactionId end
+			local eligibleBuildables = if purpose == "Production" then zone.AllowedBuildables else zone.CandidateAllowedBuildables
+			local buildableEligible = false
+			for _, buildableId in ipairs(eligibleBuildables or {}) do
+				if buildableId == record.BuildableId then buildableEligible = true break end
+			end
+			if not buildableEligible then return nil, nil, "ShelterBuildableNotAllowed:" .. interactionId end
+		end
+
+		if record.MaxDistance ~= nil and not (isFinite(record.MaxDistance) and record.MaxDistance > 0) then
+			return nil, nil, "InvalidInteractionRange:" .. interactionId
+		end
+		if record.CooldownSeconds ~= nil and not (isFinite(record.CooldownSeconds) and record.CooldownSeconds >= 0) then
+			return nil, nil, "InvalidInteractionCooldown:" .. interactionId
+		end
+		if purpose == "Production" and (record.MaxDistance == nil or record.CooldownSeconds == nil
+			or (intent == "Objective" and record.ProgressAmount == nil)) then
+			return nil, nil, "InteractionTuningMissing:" .. interactionId
+		end
+
+		if record.Generation ~= nil and not isPositiveInteger(record.Generation) then
+			return nil, nil, "InvalidInteractionGeneration:" .. interactionId
+		end
+		seenIds[interactionId] = true
+		seenTargets[record.TargetStableId] = true
+		output[interactionId] = {
+			InteractionId = interactionId,
+			TargetStableId = record.TargetStableId,
+			IntentType = intent,
+			ObjectiveId = record.ObjectiveId,
+			ResourceNodeId = record.ResourceNodeId,
+			RecipeId = record.RecipeId,
+			BuildableId = record.BuildableId,
+			ActionType = record.ActionType,
+			RegionId = record.RegionId,
+			AllowedRoles = roles,
+			AllowedPhases = phases,
+			ProgressAmount = record.ProgressAmount,
+			MaxDistance = record.MaxDistance,
+			CooldownSeconds = record.CooldownSeconds,
+			Generation = record.Generation,
+			StationContext = record.StationContext,
+			Placement = record.Placement,
+		}
+	end
+
+	for _, objective in ipairs(objectives) do
+		if objective.ObjectiveType ~= "FinalEscape" and coveredObjectives[objective.ObjectiveId] ~= true then
+			return nil, nil, "ObjectiveInteractionMissing:" .. objective.ObjectiveId
+		end
+	end
+	return output, count, nil
 end
 
 function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
@@ -188,6 +352,7 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 		or manifest.ControllerMode ~= definition.ControllerMode then
 		return nil, "MapIdentityMismatch"
 	end
+	if manifest.MapVersion ~= definition.MapVersion then return nil, "MapVersionMismatch" end
 	if manifest.RuntimeReady == true and manifest.ManifestStatus ~= "Approved" then
 		return nil, "ManifestReadinessStateMismatch"
 	end
@@ -201,14 +366,18 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 
 	local regions, regionSet, regionReason = compileRegions(manifest)
 	if regions == nil then return nil, regionReason end
-	local objectives, objectiveReason = compileObjectives(manifest)
+	local objectives, objectiveReason = compileObjectives(manifest, purpose)
 	if objectives == nil then return nil, objectiveReason end
-	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false)
+	local hazardZones, hazardReason = compileRecords(manifest.HazardZones, "HazardId", regionSet, false, purpose)
 	if hazardZones == nil then return nil, hazardReason end
-	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true)
+	local resources, resourceReason = compileRecords(manifest.Resources, "ResourceId", regionSet, true, purpose)
 	if resources == nil then return nil, resourceReason end
-	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false)
+	local resourceNodeIds, resourceNodeReason = compileResourceNodeIds(manifest.ResourceNodeIds)
+	if resourceNodeIds == nil then return nil, resourceNodeReason end
+	local shelters, shelterReason = compileRecords(manifest.ShelterZones, "ZoneId", regionSet, false, purpose)
 	if shelters == nil then return nil, shelterReason end
+	local interactions, interactionCount, interactionReason = compileInteractions(manifest, objectives, regionSet, purpose, shelters)
+	if interactions == nil then return nil, interactionReason end
 	local threatAbilities = copyStringArray(manifest.ThreatAbilities)
 	local protectedVolumes = copyStringArray(manifest.ProtectedVolumes)
 	local spawnCandidates = copyStringArray(manifest.SurvivorSpawnCandidates)
@@ -244,8 +413,11 @@ function Compiler.CompileManifest(manifest: any, definition: any, options: any?)
 		ProtectedVolumes = protectedVolumes,
 		Regions = regions,
 		Objectives = objectives,
+		Interactions = interactions,
+		InteractionCount = interactionCount,
 		HazardZones = hazardZones,
 		Resources = resources,
+		ResourceNodeIds = resourceNodeIds,
 		ShelterZones = shelters,
 		ThreatAbilities = threatAbilities,
 		ExtractionMarkerId = manifest.ExtractionMarkerId,

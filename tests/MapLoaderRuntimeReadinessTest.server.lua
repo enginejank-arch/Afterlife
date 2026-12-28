@@ -1,5 +1,5 @@
 --!strict
--- Deterministic MapLoader readiness-gate tests. No Roblox map instances are loaded.
+-- Deterministic MapLoader tests. No production map template or live Player instances are required.
 
 local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local MapLoader = require(Services:WaitForChild("MapLoader"))
@@ -48,4 +48,15 @@ run("ready map continues to template validation", function()
 	loader:Destroy()
 end)
 
-print(string.format("MapLoaderRuntimeReadiness self-test: %d/2 passed", passed))
+run("spawn placement preserves marker orientation", function()
+	local spawnPart = Instance.new("Part")
+	spawnPart.CFrame = CFrame.new(12, 7, -4) * CFrame.Angles(math.rad(15), math.rad(137), math.rad(-8))
+	local actual = MapLoader.ComputeCharacterSpawnPivot(spawnPart)
+	local expected = spawnPart.CFrame * CFrame.new(0, 3, 0)
+	expect((actual.Position - expected.Position).Magnitude < 1e-5, true, "spawn position offset")
+	expect(actual.LookVector:Dot(spawnPart.CFrame.LookVector) > 0.99999, true, "spawn forward direction")
+	expect(actual.UpVector:Dot(spawnPart.CFrame.UpVector) > 0.99999, true, "spawn up direction")
+	spawnPart:Destroy()
+end)
+
+print(string.format("MapLoaderRuntimeReadiness self-test: %d/3 passed", passed))
