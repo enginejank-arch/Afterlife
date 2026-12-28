@@ -81,7 +81,7 @@ function Backend:ReconcileReturnAttempt(context: any)
 		or entry.ClaimIdentity ~= context.ClaimIdentity then return "Pending" end
 	if entry.State == "Completed" then return "Completed" end
 	if entry.State == "RetryEligible" then return "RetrySafe" end
-	if entry.State == "Pending" then return "NotLaunched" end
+	if entry.State == "Pending" or entry.State == "Claimed" then return "NotLaunched" end
 	return "LaunchUnknown"
 end
 
