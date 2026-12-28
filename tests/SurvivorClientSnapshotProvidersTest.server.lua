@@ -135,6 +135,15 @@ dependencies.InventoryService.GetInventorySnapshot = function()
 end
 expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
 	"reject inventory from another match")
+
+dependencies.InventoryService.GetInventorySnapshot = function()
+	return {
+		MatchId = context.MatchId, UserId = player.UserId, Revision = 0,
+		CurrentWeight = 0, MaxWeight = 10, Items = {},
+	}
+end
+expect(providers.Inventory:GetSafeSnapshot(player, context) == nil,
+	"reject zero inventory revision until DomainRevision policy is reconciled")
 expect(providers.SurvivorState:GetSafeSnapshot({ UserId = 999 }, context) == nil,
 	"reject a caller that is not the invoking player")
 
@@ -145,7 +154,7 @@ expect(providers.Combat:GetSafeSnapshot(player, context) == nil,
 	"reject combat snapshot with stale phase revision")
 
 dependencies.SurvivorStateService.GetParticipantSnapshot = function()
-	return "Found", { ParticipationState = "Active", StateRevision = 4, PhaseRevision = 2 }
+	return "Found", { Role = "Survivor", ParticipationState = "Active", StateRevision = 4, PhaseRevision = 2 }
 end
 expect(providers.SurvivorState:GetSafeSnapshot(player, context) == nil,
 	"reject participant snapshot with stale phase revision")
