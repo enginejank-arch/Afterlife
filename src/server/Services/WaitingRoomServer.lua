@@ -26,6 +26,7 @@ local CLIENT_REASONS = table.freeze({
 	QueuePersistencePending = true,
 	QueueCancelPending = true,
 	QueueConflict = true,
+	QueueInvalidated = true,
 	MapNotRuntimeReady = true,
 	PartyMemberNotInLobby = true,
 	TargetNotInLobby = true,
