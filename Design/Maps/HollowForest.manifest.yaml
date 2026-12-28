@@ -306,6 +306,38 @@ threat:
     noPermanentRequiredRouteBlock: true
     telegraphAndCounterplayRequired: true
     noVoiceRequiredCounterplay: true
+hazardZones:
+  - hazardId: HF_WARDEN_TERRITORY
+    regionId: HF_DEEP_WOODLAND
+    hazardType: MonsterTerritory
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - hazardId: HF_ROOT_SNARE_FIELD
+    regionId: HF_FOREST_EDGE
+    hazardType: TrapField
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+threatAbilities:
+  - abilityId: HF_SCENT_TRACE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: HF_POUNCE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: HF_ROOT_SNARE
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: HF_ECHO_HOWL
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
+  - abilityId: HF_SHADOW_STEP
+    allowedRegionIds: TBD_OWNER_APPROVAL
+    effectDefinitionStatus: TBD_OWNER_APPROVAL
+    numericTuningStatus: TBD_OWNER_APPROVAL
 accessibility:
   criticalCuesHaveVisualEquivalent: true
   criticalCuesHaveAudioEquivalent: true
