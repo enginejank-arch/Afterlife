@@ -17,6 +17,7 @@ map:
   displayName: "The Hollow Forest"
   theme: "Dense forest surrounding an abandoned research facility"
   threatArchetypeId: WARDEN
+  pillar: Monster
   controllerMode: EmbodiedHunter
   survivalPillar: MonsterSurvival
   mapModelName: "HollowForest"
