@@ -38,6 +38,9 @@
         },
         "RequeueCoordinatorTest": {
           "$path": "tests/RequeueCoordinatorTest.server.lua"
+        },
+        "ReturnTransferBackendTest": {
+          "$path": "tests/ReturnTransferBackendTest.server.lua"
         }
       }
     }
