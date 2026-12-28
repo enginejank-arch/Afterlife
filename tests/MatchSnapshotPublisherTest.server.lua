@@ -127,6 +127,11 @@ local cyclicProvider = {
 publisher:RegisterDomain("CyclicDomain", cyclicProvider)
 ok, reason = publisher:PublishDomain(player, "CyclicDomain")
 expect(not ok and reason == "UnsafeSnapshotPayload", "reject cyclic snapshot payloads")
+local beforeBatch = #snapshotCalls
+ok, reason = publisher:PublishAll(player)
+expect(not ok and string.find(reason, "BadDomain:UnsafeSnapshotPayload", 1, true) ~= nil,
+	"report unavailable provider in batch publication")
+expect(#snapshotCalls > beforeBatch, "continue publishing safe domains after one provider fails")
 
 local clockPublisher = MatchSnapshotPublisher.new({
 	ProtocolVersion = "1",
