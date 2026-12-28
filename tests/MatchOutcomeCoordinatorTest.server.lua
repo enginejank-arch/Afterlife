@@ -35,6 +35,9 @@ local objectives = {
 		return {
 			MatchId = matchId,
 			MapId = "HollowForest",
+			MapVersion = "HF_MAP_TEST_1",
+			RosterRevision = 1,
+			IsPaused = participantSnapshot.IsPaused,
 			ExtractionReady = true,
 			Objectives = {},
 		}
@@ -76,6 +79,24 @@ expect(initialized, "Succeeded", "outcome initialization")
 expect(initializeReason, nil, "outcome initialization reason")
 expect(coordinator:GetReadiness(context), true, "candidate algorithm test readiness")
 
+local storedCandidate = {
+	MatchId = context.MatchId,
+	MapId = context.MapId,
+	MapVersion = context.MapVersion,
+	RosterRevision = context.RosterRevision,
+	Outcome = "SurvivorVictory",
+	PolicyRevision = "OWNER-APPROVED-TEST-1",
+	SurvivorVictoryPolicyVersion = SurvivorVictoryPolicy.Version,
+	DisconnectPolicyVersion = DisconnectPolicy.Version,
+	ResultDefinitionVersion = "OWNER-APPROVED-RESULT-TEST-1",
+}
+expect(coordinator:ValidateStoredCandidate(context, storedCandidate), true, "stored candidate current approved policy")
+local stalePolicyCandidate = table.clone(storedCandidate)
+stalePolicyCandidate.PolicyRevision = "STALE_POLICY_REVISION"
+local stalePolicyValid, stalePolicyReason = coordinator:ValidateStoredCandidate(context, stalePolicyCandidate)
+expect(stalePolicyValid, false, "stale stored policy rejected")
+expect(stalePolicyReason, "StoredFinalizationPolicyVersionMismatch", "stale stored policy reason")
+
 local originalMapVersion = participantSnapshot.MapVersion
 participantSnapshot.MapVersion = "HF_STALE_VERSION"
 local staleIdentityStatus, _, staleIdentityReason = coordinator:GetCanonicalSnapshot(context, {})
@@ -95,6 +116,26 @@ wrongContext.RosterRevision = 2
 local contextStatus, _, contextReason = coordinator:GetCanonicalSnapshot(wrongContext, {})
 expect(contextStatus, "Conflict", "changed context status")
 expect(contextReason, "OutcomeMatchContextConflict", "changed context reason")
+
+local originalObjectiveGetOutcomeSnapshot = objectives.GetOutcomeSnapshot
+objectives.GetOutcomeSnapshot = function(matchId: string)
+	local snapshot = originalObjectiveGetOutcomeSnapshot(matchId)
+	snapshot.MapVersion = "HF_STALE_OBJECTIVE_VERSION"
+	return snapshot
+end
+local staleObjectiveStatus, _, staleObjectiveReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(staleObjectiveStatus, "Conflict", "stale objective identity status")
+expect(staleObjectiveReason, "ObjectiveSnapshotIdentityMismatch", "stale objective identity reason")
+objectives.GetOutcomeSnapshot = originalObjectiveGetOutcomeSnapshot
+
+local originalObjectivePause = participantSnapshot.IsPaused
+participantSnapshot.IsPaused = false
+context.IsPaused = true
+local stalePauseStatus, _, stalePauseReason = coordinator:GetCanonicalSnapshot(context, {})
+expect(stalePauseStatus, "Pending", "stale objective pause status")
+expect(stalePauseReason, "ObjectiveSnapshotPauseStateStale", "stale objective pause reason")
+context.IsPaused = false
+participantSnapshot.IsPaused = originalObjectivePause
 
 local originalGetPolicies = policyProvider.GetPolicies
 policyProvider.GetPolicies = function()
