@@ -116,6 +116,7 @@ for _, mapId in ipairs(mapIds) do
 			if record.Fingerprint ~= fingerprint then return "Conflict", nil, "FingerprintConflict" end
 			return "Found", record, nil
 		end,
+		SetMatchPaused = function() return true, nil end,
 		DestroyMatch = function() return true, nil end,
 		Destroy = function() return true, nil end,
 	}
@@ -157,9 +158,9 @@ for _, mapId in ipairs(mapIds) do
 		if definition.EffectRoute == "Combat" then
 			profile.CombatEffectDefinitionId = "COMBAT_" .. definition.AbilityId
 			profile.CombatEffectDefinitionVersion = "1"
-			profile.TargetRole = "Survivor"
+			profile.TargetRole = if definition.AbilityId == "AF_TEMPERED_HIDE" then "Threat" else "Survivor"
 		end
-		if definition.AbilityId == "HF_ROOT_SNARE" then
+		if definition.AbilityId == "HF_ROOT_SNARE" or definition.AbilityId == "HF_POUNCE" then
 			profile.EffectParameters = { TargetWalkSpeed = 8 }
 		end
 		if definition.AbilityId == "HF_POUNCE" then
@@ -205,13 +206,20 @@ for _, mapId in ipairs(mapIds) do
 		ValidateMapContext = function() return true, nil end,
 		ResolveTarget = function(_, context, player, definition, aimHint, profile)
 			local targetIds = {}
-			if profile.TargetRole == "Survivor" then table.insert(targetIds, survivorPlayer.UserId) end
+			local targetPlayers = {}
+			if profile.TargetRole == "Survivor" then
+				table.insert(targetIds, survivorPlayer.UserId)
+				table.insert(targetPlayers, survivorPlayer)
+			elseif profile.TargetRole == "Threat" and definition.TargetingMode == "Self" then
+				table.insert(targetIds, threatPlayer.UserId)
+				table.insert(targetPlayers, threatPlayer)
+			end
 			return {
 				RegionId = "REGION_TEST",
 				RegionInstance = region,
 				Position = Vector3.new(0, 0, 20),
 				TargetUserIds = targetIds,
-				TargetPlayers = {},
+				TargetPlayers = targetPlayers,
 				TargetingMode = definition.TargetingMode,
 				TargetFingerprint = mapId .. ":" .. definition.AbilityId,
 			}, nil
