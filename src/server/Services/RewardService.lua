@@ -42,6 +42,16 @@ function RewardService:_scheduleRetry(matchId: string, userId: number)
 	end)
 end
 
+function RewardService:_scheduleUserRetry(userId: number)
+	local key = "USER_" .. tostring(userId)
+	if self._retryScheduled[key] or self._destroyed then return end
+	self._retryScheduled[key] = true
+	task.delay(15, function()
+		self._retryScheduled[key] = nil
+		if not self._destroyed then self:DispatchPendingGrantsForUser(userId) end
+	end)
+end
+
 function RewardService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if #self._connections > 0 then return false, "AlreadyStarted" end
@@ -59,7 +69,7 @@ end
 function RewardService:DispatchPendingGrants(matchId: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	local status, aggregate, reason = self._repository:GetResult(matchId)
-	if status ~= "Found" or aggregate == nil then return false, reason or status end
+	if status ~= "Found" or aggregate == nil then self:_scheduleRetry(matchId, 0); return false, reason or status end
 	local grantIds = {}
 	for grantId in pairs(aggregate.GrantDeliveryLedger or {}) do table.insert(grantIds, grantId) end
 	table.sort(grantIds)
@@ -133,7 +143,7 @@ end
 function RewardService:DispatchPendingGrantsForUser(userId: number)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	local matches, reason = self._repository:GetPendingGrantMatchIds(userId)
-	if typeof(matches) ~= "table" then return false, reason or "Pending" end
+	if typeof(matches) ~= "table" then self:_scheduleUserRetry(userId); return false, reason or "Pending" end
 	for _, matchId in ipairs(matches) do self:DispatchPendingGrants(matchId) end
 	return true, nil
 end
