@@ -1377,7 +1377,7 @@ local function inputLabel(): string
 	return "KEYBOARD / MOUSE"
 end
 
-local remoteStatus = "MATCH CHANNELS OFFLINE"
+local remoteStatus = "MATCH CONNECTION UNAVAILABLE · REJOIN IF IT PERSISTS"
 local boundRemotes = {}
 
 local function isFiniteNumber(value: any): boolean
@@ -1726,9 +1726,9 @@ local function refreshRemoteStatus(folder: Instance)
 	if isRemote(REMOTE_NAMES.MatchSnapshot)
 		and isRemote(REMOTE_NAMES.MatchNotification)
 		and isRemote(REMOTE_NAMES.MatchStatusResponse) then
-		remoteStatus = "CHANNELS READY · WAITING FOR SNAPSHOT"
+		remoteStatus = "MATCH READY · WAITING FOR SERVER STATE"
 	else
-		remoteStatus = "CHANNELS INCOMPLETE"
+		remoteStatus = "MATCH CONNECTION INCOMPLETE"
 	end
 	render()
 end
