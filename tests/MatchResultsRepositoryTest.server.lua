@@ -119,5 +119,18 @@ run("rejoined destination recovers offline return without a teleport", function(
 	expect(summary.Returns.Completed, 2, "all participants returned")
 end)
 
+run("InvalidMatch result permits a zero-grant plan", function()
+	local invalidResult = {
+		MatchId = "MATCH_INVALID", ResultId = "MATCH_INVALID_RESULT_V1",
+		ResultFingerprint = "INVALID_RESULT_FINGERPRINT",
+		Outcome = "InvalidMatch",
+		Participants = { { UserId = 3001, Role = "Unassigned" }, { UserId = 3002, Role = "Unassigned" } },
+	}
+	local noRewards = { Version = "RS_REWARD_V1", Fingerprint = "NO_REWARD_PLAN", Grants = {} }
+	local status, aggregate = repository:FinalizeResult(invalidResult, noRewards, "MATCH_INVALID_FINALIZE_V1", nil)
+	expect(status, "Finalized", "invalid match result")
+	expect(#aggregate.GrantDeliveryLedger, 0, "no reward grants")
+end)
+
 repository:Destroy()
-print(string.format("MatchResultsRepository self-test: %d/6 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/7 passed", passed))
