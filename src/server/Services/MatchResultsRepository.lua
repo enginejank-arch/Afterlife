@@ -146,6 +146,13 @@ function Repository:FinalizeResult(resultCandidate: any, rewardPlan: any, operat
 	end
 	local result = table.clone(resultCandidate)
 	local plan = table.clone(rewardPlan)
+	-- Publish discoverability before the immutable aggregate commit. This can
+	-- create harmless stale index entries, but a committed result can never
+	-- become undiscoverable merely because a later projection write failed.
+	for _, grant in ipairs(rewardPlan.Grants) do
+		local indexed, indexReason = self:_updateUserIndex(grant.UserId, "Grants", matchId, true)
+		if not indexed then return "Pending", nil, indexReason or "GrantIndexPending" end
+	end
 	local disposition = "Finalized"
 	local saved, reason = self:_update(matchId, function(previous)
 		if previous ~= nil and previous.Result ~= nil then
@@ -174,10 +181,6 @@ function Repository:FinalizeResult(resultCandidate: any, rewardPlan: any, operat
 	end)
 	if saved == nil then return "Pending", nil, reason end
 	if disposition == "Conflict" then return "Conflict", saved, "ResultFingerprintConflict" end
-	for _, grant in ipairs(rewardPlan.Grants) do
-		local indexed, indexReason = self:_updateUserIndex(grant.UserId, "Grants", matchId, true)
-		if not indexed then return "Pending", saved, indexReason or "GrantIndexPending" end
-	end
 	return disposition, saved, nil
 end
 
@@ -285,6 +288,20 @@ end
 function Repository:CreateReturnObligations(matchId: string, returnPolicyVersion: string, expectedRevision: number)
 	if not validId(matchId, MAX_KEY_MATCH_ID) or not validId(returnPolicyVersion)
 		or not positiveInteger(expectedRevision) then return "Invalid", nil, "InvalidReturnObligations" end
+	local readStatus, current = self:GetResult(matchId)
+	if readStatus ~= "Found" or current == nil then return "Pending", nil, "ReturnResultReadPending" end
+	if current.ReturnObligationsCreatedAt ~= nil and current.ReturnPolicyVersion == returnPolicyVersion then
+		for userId in pairs(current.ReturnLedger or {}) do
+			local indexed, indexReason = self:_updateUserIndex(tonumber(userId), "Returns", matchId, true)
+			if not indexed then return "Pending", current, indexReason or "ReturnIndexPending" end
+		end
+		return "AlreadyCreated", current, nil
+	end
+	if current.RecordRevision ~= expectedRevision then return "Pending", current, "RevisionMismatch" end
+	for _, participant in ipairs(current.Result.Participants or {}) do
+		local indexed, indexReason = self:_updateUserIndex(participant.UserId, "Returns", matchId, true)
+		if not indexed then return "Pending", current, indexReason or "ReturnIndexPending" end
+	end
 	local disposition = "Pending"
 	local saved, reason = self:_update(matchId, function(previous)
 		if previous == nil or previous.Result == nil then disposition = "Conflict"; return previous end
@@ -314,12 +331,6 @@ function Repository:CreateReturnObligations(matchId: string, returnPolicyVersion
 		return nextRecord
 	end)
 	if saved == nil then return "Pending", nil, reason end
-	if disposition == "Created" or disposition == "AlreadyCreated" then
-		for userId in pairs(saved.ReturnLedger or {}) do
-			local indexed, indexReason = self:_updateUserIndex(tonumber(userId), "Returns", matchId, true)
-			if not indexed then return "Pending", saved, indexReason or "ReturnIndexPending" end
-		end
-	end
 	return disposition, saved, if disposition == "Conflict" then "ReturnPolicyConflict" else nil
 end
 
