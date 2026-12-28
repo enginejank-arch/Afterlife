@@ -72,3 +72,16 @@ The existing SharedCatalog still marks stack limits, weights, capacity, ingredie
 4. Continue F2 MatchPlace composition with explicit dependency construction and teardown.
 5. Continue B0 terminal results/rewards/return and B2 client HUD/player journey acceptance in parallel.
 6. Reconcile PR #54 → #57 → #58 → #59 with the map/matchmaking branches before shared bootstrap integration.
+
+
+## 7. Code-review corrections before PR
+
+A second source review found and corrected three state/contract issues before publishing this slice:
+
+1. **Ready status safety:** `GetCraftStatus` now returns the stored Ready preview directly. A status query cannot interpret InventoryService NotFound as permission to apply ingredients/outputs. The pure status classifier `GetNonReconcileStatus` is used by reconciliation and has four focused cases.
+2. **Request-ID concurrency:** after injected authorization and inventory preview, BeginCraft rechecks the per-player client request key and operation budget immediately before generating/persisting a new operation. Two concurrent retries using the same request key cannot create two CraftOperationIds.
+3. **Readiness tuple:** Initialize now explicitly unpacks GetReadiness status/snapshot/reason; it does not accidentally return the status string in the snapshot position. Failed readiness clears the provisional active record.
+
+The authoritative MatchService phase transition table was cross-checked. V1 gameplay phases are Lobby → Preparation → Active → Escalation → FinalObjective → Results → Returning/Closed. RecipeAllowedPhases intentionally admits only Preparation, Active, Escalation and FinalObjective; crafting in Lobby/Results/Returning is excluded.
+
+The test inventory now contains eighteen schema/state-classifier cases. These remain authored source only, not executed tests. These corrections reduce source-level hazards but do not replace Luau analysis or Studio fault-injection testing.
