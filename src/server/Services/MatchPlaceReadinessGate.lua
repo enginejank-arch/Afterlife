@@ -38,6 +38,7 @@ local REQUIRED_MODULES = table.freeze({
 	"ResultRetryScheduler",
 	"RewardRetryScheduler",
 	"ReturnDestinationPolicy",
+	"ReturnContinuityPolicy",
 	"PartyContinuityPolicy",
 	"ReturnRetryScheduler",
 	"DisconnectPolicy",
