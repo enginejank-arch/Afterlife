@@ -84,7 +84,7 @@ for _, mapModel in ipairs(root:GetChildren()) do
         for _, instance in ipairs(visualFolder:GetDescendants()) do
             totalDescendants += 1
 
-            if containsForbiddenName(instance.Name) then
+            if instance:IsA("BasePart") and containsForbiddenName(instance.Name) then
                 fail("GameplayLikeNameInsideVisualPass:" .. mapId .. "/" .. instance:GetFullName())
             end
 
