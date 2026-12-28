@@ -1560,6 +1560,17 @@ function MatchService:GetThreatControllerSnapshot(player: Player)
 	}, nil
 end
 
+function MatchService:BindMovementValidator(movementValidator: any?): (boolean, string?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if self._objectiveInteractions == nil
+		or typeof(self._objectiveInteractions.SetMovementValidator) ~= "function" then
+		return false, "ObjectiveInteractionMovementBindingUnavailable"
+	end
+	local ok, reason = self._objectiveInteractions:SetMovementValidator(movementValidator)
+	if ok ~= true then return false, reason or "ObjectiveInteractionMovementBindingFailed" end
+	return true, nil
+end
+
 function MatchService:GetMatchSnapshot()
 	if self._match == nil then return nil, "MatchNotInitialized" end
 	return self:_snapshot(), nil
