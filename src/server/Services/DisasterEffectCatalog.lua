@@ -50,7 +50,13 @@ local function isFireOrSmoke(instance: Instance): boolean
 	return instance:IsA("Fire") or instance:IsA("Smoke") or instance:IsA("ParticleEmitter")
 end
 
-local function stagedEffect(hazardType: string, applyActive: (Instance) -> any, clearActive: (Instance, any) -> ())
+local function stagedEffect(
+	hazardType: string,
+	applyActive: (Instance) -> any,
+	clearActive: (Instance, any) -> (),
+	pauseActive: ((Instance, any) -> ())?,
+	resumeActive: ((Instance, any) -> ())?
+)
 	return table.freeze({
 		HazardType = hazardType,
 		Apply = function(region: Instance, envelope: any)
@@ -61,6 +67,16 @@ local function stagedEffect(hazardType: string, applyActive: (Instance) -> any, 
 				}
 			end
 			return { Stage = "Active", Snapshot = applyActive(region) }
+		end,
+		Pause = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
+			pauseActive(region, undoState.Snapshot)
+			return true
+		end,
+		Resume = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or resumeActive == nil then return true end
+			resumeActive(region, undoState.Snapshot)
+			return true
 		end,
 		Clear = function(region: Instance, snapshot: any)
 			if snapshot == nil then return end
@@ -144,6 +160,16 @@ local function floodEffect()
 				end
 			end)
 			returnTween:Play()
+		end,
+		function(_region, snapshot)
+			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Playing then
+				snapshot.Tween:Pause()
+			end
+		end,
+		function(_region, snapshot)
+			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Paused then
+				snapshot.Tween:Play()
+			end
 		end
 	)
 end
@@ -256,6 +282,20 @@ local function fallingTimber()
 						end
 					end)
 					restore:Play()
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, record in ipairs(snapshot or {}) do
+				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Playing then
+					record.Tween:Pause()
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, record in ipairs(snapshot or {}) do
+				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Paused then
+					record.Tween:Play()
 				end
 			end
 		end
