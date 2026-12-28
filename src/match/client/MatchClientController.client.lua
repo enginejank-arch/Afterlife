@@ -32,10 +32,10 @@ local panel = Instance.new("Frame")
 panel.Name = "MatchStatusPanel"
 panel.AnchorPoint = Vector2.new(0, 0)
 panel.Position = UDim2.fromOffset(18, 18)
-panel.Size = UDim2.new(1, -36, 0, 88)
+panel.Size = UDim2.new(1, -36, 0, 168)
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 88)
-sizeConstraint.MaxSize = Vector2.new(320, 88)
+sizeConstraint.MinSize = Vector2.new(200, 168)
+sizeConstraint.MaxSize = Vector2.new(320, 168)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 panel.BackgroundTransparency = 0.12
@@ -88,6 +88,64 @@ detail.TextXAlignment = Enum.TextXAlignment.Left
 detail.Text = "Waiting for authoritative server snapshot"
 detail.Parent = panel
 
+local conditionLabel = Instance.new("TextLabel")
+conditionLabel.Name = "SurvivorState"
+conditionLabel.BackgroundTransparency = 1
+conditionLabel.Position = UDim2.fromOffset(14, 88)
+conditionLabel.Size = UDim2.new(1, -28, 0, 16)
+conditionLabel.Font = Enum.Font.GothamSemibold
+conditionLabel.TextSize = 11
+conditionLabel.TextColor3 = Color3.fromRGB(220, 228, 235)
+conditionLabel.TextXAlignment = Enum.TextXAlignment.Left
+conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+conditionLabel.Parent = panel
+
+local healthLabel = Instance.new("TextLabel")
+healthLabel.Name = "ConditionValue"
+healthLabel.BackgroundTransparency = 1
+healthLabel.Position = UDim2.fromOffset(14, 108)
+healthLabel.Size = UDim2.new(1, -28, 0, 16)
+healthLabel.Font = Enum.Font.Gotham
+healthLabel.TextSize = 10
+healthLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+healthLabel.TextXAlignment = Enum.TextXAlignment.Left
+healthLabel.Text = "CONDITION · WAITING"
+healthLabel.Parent = panel
+
+local healthBar = Instance.new("Frame")
+healthBar.Name = "ConditionBar"
+healthBar.Position = UDim2.fromOffset(14, 129)
+healthBar.Size = UDim2.new(1, -28, 0, 8)
+healthBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
+healthBar.BorderSizePixel = 0
+healthBar.ClipsDescendants = true
+healthBar.Parent = panel
+local healthBarCorner = Instance.new("UICorner")
+healthBarCorner.CornerRadius = UDim.new(1, 0)
+healthBarCorner.Parent = healthBar
+
+local healthFill = Instance.new("Frame")
+healthFill.Name = "ConditionFill"
+healthFill.Size = UDim2.new(0, 0, 1, 0)
+healthFill.BackgroundColor3 = Color3.fromRGB(91, 151, 132)
+healthFill.BorderSizePixel = 0
+healthFill.Parent = healthBar
+local healthFillCorner = Instance.new("UICorner")
+healthFillCorner.CornerRadius = UDim.new(1, 0)
+healthFillCorner.Parent = healthFill
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "StatusEffects"
+statusLabel.BackgroundTransparency = 1
+statusLabel.Position = UDim2.fromOffset(14, 143)
+statusLabel.Size = UDim2.new(1, -28, 0, 16)
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 10
+statusLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Text = "STATUS · WAITING"
+statusLabel.Parent = panel
+
 local settingsButton = Instance.new("TextButton")
 settingsButton.Name = "AccessibilitySettingsButton"
 settingsButton.AnchorPoint = Vector2.new(1, 0)
@@ -107,7 +165,7 @@ settingsButtonCorner.Parent = settingsButton
 
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
-settingsPanel.Position = UDim2.fromOffset(18, 116)
+settingsPanel.Position = UDim2.fromOffset(18, 196)
 settingsPanel.Size = UDim2.new(1, -36, 0, 384)
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
 settingsSizeConstraint.MinSize = Vector2.new(220, 384)
@@ -251,10 +309,14 @@ local function refreshSettings()
 	local contrast = settings:Get("HighContrast")
 	panel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	healthFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
 	local scale = settings:Get("TextScale")
 	title.TextSize = math.floor(16 * scale)
 	phase.TextSize = math.floor(13 * scale)
 	detail.TextSize = math.floor(11 * scale)
+	conditionLabel.TextSize = math.floor(11 * scale)
+	healthLabel.TextSize = math.floor(10 * scale)
+	statusLabel.TextSize = math.floor(10 * scale)
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
@@ -277,10 +339,19 @@ end
 local remoteStatus = "MATCH CHANNELS OFFLINE"
 local boundRemotes = {}
 
+local function isFiniteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value ~= math.huge and value ~= -math.huge
+end
+
 local function render()
 	local view = state:GetView()
 	if view.MatchId == nil then
 		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
+		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+		healthLabel.Text = "CONDITION · WAITING"
+		statusLabel.Text = "STATUS · WAITING"
+		healthFill.Size = UDim2.new(0, 0, 1, 0)
 		return
 	end
 	remoteStatus = "LIVE SNAPSHOT"
@@ -288,6 +359,51 @@ local function render()
 	phase.Text = view.Phase or "Match state unavailable"
 	detail.Text = string.format("%s  |  %s · REV %d  |  MAP %s",
 		inputLabel(), remoteStatus, view.PhaseRevision, tostring(view.MapVersion or "—"))
+
+	local survivorSnapshot = state:GetDomainSnapshot("SurvivorState")
+	local survivorPayload = survivorSnapshot and survivorSnapshot.Payload
+	if typeof(survivorPayload) == "table" and typeof(survivorPayload.ParticipationState) == "string" then
+		conditionLabel.Text = "SURVIVOR · " .. string.upper(survivorPayload.ParticipationState)
+	else
+		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+	end
+
+	local combatSnapshot = state:GetDomainSnapshot("Combat")
+	local combatPayload = combatSnapshot and combatSnapshot.Payload
+	if typeof(combatPayload) == "table"
+		and isFiniteNumber(combatPayload.Health)
+		and isFiniteNumber(combatPayload.MaxHealth)
+		and combatPayload.MaxHealth > 0 then
+		local health = math.clamp(combatPayload.Health, 0, combatPayload.MaxHealth)
+		local ratio = health / combatPayload.MaxHealth
+		healthLabel.Text = string.format("CONDITION · %d / %d",
+			math.floor(health + 0.5), math.floor(combatPayload.MaxHealth + 0.5))
+		healthFill.Size = UDim2.new(ratio, 0, 1, 0)
+		if settings:Get("HighContrast") then
+			healthFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		elseif ratio <= 0.25 then
+			healthFill.BackgroundColor3 = Color3.fromRGB(174, 83, 76)
+		elseif ratio <= 0.5 then
+			healthFill.BackgroundColor3 = Color3.fromRGB(190, 143, 76)
+		else
+			healthFill.BackgroundColor3 = Color3.fromRGB(91, 151, 132)
+		end
+		local statusParts = {}
+		if typeof(combatPayload.StatusEffects) == "table" then
+			for _, effect in ipairs(combatPayload.StatusEffects) do
+				if typeof(effect) == "table" and typeof(effect.StatusId) == "string" then
+					local remaining = if isFiniteNumber(effect.RemainingSeconds)
+						then math.max(0, math.ceil(effect.RemainingSeconds)) else 0
+					table.insert(statusParts, string.format("%s %ds", effect.StatusId, remaining))
+				end
+			end
+		end
+		statusLabel.Text = if #statusParts > 0 then "STATUS · " .. table.concat(statusParts, ", ") else "STATUS · CLEAR"
+	else
+		healthLabel.Text = "CONDITION · WAITING FOR SERVER STATE"
+		statusLabel.Text = "STATUS · WAITING"
+		healthFill.Size = UDim2.new(0, 0, 1, 0)
+	end
 end
 
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
