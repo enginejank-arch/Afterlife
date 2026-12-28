@@ -62,6 +62,7 @@ title.Font = Enum.Font.GothamSemibold
 title.TextSize = 16
 title.TextColor3 = Color3.fromRGB(235, 239, 243)
 title.TextXAlignment = Enum.TextXAlignment.Left
+title.TextTruncate = Enum.TextTruncate.AtEnd
 title.Text = "RUIN SEASON"
 title.Parent = panel
 
@@ -188,7 +189,7 @@ local settingsButton = Instance.new("TextButton")
 settingsButton.Name = "AccessibilitySettingsButton"
 settingsButton.AnchorPoint = Vector2.new(1, 0)
 settingsButton.Position = UDim2.new(1, -10, 0, 10)
-settingsButton.Size = UDim2.fromOffset(108, 44)
+settingsButton.Size = UDim2.fromOffset(88, 44)
 settingsButton.Selectable = true
 settingsButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
 settingsButton.BorderSizePixel = 0
