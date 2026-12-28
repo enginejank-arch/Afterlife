@@ -371,9 +371,10 @@ for mapId, spec in pairs(expected) do
 			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then
 			fail(mapId, "InvalidOrNoncanonicalResourceNodeMarker:" .. resource.Name)
 		end
-		if resource:GetAttribute("ResourceId") ~= nil or resource:GetAttribute("NodeInstanceId") ~= nil
-			or resource:GetAttribute("Quantity") ~= nil then
-			fail(mapId, "PrototypeResourceMustNotClaimRuntimeDefinition:" .. resource.Name)
+		if resource:GetAttribute("NodeInstanceId") ~= nodeId
+			or resource:GetAttribute("NodeIdentityStatus") ~= "CanonicalDesignIdentityOnly"
+			or resource:GetAttribute("ResourceId") ~= nil or resource:GetAttribute("Quantity") ~= nil then
+			fail(mapId, "PrototypeResourceMustRemainIdentityOnly:" .. resource.Name)
 		end
 		if typeof(nodeId) == "string" then seenResourceIds[nodeId] = true end
 		if resource:IsA("BasePart") and typeof(regionId) == "string" then
