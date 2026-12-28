@@ -222,6 +222,7 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 		Requests = {},
 		RequestsByClientId = {},
 		Destroyed = false,
+		IsPaused = false,
 		InitializeFingerprint = fingerprint,
 		CreatedAt = now,
 		Revision = 1,
@@ -353,6 +354,7 @@ function Service:_cancelRequest(match: any, record: any, reasonCode: string)
 end
 
 function Service:_commitRequest(match: any, record: any)
+	if match.IsPaused == true then return end
 	if record.Stage ~= "EffectCommit" then return end
 	if record.State ~= "Telegraphing" and record.State ~= "RecoveryPending" and record.State ~= "EffectCommitted" then return end
 	if record.State == "Telegraphing" and record.PhaseRevision ~= match.PhaseRevision then
@@ -446,10 +448,14 @@ function Service:_advanceRequest(match: any, record: any)
 		record.TelegraphEndsAt = record.TelegraphStartedAt + telegraphSnapshot.DurationSeconds
 		match.Revision += 1
 		if telegraphSnapshot.DurationSeconds > 0 then
+			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+			local generation = record.TelegraphGeneration
 			task.delay(telegraphSnapshot.DurationSeconds, function()
 				local currentMatch = self._matches[match.MatchId]
 				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
-				if currentRecord ~= nil and currentRecord.State == "Telegraphing" then
+				if currentMatch ~= nil and currentMatch.IsPaused ~= true
+					and currentRecord ~= nil and currentRecord.State == "Telegraphing"
+					and currentRecord.TelegraphGeneration == generation then
 					self:_commitRequest(currentMatch, currentRecord)
 				end
 			end)
@@ -478,6 +484,7 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 		if candidate.ThreatUserId == player.UserId then match = candidate break end
 	end
 	if match == nil then return "Rejected", nil, "PlayerIsNotActiveThreat" end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not match.ProductionReady then return "Unavailable", nil, "ThreatAbilityCatalogNotProductionReady" end
 	local definition = match.Abilities[abilityId]
 	if definition == nil then return "Rejected", nil, "AbilityNotAvailableOnMap" end
@@ -618,6 +625,47 @@ function Service:CancelAbility(player: any, abilityId: string, requestId: string
 	local cleaned, cleanupReason = self:_cancelRequest(match, record, reasonCode)
 	if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
 	return "Succeeded", self:_requestSnapshot(record), nil
+end
+
+function Service:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "MatchNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._now()
+	if not isFinite(now) then return false, "ThreatClockUnavailable" end
+	if paused then
+		match.IsPaused = true
+		for _, record in pairs(match.Requests) do
+			if record.State == "Telegraphing" and isFinite(record.TelegraphEndsAt) then
+				record.PausedTelegraphRemaining = math.max(0, record.TelegraphEndsAt - now)
+				record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+			end
+		end
+		return true, nil
+	end
+	match.IsPaused = false
+	for _, record in pairs(match.Requests) do
+		if record.State == "Telegraphing" and record.PausedTelegraphRemaining ~= nil then
+			local remaining = record.PausedTelegraphRemaining
+			record.PausedTelegraphRemaining = nil
+			record.TelegraphStartedAt = now
+			record.TelegraphEndsAt = now + remaining
+			record.TelegraphGeneration = (record.TelegraphGeneration or 0) + 1
+			local generation = record.TelegraphGeneration
+			task.delay(remaining, function()
+				local currentMatch = self._matches[matchId]
+				local currentRecord = currentMatch and currentMatch.Requests[record.AbilityRequestId]
+				if currentMatch ~= nil and currentMatch.IsPaused ~= true
+					and currentRecord ~= nil and currentRecord.State == "Telegraphing"
+					and currentRecord.TelegraphGeneration == generation then
+					self:_commitRequest(currentMatch, currentRecord)
+				end
+			end)
+		end
+	end
+	return true, nil
 end
 
 function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: number)
