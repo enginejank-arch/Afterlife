@@ -133,6 +133,8 @@ local function playCue(eventId: string, cueId: string, definition: {[string]: an
 	local busGain = mix[definition.Bus] or 0
 	local audioPlayer = Instance.new("AudioPlayer")
 	audioPlayer.Name = "RuinSeasonCue_" .. string.gsub(cueId, "[^%w_]", "_")
+	audioPlayer.AutoLoad = true
+	audioPlayer.AutoPlay = false
 	audioPlayer.Asset = assetId
 	audioPlayer.Volume = math.clamp((definition.BaseVolume or 1) * busGain * (mix.Master or 1), 0, 1)
 	audioPlayer.Looping = false
