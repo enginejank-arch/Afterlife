@@ -650,6 +650,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 					elseif leaseUntil <= now then
 						attemptCount += 1
 						attempts[userIdString] = attemptCount
+						failures[userIdString] = nil
 						retrying[userIdString] = {
 							LeaseUntil = now + self._config.TransferRecovery.RetryLeaseSeconds,
 							Attempt = attemptCount,
@@ -659,6 +660,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 				end
 			end
 			local nextRecord = table.clone(previous)
+			nextRecord.FailedUserIds = failures
 			nextRecord.RetryingUserIds = retrying
 			nextRecord.RetryAttempts = attempts
 			nextRecord.PlayerTransferAttemptIds = copyMap(previous.PlayerTransferAttemptIds)
@@ -673,7 +675,21 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 		local attemptedAny = false
 		for userIdString in pairs(claimed) do
 			local player = candidatePlayers[userIdString]
-			if player ~= nil and player.Parent == self._players then
+			if player == nil or player.Parent ~= self._players then
+				-- The old attempt failure is still definitive; no retry call happened.
+				self:_write(lobbyId, function(previous)
+					if previous == nil or previous.StartToken ~= startToken
+						or previous.MatchId ~= prepared.MatchId
+						or previous.State == "Completed" then return previous end
+					local nextRecord = table.clone(previous)
+					nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
+					nextRecord.FailedUserIds[userIdString] = true
+					nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
+					nextRecord.RetryingUserIds[userIdString] = nil
+					nextRecord.UpdatedAt = self:_now()
+					return nextRecord
+				end)
+			else
 				local attemptId = retryAttemptIds[userIdString]
 				local options = Instance.new("TeleportOptions")
 				options.ReservedServerId = prepared.ReservedServerId
@@ -708,6 +724,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 					self:_log("PlayerRetryOutcomePending", { LobbyId = lobbyId, UserId = player.UserId })
 				end
 				if teleportOk then attemptedAny = true end
+			end
 			end
 		end
 		if not attemptedAny then
