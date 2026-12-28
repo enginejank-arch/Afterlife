@@ -8,6 +8,7 @@ local Validator = require(Services:WaitForChild("ResultValidator"))
 local record = {
 	MatchId = "match-result-01",
 	MapId = "HollowForest",
+	MapVersion = "HF_TEST_V1",
 	ThreatArchetypeId = "WARDEN",
 	RosterRevision = 4,
 	LobbyId = "lobby-01",
@@ -46,6 +47,7 @@ local function makeResult(participants: any)
 		RosterRevision = record.RosterRevision,
 		Outcome = "SurvivorVictory",
 		MapId = record.MapId,
+		MapVersion = record.MapVersion,
 		ThreatArchetypeId = record.ThreatArchetypeId,
 		Participants = participants,
 		PartyGroups = partyGroups,
@@ -97,6 +99,14 @@ mismatch.MapId = "ForgottenValley"
 local mismatchValid = Validator.ValidateCandidate(mismatch, record, "SurvivorVictory")
 assert(mismatchValid == false, "Map identity mismatch must be rejected")
 
+local mapVersionMismatch = makeResult(makeParticipants(1))
+mapVersionMismatch.MapVersion = "HF_OLD_MAP_VERSION"
+local mapVersionValid, mapVersionReason = Validator.ValidateCandidate(
+	mapVersionMismatch, record, "SurvivorVictory"
+)
+assert(mapVersionValid == false and mapVersionReason == "ResultMapVersionMismatch",
+	"Map version mismatch must be rejected for recovered terminal candidates")
+
 local badOutcome = makeResult(makeParticipants(1))
 local outcomeValid = Validator.ValidateCandidate(badOutcome, record, "ThreatVictory")
 assert(outcomeValid == false, "Outcome mismatch must be rejected")
@@ -108,6 +118,64 @@ record.PartyGroups = expectedGroups
 mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
 local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
 assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
+
+-- OD-067: a 2-3 person premade party remains a Survivor-only group. A solo
+-- player may independently be the Threat Controller.
+local partyValidResult = makeResult(makeParticipants(2))
+local partySnapshot = {
+	{
+		GroupId = "SOLO_1001",
+		GroupKind = "Solo",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		MemberUserIds = { 1001 },
+	},
+	{
+		GroupId = "PARTY_2001",
+		GroupKind = "Party",
+		PartyId = "PARTY_2001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 2001,
+		PartyGeneration = 1,
+		PartyRevision = 3,
+		MemberUserIds = { 2001, 2002 },
+	},
+}
+record.PartyGroups = partySnapshot
+partyValidResult.PartyGroups = table.clone(partySnapshot)
+partyValidResult.PartyGroups[1] = table.clone(partySnapshot[1])
+partyValidResult.PartyGroups[2] = table.clone(partySnapshot[2])
+local validPartyStatus, validPartyReason = Validator.ValidateCandidate(partyValidResult, record, "SurvivorVictory")
+assert(validPartyStatus == true and validPartyReason == nil, "Intact Survivor-only premade party must be accepted")
+
+local threatInPartyResult = makeResult(makeParticipants(2))
+local threatPartySnapshot = {
+	{
+		GroupId = "PARTY_1001",
+		GroupKind = "Party",
+		PartyId = "PARTY_1001",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 1001,
+		PartyGeneration = 2,
+		PartyRevision = 1,
+		MemberUserIds = { 1001, 2001 },
+	},
+	{
+		GroupId = "SOLO_2002",
+		GroupKind = "Solo",
+		LobbyId = record.LobbyId,
+		LeaderUserId = 2002,
+		MemberUserIds = { 2002 },
+	},
+}
+record.PartyGroups = threatPartySnapshot
+threatInPartyResult.PartyGroups = table.clone(threatPartySnapshot)
+threatInPartyResult.PartyGroups[1] = table.clone(threatPartySnapshot[1])
+threatInPartyResult.PartyGroups[2] = table.clone(threatPartySnapshot[2])
+local threatPartyStatus, threatPartyReason = Validator.ValidateCandidate(threatInPartyResult, record, "SurvivorVictory")
+assert(threatPartyStatus == false and threatPartyReason == "ThreatRoleCannotJoinPremadeSurvivorParty",
+	"OD-067 must reject a Threat Controller inside a premade Survivor party")
+
 
 local cycle = {}
 cycle.Self = cycle

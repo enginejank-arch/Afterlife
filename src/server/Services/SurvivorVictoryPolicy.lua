@@ -1,6 +1,7 @@
 --!strict
 -- RUINED SEASON | Canonical participant-snapshot victory policy.
--- V1 policy: AtLeastOneEscaped. Individual outcomes remain participant-scoped.
+-- Candidate only: AtLeastOneEscaped. OD-020 approves individual escape ownership,
+-- not this team-victory threshold. Production provider must reject this version.
 -- Extraction readiness is never treated as an individual escape.
 
 local Policy = {}

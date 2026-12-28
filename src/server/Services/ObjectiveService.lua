@@ -34,6 +34,14 @@ local function isFiniteNumber(value: any): boolean
 		and value ~= -math.huge
 end
 
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function isPositiveInteger(value: any): boolean
+	return isFiniteNumber(value) and value > 0 and value % 1 == 0
+end
+
 local function parseDependencies(value: any): {string}?
 	if value == nil or value == "" then return {} end
 	if typeof(value) ~= "string" or #value > 512 then return nil end
@@ -248,9 +256,31 @@ function ObjectiveService:InitializeObjectives(mapId: string, matchId: string)
 	return true, nil
 end
 
-function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivorUserIds: {number})
+function ObjectiveService:SetRoster(
+	matchId: string,
+	userIds: {number},
+	survivorUserIds: {number},
+	matchContext: any
+)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, reason end
+	if typeof(matchContext) ~= "table"
+		or matchContext.MatchId ~= matchId
+		or matchContext.MapId ~= match.MapId
+		or not nonEmpty(matchContext.MapVersion)
+		or not isPositiveInteger(matchContext.RosterRevision)
+		or not nonEmpty(matchContext.Phase)
+		or not isPositiveInteger(matchContext.PhaseRevision) then
+		return false, "ObjectiveRosterContextRequired"
+	end
+	if match.MapVersion ~= nil and (match.MapVersion ~= matchContext.MapVersion
+		or match.RosterRevision ~= matchContext.RosterRevision) then
+		return false, "ObjectiveRosterIdentityConflict"
+	end
+	if match.Phase ~= nil and (match.Phase ~= matchContext.Phase
+		or match.PhaseRevision ~= matchContext.PhaseRevision) then
+		return false, "ObjectiveRosterPhaseConflict"
+	end
 	if typeof(survivorUserIds) ~= "table" then return false, "InvalidSurvivorRoster" end
 	local roster = {}
 	local seen = {}
@@ -273,8 +303,22 @@ function ObjectiveService:SetRoster(matchId: string, userIds: {number}, survivor
 	if next(survivors) == nil then return false, "EmptySurvivorRoster" end
 	match.RosterUserIds = roster
 	match.SurvivorUserIds = survivors
+	match.MapVersion = matchContext.MapVersion
+	match.RosterRevision = matchContext.RosterRevision
+	match.Phase = matchContext.Phase
+	match.PhaseRevision = matchContext.PhaseRevision
+	match.IsPaused = matchContext.IsPaused == true
 	match.ActiveSurvivorCount = #survivorUserIds
 	match.SurvivorCount = #survivorUserIds
+	return true, nil
+end
+
+function ObjectiveService:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match, reason = self:_getMatch(matchId)
+	if match == nil then return false, reason end
+	match.IsPaused = paused
 	return true, nil
 end
 
@@ -290,6 +334,7 @@ function ObjectiveService:UpdateProgress(player: any, objectiveId: string, amoun
 	end
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, nil, reason end
+	if match.IsPaused == true then return false, nil, "MatchPaused" end
 	if match.RosterUserIds[player.UserId] ~= true then return false, nil, "PlayerNotEligible" end
 	local objective = match.Objectives[objectiveId]
 	if objective == nil then return false, nil, "ObjectiveNotFound" end
@@ -342,6 +387,7 @@ end
 function ObjectiveService:CompleteObjective(matchId: string, objectiveId: string)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, nil, reason end
+	if match.IsPaused == true then return false, nil, "MatchPaused" end
 	local objective = match.Objectives[objectiveId]
 	if objective == nil then return false, nil, "ObjectiveNotFound" end
 	if objective.IsFinalEscape then return false, safeCopy(objective), "DedicatedEscapePathRequired" end
@@ -363,6 +409,7 @@ end
 function ObjectiveService:FailObjective(matchId: string, objectiveId: string, reasonCode: string)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return false, nil, reason end
+	if match.IsPaused == true then return false, nil, "MatchPaused" end
 	local objective = match.Objectives[objectiveId]
 	if objective == nil then return false, nil, "ObjectiveNotFound" end
 	if objective.State == "Completed" or objective.State == "Failed" then
@@ -405,6 +452,7 @@ end
 function ObjectiveService:MarkEscaped(matchId: string, userId: number, escapeOperationId: string)
 	local match, reason = self:_getMatch(matchId)
 	if match == nil then return "Unavailable", nil, reason end
+	if match.IsPaused == true then return "Rejected", nil, "MatchPaused" end
 	if not match.ExtractionReady then return "Rejected", nil, "ExtractionNotReady" end
 	if typeof(userId) ~= "number" or match.SurvivorUserIds[userId] ~= true
 		or typeof(escapeOperationId) ~= "string" or escapeOperationId == "" or #escapeOperationId > 128 then
@@ -456,6 +504,11 @@ function ObjectiveService:GetOutcomeSnapshot(matchId: string)
 	for userId in pairs(match.EscapedUserIds) do table.insert(escapedUserIds, userId) end
 	table.sort(escapedUserIds)
 	return {
+		MatchId = match.MatchId,
+		MapId = match.MapId,
+		MapVersion = match.MapVersion,
+		RosterRevision = match.RosterRevision,
+		IsPaused = match.IsPaused == true,
 		ExtractionReady = match.ExtractionReady,
 		SurvivorEscapeComplete = match.FinalEscapeComplete,
 		ActiveSurvivorCount = match.ActiveSurvivorCount,

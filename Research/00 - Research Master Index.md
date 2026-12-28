@@ -405,3 +405,38 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Latest vault additions and AudioController static review — 2026-12-26
 
 100. [[100 - AFTERLIFE Latest Vault Additions Review and Audio Controller Prototype Static Audit]] — review of new HUD, Asset Pack 001, animation, productization and ranking-integrity documents; static-only audit of vault-side AudioController prototype and integration blockers.
+
+
+## Agent 2 Threat Runtime / MatchPlace Integration Contract (2026-12-28)
+
+- [[Design/Agent2ThreatRuntimeIntegrationContract]] — source-audited MatchService constructor contract, ownership boundary with Agent 1 PR #69, 38-commit Agent 2 delta, fail-closed policy gates, verification truth, and official Roblox security/simulation references.
+
+
+## Disconnect transition replay and grace-expiry recovery — 2026-12-28
+
+113. [[113 - AFTERLIFE Disconnect Transition Replay Grace Expiry Recovery and Pause Reconciliation]] — source-aligned stable disconnect IDs/deadlines, bounded per-match retry, pause reconciliation, replayable grace-expiry terminalization, early-timer re-arm, regression coverage and Agent 1 scheduler injection contract.
+
+
+## Immutable result candidate retry fencing and Roblox persistence reliability — 2026-12-28
+
+114. [[114 - AFTERLIFE Immutable Result Candidate Retry Fencing and Roblox Persistence Reliability]] — retains the first validated terminal candidate across reward-policy and persistence retries, binds reward-plan identity to exact result fingerprints, rejects changed retries, and cross-references official Roblox client/server security, network ownership, DataStore UpdateAsync and task-scheduler guidance. Adds a registered deterministic service-double regression suite; runtime execution remains pending.
+
+
+## Reward outbox aggregate integrity and claim lease validation — 2026-12-28
+
+115. [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]] — validates exact Result/RewardPlan/Grant/Ledger identity before any outbox claim or profile mutation; rejects missing/orphan grants, mismatched fingerprints, duplicate identities and malformed leases; aligns the legacy integration fixture to the current bounded retry and claim-release APIs.
+
+
+## Cross-domain outcome snapshot identity and phase consistency — 2026-12-28
+
+116. [[116 - AFTERLIFE Cross-Domain Outcome Snapshot Identity and Phase Consistency]] — pins ObjectiveService to MatchService's MapVersion/RosterRevision, adds Threat roster identity, rejects stale participant/objective/Threat projections before winner evaluation and immutable result construction, and adds canonical identity regression coverage.
+
+
+## Durable terminal intent process restart recovery and DataStore read consistency — 2026-12-28
+
+117. [[117 - AFTERLIFE Durable Terminal Intent Process Restart Recovery and DataStore Read Consistency]] — persists an immutable terminal candidate + operation ID before reward planning, resumes from the persisted intent after MatchPlace process restart, checks policy/map/roster identity before recovery, and bypasses Roblox's default four-second GetAsync cache for unknown-write reconciliation.
+
+
+## Environmental effect cleanup requires verified authored references — 2026-12-28
+
+118. [[118 - AFTERLIFE Environmental Effect Cleanup Requires Verified Authored References]] — requires a live authored definition/region and successful reversible adapter result before MapHazardService marks an effect cleared or reports match teardown complete; failed cleanup remains recoverable and retryable.
