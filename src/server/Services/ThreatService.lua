@@ -167,7 +167,7 @@ function Service:Initialize(matchContext: any, mapContext: any, roleAssignments:
 	if purpose == "Production" and productionReady ~= true then
 		return "Unavailable", nil, productionReason or "ThreatAbilityCatalogNotProductionReady"
 	end
-	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph", "SetMatchPaused" }) do
+	for _, methodName in ipairs({ "ValidateAndReserve", "StartTelegraph", "CommitEffect", "ReleaseReservation", "GetEffectStatus", "CancelTelegraph", "SetMatchPaused", "DestroyMatch" }) do
 		if typeof(self._runtime[methodName]) ~= "function" then return "Unavailable", nil, "ThreatRuntimeMissing:" .. methodName end
 	end
 	local existing = self._matches[matchContext.MatchId]
@@ -583,8 +583,22 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 					record.CompletedAt = self._now()
 					record.Reason = nil
 				elseif effectRecord.Status == "Rejected" then
-					record.State = "Rejected"
-					record.Reason = effectRecord.Reason or "EffectCommitRejected"
+					-- A terminally rejected effect owns no uncertain side effect.
+					-- Release its reservation through the same cleanup gate used
+					-- by an immediate rejected CommitEffect response.
+					record.CleanupTerminalState = "Rejected"
+					record.CleanupFinalReason = effectRecord.Reason or "EffectCommitRejected"
+					record.State = "RecoveryPending"
+					record.Stage = "Cleanup"
+					record.CleanupTelegraphRequired = false
+					local cleaned, cleanupReason = self:_cancelRequest(
+						match,
+						record,
+						"EffectCommitRejected"
+					)
+					if not cleaned then
+						record.Reason = cleanupReason or "RejectedEffectCleanupPending"
+					end
 				elseif effectRecord.Status == "Conflict" then
 					record.State = "RecoveryPending"
 					record.Reason = effectRecord.Reason or "EffectCommitIdentityConflict"
@@ -779,6 +793,20 @@ function Service:DestroyMatch(matchId: string, reasonCode: string?)
 			local cleaned, cleanupReason = self:_cancelRequest(match, record, reasonCode or "MatchDestroyed")
 			if not cleaned then return false, cleanupReason or "ThreatCleanupPending" end
 		end
+	end
+
+	-- ThreatAbilityRuntime owns the per-match resource/cooldown reservations and
+	-- embodied movement child graph. Do not discard the orchestration state until
+	-- the injected runtime confirms its own idempotent teardown.
+	local runtimeOk, runtimeDestroyed, runtimeReason = pcall(
+		match.Runtime.DestroyMatch,
+		match.Runtime,
+		matchId,
+		reasonCode or "MatchDestroyed"
+	)
+	if not runtimeOk or runtimeDestroyed ~= true then
+		match.Revision += 1
+		return false, runtimeReason or runtimeDestroyed or "ThreatRuntimeCleanupPending"
 	end
 	self._matches[matchId] = nil
 	return true, nil
