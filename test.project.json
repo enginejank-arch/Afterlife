@@ -164,6 +164,9 @@
         },
         "ObjectiveServiceOutcomeIdentityTest": {
           "$path": "tests/ObjectiveServiceOutcomeIdentityTest.server.lua"
+        },
+        "WildfireSpreadServiceTest": {
+          "$path": "tests/WildfireSpreadServiceTest.server.lua"
         }
       }
     }
