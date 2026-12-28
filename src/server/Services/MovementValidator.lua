@@ -21,7 +21,7 @@ local function isFiniteVector3(value: any): boolean
 	local valueType = typeof(value)
 	-- Lune exposes its immutable Vector3 value as the "vector" primitive.
 	-- Roblox's live engine reports "Vector3"; both shapes carry finite XYZ.
-	if valueType ~= "Vector3" and valueType ~= "vector" then return false end
+	if valueType ~= "Vector3" and valueType ~= "vector" and valueType ~= "vector3" then return false end
 	return isFiniteNumber(value.X)
 		and isFiniteNumber(value.Y)
 		and isFiniteNumber(value.Z)
