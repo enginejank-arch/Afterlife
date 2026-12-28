@@ -335,6 +335,67 @@ function InventoryService:HasItem(player: any, itemId: string, quantity: number)
 	return "Succeeded", (self._inventories[userId].Items[itemId] or 0) >= quantity, nil
 end
 
+-- Read-only transaction preview. Uses the exact same normalization, item
+-- definitions, weight/slot limits and candidate builder as the commit path.
+-- It does not reserve items or mutate revision/ledger state.
+function InventoryService:PreviewInventoryTransaction(player: any, expectedRevision: number, inputs: any, outputs: any)
+	local userId, playerReason = self:_validatePlayer(player)
+	if userId == nil then
+		local status = if playerReason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, playerReason
+	end
+	if not isInteger(expectedRevision) or expectedRevision < 0 then
+		return "Rejected", self:_snapshot(userId), "InvalidExpectedRevision"
+	end
+
+	local normalizedInputs, inputReason = normalizeLines(inputs)
+	if normalizedInputs == nil then return "Rejected", self:_snapshot(userId), inputReason end
+	local normalizedOutputs, outputReason = normalizeLines(outputs)
+	if normalizedOutputs == nil then return "Rejected", self:_snapshot(userId), outputReason end
+	if #normalizedInputs == 0 or #normalizedOutputs == 0 then
+		return "Rejected", self:_snapshot(userId), "CraftTransactionRequiresInputsAndOutputs"
+	end
+
+	local state = self._inventories[userId]
+	local currentSnapshot = self:_snapshot(userId)
+	if state.Revision ~= expectedRevision then
+		return "Conflict", currentSnapshot, "InventoryRevisionConflict"
+	end
+	local candidate, candidateReason = self:_buildCandidate(state.Items, normalizedInputs, normalizedOutputs)
+	if candidate == nil then
+		return "Rejected", currentSnapshot, candidateReason
+	end
+
+	local currentWeight = 0
+	for itemId, quantity in pairs(state.Items) do
+		local definition = self._catalog[itemId]
+		if definition == nil then return "Unavailable", currentSnapshot, "InventoryCatalogInconsistent" end
+		currentWeight += definition.Weight * quantity
+	end
+	local projectedWeight = 0
+	for itemId, quantity in pairs(candidate) do
+		local definition = self._catalog[itemId]
+		if definition == nil then return "Unavailable", currentSnapshot, "PreviewCatalogInconsistent" end
+		projectedWeight += definition.Weight * quantity
+	end
+	local projectedSnapshot = self:_snapshot(userId, candidate)
+	return "Succeeded", table.freeze({
+		MatchId = self._matchId,
+		MapId = self._mapId,
+		MapVersion = self._mapVersion,
+		UserId = userId,
+		CurrentRevision = state.Revision,
+		CurrentSnapshot = currentSnapshot,
+		ProjectedSnapshot = projectedSnapshot,
+		CurrentWeight = currentWeight,
+		ProjectedWeight = projectedWeight,
+		WeightDelta = projectedWeight - currentWeight,
+		SlotDelta = projectedSnapshot.SlotsUsed - currentSnapshot.SlotsUsed,
+		Inputs = safeCopyResult(normalizedInputs),
+		Outputs = safeCopyResult(normalizedOutputs),
+	}), nil
+end
+
 function InventoryService:ApplyInventoryTransaction(player: any, operationId: string, expectedRevision: number, inputs: any, outputs: any, sourceService: string, relatedContext: any)
 	local userId, playerReason = self:_validatePlayer(player)
 	if userId == nil then

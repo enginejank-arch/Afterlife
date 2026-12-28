@@ -336,3 +336,13 @@ ObjectiveInteractionAdapter now requires a MovementValidator dependency and reje
 ## Resource collection implementation — 2026-12-27
 
 `src/server/Services/ResourceService.lua` adds manifest-driven resource-node initialization, server-owned node-generation claims, MovementValidator trust and server-observed range/line-of-sight checks, injected role/tool/rate policies, stable operation IDs, per-player request deduplication, and atomic InventoryService output transactions. Ambiguous transaction outcomes retain claims and reconcile under the same operation ID; event delivery is also keyed by that ID. No item yields, respawn timing, per-node cooldowns, ranges or other balance values are invented. Rate limiting is injected as a server-owned policy. Live map templates, node markers, a resource manifest, catalog/rules, composition and test execution remain blocked. See Research/105.
+
+
+## Crafting service implementation — 2026-12-27
+
+`src/server/Services/InventoryService.lua` now exposes `PreviewInventoryTransaction`, a read-only candidate build using the same line normalizer, item rules, slot/weight validation and candidate builder as atomic commits. `src/server/Services/CraftingService.lua` adds preview-only BeginCraft, one stable-ID atomic CommitCraft, status reconciliation, pre-commit cancellation and idempotent CraftCommitted delivery. It requires a production-approved recipe catalog, item rules, station markers, injected eligibility/rate policies and runtime composition. Eighteen schema tests are authored but not executed. Timed crafting and resource/economy values remain unapproved. See Research/106.
+
+
+### Concurrent catalog integration constraint
+
+PR #59's GameplayCatalog compiler is not directly compatible with CraftingService's strict runtime RecipeManifest: keyed outputs, missing role/station/operation-schema policy and string MapVersion need an explicit owner-approved adapter/schema reconciliation. Catalog readiness remains closed. See Research/106.
