@@ -415,3 +415,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Disconnect transition replay and grace-expiry recovery — 2026-12-28
 
 113. [[113 - AFTERLIFE Disconnect Transition Replay Grace Expiry Recovery and Pause Reconciliation]] — source-aligned stable disconnect IDs/deadlines, bounded per-match retry, pause reconciliation, replayable grace-expiry terminalization, early-timer re-arm, regression coverage and Agent 1 scheduler injection contract.
+
+
+## Immutable result candidate retry fencing and Roblox persistence reliability — 2026-12-28
+
+114. [[114 - AFTERLIFE Immutable Result Candidate Retry Fencing and Roblox Persistence Reliability]] — retains the first validated terminal candidate across reward-policy and persistence retries, binds reward-plan identity to exact result fingerprints, rejects changed retries, and cross-references official Roblox client/server security, network ownership, DataStore UpdateAsync and task-scheduler guidance. Adds a registered deterministic service-double regression suite; runtime execution remains pending.
