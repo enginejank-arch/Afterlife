@@ -191,14 +191,37 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				return nil, "InvalidCandidateAllowedBuildables:" .. record[idKey]
 			end
 			compiled.CandidateAllowedBuildables = candidateBuildables
+			local candidateSet = {}
+			for _, buildableId in ipairs(candidateBuildables) do candidateSet[buildableId] = true end
 			local allowedBuildables = copyStringArray(record.AllowedBuildables)
-			if allowedBuildables ~= nil then compiled.AllowedBuildables = allowedBuildables end
+			if allowedBuildables ~= nil then
+				if #allowedBuildables == 0 then return nil, "EmptyApprovedShelterBuildables:" .. record[idKey] end
+				for _, buildableId in ipairs(allowedBuildables) do
+					if not candidateSet[buildableId] then return nil, "ApprovedShelterBuildableOutsideCandidateSet:" .. record[idKey] end
+				end
+				compiled.AllowedBuildables = allowedBuildables
+			end
+			if record.PlacementValidationImplemented ~= nil and typeof(record.PlacementValidationImplemented) ~= "boolean" then
+				return nil, "InvalidShelterPlacementValidationFlag:" .. record[idKey]
+			end
 			compiled.PlacementValidationImplemented = record.PlacementValidationImplemented == true
+			local bounds = record.PlacementBounds
+			local validBounds = typeof(bounds) == "table" and typeof(bounds.CFrame) == "CFrame"
+				and typeof(bounds.Size) == "Vector3" and isFinite(bounds.Size.X) and isFinite(bounds.Size.Y)
+				and isFinite(bounds.Size.Z) and bounds.Size.X > 0 and bounds.Size.Y > 0 and bounds.Size.Z > 0
+			if validBounds then compiled.PlacementBounds = { CFrame = bounds.CFrame, Size = bounds.Size } end
+			if record.StructureLimit ~= nil and not isPositiveInteger(record.StructureLimit) then
+				return nil, "InvalidShelterStructureLimit:" .. record[idKey]
+			end
+			compiled.StructureLimit = record.StructureLimit
 			if purpose == "Production" and (compiled.PlacementValidationImplemented ~= true
-				or allowedBuildables == nil or #allowedBuildables == 0) then
+				or allowedBuildables == nil or #allowedBuildables == 0
+				or not validBounds or not isPositiveInteger(record.StructureLimit)) then
 				return nil, "ShelterPlacementDefinitionMissing:" .. record[idKey]
 			end
-			if compiled.PlacementValidationImplemented ~= true then compiled.PrototypeOnly = true end
+			if compiled.PlacementValidationImplemented ~= true or not validBounds or record.StructureLimit == nil then
+				compiled.PrototypeOnly = true
+			end
 		end
 		if itemIdsRequired then
 			local itemIds = copyStringArray(record.ItemIds)
@@ -283,6 +306,10 @@ local function compileInteractions(manifest: any, objectives: any, regionSet: {[
 			end
 			local zone = shelterById[record.TargetStableId]
 			if zone == nil then return nil, nil, "ShelterZoneReferenceMissing:" .. interactionId end
+			if zone.RegionId ~= record.RegionId then return nil, nil, "ShelterZoneRegionMismatch:" .. interactionId end
+			if typeof(record.Placement) ~= "table" or record.Placement.ZoneId ~= record.TargetStableId then
+				return nil, nil, "ShelterPlacementZoneMismatch:" .. interactionId
+			end
 			local eligibleBuildables = if purpose == "Production" then zone.AllowedBuildables else zone.CandidateAllowedBuildables
 			local buildableEligible = false
 			for _, buildableId in ipairs(eligibleBuildables or {}) do
