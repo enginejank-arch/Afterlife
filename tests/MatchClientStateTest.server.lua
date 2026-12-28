@@ -40,18 +40,24 @@ expect(not accepted and reason == "MapIdentityMismatch", "reject map identity dr
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
-	MapVersion = "map-v1", DomainType = "Objectives", DomainRevision = 3,
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
+	ServerTimestamp = 101,
 })
 expect(accepted, "accept fresh notification")
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-1", MatchId = "match-1",
-	MapVersion = "map-v1", DomainType = "Objectives", DomainRevision = 3,
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 3,
+	ServerTimestamp = 101,
 })
 expect(not accepted and reason == "DuplicateEvent", "deduplicate event")
 
 accepted, reason = state:ApplyNotification({
 	ProtocolVersion = "1", EventId = "event-old", MatchId = "match-1",
-	MapVersion = "map-v1", DomainType = "Objectives", DomainRevision = 2,
+	MapId = "HollowForest", MapVersion = "map-v1", MatchConfigVersion = "config-v1",
+	Phase = "Active", PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 2,
+	ServerTimestamp = 102,
 })
 expect(not accepted and reason == "StaleDomainRevision", "reject stale domain revision")
 
