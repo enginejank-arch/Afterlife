@@ -54,6 +54,17 @@ map:
     - RF_MAINTENANCE_TUNNEL
     - RF_FIRST_AID_PAVILION
     - RF_PERIMETER_GATE
+protectedVolumes:
+  - volumeId: RF_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: RF_MAIN_GATE
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: RF_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: RF_MAINTENANCE_TUNNEL
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
