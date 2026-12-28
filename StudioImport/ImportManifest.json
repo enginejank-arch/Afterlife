@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "status": "STRUCTURAL_REFERENCE_NOT_RELEASE_AUTHORIZATION",
+  "sourceOfTruth": "enginejank-arch/Afterlife",
+  "branch": "codex/three-simulation-playtester-readiness-2026-12-27",
+  "experienceUniverseId": "10796067101",
+  "ownerConfirmedPlaces": [
+    {
+      "name": "RUINED SEASON",
+      "placeId": "129601452026814",
+      "purpose": "main experience; exact runtime role not yet approved"
+    },
+    {
+      "name": "The Forgotten Valley",
+      "placeId": "70709548992582",
+      "purpose": "production map; deployment topology unverified"
+    },
+    {
+      "name": "Ashglass Foundry",
+      "placeId": "79242835386204",
+      "purpose": "production map; deployment topology unverified"
+    },
+    {
+      "name": "Rookery Fairgrounds",
+      "placeId": "87346987472056",
+      "purpose": "production map; deployment topology unverified"
+    },
+    {
+      "name": "The Hollow Forest",
+      "placeId": "120385527717327",
+      "purpose": "production map; deployment topology unverified"
+    },
+    {
+      "name": "Cinderline Ridge",
+      "placeId": "132106697538411",
+      "purpose": "production map; deployment topology unverified"
+    },
+    {
+      "name": "Future map placeholder 1",
+      "placeId": "139728225757664",
+      "purpose": "excluded from current production rotation"
+    },
+    {
+      "name": "Future map placeholder 2",
+      "placeId": "140712902552672",
+      "purpose": "excluded from current production rotation"
+    }
+  ],
+  "placeTopology": {
+    "lobbyPlaceId": 0,
+    "matchPlaceId": 0,
+    "status": "BLOCKED_OWNER_CONFIRMATION_REQUIRED",
+    "note": "Do not infer lobby or MatchPlace from place names. Do not replace zero sentinels until owner confirms runtime topology."
+  },
+  "mappings": [
+    {
+      "runtime": "WaitingRoom",
+      "projectFile": "default.project.json",
+      "bootstrapSource": "src/server/WaitingRoomBootstrap.server.lua",
+      "bootstrapDestination": "ServerScriptService/Afterlife/WaitingRoomBootstrap.server.lua",
+      "serviceSourceDirectory": "src/server/Services",
+      "serviceDestinationDirectory": "ServerScriptService/Afterlife/Services",
+      "status": "FOUNDATION_ONLY_NOT_RELEASE_READY"
+    },
+    {
+      "runtime": "Match",
+      "projectFile": "match.project.json",
+      "bootstrapSource": "src/match/MatchPlaceBootstrap.server.lua",
+      "bootstrapDestination": "ServerScriptService/MatchPlaceBootstrap.server.lua",
+      "serviceSourceDirectory": "src/server/Services",
+      "serviceDestinationDirectory": "ServerScriptService/AfterlifeServices",
+      "status": "BOOTSTRAP_DEPENDENCIES_ONLY_GAMEPLAY_GRAPH_NOT_COMPOSED"
+    }
+  ],
+  "excludedSourceDirectories": [
+    {
+      "path": "prototypes/",
+      "reason": "experimental; not production-mapped or release-approved"
+    },
+    {
+      "path": "Research/",
+      "reason": "documentation, not Roblox runtime source"
+    },
+    {
+      "path": "Design/",
+      "reason": "specifications, not Roblox runtime source"
+    }
+  ],
+  "releaseGates": [
+    "runtime topology approved and real LobbyPlaceId/MatchPlaceId configured",
+    "all bootstrap dependencies present and deterministic startup/shutdown verified",
+    "persistence ownership, fencing, ordering and recovery implemented",
+    "complete authoritative gameplay graph implemented and composed",
+    "five production maps authored and manifest-validated",
+    "client/shared experience implemented and remote contracts validated",
+    "policy, progression and monetization values approved",
+    "static checks and automated tests pass",
+    "Studio and published-experience verification recorded"
+  ]
+}
