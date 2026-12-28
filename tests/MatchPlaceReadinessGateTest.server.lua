@@ -74,6 +74,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 		local threatResolverRequired = false
 		local threatConfigRequired = false
 		local movementRequired = false
+		local movementValidatorRequired = false
 		local survivorConfigRequired = false
 		local combatConfigRequired = false
 		local gameplayCatalogRequired = false
@@ -85,6 +86,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 			if moduleName == "ThreatAbilityTargetResolver" then threatResolverRequired = true end
 			if moduleName == "ThreatAbilityConfigProvider" then threatConfigRequired = true end
 			if moduleName == "ThreatMovementService" then movementRequired = true end
+			if moduleName == "MovementValidator" then movementValidatorRequired = true end
 			if moduleName == "SurvivorStateConfigProvider" then survivorConfigRequired = true end
 			if moduleName == "CombatConfigProvider" then combatConfigRequired = true end
 			if moduleName == "GameplayCatalog" then gameplayCatalogRequired = true end
@@ -96,6 +98,7 @@ run("complete dependency inventory and all five ready maps pass", function()
 		expect(threatResolverRequired, true, "ThreatAbilityTargetResolver is required")
 		expect(threatConfigRequired, true, "ThreatAbilityConfigProvider is required")
 		expect(movementRequired, true, "ThreatMovementService is required")
+		expect(movementValidatorRequired, true, "MovementValidator is required for proximity-sensitive actions")
 		expect(survivorConfigRequired, true, "SurvivorStateConfigProvider is required")
 		expect(combatConfigRequired, true, "CombatConfigProvider is required")
 		expect(gameplayCatalogRequired, true, "GameplayCatalog is required")
