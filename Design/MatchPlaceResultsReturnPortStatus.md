@@ -30,7 +30,7 @@ The test project includes these suites alongside the existing matchmaking and fi
 
 - No MatchPlace runtime composition root constructs and wires these services.
 - ResultBuilder, ResultValidator, RewardPolicy, DisconnectPolicy, SurvivorVictoryPolicy, PartyContinuityPolicy, retry schedulers, StoreProvider, KeyBuilder, schema/key/claim policy and destination configuration remain explicit dependencies.
-- MatchRecordRepository, ThreatService, CombatService, SurvivorStateService and other readiness-gate modules remain missing or unresolved.
+- MatchRecordRepository and the remaining policy/retry/store-provider modules remain missing or unresolved. ThreatService, CombatService and SurvivorStateService source modules are present but not yet composed into a live MatchPlace runtime.
 - Inventory/resource/crafting/shelter/interaction modules are present from the gameplay transaction port but still need approved catalogs, adapters and composition.
 - LobbyPlace ReturnArrivalService and WaitingRoomBootstrap are not yet composed with the return and requeue coordinators.
 - No live DataStore, TeleportService, MessagingService, Studio or end-to-end test is claimed.
@@ -41,9 +41,8 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 33 are present on this branch; these 9 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 43 required modules. 35 are present on this branch; these 8 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
-- `ThreatService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnFailurePolicy`
@@ -68,7 +67,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 11 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 8 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -142,3 +141,13 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - Revive requires explicit ReviveEnabled, configured duration/health, a server ReviveValidator, and a server OperationIdFactory. No numeric revive/health defaults are embedded.
 - Effect and revive operations have stable IDs, payload conflict detection and idempotent completion/cancellation.
 - The service is not yet constructed by MatchPlace runtime composition; no live combat or revive experience is claimed.
+
+
+## Five-map Threat ability catalog and orchestration
+- Adds a versioned ThreatAbilityCatalog covering all 21 map-manifest ability IDs across Hollow Forest/Warden, Forgotten Valley/Tempest, Rookery Fairgrounds/Bellman, Ashglass Foundry/Breaker and Cinderline Ridge/Wildfire.
+- Each ability has a thematic function, readable telegraph concept, counterplay concept, target mode and effect route. Warden, Tempest, Bellman, Breaker and Wildfire retain distinct identities.
+- Cooldown, range, resource, telegraph, animation, audio, VFX, accessibility and concurrency profile references remain explicitly TBD. Every entry is DesignOnly and NumericTuningApproved=false; the catalog correctly fails production readiness.
+- Adds ThreatService orchestration for exact map/archetype/controller identity, single human Threat role, map-manifest ability allowlist, phase revision fencing, idempotent client request IDs, server request/effect IDs, resource reservation, telegraph lifecycle, effect commit and same-EffectId recovery.
+- Pre-commit abilities are cancelled on phase revision changes. Uncertain effect commits are reconciled or retried only with the same EffectId; no second effect identity is generated.
+- ThreatService requires an injected AbilityRuntime for actual server-side resource, telegraph and effect execution. That runtime and the MatchPlace composition root remain outstanding.
+- Adds/registers ThreatAbilityCatalogTest and ThreatServiceTest. Tests are authored/registered, not executed in Studio.
