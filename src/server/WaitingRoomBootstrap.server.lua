@@ -185,6 +185,7 @@ local ok, startupError = pcall(function()
 	table.insert(owned, matchRecordRepository)
 	local matchResultsRepository = MatchResultsRepositoryModule.new({
 		DataStoreService = DataStoreService,
+		AllowedReturnPlaceId = Config.LobbyPlaceId,
 		Clock = os.time,
 	})
 	table.insert(owned, matchResultsRepository)
