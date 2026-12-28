@@ -64,6 +64,7 @@ function MatchRuntimeService:_rejectRoster(message: string)
 		local ok, recorded, reason = pcall(self._admissionFailureRecorder, self._matchRecord, message)
 		if not ok or not recorded then self:_log("AdmissionFailureRecordPending", tostring(reason or recorded)) end
 	end
+	pcall(function() self._matchService:Destroy() end)
 	for _, userId in ipairs(self._matchRecord.RosterUserIds) do
 		local player = self._players:GetPlayerByUserId(userId)
 		if player ~= nil and player.Parent == self._players then
