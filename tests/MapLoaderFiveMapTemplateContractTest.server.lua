@@ -23,7 +23,7 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
-	templates.Name = "RuinedSeasonMaps"
+	templates.Name = "AfterlifeMaps"
 	templates.Parent = storage
 	local world = Instance.new("Folder")
 	local model = Instance.new("Model")
@@ -80,7 +80,6 @@ local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, d
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
-		TemplateFolderName = "RuinedSeasonMaps",
 		IsMapRuntimeReady = function(_) return true end,
 		CompileManifest = function(mapId, _options)
 			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
