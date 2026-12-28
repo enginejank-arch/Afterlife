@@ -221,3 +221,8 @@ GitHub Actions run [#321](https://github.com/enginejank-arch/Afterlife/actions/r
 Client notification handling now validates non-empty EventType, table Payload, optional non-empty OperationId, event identity, domain revision, phase transition and server timestamp. LastNotification retains EventType/OperationId/projected Payload and ServerTimestamp through a defensive view copy. MatchClientStateTest covers missing event metadata and verifies the view cannot mutate internal notification state.
 
 Server-side notification projection is still incomplete: none of SurvivorClientSnapshotProviders, SurvivorObjectiveSnapshotProvider, SurvivorShelterSnapshotProvider or MatchClientRoleSnapshotProvider currently implements ProjectSafeNotification, which MatchSnapshotPublisher.PublishNotification requires. The publisher will fail closed with NotificationProjectionUnavailable. Agent 1 has been asked to coordinate approved event projections with the domain owners; until then, use authoritative domain snapshots and do not invent event payload fields.
+
+
+## Threat ability availability contract — 2026-12-28
+
+ThreatController now gates ability presentation using each server-published ActivationPhaseAllowlist from ThreatService:GetAbilitySnapshot. The current catalog allows Active only, but the client no longer hard-codes that assumption. The server remains authoritative for activation, targets, resource spending and cooldowns.
