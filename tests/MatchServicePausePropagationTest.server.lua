@@ -65,7 +65,7 @@ end
 
 local resumed, resumeReason = service:_setGameplayPaused(false)
 assert(resumed == true, "All domains should resume atomically: " .. tostring(resumeReason))
-for _, domain in ipairs({ threat, objectives, escape, combat, hazards, wildfire }) do
+for _, domain in ipairs({ threat, objectives, escape, combat, participants, hazards, wildfire }) do
 	assert(domain.IsPaused == false, domain.Name .. " did not resume")
 end
 
