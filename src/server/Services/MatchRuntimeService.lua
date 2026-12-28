@@ -81,6 +81,7 @@ function MatchRuntimeService:_tryStart()
 
 	task.spawn(function()
 		local success = false
+		local resolvedDuringAdmission = false
 		local reason = nil
 		if not self._initialized then
 			local ok, initialized, _, initializeReason = pcall(function()
@@ -129,7 +130,7 @@ function MatchRuntimeService:_tryStart()
 					-- A departure during initialization may legitimately resolve the
 					-- match before its active phase. Do not attempt an invalid start.
 					success = true
-					self:_log("MatchResolvedDuringAdmission", phase)
+					resolvedDuringAdmission = true
 				else
 					reason = "UnexpectedMatchPhaseAfterAdmission:" .. phase
 				end
@@ -139,7 +140,7 @@ function MatchRuntimeService:_tryStart()
 		self._starting = false
 		if success then
 			self._started = true
-			self:_log("MatchStarted", nil)
+			if not resolvedDuringAdmission then self:_log("MatchStarted", nil) end
 		elseif RETRYABLE[reason] then
 			self:_log("MatchStartPending", reason)
 			task.delay(5, function() self:_tryStart() end)
