@@ -85,6 +85,7 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	self._mapLoader = dependencies.MapLoader
 	self._objectives = dependencies.ObjectiveService
 	self._clock = dependencies.Clock or os.clock
+	assert(typeof(self._clock) == "function", "InvalidClock")
 	self._logger = dependencies.Logger
 	self._connections = {}
 	self._markerConnections = {}
@@ -172,7 +173,7 @@ function ObjectiveInteractionAdapter:_hasLineOfSight(character: Model, root: Bas
 end
 
 function ObjectiveInteractionAdapter:_onTriggered(marker: BasePart, prompt: ProximityPrompt, player: Player)
-	if self._destroyed or self._matchId == nil or player.Parent ~= self._players then return end
+	if self._destroyed or self._matchId == nil or player.Parent ~= self._players or prompt.Enabled ~= true then return end
 	if self._mapModel == nil or not marker:IsDescendantOf(self._mapModel)
 		or not prompt:IsDescendantOf(marker) then return end
 
