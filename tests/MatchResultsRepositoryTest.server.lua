@@ -313,4 +313,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/21 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/22 passed", passed))
