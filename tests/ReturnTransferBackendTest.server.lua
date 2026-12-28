@@ -61,6 +61,14 @@ run("approved destination builds exact attempt data and invokes TeleportAsync", 
 	expect(current.State, "TeleportRequested", "attempt state")
 	backend:Destroy()
 end)
+run("coordinator reconciliation adapter exposes exact attempt status", function()
+	local backend, _, _, player, _, snapshot, identity = fixture()
+	backend:LaunchReturn(player, snapshot, identity)
+	local status, current = backend:ReconcileReturnAttempt("RET1", "ATTEMPT1")
+	expect(status, "Found", "reconciliation status")
+	expect(current.State, "TeleportRequested", "reconciled attempt state")
+	backend:Destroy()
+end)
 run("unapproved destination fails closed before teleport", function()
 	local backend, teleport, _, player, _, snapshot, identity = fixture()
 	snapshot.Destination.Approved = false
@@ -132,4 +140,4 @@ run("unclassified raw error text remains LaunchUnknown and is not persisted", fu
 	backend:Destroy()
 end)
 
-print(string.format("ReturnTransferBackend self-test: %d/8 passed", passed))
+print(string.format("ReturnTransferBackend self-test: %d/9 passed", passed))
