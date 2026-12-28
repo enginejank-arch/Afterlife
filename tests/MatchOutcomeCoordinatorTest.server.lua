@@ -130,13 +130,20 @@ expect(staleObjectiveReason, "ObjectiveSnapshotIdentityMismatch", "stale objecti
 objectives.GetOutcomeSnapshot = originalObjectiveGetOutcomeSnapshot
 
 local originalObjectivePause = participantSnapshot.IsPaused
-participantSnapshot.IsPaused = false
+local originalObjectiveGetOutcomeSnapshot = objectives.GetOutcomeSnapshot
+participantSnapshot.IsPaused = true
+objectives.GetOutcomeSnapshot = function(_self, matchId: string)
+	local snapshot = originalObjectiveGetOutcomeSnapshot(_self, matchId)
+	snapshot.IsPaused = false
+	return snapshot
+end
 context.IsPaused = true
 local stalePauseStatus, _, stalePauseReason = coordinator:GetCanonicalSnapshot(context, {})
 expect(stalePauseStatus, "Pending", "stale objective pause status")
 expect(stalePauseReason, "ObjectiveSnapshotPauseStateStale", "stale objective pause reason")
 context.IsPaused = false
 participantSnapshot.IsPaused = originalObjectivePause
+objectives.GetOutcomeSnapshot = originalObjectiveGetOutcomeSnapshot
 
 local originalGetPolicies = policyProvider.GetPolicies
 policyProvider.GetPolicies = function()
