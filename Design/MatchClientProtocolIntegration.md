@@ -86,7 +86,7 @@ end
 
 The payload must be a per-player safe projection. It must omit hidden Survivor positions, private controller information, server-only objective definitions, internal Instances, profile/lease tokens, transfer credentials, and any field not approved by that domain's owner.
 
-The publisher validates the envelope shape and derives all match identity fields from the server context. It does not infer the payload schema or sanitize arbitrary service tables. The provider owns projection safety.
+The publisher validates the envelope shape and derives all match identity fields from the server context. It recursively copies and freezes payloads, accepts primitive values and a small allowlist of immutable Roblox value types (Vector2/Vector3, CFrame, Color3, UDim/UDim2, NumberRange, Rect, BrickColor and EnumItem), and rejects Instances, functions, unsupported userdata and cyclic tables. The provider still owns projection safety and must never send hidden positions or private fields.
 
 ## Implemented self-only domain providers
 
