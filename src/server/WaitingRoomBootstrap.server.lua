@@ -32,6 +32,7 @@ local MatchRecordRepositoryModule = require(Services:WaitForChild("MatchRecordRe
 local MatchCoordinatorModule = require(Services:WaitForChild("MatchCoordinator"))
 local WaitingRoomServerModule = require(Services:WaitForChild("WaitingRoomServer"))
 local ShutdownCoordinatorModule = require(Services:WaitForChild("ShutdownCoordinator"))
+local OwnedServiceCleanupModule = require(Services:WaitForChild("OwnedServiceCleanup"))
 
 local runtimeLock = ServerScriptService:FindFirstChild("AFTERLIFE_RUNTIME_LOCK")
 if runtimeLock ~= nil then
@@ -46,30 +47,47 @@ local lobbyService = nil
 local playerDataService = nil
 local shutdownCoordinator = nil
 
-local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
-	local failures = {}
-	for index = #owned, 1, -1 do
-		local item = owned[index]
-		local ok, result, reason = pcall(function()
-			if item == lobbyService then return item:Destroy(true) end
-			if item == playerDataService then
-				local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
-				return item:Destroy(remaining)
-			end
-			return item:Destroy()
-		end)
-		if not ok then
-			table.insert(failures, tostring(result))
-		elseif result == false then
-			table.insert(failures, "ServiceDestroyUnconfirmed:" .. tostring(reason or index))
+local ownedCleanup = OwnedServiceCleanupModule.new({
+	Steps = {
+		{
+			Name = "WaitingRoomOwnedServices",
+			GetService = function() return owned end,
+			ClearService = function() table.clear(owned) end,
+			Destroy = function(services, getRemainingSeconds)
+				-- The array is already in dependency-construction order. Destroy
+				-- from the leaves upward and stop on the first uncertain teardown.
+				-- Removed entries are confirmed destroyed; the failed owner and
+				-- its dependencies remain for the next shutdown retry.
+				while #services > 0 do
+					local item = services[#services]
+					local ok, result, reason = pcall(function()
+						if item == lobbyService then return item:Destroy(true) end
+						if item == playerDataService then
+							local remaining = if typeof(getRemainingSeconds) == "function" then getRemainingSeconds() else nil
+							return item:Destroy(remaining)
+						end
+						return item:Destroy()
+					end)
+					if not ok or result == false then
+						return false, tostring(if ok then reason or result or "ServiceDestroyUnconfirmed" else result)
+					end
+					table.remove(services, #services)
+				end
+				return true, nil
+			end,
+		},
+	},
+	OnComplete = function()
+		if runtimeLock.Parent ~= nil then
+			local ok, reason = pcall(function() runtimeLock:Destroy() end)
+			if not ok then return false, tostring(reason) end
 		end
-	end
-	table.clear(owned)
-	if runtimeLock.Parent ~= nil then
-		local lockOk, lockResult = pcall(function() runtimeLock:Destroy() end)
-		if not lockOk then table.insert(failures, tostring(lockResult)) end
-	end
-	return #failures == 0, if #failures == 0 then nil else table.concat(failures, ";")
+		return true, nil
+	end,
+})
+
+local function cleanup(getRemainingSeconds: (() -> number)?): (boolean, string?)
+	return ownedCleanup:Destroy(getRemainingSeconds)
 end
 
 local ok, startupError = pcall(function()
