@@ -167,6 +167,9 @@
         },
         "WildfireSpreadServiceTest": {
           "$path": "tests/WildfireSpreadServiceTest.server.lua"
+        },
+        "MatchServiceWildfireRecoveryTest": {
+          "$path": "tests/MatchServiceWildfireRecoveryTest.server.lua"
         }
       }
     }
