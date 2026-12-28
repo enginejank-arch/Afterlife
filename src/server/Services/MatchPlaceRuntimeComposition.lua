@@ -58,6 +58,8 @@ local function validateGraph(graph: any): (boolean, string?)
 	if typeof(services.MapLoader.LoadMap) ~= "function"
 		or typeof(services.MapLoader.GetLoadedMapData) ~= "function"
 		or typeof(services.MatchService.GetMatchSnapshot) ~= "function"
+		or typeof(services.MatchService.InitializeMatch) ~= "function"
+		or typeof(services.MatchService.StartMatch) ~= "function"
 		or services.MatchService.PhaseChanged == nil
 		or typeof(services.GameplayRuntimeCoordinator.Initialize) ~= "function"
 		or typeof(services.GameplayRuntimeCoordinator.DestroyMatch) ~= "function"
@@ -73,7 +75,7 @@ local function validateGraph(graph: any): (boolean, string?)
 			return false, "InvalidPerMatchFactory:" .. name
 		end
 	end
-	local ready, readiness = graph.GetReadiness()
+	local ready, readiness = graph:GetReadiness()
 	if ready ~= true then
 		local reason = if typeof(readiness) == "string" then readiness else "RuntimeServiceGraphNotReady"
 		return false, reason
