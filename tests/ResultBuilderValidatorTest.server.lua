@@ -10,6 +10,7 @@ local record = {
 	MapId = "HollowForest",
 	ThreatArchetypeId = "WARDEN",
 	RosterRevision = 4,
+	LobbyId = "lobby-01",
 }
 
 local function makeParticipants(survivorCount: number, threatCount: number?)
@@ -25,6 +26,17 @@ local function makeParticipants(survivorCount: number, threatCount: number?)
 end
 
 local function makeResult(participants: any)
+	local partyGroups = {}
+	for _, participant in ipairs(participants) do
+		table.insert(partyGroups, {
+			GroupId = "SOLO_" .. tostring(participant.UserId),
+			GroupKind = "Solo",
+			LobbyId = record.LobbyId,
+			LeaderUserId = participant.UserId,
+			MemberUserIds = { participant.UserId },
+		})
+	end
+	record.PartyGroups = partyGroups
 	return {
 		MatchId = record.MatchId,
 		ResultId = "match-result-01:result:1",
@@ -36,6 +48,7 @@ local function makeResult(participants: any)
 		MapId = record.MapId,
 		ThreatArchetypeId = record.ThreatArchetypeId,
 		Participants = participants,
+		PartyGroups = partyGroups,
 		Summary = { ObjectivesCompleted = 3, Escapes = 1 },
 	}
 end
