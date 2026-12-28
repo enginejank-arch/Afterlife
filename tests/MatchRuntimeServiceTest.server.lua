@@ -92,6 +92,52 @@ do
 	runtime:Destroy()
 end
 
+-- A departure while the per-match gameplay graph is yielding is queued and reconciled before StartMatch.
+do
+	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
+	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
+	local player = { UserId = 4151, Parent = players }
+	players.ByUserId[player.UserId] = player
+	local arrival = { RosterCompleted = newSignal() }
+	local profiles = { ProfileLoaded = newSignal() }
+	function profiles:IsLoaded(candidate) return candidate == player end
+	local order = {}
+	local matchService = {}
+	function matchService:InitializeMatch() return true end
+	function matchService:HandlePlayerRemoving(candidate)
+		assert(candidate == player, "Wrong participant reconciled after gameplay initialization")
+		table.insert(order, "remove")
+		return true
+	end
+	function matchService:GetPhase() return "Lobby" end
+	function matchService:StartMatch()
+		table.insert(order, "start")
+		return true
+	end
+	local runtime = MatchRuntimeService.new({
+		Players = players,
+		MatchArrivalService = arrival,
+		ProfileSessionService = profiles,
+		MatchService = matchService,
+		GameplayRuntimeService = {
+			InitializeMatch = function()
+				player.Parent = nil
+				players.ByUserId[player.UserId] = nil
+				players.PlayerRemoving:Fire(player)
+				return true, {}
+			end,
+			DestroyMatch = function() return true end,
+		},
+		StartRetryScheduler = newRetryScheduler(),
+	})
+	assert(runtime:Start() == true, "Runtime failed to start")
+	arrival.RosterCompleted:Fire({ MatchId = "race-match-gameplay", RosterUserIds = { player.UserId } })
+	waitUntil(function() return #order >= 2 end, "Gameplay admission did not finish")
+	assert(order[1] == "remove" and order[2] == "start",
+		"Gameplay initialization departure must be applied before StartMatch")
+	runtime:Destroy()
+end
+
 -- A departure before initialization invalidates the complete-roster barrier.
 do
 	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
