@@ -59,7 +59,7 @@ local panel = make("Frame", {
 make("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
 local panelStroke = make("UIStroke", { Color = Color3.fromRGB(72, 91, 110), Transparency = 0.15, Thickness = 1 }, panel) :: UIStroke
 local panelScale = make("UIScale", { Scale = 1 }, panel) :: UIScale
-make("UISizeConstraint", { MinSize = Vector2.new(220, 320), MaxSize = Vector2.new(350, 520) }, panel)
+local panelSizeConstraint = make("UISizeConstraint", { MinSize = Vector2.new(220, 320), MaxSize = Vector2.new(350, 520) }, panel) :: UISizeConstraint
 make("UIPadding", {
 	PaddingTop = UDim.new(0, 12),
 	PaddingBottom = UDim.new(0, 12),
@@ -304,6 +304,10 @@ local baseTextColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
 local baseBackgroundColors: {[Instance]: Color3} = setmetatable({}, { __mode = "k" })
 local baseBackgroundTransparency: {[Instance]: number} = setmetatable({}, { __mode = "k" })
 
+local function isTerminalPhase(phase: any): boolean
+	return phase == "Results" or phase == "Returning" or phase == "Closed"
+end
+
 local function isGamepadPreferred(): boolean
 	local preferred = UserInputService.PreferredInput
 	return preferred == Enum.PreferredInput.Gamepad or preferred == Enum.PreferredInput.MicroGamepad
@@ -374,6 +378,10 @@ end
 
 local function focusThreatHud()
 	if not screenGui.Enabled or not isGamepadPreferred() then return end
+	if currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase) then
+		GuiService.SelectedObject = nil
+		return
+	end
 	if selectingTarget then
 		GuiService.SelectedObject = nil
 		return
@@ -389,7 +397,8 @@ local function updateResponsiveScale()
 	if camera == nil then return end
 	local viewport = camera.ViewportSize
 	local widthScale = (viewport.X - 24) / 350
-	local heightScale = (viewport.Y - 24) / 520
+	local baseHeight = if currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase) then 200 else 520
+	local heightScale = (viewport.Y - 24) / baseHeight
 	panelScale.Scale = math.clamp(math.min(1, widthScale, heightScale), 0.6, 1)
 end
 
@@ -570,6 +579,45 @@ local function renderSnapshot(mode: string, snapshot: any)
 	currentSnapshot = snapshot
 	screenGui.Enabled = true
 	local match = snapshot.Match or {}
+	local terminal = isTerminalPhase(match.Phase or snapshot.Phase)
+	panel.Visible = true
+	if terminal then
+		if selectingTarget then
+			selectingTarget = false
+			setSurvivorHudSuppressed(false)
+		end
+		targetPrompt.Visible = false
+		cancelTargetButton.Visible = false
+		panel.Size = UDim2.new(0, 350, 0, 200)
+		panelSizeConstraint.MinSize = Vector2.new(220, 180)
+		header.Text = "MATCH STATUS"
+		archetypeLabel.Visible = false
+		objectiveLabel.Visible = false
+		hazardLabel.Visible = false
+		resourceLabel.Visible = false
+		selectTargetButton.Visible = false
+		instructions.Visible = false
+		abilityScroll.Visible = false
+		clearAbilities()
+		GuiService.SelectedObject = nil
+		statusLabel.Text = if match.Phase == "Results" or snapshot.Phase == "Results"
+			then "RESULTS PENDING · WAITING FOR SERVER SUMMARY."
+			elseif match.Phase == "Returning" or snapshot.Phase == "Returning"
+			then "RETURNING · WAITING FOR HUB HANDOFF."
+			else "MATCH CLOSED · WAITING FOR SESSION CLEANUP."
+	else
+		panel.Size = UDim2.new(0, 350, 0, 520)
+		panelSizeConstraint.MinSize = Vector2.new(220, 320)
+		header.Text = "THREAT CONTROL"
+		archetypeLabel.Visible = true
+		objectiveLabel.Visible = true
+		hazardLabel.Visible = true
+		resourceLabel.Visible = true
+		selectTargetButton.Visible = true
+		instructions.Visible = true
+		abilityScroll.Visible = true
+	end
+	updateResponsiveScale()
 	if mode == "Disaster" then
 		if typeof(match.ControllerAnchorCFrame) == "CFrame" then
 			if not initializeDisasterCamera(match.ControllerAnchorCFrame) then
@@ -629,7 +677,7 @@ local function renderSnapshot(mode: string, snapshot: any)
 		instructions.Text = "EMBODIED HUNTER: select a route point. " .. getInputHint()
 		selectTargetButton.Text = selectingTarget and "SELECTING TARGET..." or "SELECT HUNT POINT"
 	end
-	updateAbilities(snapshot)
+	if not terminal then updateAbilities(snapshot) end
 	updateInputHint()
 	focusThreatHud()
 end
