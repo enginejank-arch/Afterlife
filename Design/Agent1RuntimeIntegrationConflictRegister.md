@@ -291,3 +291,32 @@ No production-ready map or complete runtime is claimed.
 **Correction to C8:** The three shape adapters have been authored; it is no longer accurate to say the methods are wholly absent. However, the bootstrap does not construct or inject them. The adapter test suite is registered but has not been executed. Return destination PlaceIds, continuity policy, scheduler bounds and approved policy version remain required inputs. Delegating reconciliation to GetAttemptStatus is safe only if the backend's status semantics distinguish confirmed completion, confirmed failure and ambiguous/in-flight outcomes without converting uncertainty into a retryable failure. That semantic equivalence still requires source-level test coverage and owner review.
 
 **Status:** Interface adaptation partially implemented; production return path remains blocked pending composition, approved configuration and executed regression tests.
+
+
+### C16 — MatchPlace safe client publication is composed at the per-match lifecycle boundary
+
+**Source-owned contracts reconciled:**
+- PR #62 supplies the provider-registered `MatchSnapshotPublisher`, `SurvivorClientPublicationBridge`, remote provisioner, filtered objective/shelter providers and safe self-only Survivor/Combat/Inventory projections.
+- PR #66 supplies the authoritative MatchService phase transition and the core SurvivorState/Combat/Threat domain owners.
+- PR #69 owns the composition boundary and per-match GameplayRuntimeFactory services.
+- PR #70 supplies the stable interaction marker resolver. It does not yet supply an approved shelter region resolver or complete production markers.
+
+**Implemented in this PR #69 head:**
+- `MatchSnapshotPublisherLifecycleAdapter` wraps the pure publisher in the Start/Destroy lifecycle expected by MatchPlaceStartupCoordinator. It also forwards provider registration and reversible exact-instance unregistration.
+- `MatchPhaseSnapshotProvider` publishes only public phase fields, aggregate public counters and the invoking player's own role. Its domain revision is the committed MatchService PhaseRevision.
+- `MatchClientPublicationCoordinator` constructs the Inventory-bound provider set only after the auxiliary gameplay factory is ready; registers the five domains `Match`, `SurvivorState`, `Combat`, `Objectives` and `Inventory`; constructs the bridge; publishes initial/reconnect snapshots; republishes after authoritative phase fan-out; and performs retryable reverse cleanup.
+- `GameplayRuntimeFactory:GetService` and `GameplayRuntimeService:GetService` expose an owned per-match service only after exact MatchId validation.
+- `MatchRuntimeService.PrepareGameplay` gates MatchService.StartMatch on successful initial publication. A pending partial setup can return a cleanup callback; MatchRuntimeService preserves and retries that cleanup before it destroys gameplay dependencies.
+- `SurvivorStateService.StateChanged` is consumed for committed per-user state mutations. `CombatService.ParticipantChanged` is emitted only after a successful effect or revive commit. The bridge publishes only the affected user's safe domain.
+- The Inventory provider emits a non-eligible empty self-projection for a Threat participant, because the factory intentionally creates Inventory only for Survivors. It does not query another participant's inventory.
+- Domain provider rollback, initial publication retry reuse, phase publication and cleanup ordering have dedicated registered tests.
+
+**Safe-domain boundary:** No Shelter provider is registered until a verified map-owned region resolver is present. No result/reward projection is enabled. MatchIntent and MatchStatusRequest remotes remain provisioned-only until OD-071 schemas and rate/idempotency contracts are approved. No hidden roles of other participants, internal server objects, transfer credentials, inventory metadata, structure ownership IDs or controller intelligence are included.
+
+**Remaining publication blockers:**
+1. The bootstrap still does not construct the complete MatchService/results/reward/return graph or instantiate this coordinator with the exact owner-approved production configuration.
+2. Post-start snapshot retry requires a bounded scheduler supplied through `SchedulePublicationRetry`. No unapproved retry budget is invented.
+3. Agent 3 must approve a stable region resolver and authored shelter markers before Shelter snapshots can be registered.
+4. Publication tests are authored/registered; they have not yet been executed in Roblox Studio/TestEZ.
+
+**Status:** The publication composition module and lifecycle tests are implemented; end-to-end MatchPlace bootstrap activation remains blocked by the separate C13/C14/P0 construction and approval gates.
