@@ -184,7 +184,7 @@ local context = {
 local status, reservation, reason = runtime:ValidateAndReserve(
 	context, player, definition, nil, "CLIENT-REQ-1", "SERVER-REQ-1", "SERVER-EFFECT-1"
 )
-expect(status, "Succeeded", "reservation")
+expect(status, "Succeeded", "reservation (" .. tostring(reason) .. ")")
 expect(reason, nil, "reservation reason")
 expect(reservation.State, "Reserved", "reservation state")
 expect(runtime:GetResourceSnapshot(context.MatchId, player.UserId)[1], "Found", "resource snapshot status")
