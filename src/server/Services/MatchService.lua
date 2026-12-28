@@ -12,6 +12,7 @@ local VALID_OUTCOMES = table.freeze({
 	ThreatVictory = true,
 	Draw = true,
 	InvalidMatch = true,
+	AbortedNoContest = true,
 })
 
 local ALLOWED_TRANSITIONS = table.freeze({
@@ -59,8 +60,19 @@ function MatchService.new(dependencies: any)
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
 	assert(dependencies.MatchResultsService ~= nil, "MatchResultsServiceRequired")
 	assert(dependencies.ReturnToHubCoordinator ~= nil, "ReturnToHubCoordinatorRequired")
+	assert(dependencies.SurvivorStateService ~= nil, "SurvivorStateServiceRequired")
+	assert(dependencies.CombatService ~= nil, "CombatServiceRequired")
+	assert(dependencies.ThreatService ~= nil, "ThreatServiceRequired")
+	assert(dependencies.MatchOutcomeCoordinator ~= nil, "MatchOutcomeCoordinatorRequired")
+	assert(typeof(dependencies.SurvivorStateConfigProvider) == "table"
+		and typeof(dependencies.SurvivorStateConfigProvider.GetConfig) == "function", "SurvivorStateConfigProviderRequired")
+	assert(typeof(dependencies.CombatConfigProvider) == "table"
+		and typeof(dependencies.CombatConfigProvider.GetConfig) == "function", "CombatConfigProviderRequired")
+	assert(typeof(dependencies.ResultSnapshotBuilder) == "table"
+		and typeof(dependencies.ResultSnapshotBuilder.Build) == "function", "ResultSnapshotBuilderRequired")
+	assert(typeof(dependencies.OperationIdFactory) == "function", "OperationIdFactoryRequired")
+	assert(typeof(dependencies.ScheduleDisconnectExpiry) == "function", "DisconnectExpirySchedulerRequired")
 	assert(typeof(dependencies.ScheduleResultRetry) == "function", "ResultRetrySchedulerRequired")
-	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
 
 	local self = setmetatable({}, MatchService)
 	self._players = dependencies.Players
@@ -79,8 +91,16 @@ function MatchService.new(dependencies: any)
 	self._rewards = dependencies.RewardService
 	self._results = dependencies.MatchResultsService
 	self._returns = dependencies.ReturnToHubCoordinator
+	self._participants = dependencies.SurvivorStateService
+	self._combat = dependencies.CombatService
+	self._threats = dependencies.ThreatService
+	self._outcomes = dependencies.MatchOutcomeCoordinator
+	self._survivorStateConfigProvider = dependencies.SurvivorStateConfigProvider
+	self._combatConfigProvider = dependencies.CombatConfigProvider
+	self._resultSnapshotBuilder = dependencies.ResultSnapshotBuilder
+	self._operationIdFactory = dependencies.OperationIdFactory
+	self._scheduleDisconnectExpiry = dependencies.ScheduleDisconnectExpiry
 	self._scheduleResultRetryPolicy = dependencies.ScheduleResultRetry
-	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
 	self._timerGeneration = 0
@@ -105,6 +125,8 @@ function MatchService.new(dependencies: any)
 			self:EvaluateMatchOutcome()
 		end
 	end)
+	self._escapeConnection = nil
+	if self._escapeCoordinator ~= nil then self:_bindEscapeCoordinator(self._escapeCoordinator) end
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	local validConfig, reason = self._config.Validate(self._config)
 	assert(validConfig, reason or "InvalidConfig")
