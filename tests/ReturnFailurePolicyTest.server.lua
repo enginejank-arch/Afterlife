@@ -1,6 +1,6 @@
 --!strict
 -- ReturnFailurePolicy tests prove deterministic, explicit retry classification.
-local Services = game:GetService("ServerScriptService"):WaitForChild("AfterlifeServices")
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Policy = require(Services:WaitForChild("ReturnFailurePolicy"))
 
 local passed = 0
