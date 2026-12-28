@@ -49,7 +49,7 @@ local function fixture()
 		ScheduleRetry = function() calls.Scheduled += 1; return true end,
 	})
 	local joinData = { SourcePlaceId = 1000, SourceGameId = 77, TeleportData = {
-		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:10", UserId = 10, ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1",
+		MatchId = "M1", ResultId = "R1", ReturnId = "M1:return:10", UserId = 10, ReturnAttemptId = "ATTEMPT_1", ClaimIdentity = "CLAIM_1", DestinationPolicyVersion = "POLICY_1",
 	} }
 	return service, aggregate, repository, players, policy, continuity, joinData, calls
 end
