@@ -23,6 +23,9 @@
         },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
+        },
+        "MatchResultsRepositoryTest": {
+          "$path": "tests/MatchResultsRepositoryTest.server.lua"
         }
       }
     }
