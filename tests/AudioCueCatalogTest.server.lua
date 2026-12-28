@@ -29,6 +29,17 @@ local requiredCues = {
 	"Gameplay.Extraction.Available",
 	"Match.Results.Victory",
 }
+local allCueIds = Catalog.GetIds()
+if #allCueIds < 50 then error("ExpectedExpandedCueCatalog") end
+for _, cueId in ipairs(allCueIds) do
+	local definition = Catalog.Get(cueId)
+	if definition == nil or definition.Intent == "" or definition.CooldownSeconds < 0 then error("IncompleteCueMetadata:" .. cueId) end
+	if definition.SpatialMode ~= "2D" or definition.Privacy ~= "RecipientScoped" then error("UnsafeDefaultCuePresentation:" .. cueId) end
+	if definition.Bus == "Critical" and (definition.CaptionEnabled ~= true or typeof(definition.VisualEquivalent) ~= "string") then
+		error("CriticalCueMissingCrossModalEquivalent:" .. cueId)
+	end
+end
+
 for _, cueId in ipairs(requiredCues) do
 	local definition = Catalog.Get(cueId)
 	if definition == nil then error("MissingRequiredCue:" .. cueId) end
