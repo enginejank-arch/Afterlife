@@ -179,4 +179,4 @@ run("wrong map identity is rejected", function()
 	model:Destroy()
 end)
 
-print(string.format("MapResourceDefinitionCompiler self-test: %d/11 passed", passed))
+print(string.format("MapResourceDefinitionCompiler self-test: %d/13 passed", passed))
