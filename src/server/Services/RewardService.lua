@@ -214,12 +214,18 @@ function RewardService:_deliverGrant(matchId: string, grant: any, aggregate: any
 			)
 			return "Conflict", updated or claimed, conflictReason or conflictStatus
 		end
-		local reasonCode = if RETRYABLE_APPLY_FAILURES[applyReason] then applyReason else "ProfileGrantOutcomeUncertain"
-		local released, releaseReason, updated = self:_releaseAndSchedule(
-			matchId, grantId, claimIdentity, claimed, reasonCode
-		)
-		if not released then return "Pending", updated or claimed, releaseReason or reasonCode end
-		return "Pending", updated or claimed, applyReason or reasonCode
+		if RETRYABLE_APPLY_FAILURES[applyReason] then
+			local released, releaseReason, updated = self:_releaseAndSchedule(
+				matchId, grantId, claimIdentity, claimed, applyReason
+			)
+			if not released then return "Pending", updated or claimed, releaseReason or applyReason end
+			return "Pending", updated or claimed, applyReason
+		end
+		-- Unknown outcomes are ambiguous: the profile transaction may have committed.
+		-- Keep the claim until its lease expires, then replay the same GrantId and
+		-- PayloadFingerprint. Never release an unclassified outcome as definitely unapplied.
+		local scheduled, scheduleReason = self:_schedule(matchId, grantId)
+		return "Pending", claimed, applyReason or scheduleReason or "ProfileGrantOutcomeUncertain"
 	end
 	if not isFinite(profileRevision) or profileRevision < 0 then
 		-- Profile application may already have committed. Keep the claim until lease
