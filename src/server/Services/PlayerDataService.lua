@@ -53,6 +53,7 @@ local function defaultProfile()
 		OwnedCosmetics = {},
 		EquippedCosmetics = {},
 		RewardTransactions = {},
+		DurableRewardGrants = {},
 		Receipts = {},
 		SessionLock = nil,
 		LastUpdatedAt = os.time(),
@@ -102,7 +103,7 @@ local function normalizeProfile(source: any)
 			if isNonNegative(value) then profile.Stats[key] = value end
 		end
 	end
-	for _, field in ipairs({ "OwnedCosmetics", "EquippedCosmetics", "RewardTransactions", "Receipts" }) do
+	for _, field in ipairs({ "OwnedCosmetics", "EquippedCosmetics", "RewardTransactions", "DurableRewardGrants", "Receipts" }) do
 		if typeof(source[field]) == "table" then profile[field] = table.clone(source[field]) end
 	end
 	return profile, nil
@@ -559,6 +560,52 @@ function PlayerDataService:GrantRewardTransaction(userId: number, transactionId:
 	if profile == nil then return false, reason or "PersistencePending" end
 	if transactionConflict then return false, "TransactionConflict" end
 	return true, nil
+end
+
+
+-- Applies a result-ledger grant only under the currently loaded Player session.
+-- GrantId + PayloadFingerprint are persisted atomically with the profile delta.
+function PlayerDataService:ApplyDurableRewardGrant(player: any, envelope: any)
+	if self._destroyed or self._closing then return false, nil, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
+	if typeof(envelope) ~= "table" or envelope.UserId ~= player.UserId
+		or typeof(envelope.GrantId) ~= "string" or envelope.GrantId == "" or #envelope.GrantId > 96
+		or typeof(envelope.PayloadFingerprint) ~= "string" or envelope.PayloadFingerprint == ""
+		or typeof(envelope.Payload) ~= "table" then return false, nil, "InvalidDurableGrant" end
+	local grant = envelope.Payload
+	if not isNonNegative(if grant.Currency == nil then 0 else grant.Currency)
+		or not isNonNegative(if grant.Experience == nil then 0 else grant.Experience)
+		or (grant.CosmeticId ~= nil and (typeof(grant.CosmeticId) ~= "string" or grant.CosmeticId == "" or #grant.CosmeticId > 64)) then
+		return false, nil, "InvalidDurableGrantPayload"
+	end
+	if typeof(grant.Stats) == "table" then
+		for statName, amount in pairs(grant.Stats) do
+			if STAT_KEYS[statName] ~= true or not isNonNegative(amount) then return false, nil, "InvalidDurableGrantPayload" end
+		end
+	elseif grant.Stats ~= nil then return false, nil, "InvalidDurableGrantPayload" end
+	local conflict = false
+	local now = self:_now()
+	local profile, reason = self:_updateOwnedSession(player.UserId, function(current)
+		conflict = false
+		local existing = current.DurableRewardGrants[envelope.GrantId]
+		if existing ~= nil then
+			if existing.PayloadFingerprint ~= envelope.PayloadFingerprint then conflict = true end
+			return current
+		end
+		current.Currency += grant.Currency or 0
+		current.Experience += grant.Experience or 0
+		if typeof(grant.Stats) == "table" then
+			for statName, amount in pairs(grant.Stats) do current.Stats[statName] += amount end
+		end
+		if typeof(grant.CosmeticId) == "string" and grant.CosmeticId ~= "" then current.OwnedCosmetics[grant.CosmeticId] = true end
+		current.DurableRewardGrants[envelope.GrantId] = { PayloadFingerprint = envelope.PayloadFingerprint, AppliedAt = now }
+		current.Revision += 1
+		current.LastUpdatedAt = now
+		return current
+	end)
+	if profile == nil then return false, nil, reason or "PersistencePending" end
+	if conflict then return false, nil, "DurableGrantFingerprintConflict" end
+	return true, profile.Revision, nil
 end
 
 function PlayerDataService:GrantPurchase(

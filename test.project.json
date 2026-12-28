@@ -26,6 +26,9 @@
         },
         "MatchResultsRepositoryTest": {
           "$path": "tests/MatchResultsRepositoryTest.server.lua"
+        },
+        "MatchResultsRewardIntegrationTest": {
+          "$path": "tests/MatchResultsRewardIntegrationTest.server.lua"
         }
       }
     }

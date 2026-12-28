@@ -57,6 +57,7 @@ function MatchService.new(dependencies: any)
 	assert(typeof(dependencies.MonsterEffectCatalog) == "table", "MonsterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
+	assert(dependencies.MatchResultsService ~= nil, "MatchResultsServiceRequired")
 	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
 
 	local self = setmetatable({}, MatchService)
@@ -74,6 +75,7 @@ function MatchService.new(dependencies: any)
 	self._objectiveInteractions = dependencies.ObjectiveInteractionAdapter
 	self._escapeCoordinator = dependencies.EscapeCoordinator
 	self._rewards = dependencies.RewardService
+	self._results = dependencies.MatchResultsService
 	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -457,6 +459,8 @@ function MatchService:InitializeMatch(matchRecord: any)
 		ActiveSurvivorCount = activeSurvivorCount,
 		DisconnectedUserIds = {},
 		MapData = mapData,
+		MatchRecord = matchRecord,
+		StartedAt = nil,
 	}
 	return true, self:_snapshot(), nil
 end
@@ -516,6 +520,7 @@ function MatchService:StartMatch()
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if self._match == nil then return false, nil, "MatchNotInitialized" end
 	if self._match.Phase ~= "Lobby" then return false, nil, "MatchAlreadyStarted" end
+	self._match.StartedAt = self:_now()
 	local transitioned, reason = self:_setPhase("Preparation")
 	if not transitioned then return false, nil, reason end
 	return true, self:_snapshot(), nil
@@ -588,37 +593,33 @@ end
 function MatchService:ResolveMatch(outcome: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
 	if self._match == nil then return false, "MatchNotInitialized" end
-	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then
-		return false, "MatchAlreadyClosed"
-	end
+	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then return false, "MatchAlreadyClosed" end
 	if not VALID_OUTCOMES[outcome] then return false, "InvalidOutcome" end
 	if self._match.Outcome ~= nil then
 		return self._match.Outcome == outcome, if self._match.Outcome == outcome then nil else "OutcomeAlreadyCommitted"
 	end
-	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then
-		return false, "OutcomeAlreadyPending"
-	end
+	if self._pendingOutcome ~= nil and self._pendingOutcome ~= outcome then return false, "OutcomeAlreadyPending" end
 	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
-	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
-		return false, "RewardRetryLimitReached"
-	end
+	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then return false, "ResultFinalizationRetryLimitReached" end
 	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
-
-	local ok, granted, rewardReason = pcall(function()
-		return self._rewards:AwardMatchRewards(self._match.MatchId, outcome, self:_snapshot())
+	local ok, resultStatus, _, resultReason = pcall(function()
+		return self._results:FinalizeMatch(self._match.MatchRecord, outcome, self:_snapshot())
 	end)
-	if not ok or granted ~= true then
+	if not ok or (resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized") then
 		self._resolving = false
 		self._rewardAttempts += 1
 		self:_scheduleRewardRetry(outcome)
-		return false, rewardReason or "RewardPending"
+		return false, resultReason or resultStatus or "ResultPersistencePending"
 	end
-
+	-- Result and complete RewardPlan are durable before Results phase begins.
+	-- Profile application is independent and can be replayed under a later lease.
 	self._match.Outcome = outcome
 	self._pendingOutcome = nil
 	self._rewardAttempts = 0
+	pcall(function() self._rewards:SetActiveMatch(self._match.MatchId) end)
+	task.spawn(function() pcall(function() self._rewards:DeliverPending(self._match.MatchId) end) end)
 	local transitioned, phaseReason = self:_setPhase("Results")
 	self._resolving = false
 	if not transitioned then return false, phaseReason end
