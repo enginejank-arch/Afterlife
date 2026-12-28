@@ -27,6 +27,9 @@
         "GameplayCatalogTest": {
           "$path": "tests/GameplayCatalogTest.server.lua"
         },
+        "MapResourceDefinitionCompilerTest": {
+          "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
+        },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
         },
