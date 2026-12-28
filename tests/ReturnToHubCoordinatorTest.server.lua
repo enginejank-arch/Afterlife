@@ -39,8 +39,20 @@ local function fixture(participantCount: number?)
 		if entry.State == "Completed" then return "Completed", aggregate, nil end
 		if entry.State == "Claimed" then return "AlreadyClaimed", aggregate, nil end
 		entry.State = "Claimed"; entry.ReturnAttemptId = attemptId; entry.ClaimIdentity = claimId
+		entry.ClaimUntil = 0
 		entry.AttemptCount += 1; aggregate.RecordRevision += 1
 		return "Claimed", aggregate, nil
+	end
+	function repository:MarkReturnRecoveryRequired(_, userId, attemptId, reasonCode, expectedRevision)
+		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", aggregate, "RevisionMismatch" end
+		local entry = aggregate.ReturnLedger[tostring(userId)]
+		if entry.State ~= "Claimed" or entry.ReturnAttemptId ~= attemptId then return "Conflict", aggregate, "ReturnAttemptMismatch" end
+		if entry.ClaimUntil > 0 then return "Pending", aggregate, "ReturnClaimStillLive" end
+		entry.State = "RecoveryRequired"
+		entry.RecoveryAttemptId = attemptId
+		entry.RecoveryReasonCode = reasonCode
+		aggregate.RecordRevision += 1
+		return "RecoveryRequired", aggregate, reasonCode
 	end
 	function repository:RecordReturnArrival(_, userId, attemptId, context, expectedRevision)
 		if expectedRevision ~= aggregate.RecordRevision then return "Conflict", nil, "RevisionMismatch" end
@@ -158,6 +170,18 @@ run("one unapproved destination does not block another participant's return", fu
 end)
 
 
+run("expired attempt missing after restart is durably flagged without relaunch", function()
+	local service, aggregate, _, _, calls = fixture()
+	service:BeginReturn({ MatchId = "M1" }, aggregate)
+	local attempt = aggregate.ReturnLedger["1"].ReturnAttemptId
+	calls.AttemptStatus = "NotFound"
+	service:ReconcileReturn("M1")
+	expect(calls.Launch, 1, "no relaunch on ambiguous attempt")
+	expect(aggregate.ReturnLedger["1"].State, "RecoveryRequired", "durable recovery state")
+	expect(aggregate.ReturnLedger["1"].RecoveryAttemptId, attempt, "recovery attempt identity")
+	service:Destroy()
+end)
+
 run("asynchronous teleport failure is passed through durable return failure policy", function()
 	local service, aggregate, _, _, calls = fixture()
 	service:BeginReturn({ MatchId = "M1" }, aggregate)
@@ -169,4 +193,4 @@ run("asynchronous teleport failure is passed through durable return failure poli
 	service:Destroy()
 end)
 
-print(string.format("ReturnToHubCoordinator self-test: %d/7 passed", passed))
+print(string.format("ReturnToHubCoordinator self-test: %d/8 passed", passed))
