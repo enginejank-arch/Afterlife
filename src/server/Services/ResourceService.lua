@@ -114,7 +114,6 @@ local function validateNodeDefinition(definition: any, regions: {[string]: boole
 	local nodeId = definition.NodeId
 	local regionId = definition.RegionId
 	local radius = definition.InteractionRadius
-	local cooldown = definition.CooldownSeconds
 
 	if typeof(nodeInstanceId) ~= "string" or #nodeInstanceId < 1 or #nodeInstanceId > MAX_ID_LENGTH
 		or typeof(nodeId) ~= "string" or #nodeId < 1 or #nodeId > MAX_ID_LENGTH then
@@ -126,10 +125,6 @@ local function validateNodeDefinition(definition: any, regions: {[string]: boole
 	if not isFiniteNumber(radius) or radius <= 0 then
 		return nil, "InvalidResourceInteractionRadius"
 	end
-	if not isFiniteNumber(cooldown) or cooldown <= 0 then
-		return nil, "InvalidResourceCooldown"
-	end
-
 	local phases, phaseReason = validateStringArray(definition.AllowedPhases, VALID_PHASES)
 	if phases == nil then return nil, phaseReason or "InvalidResourcePhases" end
 	local outputs, outputReason = normalizeOutputs(definition.Outputs)
@@ -146,7 +141,6 @@ local function validateNodeDefinition(definition: any, regions: {[string]: boole
 		NodeId = nodeId,
 		RegionId = regionId,
 		InteractionRadius = radius,
-		CooldownSeconds = cooldown,
 		AllowedPhases = table.freeze(phases),
 		Outputs = table.freeze(outputs),
 		RequiredToolId = requiredToolId,
@@ -201,10 +195,6 @@ local function getCharacterParts(player: Player): (Model?, BasePart?, Humanoid?)
 		return character, nil, humanoid
 	end
 	return character, root, humanoid
-end
-
-local function requestKey(userId: number, clientRequestId: string): string
-	return tostring(userId) .. ":" .. clientRequestId
 end
 
 function ResourceService.ValidateNodeDefinition(definition: any, regionIds: any): (any?, string?)
@@ -269,7 +259,6 @@ function ResourceService.new(dependencies: any)
 	self._requestsByPlayer = {}
 	self._requestCounts = {}
 	self._operationsById = {}
-	self._playerCooldowns = {}
 	self._destroyed = false
 	return self
 end
@@ -353,7 +342,6 @@ function ResourceService:Initialize(matchContext: any, mapManifest: any)
 	if validatedManifest == nil then
 		return "Rejected", nil, manifestReason or "InvalidResourceManifest"
 	end
-	local regionIds = validatedManifest.RegionIds
 	local regionLookup = validatedManifest.Regions
 	local definitions = validatedManifest.Nodes
 	local nodeCount = #definitions
@@ -549,12 +537,6 @@ function ResourceService:_completeInventoryCommit(operation: any, snapshot: any)
 	operation.InventoryStatus = "Succeeded"
 	operation.InventoryRevision = if typeof(snapshot) == "table" then snapshot.Revision else nil
 	operation.CompletedAt = self._clock()
-	local cooldowns = self._playerCooldowns[operation.UserId]
-	if cooldowns == nil then
-		cooldowns = {}
-		self._playerCooldowns[operation.UserId] = cooldowns
-	end
-	cooldowns[node.Definition.NodeId] = self._clock()
 	node.State = "Depleted"
 	node.LastOperationId = operation.CollectionOperationId
 	node.ClaimOperationId = nil
@@ -747,12 +729,6 @@ function ResourceService:_authorize(player: Player, context: any, node: any): (b
 	end
 
 	local now = self._clock()
-	local cooldowns = self._playerCooldowns[player.UserId]
-	local lastAt = if cooldowns ~= nil then cooldowns[node.Definition.NodeId] else nil
-	if lastAt ~= nil and now - lastAt < node.Definition.CooldownSeconds then
-		return false, "NodeCooldown"
-	end
-
 	local rateOk, rateAllowed, rateReason = pcall(self._consumeRateLimit, player, context, now)
 	if not rateOk or rateAllowed ~= true then
 		return false, if rateOk then tostring(rateReason or "RateLimited") else "RateLimitUnavailable"
@@ -920,7 +896,6 @@ function ResourceService:DestroyMatch(matchId: string, reason: string)
 	table.clear(self._requestsByPlayer)
 	table.clear(self._requestCounts)
 	table.clear(self._operationsById)
-	table.clear(self._playerCooldowns)
 	return "Succeeded", table.freeze(summary), nil
 end
 
