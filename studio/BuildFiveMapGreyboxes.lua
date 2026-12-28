@@ -844,7 +844,8 @@ local function buildMap(root: Folder, map)
 		if centers[regionId] == nil then error("ResourceNodeRegionMissing:" .. tostring(nodeId) .. ":" .. tostring(regionId)) end
 		local resourcePosition = allocateRegionMarkerPosition(regionId, "Resource:" .. nodeId)
 		local resource = marker(resourceSpawns, nodeId, resourcePosition, {
-			ManifestNodeId = nodeId, ItemId = itemId, RegionId = regionId, PrototypeOnly = true,
+			ManifestNodeId = nodeId, NodeInstanceId = nodeId, NodeIdentityStatus = "CanonicalDesignIdentityOnly",
+			ItemId = itemId, RegionId = regionId, PrototypeOnly = true,
 			ResourceIdMappingStatus = "OwnerReviewRequired", QuantityStatus = "Unapproved", RespawnStatus = "Unapproved",
 			MarkerPlacementStatus = "BoundsCheckedPrototype",
 		})
