@@ -33,10 +33,10 @@ local panel = Instance.new("Frame")
 panel.Name = "MatchStatusPanel"
 panel.AnchorPoint = Vector2.new(0, 0)
 panel.Position = UDim2.fromOffset(18, 18)
-panel.Size = UDim2.new(1, -36, 0, 230)
+panel.Size = UDim2.new(1, -36, 0, 286)
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 230)
-sizeConstraint.MaxSize = Vector2.new(320, 230)
+sizeConstraint.MinSize = Vector2.new(200, 286)
+sizeConstraint.MaxSize = Vector2.new(320, 286)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 panel.BackgroundTransparency = 0.12
@@ -150,12 +150,29 @@ statusLabel.Text = "STATUS · WAITING"
 statusLabel.Visible = false
 statusLabel.Parent = panel
 
+local objectiveLabel = Instance.new("TextButton")
+objectiveLabel.Name = "ObjectiveSummary"
+objectiveLabel.Selectable = true
+objectiveLabel.AutoButtonColor = false
+objectiveLabel.BackgroundTransparency = 1
+objectiveLabel.Position = UDim2.fromOffset(14, 164)
+objectiveLabel.Size = UDim2.new(1, -28, 0, 44)
+objectiveLabel.Font = Enum.Font.GothamSemibold
+objectiveLabel.TextSize = 10
+objectiveLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+objectiveLabel.TextXAlignment = Enum.TextXAlignment.Left
+objectiveLabel.TextYAlignment = Enum.TextYAlignment.Center
+objectiveLabel.TextWrapped = true
+objectiveLabel.Text = "OBJECTIVES · WAITING FOR SERVER STATE"
+objectiveLabel.Visible = false
+objectiveLabel.Parent = panel
+
 local inventoryLabel = Instance.new("TextButton")
 inventoryLabel.Name = "InventorySummary"
 inventoryLabel.Selectable = true
 inventoryLabel.AutoButtonColor = false
 inventoryLabel.BackgroundTransparency = 1
-inventoryLabel.Position = UDim2.fromOffset(14, 164)
+inventoryLabel.Position = UDim2.fromOffset(14, 214)
 inventoryLabel.Size = UDim2.new(1, -28, 0, 58)
 inventoryLabel.Font = Enum.Font.Gotham
 inventoryLabel.TextSize = 10
@@ -303,6 +320,109 @@ inventoryScrollPadding.PaddingRight = UDim.new(0, 4)
 inventoryScrollPadding.Parent = inventoryScroll
 local inventoryRows = {}
 local lastInventoryRevision = nil
+
+local objectivePanel = Instance.new("Frame")
+objectivePanel.Name = "ObjectiveBoard"
+objectivePanel.Position = UDim2.fromOffset(18, 18)
+objectivePanel.Size = UDim2.new(1, -36, 0, 420)
+local objectiveSizeConstraint = Instance.new("UISizeConstraint")
+objectiveSizeConstraint.MinSize = Vector2.new(220, 420)
+objectiveSizeConstraint.MaxSize = Vector2.new(320, 420)
+objectiveSizeConstraint.Parent = objectivePanel
+objectivePanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
+objectivePanel.BackgroundTransparency = 0.04
+objectivePanel.BorderSizePixel = 0
+objectivePanel.Visible = false
+objectivePanel.Active = true
+objectivePanel.Parent = gui
+local objectivePanelCorner = Instance.new("UICorner")
+objectivePanelCorner.CornerRadius = UDim.new(0, 8)
+objectivePanelCorner.Parent = objectivePanel
+local objectivePanelStroke = Instance.new("UIStroke")
+objectivePanelStroke.Color = Color3.fromRGB(83, 101, 119)
+objectivePanelStroke.Parent = objectivePanel
+
+local objectiveHeader = Instance.new("Frame")
+objectiveHeader.Name = "ObjectiveHeader"
+objectiveHeader.BackgroundTransparency = 1
+objectiveHeader.Position = UDim2.fromOffset(12, 4)
+objectiveHeader.Size = UDim2.new(1, -24, 0, 48)
+objectiveHeader.Parent = objectivePanel
+
+local objectiveTitle = Instance.new("TextLabel")
+objectiveTitle.BackgroundTransparency = 1
+objectiveTitle.Position = UDim2.fromOffset(2, 2)
+objectiveTitle.Size = UDim2.new(1, -82, 0, 20)
+objectiveTitle.Font = Enum.Font.GothamSemibold
+objectiveTitle.TextSize = 14
+objectiveTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
+objectiveTitle.TextXAlignment = Enum.TextXAlignment.Left
+objectiveTitle.Text = "OBJECTIVES"
+objectiveTitle.Parent = objectiveHeader
+
+local objectiveSubtitle = Instance.new("TextLabel")
+objectiveSubtitle.BackgroundTransparency = 1
+objectiveSubtitle.Position = UDim2.fromOffset(2, 24)
+objectiveSubtitle.Size = UDim2.new(1, -82, 0, 14)
+objectiveSubtitle.Font = Enum.Font.Gotham
+objectiveSubtitle.TextSize = 8
+objectiveSubtitle.TextColor3 = Color3.fromRGB(166, 181, 195)
+objectiveSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+objectiveSubtitle.Text = "VISIBLE SURVIVOR TASKS · READ ONLY"
+objectiveSubtitle.Parent = objectiveHeader
+
+local objectiveCloseButton = Instance.new("TextButton")
+objectiveCloseButton.Name = "CloseObjectives"
+objectiveCloseButton.AnchorPoint = Vector2.new(1, 0)
+objectiveCloseButton.Position = UDim2.new(1, 0, 0, 2)
+objectiveCloseButton.Size = UDim2.fromOffset(72, 44)
+objectiveCloseButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+objectiveCloseButton.BorderSizePixel = 0
+objectiveCloseButton.Font = Enum.Font.GothamSemibold
+objectiveCloseButton.TextSize = 10
+objectiveCloseButton.TextColor3 = Color3.fromRGB(235, 239, 243)
+objectiveCloseButton.Text = "CLOSE"
+objectiveCloseButton.Selectable = true
+objectiveCloseButton.Parent = objectiveHeader
+local objectiveCloseCorner = Instance.new("UICorner")
+objectiveCloseCorner.CornerRadius = UDim.new(0, 5)
+objectiveCloseCorner.Parent = objectiveCloseButton
+
+local objectivePanelSummary = Instance.new("TextLabel")
+objectivePanelSummary.BackgroundTransparency = 1
+objectivePanelSummary.Position = UDim2.fromOffset(14, 56)
+objectivePanelSummary.Size = UDim2.new(1, -28, 0, 18)
+objectivePanelSummary.Font = Enum.Font.GothamSemibold
+objectivePanelSummary.TextSize = 10
+objectivePanelSummary.TextColor3 = Color3.fromRGB(191, 204, 216)
+objectivePanelSummary.TextXAlignment = Enum.TextXAlignment.Left
+objectivePanelSummary.Text = "WAITING FOR SERVER OBJECTIVE STATE"
+objectivePanelSummary.Parent = objectivePanel
+
+local objectiveScroll = Instance.new("ScrollingFrame")
+objectiveScroll.Name = "ObjectiveItems"
+objectiveScroll.Position = UDim2.fromOffset(12, 82)
+objectiveScroll.Size = UDim2.new(1, -24, 1, -94)
+objectiveScroll.BackgroundTransparency = 1
+objectiveScroll.BorderSizePixel = 0
+objectiveScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+objectiveScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+objectiveScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+objectiveScroll.ScrollBarThickness = 6
+objectiveScroll.Parent = objectivePanel
+local objectiveRowsLayout = Instance.new("UIListLayout")
+objectiveRowsLayout.Padding = UDim.new(0, 8)
+objectiveRowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+objectiveRowsLayout.Parent = objectiveScroll
+local objectiveScrollPadding = Instance.new("UIPadding")
+objectiveScrollPadding.PaddingTop = UDim.new(0, 4)
+objectiveScrollPadding.PaddingBottom = UDim.new(0, 8)
+objectiveScrollPadding.PaddingLeft = UDim.new(0, 4)
+objectiveScrollPadding.PaddingRight = UDim.new(0, 4)
+objectiveScrollPadding.Parent = objectiveScroll
+
+local objectiveRows = {}
+local lastObjectiveRevision = nil
 
 local roleReveal = Instance.new("Frame")
 roleReveal.Name = "RoleReveal"
@@ -621,12 +741,133 @@ UserInputService.InputBegan:Connect(function(input)
 		return
 	end
 	if input.KeyCode ~= Enum.KeyCode.Escape and input.KeyCode ~= Enum.KeyCode.ButtonB then return end
-	if inventoryPanel.Visible then
+	if objectivePanel.Visible then
+		closeObjectives()
+	elseif inventoryPanel.Visible then
 		closeInventory()
 	elseif settingsPanel.Visible then
 		closeSettings()
 	end
 end)
+
+local function closeObjectives()
+	objectivePanel.Visible = false
+	panel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = objectiveLabel
+	end
+end
+
+objectiveLabel.Activated:Connect(function()
+	if not objectiveLabel.Visible then return end
+	panel.Visible = false
+	settingsPanel.Visible = false
+	inventoryPanel.Visible = false
+	objectivePanel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = objectiveCloseButton
+	end
+end)
+objectiveCloseButton.Activated:Connect(closeObjectives)
+
+local function clearObjectiveRows()
+	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
+	table.clear(objectiveRows)
+end
+
+local function addObjectiveRow(objective: any, order: number)
+	local highContrast = settings:Get("HighContrast")
+	local scale = settings:Get("TextScale")
+	local frame = Instance.new("Frame")
+	frame.Name = "ObjectiveRow"
+	frame.LayoutOrder = order
+	frame.Size = UDim2.new(1, -8, 0, 108)
+	frame.BackgroundColor3 = if highContrast then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
+	frame.BackgroundTransparency = 0.06
+	frame.BorderSizePixel = 0
+	frame.Parent = objectiveScroll
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	stroke.Transparency = 0.45
+	stroke.Parent = frame
+
+	local titleLabel = Instance.new("TextLabel")
+	titleLabel.BackgroundTransparency = 1
+	titleLabel.Position = UDim2.fromOffset(10, 7)
+	titleLabel.Size = UDim2.new(1, -112, 0, 20)
+	titleLabel.Font = Enum.Font.GothamSemibold
+	titleLabel.TextSize = math.floor(12 * scale)
+	titleLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	titleLabel.Text = objective.Name
+	titleLabel.Parent = frame
+
+	local stateLabel = Instance.new("TextLabel")
+	stateLabel.BackgroundTransparency = 1
+	stateLabel.AnchorPoint = Vector2.new(1, 0)
+	stateLabel.Position = UDim2.new(1, -10, 0, 8)
+	stateLabel.Size = UDim2.fromOffset(96, 18)
+	stateLabel.Font = Enum.Font.GothamSemibold
+	stateLabel.TextSize = math.floor(9 * scale)
+	stateLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 204, 190)
+	stateLabel.TextXAlignment = Enum.TextXAlignment.Right
+	stateLabel.Text = string.upper(objective.State)
+	stateLabel.Parent = frame
+
+	local descriptionLabel = Instance.new("TextLabel")
+	descriptionLabel.BackgroundTransparency = 1
+	descriptionLabel.Position = UDim2.fromOffset(10, 29)
+	descriptionLabel.Size = UDim2.new(1, -20, 0, 30)
+	descriptionLabel.Font = Enum.Font.Gotham
+	descriptionLabel.TextSize = math.floor(10 * scale)
+	descriptionLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	descriptionLabel.TextXAlignment = Enum.TextXAlignment.Left
+	descriptionLabel.TextYAlignment = Enum.TextYAlignment.Top
+	descriptionLabel.TextWrapped = true
+	descriptionLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	descriptionLabel.Text = objective.Description
+	descriptionLabel.Parent = frame
+
+	local progressLabel = Instance.new("TextLabel")
+	progressLabel.BackgroundTransparency = 1
+	progressLabel.Position = UDim2.fromOffset(10, 62)
+	progressLabel.Size = UDim2.new(1, -20, 0, 16)
+	progressLabel.Font = Enum.Font.Gotham
+	progressLabel.TextSize = math.floor(9 * scale)
+	progressLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
+	progressLabel.Text = string.format("%.0f / %.0f · %d REQUIRED",
+		objective.CurrentProgress, objective.RequiredProgress, objective.RequiredPlayers)
+	progressLabel.Parent = frame
+
+	local progressBar = Instance.new("Frame")
+	progressBar.Position = UDim2.fromOffset(10, 84)
+	progressBar.Size = UDim2.new(1, -20, 0, 8)
+	progressBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
+	progressBar.BorderSizePixel = 0
+	progressBar.ClipsDescendants = true
+	progressBar.Parent = frame
+	local fill = Instance.new("Frame")
+	local ratio = if objective.State == "Completed" then 1
+		else math.clamp(objective.CurrentProgress / objective.RequiredProgress, 0, 1)
+	fill.Size = UDim2.new(ratio, 0, 1, 0)
+	fill.BackgroundColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	fill.BorderSizePixel = 0
+	fill.Parent = progressBar
+	table.insert(objectiveRows, {
+		Frame = frame,
+		Stroke = stroke,
+		Title = titleLabel,
+		State = stateLabel,
+		Description = descriptionLabel,
+		Progress = progressLabel,
+		Fill = fill,
+	})
+end
 
 local function clearInventoryRows()
 	for _, row in ipairs(inventoryRows) do row:Destroy() end
@@ -673,6 +914,21 @@ local function refreshSettings()
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	inventoryPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	inventoryPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	objectivePanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	objectivePanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	objectiveTitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+	objectiveSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+	objectivePanelSummary.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	objectiveLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	for _, row in ipairs(objectiveRows) do
+		row.Frame.BackgroundColor3 = if contrast then Color3.fromRGB(32, 32, 32) else Color3.fromRGB(36, 47, 60)
+		row.Stroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+		row.Title.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(235, 239, 243)
+		row.State.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 204, 190)
+		row.Description.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+		row.Progress.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
+		row.Fill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	end
 	roleRevealCard.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	roleRevealStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
 	roleRevealTitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
@@ -691,6 +947,11 @@ local function refreshSettings()
 	title.TextSize = math.floor(16 * scale)
 	phase.TextSize = math.floor(13 * scale)
 	settingsTitle.TextSize = math.floor(14 * scale)
+	objectiveTitle.TextSize = math.floor(14 * scale)
+	objectiveSubtitle.TextSize = math.floor(8 * scale)
+	objectivePanelSummary.TextSize = math.floor(10 * scale)
+	objectiveCloseButton.TextSize = math.floor(10 * scale)
+	objectiveLabel.TextSize = math.floor(10 * scale)
 	settingsSubtitle.TextSize = math.floor(8 * scale)
 	settingsSubtitle.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	roleRevealTitle.TextSize = math.floor(12 * scale)
@@ -709,6 +970,12 @@ local function refreshSettings()
 	healthLabel.TextSize = math.floor(10 * scale)
 	statusLabel.TextSize = math.floor(10 * scale)
 	for _, row in ipairs(inventoryRows) do row.TextSize = math.floor(12 * scale) end
+	for _, row in ipairs(objectiveRows) do
+		row.Title.TextSize = math.floor(12 * scale)
+		row.State.TextSize = math.floor(9 * scale)
+		row.Description.TextSize = math.floor(10 * scale)
+		row.Progress.TextSize = math.floor(9 * scale)
+	end
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
@@ -759,6 +1026,13 @@ local function render()
 		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
 	local isSurvivor = participantRole == "Survivor"
 	if participantRole ~= nil then showRoleReveal(participantRole, view.MapId) end
+	if not isSurvivor and objectivePanel.Visible then
+		objectivePanel.Visible = false
+		panel.Visible = true
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = settingsButton
+		end
+	end
 	if not isSurvivor and inventoryPanel.Visible then
 		inventoryPanel.Visible = false
 		panel.Visible = true
@@ -826,6 +1100,54 @@ local function render()
 		healthFill.Size = UDim2.new(0, 0, 1, 0)
 	end
 
+	local objectiveSnapshot = state:GetDomainSnapshot("Objectives")
+	local objectivePayload = objectiveSnapshot and objectiveSnapshot.Payload
+	objectiveLabel.Visible = isSurvivor
+	if isSurvivor and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
+		and typeof(objectivePayload.Objectives) == "table" then
+		local activeCount = if isFiniteNumber(objectivePayload.ActiveCount) then objectivePayload.ActiveCount else 0
+		local completedCount = if isFiniteNumber(objectivePayload.CompletedCount) then objectivePayload.CompletedCount else 0
+		local failedCount = if isFiniteNumber(objectivePayload.FailedCount) then objectivePayload.FailedCount else 0
+		objectiveLabel.Text = string.format(
+			"OBJECTIVES · %d ACTIVE · %d COMPLETE\n%d FAILED · SELECT TO VIEW",
+			activeCount, completedCount, failedCount
+		)
+		objectivePanelSummary.Text = string.format(
+			"%d ACTIVE · %d COMPLETE · %d FAILED",
+			activeCount, completedCount, failedCount
+		)
+		if lastObjectiveRevision ~= objectiveSnapshot.DomainRevision then
+			clearObjectiveRows()
+			if #objectivePayload.Objectives == 0 then
+				objectivePanelSummary.Text ..= " · NO VISIBLE TASKS"
+			else
+				for index, objective in ipairs(objectivePayload.Objectives) do
+					if typeof(objective) == "table"
+						and typeof(objective.Name) == "string"
+						and typeof(objective.Description) == "string"
+						and typeof(objective.State) == "string"
+						and isFiniteNumber(objective.CurrentProgress)
+						and isFiniteNumber(objective.RequiredProgress)
+						and objective.RequiredProgress > 0
+						and isFiniteNumber(objective.RequiredPlayers) then
+						addObjectiveRow(objective, index)
+					end
+				end
+			end
+			lastObjectiveRevision = objectiveSnapshot.DomainRevision
+		end
+	elseif isSurvivor then
+		objectiveLabel.Text = "OBJECTIVES · WAITING FOR SERVER STATE\nSELECT WHEN READY"
+		objectivePanelSummary.Text = "WAITING FOR SERVER OBJECTIVE STATE"
+		if lastObjectiveRevision ~= nil then
+			clearObjectiveRows()
+			lastObjectiveRevision = nil
+		end
+	else
+		objectiveLabel.Visible = false
+		if objectivePanel.Visible then closeObjectives() end
+	end
+
 	local inventorySnapshot = state:GetDomainSnapshot("Inventory")
 	local inventoryPayload = inventorySnapshot and inventorySnapshot.Payload
 	if typeof(inventoryPayload) == "table" and typeof(inventoryPayload.Items) == "table"
@@ -870,6 +1192,10 @@ UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 	if roleReveal.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		and GuiService.SelectedObject == nil then
 		GuiService.SelectedObject = roleRevealContinue
+	end
+	if objectivePanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		and GuiService.SelectedObject == nil then
+		GuiService.SelectedObject = objectiveCloseButton
 	end
 	if settingsPanel.Visible and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		and GuiService.SelectedObject == nil then
