@@ -12,14 +12,6 @@ local function isFolder(parent: Instance, name: string): boolean
 	return child ~= nil and child:IsA("Folder")
 end
 
-local function countBaseParts(folder: Instance): number
-	local count = 0
-	for _, child in ipairs(folder:GetChildren()) do
-		if child:IsA("BasePart") then count += 1 end
-	end
-	return count
-end
-
 local function hasElevenDistinctSurvivorSpawns(folder: Instance): boolean
 	local children = folder:GetChildren()
 	if #children ~= 11 then return false end
