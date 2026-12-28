@@ -39,10 +39,16 @@ expect(state:GetView().Phase == "Active", "publish phase from server")
 local objectiveSnapshot = state:GetDomainSnapshot("Match")
 expect(objectiveSnapshot ~= nil and objectiveSnapshot.SnapshotType == "MatchPhase", "expose opaque safe snapshot for presentation")
 
+local phaseRefreshState = MatchClientState.new()
+phaseRefreshState:ApplySnapshot(snapshot())
+accepted, reason = phaseRefreshState:ApplySnapshot(snapshot({ Phase = "Results", PhaseRevision = 3 }))
+expect(accepted and phaseRefreshState:GetView().Phase == "Results",
+	"advance phase when the domain snapshot revision is unchanged")
+
 accepted, reason = state:ApplySnapshot(snapshot({ PhaseRevision = 1 }))
 expect(not accepted and reason == "StalePhaseRevision", "reject stale phase")
 accepted, reason = state:ApplySnapshot(snapshot())
-expect(not accepted and reason == "DuplicateSnapshot", "ignore duplicate domain snapshot")
+expect(accepted and reason == nil, "accept idempotent duplicate domain snapshot")
 accepted, reason = state:ApplySnapshot(snapshot({ DomainRevision = 0 }))
 expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject invalid domain revision")
 accepted, reason = state:ApplySnapshot(snapshot({ Payload = "unsafe-shape" }))
