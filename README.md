@@ -29,8 +29,14 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/MonetizationCatalog.lua` — intentionally empty until real Creator Hub product IDs exist.
 - `src/server/WaitingRoomBootstrap.server.lua` — shared service construction and shutdown.
 - `src/match/MatchPlaceBootstrap.server.lua` — reserved MatchPlace arrival bootstrap.
+- `src/match/client/ThreatController.client.lua` — role-gated, server-catalog-driven controller ability and region selection UI for monster and disaster roles.
 - `match.project.json` — separate Rojo MatchPlace mapping.
+- `Design/MapTemplateAuthoringContract.md` — five-map template hierarchy, server-only markers, and embodied-monster versus environment-controller requirements.
 - `default.project.json` — Rojo mapping for the server source tree.
+
+## Map readiness boundary
+
+The five V1 map identities are catalogued, but every map remains `RuntimeReady=false` until its authored manifest, version bundle, geometry, objectives, threat definitions and runtime validation are complete. MatchService fails closed for non-ready maps.
 
 ## Runtime integration boundary
 

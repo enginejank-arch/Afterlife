@@ -5,10 +5,7 @@
 local MapLoader = {}
 MapLoader.__index = MapLoader
 
-local MAP_IDS = table.freeze({
-	ForgottenValley = true,
-	HollowForest = true,
-})
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
 local function isFolder(parent: Instance, name: string): boolean
 	local child = parent:FindFirstChild(name)
@@ -38,13 +35,15 @@ function MapLoader.new(dependencies: any)
 	self._workspace = dependencies.Workspace
 	self._templateFolderName = dependencies.TemplateFolderName or "AfterlifeMaps"
 	self._loaded = {}
+	self._loadedData = {}
 	self._destroyed = false
 	return self
 end
 
 function MapLoader:LoadMap(mapId: string, matchId: string)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
-	if not MAP_IDS[mapId] then return false, nil, "InvalidMap" end
+	if not MapCatalog.IsSupportedMap(mapId) then return false, nil, "InvalidMap" end
+	if not MapCatalog.IsRuntimeReady(mapId) then return false, nil, "MapNotRuntimeReady" end
 	local suffix = safeMatchSuffix(matchId)
 	if suffix == nil then return false, nil, "InvalidMatchId" end
 	if self._loaded[matchId] ~= nil then return false, nil, "MapAlreadyLoaded" end
@@ -57,18 +56,41 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	if template == nil or not template:IsA("Model") then
 		return false, nil, "MapTemplateMissing"
 	end
+	if template:GetAttribute("PrototypeOnly") == true then
+		return false, nil, "PrototypeMapNotLoadable"
+	end
 
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
+	if mapDefinition == nil then return false, nil, "InvalidMap" end
+	local controllerMode = mapDefinition.ControllerMode
+	local mapVersion = template:GetAttribute("MapVersion")
+	if typeof(mapVersion) ~= "string" or mapVersion == "" or mapVersion ~= mapDefinition.MapVersion then
+		return false, nil, "MapVersionMismatch"
+	end
+	local hazardZones = template:FindFirstChild("HazardZones")
+	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
 	local survivorSpawns = template:FindFirstChild("SurvivorSpawns")
 	local threatSpawn = template:FindFirstChild("ThreatSpawn")
+	local controllerAnchor = template:FindFirstChild("ControllerAnchor")
 	local objectiveDefinitions = template:FindFirstChild("ObjectiveDefinitions")
+	local objectivePoints = template:FindFirstChild("ObjectivePoints")
+	local extractionPoints = template:FindFirstChild("ExtractionPoints")
 	local resourceSpawns = template:FindFirstChild("ResourceSpawns")
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
 		or countBaseParts(survivorSpawns) < 1
-		or threatSpawn == nil or not threatSpawn:IsA("BasePart")
+		or (controllerMode == "EmbodiedHunter" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
+		or (controllerMode == "EnvironmentController" and (threatSpawn ~= nil or controllerAnchor == nil or not controllerAnchor:IsA("BasePart")))
+		or (controllerMode == "EmbodiedHunter" and controllerAnchor ~= nil)
+		or (controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
+		or objectivePoints == nil or not objectivePoints:IsA("Folder")
+		or extractionPoints == nil or not extractionPoints:IsA("Folder")
 		or resourceSpawns == nil or not resourceSpawns:IsA("Folder")
-		or shelterZones == nil or not shelterZones:IsA("Folder") then
+		or shelterZones == nil or not shelterZones:IsA("Folder")
+		or typeof(mapVersion) ~= "string" or mapVersion == ""
+		or hazardZones == nil or not hazardZones:IsA("Folder") or #hazardZones:GetChildren() == 0
+		or threatAbilityDefinitions == nil or not threatAbilityDefinitions:IsA("Folder") then
 		return false, nil, "InvalidMapTemplate"
 	end
 
@@ -77,7 +99,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
 		"ThreatSpawn",
+		"ControllerAnchor",
 		"ObjectiveDefinitions",
+		"ThreatAbilityDefinitions",
 		"ResourceSpawns",
 		"ShelterZones",
 	}) do
@@ -86,21 +110,107 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	end
 	clone.Parent = self._workspace
 	self._loaded[matchId] = clone
-	return true, {
+	local mapData = {
 		MatchId = matchId,
 		MapId = mapId,
+		MapVersion = mapVersion,
+		VersionBundle = MapCatalog.GetVersionBundle(mapId),
+		ControllerMode = controllerMode,
+		HazardZones = clone:FindFirstChild("HazardZones"),
+		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
 		SurvivorSpawns = survivorSpawns,
 		ThreatSpawn = threatSpawn,
+		ControllerAnchor = controllerAnchor,
 		ObjectiveDefinitions = objectiveDefinitions,
+		ObjectivePoints = clone:FindFirstChild("ObjectivePoints"),
+		ExtractionPoints = clone:FindFirstChild("ExtractionPoints"),
 		ResourceSpawns = resourceSpawns,
 		ShelterZones = shelterZones,
-	}, nil
+	}
+	self._loadedData[matchId] = mapData
+	return true, mapData, nil
+end
+
+function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUserId: any)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	local mapData = self._loadedData[matchId]
+	if mapData == nil then return false, "MapNotLoaded" end
+	if typeof(assignments) ~= "table" or typeof(playersByUserId) ~= "table" then
+		return false, "InvalidAssignments"
+	end
+
+	local survivors = {}
+	local threat = nil
+	for userId, assignment in pairs(assignments) do
+		local player = playersByUserId[userId]
+		if typeof(userId) ~= "number" or typeof(assignment) ~= "table"
+			or typeof(player) ~= "Instance" or not player:IsA("Player") then
+			return false, "InvalidAssignments"
+		end
+		if assignment.Role == "Threat" then
+			if threat ~= nil then return false, "MultipleThreats" end
+			threat = player
+		elseif assignment.Role == "Survivor" then
+			table.insert(survivors, player)
+		else
+			return false, "InvalidRole"
+		end
+	end
+	if threat == nil or #survivors < 1 then return false, "InvalidRoster" end
+
+	table.sort(survivors, function(a, b) return a.UserId < b.UserId end)
+	local spawnPoints = {}
+	for _, child in ipairs(mapData.SurvivorSpawns:GetChildren()) do
+		if child:IsA("BasePart") then table.insert(spawnPoints, child) end
+	end
+	table.sort(spawnPoints, function(a, b) return a.Name < b.Name end)
+	if #spawnPoints < #survivors then return false, "InsufficientSurvivorSpawns" end
+
+	local function place(player: Player, spawnPart: BasePart): (boolean, string?)
+		local deadline = os.clock() + 10
+		local character = player.Character
+		while character == nil and player.Parent ~= nil and os.clock() < deadline do
+			task.wait(0.1)
+			character = player.Character
+		end
+		if character == nil or player.Parent == nil then return false, "CharacterUnavailable" end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local root = character:FindFirstChild("HumanoidRootPart")
+		while (humanoid == nil or root == nil or not root:IsA("BasePart"))
+			and player.Parent ~= nil and os.clock() < deadline do
+			task.wait(0.1)
+			character = player.Character
+			if character == nil then break end
+			humanoid = character:FindFirstChildOfClass("Humanoid")
+			root = character:FindFirstChild("HumanoidRootPart")
+		end
+		if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
+			return false, "CharacterNotReady"
+		end
+		character:PivotTo(spawnPart.CFrame * CFrame.new(0, 3, 0))
+		return true, nil
+	end
+
+	if mapData.ControllerMode == "EmbodiedHunter" then
+		if mapData.ThreatSpawn == nil or not mapData.ThreatSpawn:IsA("BasePart") then
+			return false, "ThreatSpawnMissing"
+		end
+		local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
+		if not threatPlaced then return false, threatReason end
+	elseif mapData.ControllerMode ~= "EnvironmentController" then
+		return false, "InvalidControllerMode"
+	end
+	for index, player in ipairs(survivors) do
+		local placed, reason = place(player, spawnPoints[index])
+		if not placed then return false, reason end
+	end
+	return true, nil
 end
 
 function MapLoader:GetTemplate(mapId: string)
 	if self._destroyed then return nil, "ServiceUnavailable" end
-	if not MAP_IDS[mapId] then return nil, "InvalidMap" end
+	if not MapCatalog.IsSupportedMap(mapId) then return nil, "InvalidMap" end
 	local templates = self._serverStorage:FindFirstChild(self._templateFolderName)
 	if templates == nil or not templates:IsA("Folder") then return nil, "MapTemplatesMissing" end
 	local template = templates:FindFirstChild(mapId)
@@ -114,10 +224,17 @@ function MapLoader:GetLoadedMap(matchId: string)
 	return map, nil
 end
 
+function MapLoader:GetLoadedMapData(matchId: string)
+	local mapData = self._loadedData[matchId]
+	if mapData == nil then return nil, "MapNotLoaded" end
+	return mapData, nil
+end
+
 function MapLoader:DestroyMap(matchId: string)
 	local map = self._loaded[matchId]
 	if map == nil then return true, nil end
 	self._loaded[matchId] = nil
+	self._loadedData[matchId] = nil
 	if map.Parent ~= nil then map:Destroy() end
 	return true, nil
 end

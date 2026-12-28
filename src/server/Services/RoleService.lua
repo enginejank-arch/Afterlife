@@ -6,10 +6,7 @@
 local RoleService = {}
 RoleService.__index = RoleService
 
-local THREAT_ROLE_BY_MAP = table.freeze({
-	ForgottenValley = "DisasterController",
-	HollowForest = "Warden",
-})
+local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
 
 local function isPlayer(players: any, player: any): boolean
 	return typeof(player) == "Instance"
@@ -24,6 +21,7 @@ local function safeCopy(assignments: any): any
 			UserId = userId,
 			Role = assignment.Role,
 			ThreatRole = assignment.ThreatRole,
+			ControllerMode = assignment.ControllerMode,
 		}
 	end
 	return result
@@ -153,8 +151,13 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	if typeof(players) ~= "table" or typeof(matchId) ~= "string" or matchId == "" then
 		return false, nil, "InvalidPlayers"
 	end
-	local threatRole = THREAT_ROLE_BY_MAP[mapId]
-	if threatRole == nil then return false, nil, "InvalidMap" end
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
+	if mapDefinition == nil then return false, nil, "InvalidMap" end
+	local threatRole = mapDefinition.ThreatRole
+	local controllerMode = mapDefinition.ControllerMode
+	if controllerMode ~= "EmbodiedHunter" and controllerMode ~= "EnvironmentController" then
+		return false, nil, "InvalidControllerMode"
+	end
 	if #players < self._config.MinimumPlayers or #players > self._config.MaximumPlayers then
 		return false, nil, "InvalidMatchSize"
 	end
@@ -204,16 +207,25 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 			Player = playerByUserId[userId],
 			Role = role,
 			ThreatRole = if role == "Threat" then threatRole else nil,
+			ControllerMode = if role == "Threat" then controllerMode else nil,
 		}
 	end
 
 	-- Commit the complete in-memory assignment only after the persistent
 	-- fairness selection has been atomically committed.
 	self._assignmentsByMatch[matchId] = assignments
-	for userId in pairs(assignments) do
+	for userId, assignment in pairs(assignments) do
 		self._playerMatch[userId] = matchId
+		assignment.Player:SetAttribute("AfterlifeRole", assignment.Role)
+		assignment.Player:SetAttribute("AfterlifeThreatRole", assignment.ThreatRole)
+		assignment.Player:SetAttribute("AfterlifeControllerMode", assignment.ControllerMode)
 	end
 	return true, safeCopy(assignments), nil
+end
+
+function RoleService:GetPlayerMatchId(player: any): string?
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then return nil end
+	return self._playerMatch[player.UserId]
 end
 
 function RoleService:GetPlayerRole(player: any)
@@ -241,9 +253,15 @@ end
 function RoleService:ClearAssignments(matchId: string)
 	local assignments = self._assignmentsByMatch[matchId]
 	if assignments == nil then return true, nil end
-	for userId in pairs(assignments) do
+	for userId, assignment in pairs(assignments) do
 		if self._playerMatch[userId] == matchId then
 			self._playerMatch[userId] = nil
+		end
+		local player = assignment.Player
+		if player ~= nil and player.Parent == self._players then
+			player:SetAttribute("AfterlifeRole", nil)
+			player:SetAttribute("AfterlifeThreatRole", nil)
+			player:SetAttribute("AfterlifeControllerMode", nil)
 		end
 	end
 	self._assignmentsByMatch[matchId] = nil

@@ -10,6 +10,15 @@
       "MatchPlaceBootstrap": {
         "$path": "src/match/MatchPlaceBootstrap.server.lua"
       }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "MatchThreatController": {
+          "$path": "src/match/client"
+        }
+      }
     }
   }
 }
