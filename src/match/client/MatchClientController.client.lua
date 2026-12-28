@@ -307,6 +307,8 @@ inventoryScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 inventoryScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 inventoryScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 inventoryScroll.ScrollBarThickness = 6
+inventoryScroll.Active = true
+inventoryScroll.Selectable = true
 inventoryScroll.Parent = inventoryPanel
 
 local inventoryRowsLayout = Instance.new("UIListLayout")
@@ -410,6 +412,8 @@ objectiveScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 objectiveScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 objectiveScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 objectiveScroll.ScrollBarThickness = 6
+objectiveScroll.Active = true
+objectiveScroll.Selectable = true
 objectiveScroll.Parent = objectivePanel
 local objectiveRowsLayout = Instance.new("UIListLayout")
 objectiveRowsLayout.Padding = UDim.new(0, 8)
@@ -739,6 +743,8 @@ inventoryLabel.Activated:Connect(function()
 end)
 
 inventoryCloseButton.Activated:Connect(closeInventory)
+inventoryCloseButton.NextSelectionDown = inventoryScroll
+inventoryScroll.NextSelectionUp = inventoryCloseButton
 
 UserInputService.InputBegan:Connect(function(input)
 	if roleReveal.Visible and (
@@ -778,6 +784,8 @@ objectiveLabel.Activated:Connect(function()
 	end
 end)
 objectiveCloseButton.Activated:Connect(closeObjectives)
+objectiveCloseButton.NextSelectionDown = objectiveScroll
+objectiveScroll.NextSelectionUp = objectiveCloseButton
 
 local function clearObjectiveRows()
 	for _, row in ipairs(objectiveRows) do row.Frame:Destroy() end
