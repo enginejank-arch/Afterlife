@@ -131,6 +131,9 @@
         },
         "MatchPlaceStartupCoordinatorTest": {
           "$path": "tests/MatchPlaceStartupCoordinatorTest.server.lua"
+        },
+        "GameplayRuntimeServiceTest": {
+          "$path": "tests/GameplayRuntimeServiceTest.server.lua"
         }
       }
     },
