@@ -170,6 +170,9 @@
         },
         "MatchPlaceRuntimeCompositionTest": {
           "$path": "tests/MatchPlaceRuntimeCompositionTest.server.lua"
+        },
+        "MatchGameplayRuntimeCoordinatorTest": {
+          "$path": "tests/MatchGameplayRuntimeCoordinatorTest.server.lua"
         }
       }
     }
