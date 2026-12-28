@@ -5,7 +5,10 @@
 
 local MapManifestCatalog = require(script.Parent:WaitForChild("MapManifestCatalog"))
 local MapCatalog = require(script.Parent:WaitForChild("MapCatalog"))
-local GameplayCatalog = require(script.Parent:WaitForChild("GameplayCatalog"))
+local gameplayCatalogModule = script.Parent:FindFirstChild("GameplayCatalog")
+local GameplayCatalog = if gameplayCatalogModule and gameplayCatalogModule:IsA("ModuleScript")
+	then require(gameplayCatalogModule)
+	else nil
 
 local Compiler = {}
 
@@ -192,18 +195,20 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				return nil, "InvalidCandidateAllowedBuildables:" .. record[idKey]
 			end
 			compiled.CandidateAllowedBuildables = candidateBuildables
-			local mapBuildableIds = GameplayCatalog.GetBuildableIds(mapId)
+			local mapBuildableIds = if GameplayCatalog ~= nil then GameplayCatalog.GetBuildableIds(mapId) else {}
 			local mapBuildableSet = {}
 			for _, buildableId in ipairs(mapBuildableIds) do mapBuildableSet[buildableId] = true end
 			local unresolvedCandidateBuildables = {}
 			for _, buildableId in ipairs(candidateBuildables) do
-				if not mapBuildableSet[buildableId] then table.insert(unresolvedCandidateBuildables, buildableId) end
+				if GameplayCatalog == nil or not mapBuildableSet[buildableId] then
+					table.insert(unresolvedCandidateBuildables, buildableId)
+				end
 			end
 			compiled.UnresolvedCandidateBuildables = unresolvedCandidateBuildables
-			compiled.CandidateBuildableCatalogComplete = #unresolvedCandidateBuildables == 0
-			compiled.GameplayCatalogStatus = GameplayCatalog.Status
-			compiled.CandidateBuildableCatalogStatus = if #unresolvedCandidateBuildables > 0
-				then "UnresolvedCandidateIds"
+			compiled.CandidateBuildableCatalogComplete = GameplayCatalog ~= nil and #unresolvedCandidateBuildables == 0
+			compiled.GameplayCatalogStatus = if GameplayCatalog ~= nil then GameplayCatalog.Status else "Unavailable"
+			compiled.CandidateBuildableCatalogStatus = if GameplayCatalog == nil then "CatalogUnavailable"
+				elseif #unresolvedCandidateBuildables > 0 then "UnresolvedCandidateIds"
 				elseif GameplayCatalog.RuntimeReady == true and GameplayCatalog.Status == "Approved"
 					and GameplayCatalog.NumericTuningApproved == true then "Approved"
 				else "DraftOnly"
@@ -215,6 +220,7 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 			end
 			if allowedBuildables ~= nil then
 				if #allowedBuildables == 0 then return nil, "EmptyApprovedShelterBuildables:" .. record[idKey] end
+				if GameplayCatalog == nil then return nil, "ShelterBuildableCatalogUnavailable:" .. record[idKey] end
 				for _, buildableId in ipairs(allowedBuildables) do
 					if not candidateSet[buildableId] then return nil, "ApprovedShelterBuildableOutsideCandidateSet:" .. record[idKey] end
 					if not mapBuildableSet[buildableId] then
@@ -245,7 +251,7 @@ local function compileRecords(source: any, idKey: string, regionSet: {[string]: 
 				return nil, "InvalidShelterStructureLimit:" .. record[idKey]
 			end
 			compiled.StructureLimit = record.StructureLimit
-			if purpose == "Production" and (GameplayCatalog.RuntimeReady ~= true
+			if purpose == "Production" and (GameplayCatalog == nil or GameplayCatalog.RuntimeReady ~= true
 				or GameplayCatalog.Status ~= "Approved" or GameplayCatalog.NumericTuningApproved ~= true) then
 				return nil, "ShelterBuildableCatalogNotApproved:" .. record[idKey]
 			end
