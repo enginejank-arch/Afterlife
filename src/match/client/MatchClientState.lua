@@ -6,6 +6,53 @@
 local MatchClientState = {}
 MatchClientState.__index = MatchClientState
 
+local VALID_PHASES = table.freeze({
+	Lobby = true,
+	Preparation = true,
+	Active = true,
+	Escalation = true,
+	FinalObjective = true,
+	Results = true,
+	Returning = true,
+	Closed = true,
+})
+
+local ALLOWED_PHASE_TRANSITIONS = table.freeze({
+	Lobby = { Preparation = true, Results = true },
+	Preparation = { Active = true, Results = true },
+	Active = { Escalation = true, Results = true },
+	Escalation = { FinalObjective = true, Results = true },
+	FinalObjective = { Results = true },
+	Results = { Returning = true },
+	Returning = { Closed = true },
+	Closed = {},
+})
+
+local function getMinimumPhaseTransitionDistance(fromPhase: string, toPhase: string): number?
+	if fromPhase == toPhase then return nil end
+	local queue = { { Phase = fromPhase, Distance = 0 } }
+	local visited = { [fromPhase] = true }
+	local index = 1
+	while index <= #queue do
+		local current = queue[index]
+		index += 1
+		for nextPhase in pairs(ALLOWED_PHASE_TRANSITIONS[current.Phase] or {}) do
+			if nextPhase == toPhase then return current.Distance + 1 end
+			if not visited[nextPhase] then
+				visited[nextPhase] = true
+				table.insert(queue, { Phase = nextPhase, Distance = current.Distance + 1 })
+			end
+		end
+	end
+	return nil
+end
+
+local function isValidPhaseAdvance(currentPhase: string?, currentRevision: number, nextPhase: string, nextRevision: number): boolean
+	if currentPhase == nil then return true end
+	local distance = getMinimumPhaseTransitionDistance(currentPhase, nextPhase)
+	return distance ~= nil and (nextRevision - currentRevision) >= distance
+end
+
 local VALID_STATUSES = table.freeze({
 	Accepted = true,
 	Succeeded = true,
@@ -23,6 +70,13 @@ end
 local function isRevision(value: any): boolean
 	return typeof(value) == "number" and value == value
 		and value > 0 and value % 1 == 0 and value < math.huge
+end
+
+-- Initial read-only domains can legitimately begin at revision zero (empty inventory).
+-- Notifications describe committed changes and remain positive-revision only.
+local function isDomainRevision(value: any): boolean
+	return typeof(value) == "number" and value == value
+		and value >= 0 and value % 1 == 0 and value < math.huge
 end
 
 function MatchClientState.new()
@@ -51,10 +105,10 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
 		or not isNonEmptyString(envelope.MatchConfigVersion)
-		or not isNonEmptyString(envelope.Phase)
+		or not isNonEmptyString(envelope.Phase) or not VALID_PHASES[envelope.Phase]
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
-		or not isRevision(envelope.DomainRevision)
+		or not isDomainRevision(envelope.DomainRevision)
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
 		or envelope.ServerTimestamp == math.huge
@@ -76,6 +130,10 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
 	if envelope.PhaseRevision == self._phaseRevision and self._phase ~= nil and envelope.Phase ~= self._phase then
 		return false, "PhaseRevisionConflict"
+	end
+	if envelope.PhaseRevision > self._phaseRevision
+		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
+		return false, "InvalidPhaseTransition"
 	end
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
@@ -110,9 +168,12 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.MapId)
 		or not isNonEmptyString(envelope.MapVersion)
 		or not isNonEmptyString(envelope.MatchConfigVersion)
-		or not isNonEmptyString(envelope.Phase)
+		or not isNonEmptyString(envelope.Phase) or not VALID_PHASES[envelope.Phase]
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
+		or not isNonEmptyString(envelope.EventType)
+		or typeof(envelope.Payload) ~= "table"
+		or (envelope.OperationId ~= nil and not isNonEmptyString(envelope.OperationId))
 		or not isRevision(envelope.DomainRevision)
 		or typeof(envelope.ServerTimestamp) ~= "number"
 		or envelope.ServerTimestamp ~= envelope.ServerTimestamp
@@ -129,6 +190,13 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		return false, "NotificationIdentityMismatch"
 	end
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
+	if envelope.PhaseRevision == self._phaseRevision and self._phase ~= nil and envelope.Phase ~= self._phase then
+		return false, "PhaseRevisionConflict"
+	end
+	if envelope.PhaseRevision > self._phaseRevision
+		and not isValidPhaseAdvance(self._phase, self._phaseRevision, envelope.Phase, envelope.PhaseRevision) then
+		return false, "InvalidPhaseTransition"
+	end
 	if self._seenEvents[envelope.EventId] then return false, "DuplicateEvent" end
 	local previousRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
@@ -148,6 +216,10 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		DomainType = envelope.DomainType,
 		DomainRevision = envelope.DomainRevision,
 		EventId = envelope.EventId,
+		EventType = envelope.EventType,
+		OperationId = envelope.OperationId,
+		Payload = envelope.Payload,
+		ServerTimestamp = envelope.ServerTimestamp,
 	}
 	return true, nil
 end
@@ -205,6 +277,19 @@ function MatchClientState:GetView()
 			ServerTimestamp = snapshot.ServerTimestamp,
 		}
 	end
+	local lastNotification = nil
+	if self._lastNotification ~= nil then
+		lastNotification = table.freeze({
+			DomainType = self._lastNotification.DomainType,
+			DomainRevision = self._lastNotification.DomainRevision,
+			EventId = self._lastNotification.EventId,
+			EventType = self._lastNotification.EventType,
+			OperationId = self._lastNotification.OperationId,
+			Payload = copyPayload(self._lastNotification.Payload),
+			ServerTimestamp = self._lastNotification.ServerTimestamp,
+		})
+	end
+	local lastResponse = if self._lastResponse ~= nil then table.freeze(table.clone(self._lastResponse)) else nil
 	return table.freeze({
 		MatchId = self._matchId,
 		MapId = self._mapId,
@@ -213,8 +298,8 @@ function MatchClientState:GetView()
 		PhaseRevision = self._phaseRevision,
 		DomainRevisions = table.freeze(table.clone(self._domainRevisions)),
 		Domains = table.freeze(domains),
-		LastNotification = self._lastNotification,
-		LastResponse = self._lastResponse,
+		LastNotification = lastNotification,
+		LastResponse = lastResponse,
 	})
 end
 

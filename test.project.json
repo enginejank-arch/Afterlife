@@ -95,6 +95,27 @@
         },
         "MatchSnapshotPublisherTest": {
           "$path": "tests/MatchSnapshotPublisherTest.server.lua"
+        },
+        "MatchRemoteProvisionerTest": {
+          "$path": "tests/MatchRemoteProvisionerTest.server.lua"
+        },
+        "MatchClientSettingsTest": {
+          "$path": "tests/MatchClientSettingsTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "SurvivorObjectiveSnapshotProviderTest": {
+          "$path": "tests/SurvivorObjectiveSnapshotProviderTest.server.lua"
+        },
+        "SurvivorClientPublicationBridgeTest": {
+          "$path": "tests/SurvivorClientPublicationBridgeTest.server.lua"
+        },
+        "SurvivorShelterSnapshotProviderTest": {
+          "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
+        },
+        "MatchClientRoleSnapshotProviderTest": {
+          "$path": "tests/MatchClientRoleSnapshotProviderTest.server.lua"
         }
       }
     },
@@ -102,6 +123,9 @@
       "$className": "ReplicatedStorage",
       "MatchClientState": {
         "$path": "src/match/client/MatchClientState.lua"
+      },
+      "MatchClientSettings": {
+        "$path": "src/match/client/MatchClientSettings.lua"
       }
     }
   }

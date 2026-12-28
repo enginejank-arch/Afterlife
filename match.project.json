@@ -17,6 +17,9 @@
         "$className": "StarterPlayerScripts",
         "RuinSeasonMatchClient": {
           "$path": "src/match/client"
+        },
+        "RuinSeasonThreatController": {
+          "$path": "src/client/ThreatController.client.lua"
         }
       }
     }
