@@ -95,6 +95,12 @@ function MonsterControllerService.new(dependencies: any)
 		self._requestEvent.Parent = self._replicatedStorage
 	end
 	self._resultEvent = self._replicatedStorage:FindFirstChild("RuinedSeasonMonsterAbilityResult")
+	self._snapshotFunction = self._replicatedStorage:FindFirstChild("RuinedSeasonMonsterAbilitySnapshot")
+	if self._snapshotFunction == nil then
+		self._snapshotFunction = Instance.new("RemoteFunction")
+		self._snapshotFunction.Name = "RuinedSeasonMonsterAbilitySnapshot"
+		self._snapshotFunction.Parent = self._replicatedStorage
+	end
 	if self._resultEvent == nil then
 		self._resultEvent = Instance.new("RemoteEvent")
 		self._resultEvent.Name = "RuinedSeasonMonsterAbilityResult"
@@ -103,83 +109,40 @@ function MonsterControllerService.new(dependencies: any)
 	return self
 end
 
+function MonsterControllerService:SetThreatService(service: any)
+	if service == nil or typeof(service.RequestAbility) ~= "function"
+		or typeof(service.GetThreatSnapshot) ~= "function" then
+		return false, "ThreatServiceRequired"
+	end
+	if next(self._contexts) ~= nil then return false, "MatchAlreadyInitialized" end
+	self._threatService = service
+	return true, nil
+end
+
 function MonsterControllerService:Initialize(matchContext: any, mapContext: any)
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if typeof(matchContext) ~= "table" or typeof(mapContext) ~= "table"
-		or typeof(matchContext.MatchId) ~= "string" or typeof(matchContext.MapId) ~= "string" then
+		or typeof(matchContext.MatchId) ~= "string" or typeof(matchContext.MapId) ~= "string"
+		or typeof(mapContext.MapVersion) ~= "string" then
 		return false, nil, "InvalidMatchContext"
 	end
+	if self._threatService == nil then return false, nil, "ThreatServiceNotInjected" end
 	if self._contexts[matchContext.MatchId] ~= nil then return false, nil, "AlreadyInitialized" end
-	local definitionsFolder = mapContext.ThreatAbilityDefinitions
-	if typeof(definitionsFolder) ~= "Instance" or not definitionsFolder:IsA("Folder") then
-		return false, nil, "ThreatAbilityDefinitionsMissing"
+	local threatSnapshot = self._threatService:GetThreatSnapshot(matchContext.MatchId)
+	if typeof(threatSnapshot) ~= "table"
+		or threatSnapshot.MapId ~= matchContext.MapId
+		or threatSnapshot.ControllerMode ~= "EmbodiedHunter" then
+		return false, nil, "EmbodiedThreatRuntimeNotReady"
 	end
-	local effectDefinitions = self._catalog.GetForMap(matchContext.MapId)
-	if typeof(effectDefinitions) ~= "table" then return false, nil, "MonsterEffectCatalogMissing" end
-	local regions = {}
-	for _, region in ipairs(mapContext.HazardZones:GetChildren()) do
-		local regionId = region:GetAttribute("RegionId") or region.Name
-		regions[regionId] = region
-	end
-
-	local abilities = {}
-	for _, definition in ipairs(definitionsFolder:GetChildren()) do
-		if not definition:IsA("Folder") and not definition:IsA("Configuration") then
-			return false, nil, "InvalidAbilityDefinition"
-		end
-		local abilityId = definition:GetAttribute("AbilityId")
-		local effectDefinitionId = definition:GetAttribute("EffectDefinitionId")
-		local cooldownSeconds = definition:GetAttribute("CooldownSeconds")
-		local warningSeconds = definition:GetAttribute("WarningSeconds")
-		local activeSeconds = definition:GetAttribute("ActiveSeconds")
-		local allowedPhases = splitIds(definition:GetAttribute("AllowedPhases"))
-		local allowedRegions = splitIds(definition:GetAttribute("AllowedRegionIds"))
-		local targetWalkSpeed = definition:GetAttribute("TargetWalkSpeed")
-		local isIntel = INTEL_ABILITIES[abilityId] == true
-		if typeof(abilityId) ~= "string" or abilityId == "" or #abilityId > 64
-			or (not isIntel and (typeof(effectDefinitionId) ~= "string" or effectDefinitions[effectDefinitionId] == nil))
-			or not finite(cooldownSeconds) or cooldownSeconds <= 0
-			or not finite(warningSeconds) or warningSeconds < 0
-			or not finite(activeSeconds) or activeSeconds <= 0
-			or allowedPhases == nil or #allowedPhases == 0
-			or allowedRegions == nil or #allowedRegions == 0
-			or abilities[abilityId] ~= nil
-			or ((abilityId == "WARDEN_POUNCE" or abilityId == "WARDEN_ROOT_SNARE")
-				and (not finite(targetWalkSpeed) or targetWalkSpeed <= 0)) then
-			return false, nil, "InvalidAbilityDefinition:" .. tostring(abilityId)
-		end
-		for _, phase in ipairs(allowedPhases) do
-			if not VALID_PHASES[phase] then return false, nil, "InvalidAbilityPhase" end
-		end
-		for _, regionId in ipairs(allowedRegions) do
-			if regions[regionId] == nil then return false, nil, "AbilityRegionNotFound:" .. regionId end
-		end
-		abilities[abilityId] = {
-			AbilityId = abilityId,
-			EffectDefinitionId = effectDefinitionId,
-			CooldownSeconds = cooldownSeconds,
-			WarningSeconds = warningSeconds,
-			ActiveSeconds = activeSeconds,
-			AllowedPhases = allowedPhases,
-			AllowedRegions = allowedRegions,
-			TargetWalkSpeed = targetWalkSpeed,
-			IsIntel = isIntel,
-		}
-	end
-	if next(abilities) == nil then return false, nil, "NoMonsterAbilitiesDefined" end
 	self._contexts[matchContext.MatchId] = {
 		MatchId = matchContext.MatchId,
 		MapId = matchContext.MapId,
 		MapVersion = mapContext.MapVersion,
-		Abilities = abilities,
-		Regions = regions,
-		Pending = {},
+		ThreatUserId = threatSnapshot.ThreatUserId,
+		ThreatRole = threatSnapshot.ThreatRole,
+		ControllerMode = threatSnapshot.ControllerMode,
 	}
-	return true, { MatchId = matchContext.MatchId, AbilityCount = (function()
-		local count = 0
-		for _ in pairs(abilities) do count += 1 end
-		return count
-	end)() }, nil
+	return true, { MatchId = matchContext.MatchId, ControllerMode = "EmbodiedHunter" }, nil
 end
 
 function MonsterControllerService:_reject(player: Player, requestId: string?, reason: string)
@@ -201,180 +164,64 @@ function MonsterControllerService:_getIntelHints(context: any)
 	return hints
 end
 
-function MonsterControllerService:RequestAbility(player: Player, abilityId: string, regionId: string, requestId: string)
+function MonsterControllerService:RequestAbility(player: Player, abilityId: string, aimHint: any, requestId: string)
 	if self._destroyed then return self:_reject(player, requestId, "ServiceUnavailable") end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
-		or typeof(abilityId) ~= "string" or #abilityId > 64
-		or typeof(regionId) ~= "string" or #regionId > 64
+		or typeof(abilityId) ~= "string" or abilityId == "" or #abilityId > 64
 		or typeof(requestId) ~= "string" or requestId == "" or #requestId > 96 then
 		return nil, "InvalidRequest"
 	end
 	local matchId = self._roles:GetPlayerMatchId(player)
 	local context = matchId and self._contexts[matchId]
 	if context == nil then return self:_reject(player, requestId, "NoActiveMonsterMatch") end
-	local assignments = self._roles:GetAssignments(matchId)
-	local assignment = assignments and assignments[player.UserId]
-	if assignment == nil or assignment.Role ~= "Threat"
-		or assignment.ThreatRole ~= MapCatalog.GetThreatRole(context.MapId) then
+	if player.UserId ~= context.ThreatUserId or not self._roles:IsThreat(player) then
 		return self:_reject(player, requestId, "ThreatRoleRequired")
 	end
-	local matchSnapshot = self._matches:GetMatchSnapshot()
-	if matchSnapshot == nil or matchSnapshot.MatchId ~= matchId or matchSnapshot.MapId ~= context.MapId then
-		return self:_reject(player, requestId, "MatchContextMismatch")
-	end
-	local ability = context.Abilities[abilityId]
-	if ability == nil then return self:_reject(player, requestId, "UnknownAbility") end
-	if not contains(ability.AllowedPhases, matchSnapshot.Phase) then
-		return self:_reject(player, requestId, "InvalidMatchPhase")
-	end
-	if not contains(ability.AllowedRegions, regionId) or context.Regions[regionId] == nil then
-		return self:_reject(player, requestId, "InvalidAbilityRegion")
-	end
-
-	local ledgerKey = matchId .. ":" .. tostring(player.UserId) .. ":" .. requestId
-	local requestFingerprint = abilityId .. "|" .. regionId
-	local previous = self._ledger[ledgerKey]
-	if previous ~= nil then
-		if previous.Fingerprint ~= requestFingerprint then return self:_reject(player, requestId, "RequestIdPayloadConflict") end
-		self._resultEvent:FireClient(player, previous.Result)
-		return previous.Result
-	end
-	local cooldownKey = matchId .. ":" .. tostring(player.UserId) .. ":" .. abilityId
-	local now = self._monotonicClock()
-	if now < (self._cooldowns[cooldownKey] or 0) then return self:_reject(player, requestId, "AbilityOnCooldown") end
-
-	local result = {
-		Status = "Accepted",
-		RequestId = requestId,
-		AbilityId = abilityId,
-		RegionId = regionId,
-		EffectId = self._http:GenerateGUID(false),
-	}
-	self._ledger[ledgerKey] = { Fingerprint = requestFingerprint, Result = result }
-	self._cooldowns[cooldownKey] = now + ability.CooldownSeconds
+	local status, snapshot, reason = self._threatService:RequestAbility(player, abilityId, requestId, aimHint)
+	local result = { Status = status, RequestId = requestId, Snapshot = snapshot, Reason = reason }
 	self._resultEvent:FireClient(player, result)
+	return status, snapshot, reason
+end
 
-	if ability.IsIntel then
-		local intel = {
-			Status = "Applied",
-			RequestId = requestId,
-			AbilityId = abilityId,
-			Hints = self:_getIntelHints(context),
-		}
-		self._ledger[ledgerKey].Result = intel
-		self._resultEvent:FireClient(player, intel)
-		return intel
+function MonsterControllerService:GetAbilitySnapshot(player: Player)
+	if self._destroyed or self._threatService == nil then return "Unavailable", nil, "ThreatRuntimeUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
 	end
+	local matchId = self._roles:GetPlayerMatchId(player)
+	local context = matchId and self._contexts[matchId]
+	if context == nil or context.ThreatUserId ~= player.UserId or not self._roles:IsThreat(player) then
+		return "Rejected", nil, "ThreatControllerRequired"
+	end
+	local status, snapshot, reason = self._threatService:GetAbilitySnapshot(player)
+	if status ~= "Found" or typeof(snapshot) ~= "table" then return status, snapshot, reason end
+	local matchStatus, matchSnapshot, matchReason = self._matches:GetThreatControllerSnapshot(player)
+	if matchStatus ~= "Found" or typeof(matchSnapshot) ~= "table" then
+		return matchStatus, nil, matchReason or "ThreatMatchSnapshotUnavailable"
+	end
+	local enriched = table.clone(snapshot)
+	enriched.Match = matchSnapshot
+	return "Found", enriched, nil
+end
 
-	local targetUserIds = {}
-	if abilityId == "WARDEN_POUNCE" then
-		for _, survivor in ipairs(self._players:GetPlayers()) do
-			if self._roles:IsSurvivor(survivor) and playerInsideRegion(survivor, context.Regions[regionId]) then
-				table.insert(targetUserIds, survivor.UserId)
-			end
-		end
-		if #targetUserIds == 0 then
-			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "NoSurvivorInPounceZone" }
-			self._ledger[ledgerKey].Result = rejected
-			self._resultEvent:FireClient(player, rejected)
-			return rejected
-		end
-		table.sort(targetUserIds)
-	end
-
-	local effectId = result.EffectId
-	local function applyActive()
-		local current = self._contexts[matchId]
-		if self._destroyed or current == nil or current.Pending[requestId] ~= effectId then return end
-		local latest = self._matches:GetMatchSnapshot()
-		if latest == nil or latest.MatchId ~= matchId or not contains(ability.AllowedPhases, latest.Phase) then
-			current.Pending[requestId] = nil
-			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "MatchPhaseChangedDuringWarning" }
-			self._ledger[ledgerKey].Result = rejected
-			self._resultEvent:FireClient(player, rejected)
-			return
-		end
-		current.Pending[requestId] = nil
-		local expiresAt = self._clock() + ability.ActiveSeconds
-		local signature = table.concat({
-			tostring(player.UserId),
-			table.concat(targetUserIds, ","),
-			tostring(ability.TargetWalkSpeed or ""),
-		}, "|")
-		local fingerprint = self._effects.CreateEffectFingerprint(
-			matchId, context.MapId, context.MapVersion, ability.EffectDefinitionId,
-			regionId, "Active", expiresAt, signature
-		)
-		local status = self._effects:ApplyHazard(matchId, {
-			EffectId = effectId,
-			MatchId = matchId,
-			MapId = context.MapId,
-			MapVersion = context.MapVersion,
-			EffectDefinitionId = ability.EffectDefinitionId,
-			TargetId = regionId,
-			State = "Active",
-			ExpiresAt = expiresAt,
-			PayloadFingerprint = fingerprint,
-			PayloadSignature = signature,
-			SourceUserId = player.UserId,
-			TargetUserIds = targetUserIds,
-			TargetWalkSpeed = ability.TargetWalkSpeed,
-		})
-		local applied = {
-			Status = if status == "Succeeded" then "Applied" else "Rejected",
-			RequestId = requestId,
-			AbilityId = abilityId,
-			RegionId = regionId,
-			EffectId = effectId,
-			Reason = if status == "Succeeded" then nil else "MonsterEffectFailed",
-		}
-		self._ledger[ledgerKey].Result = applied
-		self._resultEvent:FireClient(player, applied)
-	end
-
-	context.Pending[requestId] = effectId
-	if ability.WarningSeconds > 0 then
-		local warningId = effectId .. ":warning"
-		local warningExpiresAt = self._clock() + ability.WarningSeconds
-		local signature = tostring(player.UserId)
-		local fingerprint = self._effects.CreateEffectFingerprint(
-			matchId, context.MapId, context.MapVersion, ability.EffectDefinitionId,
-			regionId, "Warning", warningExpiresAt, signature
-		)
-		local warningStatus = self._effects:ApplyHazard(matchId, {
-			EffectId = warningId,
-			MatchId = matchId,
-			MapId = context.MapId,
-			MapVersion = context.MapVersion,
-			EffectDefinitionId = ability.EffectDefinitionId,
-			TargetId = regionId,
-			State = "Warning",
-			ExpiresAt = warningExpiresAt,
-			PayloadFingerprint = fingerprint,
-			PayloadSignature = signature,
-		})
-		if warningStatus ~= "Succeeded" then
-			context.Pending[requestId] = nil
-			local rejected = { Status = "Rejected", RequestId = requestId, Reason = "MonsterWarningFailed" }
-			self._ledger[ledgerKey].Result = rejected
-			self._resultEvent:FireClient(player, rejected)
-			return rejected
-		end
-		task.delay(ability.WarningSeconds, function()
-			self._effects:ClearHazard(matchId, warningId, "WarningElapsed")
-			applyActive()
-		end)
-	else
-		applyActive()
-	end
-	return result
+function MonsterControllerService:GetReadiness(matchId: string)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	local context = self._contexts[matchId]
+	if context == nil then return false, "ControllerMatchNotInitialized" end
+	if self._threatService == nil then return false, "ThreatServiceNotInjected" end
+	local ready, reason = self._threatService:GetReadiness(matchId)
+	if ready ~= true then return false, reason or "ThreatRuntimeNotReady" end
+	return true, nil
 end
 
 function MonsterControllerService:Start()
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if #self._connections > 0 then return false, "AlreadyStarted" end
-	table.insert(self._connections, self._requestEvent.OnServerEvent:Connect(function(player, abilityId, regionId, requestId)
-		self:RequestAbility(player, abilityId, regionId, requestId)
+	if #self._connections > 0 then return true, "AlreadyStarted" end
+	self._snapshotFunction.OnServerInvoke = function(player)
+		return self:GetAbilitySnapshot(player)
+	end
+	table.insert(self._connections, self._requestEvent.OnServerEvent:Connect(function(player, abilityId, aimHint, requestId)
+		self:RequestAbility(player, abilityId, aimHint, requestId)
 	end))
 	return true, nil
 end
@@ -396,6 +243,7 @@ function MonsterControllerService:Destroy()
 	self._destroyed = true
 	for _, connection in ipairs(self._connections) do connection:Disconnect() end
 	table.clear(self._connections)
+	self._snapshotFunction.OnServerInvoke = nil
 	table.clear(self._contexts)
 	table.clear(self._ledger)
 	table.clear(self._cooldowns)
