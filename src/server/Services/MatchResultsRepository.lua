@@ -292,10 +292,17 @@ function Repository.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	local getOptions = dependencies.GetOptions
 	if getOptions == nil then
+		-- Production always creates the Roblox option class so GetAsync bypasses
+		-- its four-second local cache during unknown-write recovery.
 		getOptions = Instance.new("DataStoreGetOptions")
 		getOptions.UseCache = false
+	else
+		-- Injected option doubles are used only by deterministic repository tests.
+		-- A caller cannot accidentally enable cached recovery reads.
+		assert((typeof(getOptions) == "Instance" or typeof(getOptions) == "table")
+			and getOptions.UseCache == false, "FreshReadOptionsRequired")
 	end
-	assert(typeof(getOptions) == "Instance" and getOptions.UseCache == false, "FreshReadOptionsRequired")
+	assert(getOptions.UseCache == false, "FreshReadOptionsRequired")
 	self._getOptions = getOptions
 	self._queues = {}
 	self._destroyed = false
