@@ -34,6 +34,14 @@ local function isFiniteNumber(value: any): boolean
 		and value ~= -math.huge
 end
 
+local function nonEmpty(value: any): boolean
+	return typeof(value) == "string" and value ~= ""
+end
+
+local function isPositiveInteger(value: any): boolean
+	return isFiniteNumber(value) and value > 0 and value % 1 == 0
+end
+
 local function parseDependencies(value: any): {string}?
 	if value == nil or value == "" then return {} end
 	if typeof(value) ~= "string" or #value > 512 then return nil end
