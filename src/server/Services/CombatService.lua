@@ -19,6 +19,12 @@ local function nonEmpty(value: any): boolean
 	return typeof(value) == "string" and value ~= ""
 end
 
+local ACTIVE_COMBAT_PHASES = table.freeze({
+	Active = true,
+	Escalation = true,
+	FinalObjective = true,
+})
+
 local function freezeDeep(value: any): any
 	if typeof(value) ~= "table" then return value end
 	for _, child in pairs(value) do freezeDeep(child) end
@@ -288,6 +294,32 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 		if match.Phase ~= phase then return "Conflict", nil, "PhaseRevisionConflict" end
 		return "AlreadyApplied", { MatchId = matchId, Phase = phase, PhaseRevision = phaseRevision, Revision = match.Revision }, nil
 	end
+	local previousPhase = match.Phase
+	if previousPhase ~= phase and not ACTIVE_COMBAT_PHASES[phase] then
+		local hasActiveRevive = false
+		for _, record in pairs(match.Revives) do
+			if record.State == "InProgress" then hasActiveRevive = true break end
+		end
+		local now = nil
+		if hasActiveRevive then
+			now = self._now()
+			if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
+		end
+		for operationId, record in pairs(match.Revives) do
+			if record.State == "InProgress" then
+				record.State = "Cancelled"
+				record.CancelReasonCode = "MatchPhaseChanged"
+				record.CancelFingerprint = stableEncode({
+					MatchId = matchId,
+					ReviveOperationId = operationId,
+					ReasonCode = "MatchPhaseChanged",
+				})
+				record.CancelledAt = now
+				match.ActiveReviveByTarget[record.TargetUserId] = nil
+				match.Revision += 1
+			end
+		end
+	end
 	match.Phase = phase
 	match.PhaseRevision = phaseRevision
 	match.Revision += 1
@@ -378,6 +410,7 @@ function Service:ApplyEffect(matchId: string, targetPlayer: any, effectEnvelope:
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "CombatPhaseNotActive" end
 	if not self._isPlayer(targetPlayer) or not isPositiveInteger(targetPlayer.UserId)
 		or typeof(effectEnvelope) ~= "table" or not nonEmpty(effectEnvelope.EffectId)
 		or not nonEmpty(effectEnvelope.EffectDefinitionId)
@@ -514,6 +547,7 @@ function Service:BeginRevive(matchId: string, reviver: any, targetUserId: number
 	if self._destroyed then return "Unavailable", nil, "ServiceDestroyed" end
 	local match = self._matches[matchId]
 	if match == nil then return "NotFound", nil, "MatchNotInitialized" end
+	if not ACTIVE_COMBAT_PHASES[match.Phase] then return "Rejected", nil, "RevivePhaseNotActive" end
 	if not match.ReviveEnabled then return "Rejected", nil, "ReviveDisabled" end
 	if not self._isPlayer(reviver) or not isPositiveInteger(reviver.UserId)
 		or not isPositiveInteger(targetUserId) or reviver.UserId == targetUserId
@@ -575,6 +609,9 @@ function Service:CommitRevive(matchId: string, reviveOperationId: string)
 	if record == nil then return "NotFound", nil, "ReviveOperationNotFound" end
 	if record.State == "Completed" then return "AlreadyApplied", freezeDeep(safeCopy(record)), nil end
 	if record.State == "Cancelled" then return "Rejected", freezeDeep(safeCopy(record)), "ReviveCancelled" end
+	if not ACTIVE_COMBAT_PHASES[match.Phase] then
+		return "Rejected", freezeDeep(safeCopy(record)), "RevivePhaseNotActive"
+	end
 	local now = self._now()
 	if not isFinite(now) then return "Unavailable", nil, "CombatClockUnavailable" end
 	if now < record.CompletesAt then return "Pending", freezeDeep(safeCopy(record)), "ReviveNotComplete" end
