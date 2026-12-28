@@ -112,7 +112,12 @@ run("different result fingerprint conflicts with immutable result", function()
 	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
 	local changed = clone(candidate)
 	changed.ResultFingerprint = "different-result"
-	local status, _, reason = repository:FinalizeResult(changed, plan, "OP_FINALIZE_2", 0)
+	local changedPlan = clone(plan)
+	changedPlan.ResultFingerprint = changed.ResultFingerprint
+	for _, grant in ipairs(changedPlan.Grants) do
+		grant.Payload.ResultFingerprint = changed.ResultFingerprint
+	end
+	local status, _, reason = repository:FinalizeResult(changed, changedPlan, "OP_FINALIZE_2", 0)
 	expect(status, "Conflict", "status")
 	expect(reason, "ImmutableResultConflict", "reason")
 	repository:Destroy()
