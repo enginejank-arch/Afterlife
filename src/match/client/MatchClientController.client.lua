@@ -840,7 +840,7 @@ local function addObjectiveRow(objective: any, order: number)
 	progressLabel.TextSize = math.floor(9 * scale)
 	progressLabel.TextColor3 = if highContrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(166, 181, 195)
 	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
-	progressLabel.Text = string.format("%.0f / %.0f · %d REQUIRED",
+	progressLabel.Text = string.format("%.0f / %.0f · %d SURVIVORS REQUIRED",
 		objective.CurrentProgress, objective.RequiredProgress, objective.RequiredPlayers)
 	progressLabel.Parent = frame
 
@@ -1025,6 +1025,8 @@ local function render()
 	local participantRole = if typeof(survivorPayload) == "table"
 		and typeof(survivorPayload.Role) == "string" then survivorPayload.Role else nil
 	local isSurvivor = participantRole == "Survivor"
+	local isObjectivePhase = view.Phase == "Preparation" or view.Phase == "Active"
+		or view.Phase == "Escalation" or view.Phase == "FinalObjective"
 	if participantRole ~= nil then showRoleReveal(participantRole, view.MapId) end
 	if not isSurvivor and objectivePanel.Visible then
 		objectivePanel.Visible = false
@@ -1102,8 +1104,8 @@ local function render()
 
 	local objectiveSnapshot = state:GetDomainSnapshot("Objectives")
 	local objectivePayload = objectiveSnapshot and objectiveSnapshot.Payload
-	objectiveLabel.Visible = isSurvivor
-	if isSurvivor and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
+	objectiveLabel.Visible = isSurvivor and isObjectivePhase
+	if isSurvivor and isObjectivePhase and typeof(objectivePayload) == "table" and objectivePayload.Eligible == true
 		and typeof(objectivePayload.Objectives) == "table" then
 		local activeCount = if isFiniteNumber(objectivePayload.ActiveCount) then objectivePayload.ActiveCount else 0
 		local completedCount = if isFiniteNumber(objectivePayload.CompletedCount) then objectivePayload.CompletedCount else 0
@@ -1119,7 +1121,7 @@ local function render()
 		if lastObjectiveRevision ~= objectiveSnapshot.DomainRevision then
 			clearObjectiveRows()
 			if #objectivePayload.Objectives == 0 then
-				objectivePanelSummary.Text ..= " · NO VISIBLE TASKS"
+				objectivePanelSummary.Text = objectivePanelSummary.Text .. " · NO VISIBLE TASKS"
 			else
 				for index, objective in ipairs(objectivePayload.Objectives) do
 					if typeof(objective) == "table"
@@ -1136,7 +1138,7 @@ local function render()
 			end
 			lastObjectiveRevision = objectiveSnapshot.DomainRevision
 		end
-	elseif isSurvivor then
+	elseif isSurvivor and isObjectivePhase then
 		objectiveLabel.Text = "OBJECTIVES · WAITING FOR SERVER STATE\nSELECT WHEN READY"
 		objectivePanelSummary.Text = "WAITING FOR SERVER OBJECTIVE STATE"
 		if lastObjectiveRevision ~= nil then
