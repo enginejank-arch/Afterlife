@@ -74,20 +74,52 @@ function MatchBackend.new(dependencies: any)
 	self._logger = dependencies.Logger
 	self._repository = dependencies.MatchRecordRepository
 	self._inFlight = {}
-	self._activeByUserId = {}
 	self._destroyed = false
 
 	local validConfig, configReason = self._config.Validate(self._config)
 	assert(validConfig, configReason or "InvalidConfig")
 
-	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(player, teleportResult, errorMessage, placeId)
-		if placeId ~= self._config.MatchPlaceId then return end
-		local active = self._activeByUserId[player.UserId]
-		if active ~= nil then
-			task.spawn(function()
-				self:_recordTeleportFailure(active.LobbyId, active.StartToken, player.UserId)
-			end)
+	self._teleportConnection = self._teleport.TeleportInitFailed:Connect(function(
+		player,
+		teleportResult,
+		errorMessage,
+		placeId,
+		teleportOptions
+	)
+		if placeId ~= self._config.MatchPlaceId
+			or typeof(player) ~= "Instance"
+			or not player:IsA("Player") then
+			return
 		end
+		if typeof(teleportOptions) ~= "Instance" or not teleportOptions:IsA("TeleportOptions") then
+			self:_log("TeleportFailureMissingAttemptOptions", {
+				UserId = player.UserId,
+				PlaceId = placeId,
+				Result = tostring(teleportResult),
+			})
+			return
+		end
+		local dataOk, transferData = pcall(function()
+			return teleportOptions:GetTeleportData()
+		end)
+		if not dataOk or typeof(transferData) ~= "table"
+			or typeof(transferData.LobbyId) ~= "string"
+			or typeof(transferData.MatchId) ~= "string"
+			or typeof(transferData.LaunchAttemptId) ~= "string" then
+			self:_log("TeleportFailureInvalidAttemptData", {
+				UserId = player.UserId,
+				PlaceId = placeId,
+			})
+			return
+		end
+		task.spawn(function()
+			self:_recordTeleportFailure(
+				transferData.LobbyId,
+				transferData.MatchId,
+				player.UserId,
+				transferData.LaunchAttemptId
+			)
+		end)
 	end)
 
 	return self
@@ -198,6 +230,7 @@ function MatchBackend:PrepareMatch(player: any, snapshot: any, startToken: strin
 		Arrivals = {},
 		FailedUserIds = {},
 		RetryingUserIds = {},
+		PlayerTransferAttemptIds = {},
 		RetryAttempts = {},
 		LaunchAttempts = 0,
 		State = "Prepared",
@@ -281,6 +314,7 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 	local operationKey = lobbyId .. ":" .. startToken
 	if self._inFlight[operationKey] then return false, "Pending" end
 	self._inFlight[operationKey] = true
+	local launchAttemptId = self._http:GenerateGUID(false)
 
 	local ok, result, resultReason = pcall(function()
 		local claimed = false
@@ -301,6 +335,11 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 				local nextRecord = table.clone(previous)
 				nextRecord.State = "LaunchRequested"
 				nextRecord.LaunchAttempts = launchAttempts + 1
+				nextRecord.LaunchAttemptId = launchAttemptId
+				nextRecord.PlayerTransferAttemptIds = copyMap(previous.PlayerTransferAttemptIds)
+				for _, userId in ipairs(roster) do
+					nextRecord.PlayerTransferAttemptIds[tostring(userId)] = launchAttemptId
+				end
 				nextRecord.FailedUserIds = {}
 				nextRecord.RetryingUserIds = {}
 				nextRecord.UpdatedAt = self:_now()
@@ -348,24 +387,24 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 			return false, "Pending"
 		end
 		if #playersToMove == 0 then return true, "Completed" end
-		for _, member in ipairs(playersToMove) do
-			self._activeByUserId[member.UserId] = { LobbyId = lobbyId, StartToken = startToken }
-		end
-
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerId = record.ReservedServerId
 		options:SetTeleportData({
 			MatchId = record.MatchId,
 			LobbyId = record.LobbyId,
+			LaunchAttemptId = launchAttemptId,
 		})
 		local teleportOk = pcall(function()
 			self._teleport:TeleportAsync(record.PlaceId, playersToMove, options)
 		end)
 		if not teleportOk then
 			self:_write(lobbyId, function(previous)
-				if previous and previous.StartToken == startToken then
+				if previous and previous.StartToken == startToken
+					and previous.MatchId == prepared.MatchId
+					and previous.LaunchAttemptId == launchAttemptId
+					and previous.State ~= "Completed" then
 					local nextRecord = table.clone(previous)
-					nextRecord.State = "Pending"
+					nextRecord.State = "LaunchUnknown"
 					nextRecord.UpdatedAt = self:_now()
 					return nextRecord
 				end
@@ -375,7 +414,10 @@ function MatchBackend:LaunchTransfer(lobbyId: string, startToken: string, prepar
 		end
 
 		local updated = self:_write(lobbyId, function(previous)
-			if previous and previous.StartToken == startToken and previous.State == "LaunchRequested" then
+			if previous and previous.StartToken == startToken
+				and previous.MatchId == prepared.MatchId
+				and previous.LaunchAttemptId == launchAttemptId
+				and previous.State ~= "Completed" then
 				local nextRecord = table.clone(previous)
 				nextRecord.State = "Launched"
 				nextRecord.UpdatedAt = self:_now()
