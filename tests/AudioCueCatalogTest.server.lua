@@ -5,6 +5,7 @@ local shared = ReplicatedStorage:WaitForChild("RuinSeasonShared")
 local audio = shared:WaitForChild("Audio")
 local Catalog = require(audio:WaitForChild("AudioCueCatalog"))
 local MixPolicy = require(audio:WaitForChild("AudioMixPolicy"))
+local AudioVoiceBudget = require(audio:WaitForChild("AudioVoiceBudget"))
 
 local requiredCues = {
 	"Map.HollowForest.Ambience.CanopyWind",
@@ -75,6 +76,17 @@ local malformedScaleOk = pcall(function()
 	MixPolicy.Resolve("Mobile", { userScale = "not-a-table" } :: any)
 end)
 if not malformedScaleOk then error("MalformedUserScaleMustNotCrashMixResolution") end
+
+local budget = AudioVoiceBudget.new({ MaxTotal = 2, MaxPerBus = { Ambience = 2, Critical = 2 } })
+local firstOk = budget:Commit({ EventId = "amb-1", CueId = "Map.HollowForest.Ambience.CanopyWind", Bus = "Ambience", Priority = 1, DurationSeconds = 8 }, 1)
+local secondOk = budget:Commit({ EventId = "amb-2", CueId = "Map.HollowForest.Ambience.ResearchHum", Bus = "Ambience", Priority = 1, DurationSeconds = 8 }, 1.1)
+if not firstOk or not secondOk then error("AmbienceBudgetSetupFailed") end
+local criticalOk, criticalReason = budget:Commit({ EventId = "critical-1", CueId = "Threat.Warden.Attack.Windup", Bus = "Critical", Priority = 5, DurationSeconds = 2 }, 1.2)
+if not criticalOk or criticalReason ~= "PreemptLowerPriority" then error("CriticalCueDidNotPreemptAmbience") end
+local snapshot = budget:GetSnapshot(1.3)
+if snapshot.ActiveCount ~= 2 or snapshot.ActiveByBus.Critical ~= 1 then error("VoiceBudgetSnapshotInvalid") end
+if budget:Release("critical-1") ~= true then error("VoiceBudgetReleaseFailed") end
+budget:Destroy()
 
 local mutedCritical = MixPolicy.Resolve("Speakers", { userScale = { Critical = 0 } })
 if mutedCritical.Critical ~= 0 then error("CriticalBusMustRespectExplicitUserVolume") end
