@@ -21,6 +21,7 @@ local function safeCopy(assignments: any): any
 			UserId = userId,
 			Role = assignment.Role,
 			ThreatRole = assignment.ThreatRole,
+			ControllerMode = assignment.ControllerMode,
 		}
 	end
 	return result
@@ -150,8 +151,13 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 	if typeof(players) ~= "table" or typeof(matchId) ~= "string" or matchId == "" then
 		return false, nil, "InvalidPlayers"
 	end
-	local threatRole = MapCatalog.GetThreatRole(mapId)
-	if threatRole == nil then return false, nil, "InvalidMap" end
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
+	if mapDefinition == nil then return false, nil, "InvalidMap" end
+	local threatRole = mapDefinition.ThreatRole
+	local controllerMode = mapDefinition.ControllerMode
+	if controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController" then
+		return false, nil, "InvalidControllerMode"
+	end
 	if #players < self._config.MinimumPlayers or #players > self._config.MaximumPlayers then
 		return false, nil, "InvalidMatchSize"
 	end
@@ -201,6 +207,7 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 			Player = playerByUserId[userId],
 			Role = role,
 			ThreatRole = if role == "Threat" then threatRole else nil,
+			ControllerMode = if role == "Threat" then controllerMode else nil,
 		}
 	end
 
@@ -211,6 +218,7 @@ function RoleService:AssignRoles(players: any, mapId: string, matchId: string, w
 		self._playerMatch[userId] = matchId
 		assignment.Player:SetAttribute("AfterlifeRole", assignment.Role)
 		assignment.Player:SetAttribute("AfterlifeThreatRole", assignment.ThreatRole)
+		assignment.Player:SetAttribute("AfterlifeControllerMode", assignment.ControllerMode)
 	end
 	return true, safeCopy(assignments), nil
 end
@@ -253,6 +261,7 @@ function RoleService:ClearAssignments(matchId: string)
 		if player ~= nil and player.Parent == self._players then
 			player:SetAttribute("AfterlifeRole", nil)
 			player:SetAttribute("AfterlifeThreatRole", nil)
+			player:SetAttribute("AfterlifeControllerMode", nil)
 		end
 	end
 	self._assignmentsByMatch[matchId] = nil
