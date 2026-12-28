@@ -1,12 +1,12 @@
 # Agent 2 Threat Runtime and Match Completion Integration Contract
 
-**Status:** Source-audited against Agent 2 PR #66 head `f286c54d8a604fbd79f3b15316d03e45eaf9fae1` before this contract update; Research/113 records disconnect replay. (2026-12-28).  
+**Status:** Source-audited against Agent 2 PR #66 head `cc1e360f07263816d74f56743268422de0bc0788` (2026-12-28).  
 **Scope:** Agent 2-owned services and their boundary with Agent 1's MatchPlace composition.  
 **Authority:** MatchService remains the only match phase/winner owner. This note does not approve gameplay policy or production tuning.
 
 ## Integration delta requiring reconciliation
 
-PR #69 currently describes its Agent 2 import as commit `d6897ccff275330d650ea18e6eaf6c3ad864f9c0`. Comparing that commit with the current PR #66 head shows 38 later commits. The delta includes:
+PR #69 currently describes its Agent 2 import as commit `d6897ccff275330d650ea18e6eaf6c3ad864f9c0`; that is a historical import checkpoint and is now stale. The current PR #66 head is `cc1e360f07263816d74f56743268422de0bc0788`. The source delta since the import includes:
 
 - Threat controller identity fencing, multi-target effect reconciliation, and reservation conflict preservation.
 - Explicit approved ability charge lifecycle handling and reconciliation after uncertain effect commits.
@@ -31,7 +31,7 @@ Agent 1's MatchPlace composition root must construct exactly one MatchService an
 - `SurvivorStateConfigProvider.GetConfig`, `CombatConfigProvider.GetConfig`
 - `ResultSnapshotBuilder.Build`, `OperationIdFactory`
 - `ScheduleDisconnectExpiry`, `ScheduleCleanupRetry`, `ScheduleResultRetry`.
-- `ScheduleDisconnectRecoveryRetry` (optional explicit bounded retry injection; falls back to `ScheduleCleanupRetry` if supplied by the same per-match scheduler owner).
+- `ScheduleDisconnectRecoveryRetry` (optional explicit bounded retry injection; if omitted, MatchService uses the cleanup retry adapter as a compatibility fallback).
 
 Optional or pre-initialization injected adapters/services include `DisasterControllerService`, `MonsterControllerService`, `ObjectiveInteractionAdapter`, `EscapeCoordinator`, and `Clock`. The setters for DisasterControllerService, MonsterControllerService, ObjectiveInteractionAdapter and EscapeCoordinator reject replacement after match initialization.
 
@@ -59,7 +59,7 @@ Do not use candidate policies or test fixtures as production defaults. Missing o
 
 ## Test and evidence status
 
-PR #66 currently registers 51 server suites and reports all registered source paths present, including `MatchServiceDisconnectRecoveryTest`. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
+PR #66 currently registers 51 server suites and reports all registered source paths present, including `MatchServiceDisconnectRecoveryTest` and Research/113. This is registration/source-presence evidence only. The tests have not been reported as executed. No Luau parse/type check, TestEZ run, Rojo build, Studio session, multi-client run, DataStore/TeleportService integration run, publish or deployment is claimed.
 
 Agent 1's PR #69 reports 63 registered suites with all mapped source paths present, also as source-level evidence only. Re-run the combined suite after reconciling the latest Agent 2 delta; record exact commands, exit codes and artifacts.
 
@@ -99,3 +99,9 @@ Agent 1's PR #67 review found that the earlier `HandlePlayerRemoving` path could
 The Monster and Disaster effect adapters now export Pause/Resume hooks as well as Apply/Clear. MapHazardService coordinates those hooks with hazard expiry freezing, and the Root Snare adapter unregisters/re-registers touch connections while restoring only the movement state it owns. Catalog coverage now asserts that all five-map effect adapters expose the pause/resume contract and that active map hazard effects can pause and resume.
 
 **Current verification status:** 51 test suites are registered and all mapped file paths exist. No test execution, Luau analysis, Rojo build, Studio, multiplayer, DataStore/Teleport, publish or deployment result is claimed. Candidate policy versions remain rejected by the production provider.
+
+## Integration action from PR #69 source audit
+
+The PR #67 BoundedRetryScheduler currently exposes Schedule(key, attempt, callback) and requires injected Config.Version, IntervalSeconds and MaximumAttempts. It clears the active scheduled token before invoking the callback, while preserving the last attempt number. This matches the disconnect retry adapter shape. Agent 1 should inject the adapter from the existing scheduler owner, not create a second bounded scheduler.
+
+After the injected maximum is exhausted, MatchService intentionally retains pending request/event state and exposes RetryPendingDisconnects() for an explicit supervisor/manual call. This direct recovery call does not reset or bypass the configured automatic retry ceiling; it only allows an operator to retry the canonical transition after fixing the underlying cause.
