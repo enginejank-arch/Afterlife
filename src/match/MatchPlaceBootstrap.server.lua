@@ -12,7 +12,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local Services = ServerScriptService:WaitForChild("RuinedSeason"):WaitForChild("Services")
 local Config = require(Services:WaitForChild("MultiplayerConfig"))
 local MapCatalog = require(Services:WaitForChild("MapCatalog"))
 
