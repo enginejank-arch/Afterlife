@@ -4,7 +4,7 @@
 **Workstream:** Agent 7 — Persistence and Data Reliability  
 **Implementation branch:** `codex/agent7-durable-result-discovery-20261228`  
 **Parent:** Agent 7 PR #80, `codex/agent7-transfer-attempt-hardening-2026-12-28`  
-**Stacked PR:** pending publication after source validation  
+**Stacked PR:** [#85 — Agent 7 durable result discovery and restart recovery](https://github.com/enginejank-arch/Afterlife/pull/85)  
 **Status:** source implementation and deterministic failure tests committed to the child branch; not merged, Studio-tested, or production-verified.
 
 This is a continuation of Research/114 and cross-references Research/51, /52, /55, /65, /66, /67, /84, /85, /86 and /88, plus the current Agent 1 composition work in Research/109, /111 and /112. It does not authorize a new DataStore schema, reward policy, return retry policy, migration or retention rule.
