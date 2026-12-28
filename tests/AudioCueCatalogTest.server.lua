@@ -25,6 +25,7 @@ local requiredCues = {
 	"Disaster.Wildfire.WindShift.Forecast",
 	"Disaster.Wildfire.SpotFire.Warning",
 	"Disaster.Wildfire.SmokeSurge.Warning",
+	"Disaster.Wildfire.FallingTimber.Warning",
 	"Gameplay.Objective.Completed",
 	"Gameplay.Extraction.Available",
 	"Match.Results.Victory",
