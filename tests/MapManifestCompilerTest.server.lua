@@ -29,7 +29,10 @@ for _, mapId in ipairs(ids) do
 	for _, zone in ipairs(compiled.ShelterZones) do
 		assert(typeof(zone.CandidateBuildableCatalogComplete) == "boolean", "Shelter candidate catalog completeness must be explicit")
 		assert(typeof(zone.UnresolvedCandidateBuildables) == "table", "Shelter candidate catalog diagnostics must be retained")
-		if mapId == "ForgottenValley" then
+		if Services:FindFirstChild("GameplayCatalog") == nil then
+			assert(zone.CandidateBuildableCatalogComplete == false and zone.CandidateBuildableCatalogStatus == "CatalogUnavailable",
+				"Map-content-only branch must explicitly report the deferred GameplayCatalog dependency")
+		elseif mapId == "ForgottenValley" then
 			assert(zone.CandidateBuildableCatalogComplete == true and zone.CandidateBuildableCatalogStatus == "DraftOnly",
 				"Forgotten Valley shelter candidates must resolve to draft map-allowed catalog identities")
 		else
