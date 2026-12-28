@@ -11,6 +11,7 @@ local function makeRecord()
 		StartToken = "start-token-01",
 		PlaceId = 12345,
 		LaunchAttempts = 2,
+		State = "Launched",
 		RosterUserIds = { 101, 202 },
 		RetryAttempts = {
 			["101"] = 0,
@@ -32,6 +33,7 @@ local launchData = Correlation.BuildTeleportData(record, "Launch")
 assert(launchData ~= nil, "Launch attempt data should be built from a persisted record")
 assert(Correlation.MatchesFailure(record, launchData, 101), "Current launch failure should correlate")
 assert(Correlation.MatchesFailure(record, launchData, 202), "Launch correlation should preserve the current per-player counter")
+assert(Correlation.MatchesArrival(record, launchData, 101), "Current launch arrival should correlate")
 
 local staleLaunch = table.clone(launchData)
 staleLaunch.LaunchAttemptNumber -= 1
@@ -56,6 +58,7 @@ retryRecord.RetryingUserIds["202"] = {
 local retryData = Correlation.BuildTeleportData(retryRecord, "Retry")
 assert(retryData ~= nil, "Retry attempt data should be built after durable claim")
 assert(Correlation.MatchesFailure(retryRecord, retryData, 202), "Current retry failure should correlate")
+assert(Correlation.MatchesArrival(retryRecord, retryData, 202), "Current retry arrival should correlate")
 
 local staleRetry = table.clone(retryData)
 staleRetry.PlayerAttemptNumbers = table.clone(retryData.PlayerAttemptNumbers)
@@ -68,7 +71,13 @@ assert(not Correlation.MatchesFailure(leaseExpiredOrReclaimed, retryData, 202), 
 
 local afterArrival = table.clone(retryRecord)
 afterArrival.Arrivals = { ["202"] = true }
+afterArrival.RetryingUserIds = {}
 assert(not Correlation.MatchesFailure(afterArrival, retryData, 202), "Arrival must dominate a delayed failure event")
+assert(Correlation.MatchesArrival(afterArrival, retryData, 202), "Duplicate verified arrival must remain idempotent")
+local terminalRecord = table.clone(retryRecord)
+terminalRecord.State = "Completed"
+terminalRecord.Arrivals = {}
+assert(not Correlation.MatchesFailure(terminalRecord, retryData, 202), "Terminal match must ignore delayed failure events")
 
 local afterNewFullLaunch = table.clone(retryRecord)
 afterNewFullLaunch.LaunchAttempts += 1
