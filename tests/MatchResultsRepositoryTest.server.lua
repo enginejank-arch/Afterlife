@@ -23,7 +23,7 @@ function dataStoreService:GetDataStore(name: string)
 end
 
 local now = 100
-local repository = Repository.new({ DataStoreService = dataStoreService, Clock = function() return now end })
+local repository = Repository.new({ DataStoreService = dataStoreService, AllowedReturnPlaceId = 2001, Clock = function() return now end })
 local result = {
 	MatchId = "MATCH_A", ResultId = "MATCH_A_RESULT_V1", ResultFingerprint = "RESULT_FINGERPRINT_A",
 	Participants = { { UserId = 1001, Role = "Threat" }, { UserId = 1002, Role = "Survivor" } },
@@ -104,6 +104,11 @@ run("verified return arrival requires exact attempt and claim identity", functio
 	expect(#pending, 0, "return recovery index removed")
 end)
 
+run("rejoined destination recovery rejects any non-hub place", function()
+	local status = repository:CompleteReturnAtDestination("MATCH_A", 1001, 2002, "BAD_JOB")
+	expect(status, "Invalid", "wrong destination place")
+end)
+
 run("rejoined destination recovers offline return without a teleport", function()
 	local status = repository:CompleteReturnAtDestination("MATCH_A", 1001, 2001, "HUB_JOB_2")
 	expect(status, "Completed", "offline participant return recovery")
@@ -115,4 +120,4 @@ run("rejoined destination recovers offline return without a teleport", function(
 end)
 
 repository:Destroy()
-print(string.format("MatchResultsRepository self-test: %d/5 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/6 passed", passed))
