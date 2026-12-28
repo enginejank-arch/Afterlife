@@ -49,3 +49,13 @@ After generating the five greyboxes, run `studio/BuildFiveMapVisualPass.lua` fro
 - All added parts are non-colliding prototype decoration. The output remains `PrototypeOnly=true` and `RuntimeReady=false`.
 
 This pass improves visual identity and traversal-review context; it is not final art, optimized production geometry, or evidence that any map is ready for match admission.
+
+
+## Canonical resource and shelter marker pass
+
+The greybox generator now places one prototype marker for each resource `nodeId` and shelter `zoneId` in the five design-only YAML manifests. The Studio validator checks those exact identity sets and their map-region bindings.
+
+These are review locators, not production resource nodes or shelter placement volumes:
+- Resource markers carry `ManifestNodeId`, `ItemId` and `RegionId`; `NodeInstanceId`, `ResourceId` and `Quantity` remain absent until the ResourceService owner approves the crosswalk and numeric values.
+- Shelter markers carry `ZoneId`, `RegionId` and proposed buildable IDs; footprint bounds, structure limits and placement validation remain unresolved.
+- Every marker remains `PrototypeOnly=true`. Do not promote these markers or the generated greyboxes into `ServerStorage/AfterlifeMaps`.
