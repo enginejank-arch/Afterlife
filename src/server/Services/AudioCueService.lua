@@ -68,6 +68,7 @@ function AudioCueService.new(dependencies: any)
 	assert(dependencies.ReplicatedStorage ~= nil, "ReplicatedStorageRequired")
 	assert(validString(dependencies.MatchId, 128), "MatchIdRequired")
 	assert(validString(dependencies.MapId, 64), "MapIdRequired")
+	assert(MAP_PREFIXES[dependencies.MapId] ~= nil, "UnsupportedMapId")
 	assert(typeof(dependencies.Clock or os.clock) == "function", "InvalidClock")
 	local self = setmetatable({}, AudioCueService)
 	self._players = dependencies.Players
@@ -159,12 +160,19 @@ end
 function AudioCueService:PublishToPlayers(players: {Player}, cueId: string, eventId: string, options: any?): (number, {string})
 	if typeof(players) ~= "table" then return 0, { "InvalidRecipients" } end
 	if not validString(eventId, MAX_EVENT_ID_LENGTH) then return 0, { "InvalidEventId" } end
+	if #players > 12 then return 0, { "RecipientLimitExceeded" } end
 	local delivered = 0
 	local failures = {}
+	local seenRecipients = {}
 	for index, player in ipairs(players) do
-		local recipientEventId = eventId .. ":" .. tostring(index)
-		local ok, reason = self:PublishToPlayer(player, cueId, recipientEventId, options)
-		if ok then delivered += 1 else table.insert(failures, tostring(reason)) end
+		if player == nil or seenRecipients[player] then
+			table.insert(failures, "InvalidOrDuplicateRecipient")
+		else
+			seenRecipients[player] = true
+			local recipientEventId = eventId .. ":" .. tostring(index)
+			local ok, reason = self:PublishToPlayer(player, cueId, recipientEventId, options)
+			if ok then delivered += 1 else table.insert(failures, tostring(reason)) end
+		end
 	end
 	return delivered, failures
 end
