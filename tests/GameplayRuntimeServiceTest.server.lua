@@ -66,7 +66,7 @@ expect(duplicate == true and createCalls == 1, "same match initialization is ide
 
 local otherRecord = table.clone(matchRecord)
 otherRecord.MatchId = "other-match"
-local otherStarted, otherReason = service:InitializeMatch(otherRecord, matchService)
+local otherStarted, _, otherReason = service:InitializeMatch(otherRecord, matchService)
 expect(not otherStarted and otherReason == "ReservedServerGameplayRuntimeAlreadyOwned", "reserved server owns one match graph")
 
 local destroyed, destroyReason = service:DestroyMatch(matchRecord.MatchId)
