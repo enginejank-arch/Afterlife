@@ -42,7 +42,6 @@ local function validatePolicy(value: any): (any?, string?)
 		MaxHorizontalSpeed = maxSpeed,
 		BurstAllowanceStuds = burstCapacity,
 		BurstRefillStudsPerSecond = refillRate,
-		MatchId = matchId,
 	}, nil
 end
 
