@@ -55,6 +55,21 @@ local function safeAssignments(assignments: any): any
 	return result
 end
 
+-- Normalize only the initial final-roster role selection contract.
+-- Active public backfill has a separate Survivor-only admission path.
+function MatchService.ResolveInitialRoleEligibility(groupKind: string, declaredEligibility: string): string?
+	if groupKind == "Party" then
+		if declaredEligibility == "SurvivorOnly" or declaredEligibility == "ControllerOrSurvivor" then
+			return "ControllerOrSurvivor"
+		end
+		return nil
+	end
+	if groupKind == "Solo" and declaredEligibility == "ControllerOrSurvivor" then
+		return "ControllerOrSurvivor"
+	end
+	return nil
+end
+
 function MatchService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
@@ -324,13 +339,10 @@ function MatchService:InitializeMatch(matchRecord: any)
 			or (entry.RoleEligibility ~= "SurvivorOnly" and entry.RoleEligibility ~= "ControllerOrSurvivor") then
 			return false, nil, "InvalidRoster"
 		end
-		-- OD-070: GroupKind/PartyId define atomic admission and continuity.
-		-- They never exclude an admitted member from initial Threat selection.
-		-- Accept legacy SurvivorOnly party metadata during transfer migration;
-		-- solo candidates must retain the explicit ControllerOrSurvivor contract.
-		if entry.GroupKind == "Solo" and entry.RoleEligibility ~= "ControllerOrSurvivor" then
-			return false, nil, "InvalidRoleEligibility"
-		end
+		local candidateEligibility = MatchService.ResolveInitialRoleEligibility(
+			entry.GroupKind, entry.RoleEligibility
+		)
+		if candidateEligibility == nil then return false, nil, "InvalidRoleEligibility" end
 		local group = groups[entry.GroupId]
 		if group == nil then
 			group = {
@@ -352,7 +364,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		-- This is the initial final-roster role assignment. Normalize every
 		-- admitted participant to an eligible candidate; active backfill has a
 		-- separate Survivor-only gate and does not call this initialization path.
-		roleEligibilityByUserId[entry.UserId] = "ControllerOrSurvivor"
+		roleEligibilityByUserId[entry.UserId] = candidateEligibility
 		controllerCandidateCount += 1
 		local player = self._players:GetPlayerByUserId(entry.UserId)
 		if player == nil or player.Parent ~= self._players then
