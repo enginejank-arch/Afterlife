@@ -124,7 +124,8 @@ function AudioCueService:PublishToPlayer(player: Player, cueId: string, eventId:
 	local playerCues = self._lastCueByUser[player.UserId]
 	if playerCues == nil then playerCues = {}; self._lastCueByUser[player.UserId] = playerCues end
 	local lastCue = playerCues[cueId]
-	if lastCue ~= nil and now - lastCue < PLAYER_CUE_COOLDOWN_SECONDS then return false, "CueRateLimited" end
+	local cooldown = if finite(definition.CooldownSeconds) then math.max(0, definition.CooldownSeconds) else PLAYER_CUE_COOLDOWN_SECONDS
+	if lastCue ~= nil and now - lastCue < cooldown then return false, "CueRateLimited" end
 
 	local payload = {
 		Version = 1,
