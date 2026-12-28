@@ -1,0 +1,161 @@
+--!strict
+-- ThreatService role, idempotency, telegraph, phase and effect-recovery tests.
+local ServerScriptService = game:GetService("ServerScriptService")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
+local ThreatService = require(Services:WaitForChild("ThreatService"))
+local MapCatalog = require(Services:WaitForChild("MapCatalog"))
+local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
+local ThreatAbilityCatalog = require(Services:WaitForChild("ThreatAbilityCatalog"))
+
+local mapId = "HollowForest"
+local profile = ThreatAbilityCatalog.GetMapProfile(mapId)
+local sourceManifest = MapManifestCatalog.Get(mapId)
+local mapVersion = MapCatalog.Get(mapId).MapVersion
+local manifest = {
+	MapId = mapId,
+	MapVersion = mapVersion,
+	ThreatArchetypeId = profile.ThreatArchetypeId,
+	ControllerMode = profile.ControllerMode,
+	ThreatAbilities = sourceManifest.ThreatAbilities,
+	RuntimeReady = true,
+	PrototypeOnly = false,
+}
+local context = {
+	MatchId = "threat-match-01",
+	MapId = mapId,
+	MapVersion = mapVersion,
+	Phase = "Active",
+	PhaseRevision = 1,
+	RosterRevision = 4,
+}
+local roles = {
+	[1001] = { UserId = 1001, Role = "Threat", ThreatRole = profile.ThreatArchetypeId },
+	[2001] = { UserId = 2001, Role = "Survivor" },
+}
+
+local catalog = {
+	GetMapProfile = function(id) return ThreatAbilityCatalog.GetMapProfile(id) end,
+	ValidateManifest = function(_id, _ids) return true, nil end,
+	IsProductionReady = function(_id) return true, nil end,
+	Get = function(_id, abilityId)
+		return { AbilityId = abilityId, ActivationPhaseAllowlist = { "Active" } }
+	end,
+	GetMapAbilities = function(_id) return {} end,
+}
+local runtime = {
+	Effects = {},
+	ValidateCalls = 0,
+	CommitCalls = 0,
+	TelegraphDuration = 0,
+	PendingValidationOnce = false,
+	PendingCommitOnce = false,
+	CancelFailOnce = false,
+	StuckEffect = false,
+	ValidateAndReserve = function(self, _context, _player, _definition, _aim, _clientId, _requestId, _effectId)
+		self.ValidateCalls += 1
+		if self.PendingValidationOnce then
+			self.PendingValidationOnce = false
+			return "Pending", nil, "ValidationTemporarilyPending"
+		end
+		return "Succeeded", { ReservationId = "reservation-" .. tostring(self.ValidateCalls) }, nil
+	end,
+	StartTelegraph = function(self, _context, _player, _definition, _reservation, _requestId, _effectId)
+		return "Succeeded", { DurationSeconds = self.TelegraphDuration }, nil
+	end,
+	CommitEffect = function(self, _context, _player, _definition, _reservation, _requestId, effectId)
+		self.CommitCalls += 1
+		if self.PendingCommitOnce then
+			self.PendingCommitOnce = false
+			return "Pending", nil, "EffectCommitPending"
+		end
+		if self.StuckEffect then return "Pending", nil, "EffectStillPending" end
+		local result = { Status = "Succeeded", Snapshot = { EffectId = effectId } }
+		self.Effects[effectId] = result
+		return "Succeeded", result, nil
+	end,
+	GetEffectStatus = function(self, _matchId, effectId)
+		if self.StuckEffect then return "Found", { Status = "Pending" }, nil end
+		local result = self.Effects[effectId]
+		if result then return "Found", result, nil end
+		return "NotFound", nil, "EffectNotFound"
+	end,
+	ReleaseReservation = function(_self, _context, _reservation, _reason) return true end,
+	CancelTelegraph = function(self, _context, _requestId, _reason)
+		if self.CancelFailOnce then
+			self.CancelFailOnce = false
+			return false, "CancelTelegraphPending"
+		end
+		return true
+	end,
+}
+local roleService = { IsThreat = function(_self, player) return player.UserId == 1001 end }
+local now = 100
+local operationCounter = 0
+local service = ThreatService.new({
+	Players = {},
+	RoleService = roleService,
+	AbilityCatalog = catalog,
+	AbilityRuntime = runtime,
+	Now = function() return now end,
+	IsPlayer = function(player) return typeof(player) == "table" and player.UserId ~= nil end,
+	OperationIdFactory = function(_matchId, _userId, _clientId, kind)
+		operationCounter += 1
+		return kind .. "-" .. tostring(operationCounter)
+	end,
+})
+assert(service:Initialize(context, { Manifest = manifest }, roles, { Purpose = "Production" }) == "Succeeded",
+	"ThreatService initialization failed")
+
+local player = { UserId = 1001 }
+local abilityId = manifest.ThreatAbilities[1]
+local requestStatus, requestSnapshot = service:RequestAbility(player, abilityId, "client-001", { X = 1, Y = 2, Z = 3 })
+assert(requestStatus == "Succeeded" and requestSnapshot.State == "Applied", "Immediate ability request did not apply")
+local duplicateStatus = service:RequestAbility(player, abilityId, "client-001", { X = 1, Y = 2, Z = 3 })
+assert(duplicateStatus == "AlreadyApplied", "Duplicate client request must be idempotent")
+local changedPayload = service:RequestAbility(player, manifest.ThreatAbilities[2], "client-001", { X = 1, Y = 2, Z = 3 })
+assert(changedPayload == "Conflict", "Changed ability payload must conflict")
+local statusLookup, stored = service:GetAbilityRequestStatus(context.MatchId, requestSnapshot.AbilityRequestId)
+assert(statusLookup == "Succeeded" and stored.State == "Applied", "Ability request status lookup failed")
+local cancelApplied = service:CancelAbility(player, abilityId, "client-001", "UserCancelled")
+assert(cancelApplied == "Rejected", "An applied effect cannot be cancelled")
+
+runtime.PendingValidationOnce = true
+local pendingValidation, pendingValidationSnapshot = service:RequestAbility(player, abilityId, "client-validate-pending")
+assert(pendingValidation == "Pending" and pendingValidationSnapshot.State == "RecoveryPending", "Transient validation must remain pending")
+local recoveredValidation = service:GetAbilityRequestStatus(context.MatchId, pendingValidationSnapshot.AbilityRequestId)
+assert(recoveredValidation == "Succeeded", "Validation recovery did not resume the same request")
+
+runtime.PendingCommitOnce = true
+local pendingCommit, pendingSnapshot = service:RequestAbility(player, abilityId, "client-commit-pending")
+assert(pendingCommit == "Pending" and pendingSnapshot.State == "RecoveryPending", "Uncertain effect commit must be recoverable")
+local recoveredCommit = service:GetAbilityRequestStatus(context.MatchId, pendingSnapshot.AbilityRequestId)
+assert(recoveredCommit == "Succeeded", "Effect commit recovery failed")
+
+runtime.TelegraphDuration = 20
+runtime.CancelFailOnce = true
+local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilityId, "client-telegraph")
+assert(telegraphStatus == "Pending" and telegraphSnapshot.State == "Telegraphing", "Telegraph should remain pending")
+local phaseStatus = service:ApplyMatchPhase(context.MatchId, "Results", 2)
+assert(phaseStatus == "Succeeded", "Phase transition failed")
+runtime.CancelFailOnce = true
+local pendingCleanupStatus, pendingCleanupSnapshot = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
+assert(pendingCleanupStatus == "Pending" and pendingCleanupSnapshot.Stage == "Cleanup", "Failed telegraph cleanup must remain pending")
+local cancelledStatus = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
+assert(cancelledStatus == "Rejected", "Stale telegraph cleanup must reconcile before terminal cancellation")
+
+local archetypeStatus, archetype = service:GetArchetype(context.MatchId)
+assert(archetypeStatus == "Found" and archetype.ThreatArchetypeId == profile.ThreatArchetypeId, "Archetype snapshot mismatch")
+assert(service:GetReadiness(context.MatchId) == true, "Approved test catalog should report ready")
+
+assert(service:ApplyMatchPhase(context.MatchId, "Active", 3) == "Succeeded", "Active phase restart for shutdown test failed")
+runtime.StuckEffect = true
+local stuckStatus, stuckSnapshot = service:RequestAbility(player, abilityId, "client-stuck-effect")
+assert(stuckStatus == "Pending" and stuckSnapshot.State == "RecoveryPending", "Stuck effect must remain recoverable")
+local destroyPending, destroyReason = service:DestroyMatch(context.MatchId, "TestShutdown")
+assert(destroyPending == false and destroyReason ~= nil, "Shutdown must not report success with unresolved effect commit")
+runtime.StuckEffect = false
+local recoveredBeforeDestroy = service:GetAbilityRequestStatus(context.MatchId, stuckSnapshot.AbilityRequestId)
+assert(recoveredBeforeDestroy == "Succeeded", "Effect outcome must reconcile before shutdown")
+assert(service:DestroyMatch(context.MatchId, "TestComplete") == true, "Threat match cleanup failed")
+service:Destroy()
+print("ThreatService self-test: passed")

@@ -19,6 +19,7 @@ local REQUIRED_MODULES = table.freeze({
 	"ResourceService",
 	"CraftingService",
 	"ShelterService",
+	"ThreatAbilityCatalog",
 	"ThreatService",
 	"CombatService",
 	"SurvivorStateService",
