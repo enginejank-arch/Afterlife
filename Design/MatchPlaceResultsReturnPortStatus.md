@@ -41,9 +41,9 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 42 required modules. 32 are present on this branch; these 10 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 42 required modules. 33 are present on this branch; these 9 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
-- `ThreatService`, `CombatService`
+- `ThreatService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
 - `ReturnFailurePolicy`
@@ -131,3 +131,14 @@ The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoord
 - Downed/revive and reconnect are explicit config gates. No numeric bleed-out/revive values or reconnect policy are invented; reconnect requires an injected validator and exact MatchId/TransferId/RosterRevision/MapVersion identity.
 - RoleService now returns an assignment for every final roster member, including any explicitly SurvivorOnly eligibility entries, while only eligible candidates participate in Threat selection. Party membership is not used to exclude a Threat candidate.
 - The service is not yet composed into MatchPlace runtime; its module and tests do not imply live gameplay readiness.
+
+
+## CombatService implementation
+- Adds server-authoritative ApplyEffect, GetEffectStatus, BeginRevive, CommitRevive and CancelRevive operations.
+- Effect magnitude and status behavior are read only from a versioned server EffectCatalog; client-supplied Damage/Amount fields are rejected.
+- Effect application validates target role/state, match/map/phase identity, and an injected source authorization policy before changing health.
+- Damage reaching zero invokes SurvivorStateService.MarkDowned or MarkEliminated according to explicit DownedEnabled configuration; participant state and combat health commit together.
+- Status effects use explicit duration and stack policy from the catalog, with a required per-player capacity.
+- Revive requires explicit ReviveEnabled, configured duration/health, a server ReviveValidator, and a server OperationIdFactory. No numeric revive/health defaults are embedded.
+- Effect and revive operations have stable IDs, payload conflict detection and idempotent completion/cancellation.
+- The service is not yet constructed by MatchPlace runtime composition; no live combat or revive experience is claimed.
