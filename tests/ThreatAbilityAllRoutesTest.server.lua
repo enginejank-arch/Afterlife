@@ -79,6 +79,7 @@ for _, mapId in ipairs(mapIds) do
 		GetReadiness = function()
 			return { PendingEffectCount = 0 }, nil
 		end,
+		ValidateEffectDefinition = function() return true, nil end,
 	}
 	local combatEffects = {}
 	local combat = {
