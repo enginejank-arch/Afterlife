@@ -64,6 +64,7 @@ local ok, startupError = pcall(function()
 	playerDataService = PlayerDataServiceModule.new({
 		Players = Players,
 		DataStoreService = DataStoreService,
+		HttpService = HttpService,
 		Clock = os.time,
 	})
 	arrivalService = MatchArrivalServiceModule.new({
@@ -88,6 +89,8 @@ local ok, startupError = pcall(function()
 
 	monetizationService = MonetizationServiceModule.new({
 		MarketplaceService = MarketplaceService,
+		HttpService = HttpService,
+		CatalogVersion = MonetizationCatalog.Version,
 		Players = Players,
 		PlayerDataService = playerDataService,
 		ProfileSessionService = profileSessionService,
