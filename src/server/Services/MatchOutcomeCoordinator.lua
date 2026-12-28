@@ -52,8 +52,13 @@ end
 
 local function validateObjectiveSnapshot(matchContext: any, snapshot: any): (boolean, string?)
 	if typeof(snapshot) ~= "table" or snapshot.MatchId ~= matchContext.MatchId
-		or snapshot.MapId ~= matchContext.MapId then
+		or snapshot.MapId ~= matchContext.MapId
+		or snapshot.MapVersion ~= matchContext.MapVersion
+		or snapshot.RosterRevision ~= matchContext.RosterRevision then
 		return false, "ObjectiveSnapshotIdentityMismatch"
+	end
+	if typeof(matchContext.IsPaused) == "boolean" and snapshot.IsPaused ~= matchContext.IsPaused then
+		return false, "ObjectiveSnapshotPauseStateStale"
 	end
 	if typeof(snapshot.ExtractionReady) ~= "boolean" then
 		return false, "ObjectiveExtractionReadinessMissing"
@@ -126,6 +131,36 @@ function Coordinator:_policies(context: any)
 	return policies, nil
 end
 
+function Coordinator:ValidateStoredCandidate(matchContext: any, candidate: any)
+	if self._destroyed then return false, "ServiceDestroyed" end
+	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
+		or not nonEmpty(matchContext.MapId) or not nonEmpty(matchContext.MapVersion)
+		or not positiveInteger(matchContext.RosterRevision) then
+		return false, "InvalidOutcomeMatchContext"
+	end
+	local contextValid, contextReason = validateInitializedContext(self._contexts, matchContext)
+	if not contextValid then return false, contextReason end
+	if typeof(candidate) ~= "table"
+		or candidate.MatchId ~= matchContext.MatchId
+		or candidate.MapId ~= matchContext.MapId
+		or candidate.MapVersion ~= matchContext.MapVersion
+		or candidate.RosterRevision ~= matchContext.RosterRevision
+		or (candidate.Outcome ~= "SurvivorVictory" and candidate.Outcome ~= "ThreatVictory"
+			and candidate.Outcome ~= "Draw" and candidate.Outcome ~= "InvalidMatch"
+			and candidate.Outcome ~= "AbortedNoContest") then
+		return false, "StoredFinalizationCandidateIdentityMismatch"
+	end
+	local policies, policyReason = self:_policies(matchContext)
+	if policies == nil then return false, policyReason or "OwnerApprovedOutcomePoliciesRequired" end
+	if candidate.PolicyRevision ~= policies.PolicyRevision
+		or candidate.SurvivorVictoryPolicyVersion ~= policies.SurvivorVictoryPolicyVersion
+		or candidate.DisconnectPolicyVersion ~= policies.DisconnectPolicyVersion
+		or candidate.ResultDefinitionVersion ~= policies.ResultDefinitionVersion then
+		return false, "StoredFinalizationPolicyVersionMismatch"
+	end
+	return true, nil
+end
+
 function Coordinator:GetReadiness(matchContext: any)
 	if self._destroyed then return false, "ServiceDestroyed" end
 	if typeof(matchContext) ~= "table" or not nonEmpty(matchContext.MatchId)
@@ -181,7 +216,10 @@ function Coordinator:GetCanonicalSnapshot(matchContext: any, flags: any?)
 		return "Unavailable", nil, "ObjectiveOutcomeSnapshotUnavailable"
 	end
 	local objectiveValid, objectiveReason = validateObjectiveSnapshot(matchContext, objectiveSnapshot)
-	if not objectiveValid then return "Conflict", nil, objectiveReason end
+	if not objectiveValid then
+		local stalePause = objectiveReason == "ObjectiveSnapshotPauseStateStale"
+		return if stalePause then "Pending" else "Conflict", nil, objectiveReason
+	end
 	local policies, policyReason = self:_policies(matchContext)
 	if policies == nil then return "Pending", nil, policyReason end
 	local snapshot = table.clone(participantSnapshot)
