@@ -221,6 +221,7 @@ local recoveryService = MatchService.new({
 	SurvivorStateService = {
 		StateChanged = { Event = eventSignal() },
 		SetMatchPaused = function() return true end,
+		GetOutcomeSnapshot = function() return "Found", { Participants = {} }, nil end,
 	},
 	CombatService = fakeDomain(),
 	ThreatService = {
