@@ -1,7 +1,13 @@
 {
-  "name": "AFTERLIFE-MatchPlace",
+  "name": "RuinSeason-MatchPlace",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "RuinSeasonShared": {
+        "$path": "src/shared"
+      }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "AfterlifeServices": {

@@ -2,6 +2,12 @@
   "name": "RuinedSeason-Matchmaking-Tests",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "RuinSeasonShared": {
+        "$path": "src/shared"
+      }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "RuinedSeasonServices": {
@@ -62,6 +68,12 @@
         },
         "ReturnDestinationPolicyTest": {
           "$path": "tests/ReturnDestinationPolicyTest.server.lua"
+        },
+        "AudioCueCatalogTest": {
+          "$path": "tests/AudioCueCatalogTest.server.lua"
+        },
+        "AudioCueServicePolicyTest": {
+          "$path": "tests/AudioCueServicePolicyTest.server.lua"
         }
       }
     }
