@@ -48,6 +48,14 @@ local adapter = AdapterModule.new({
 	SourcePlaceId = 100, SourceJobId = "JOB_SOURCE",
 })
 
+local function waitFor(predicate: () -> boolean): boolean
+	for _ = 1, 100 do
+		if predicate() then return true end
+		task.wait(0.01)
+	end
+	return predicate()
+end
+
 local passed = 0
 local function expect(actual: any, expected: any, label: string)
 	if actual ~= expected then error(string.format("%s: expected %s, got %s", label, tostring(expected), tostring(actual))) end
@@ -87,8 +95,7 @@ run("valid source lock message calls PartyService and persists fenced acknowledg
 		GroupId = "GROUP_B", LobbyId = "LOBBY_B", LobbyRevision = 9,
 		GroupRevision = 10, GroupGeneration = 3,
 	} })
-	task.wait(0.05)
-	expect(lockAck ~= nil, true, "lock acknowledgement written")
+	expect(waitFor(function() return lockAck ~= nil end), true, "lock acknowledgement written")
 	expect(lockAck.WorkerId, "WORKER_B", "worker identity")
 	expect(lockAck.Fence, 8, "fencing token")
 	expect(lockAck.Lock.SourceJobId, "JOB_SOURCE", "source job proof")
@@ -102,8 +109,7 @@ run("wrong source JobId lock messages are ignored", function()
 		GroupId = "GROUP_B", LobbyId = "LOBBY_B", LobbyRevision = 9,
 		GroupRevision = 10, GroupGeneration = 3,
 	} })
-	task.wait(0.05)
-	expect(lockAck, nil, "foreign job rejected")
+	expect(waitFor(function() return lockAck == nil end), true, "foreign job rejected")
 end)
 
 run("valid unlock message releases local group and acknowledges durable unlock", function()
@@ -112,8 +118,7 @@ run("valid unlock message releases local group and acknowledges durable unlock",
 		GroupId = "GROUP_B", StartToken = "START_TOKEN", ExpectedLobbyRevision = 9,
 		ExpectedGroupRevision = 10, GroupGeneration = 3,
 	} })
-	task.wait(0.05)
-	expect(unlockAck ~= nil, true, "unlock acknowledgement written")
+	expect(waitFor(function() return unlockAck ~= nil end), true, "unlock acknowledgement written")
 	expect(unlockAck.SourceJobId, "JOB_SOURCE", "unlock source job")
 	expect(unlockAck.UnlockId, "UNLOCK_A", "unlock identity")
 	expect(unlockAck.ShouldRequeue, true, "requeue outcome preserved")
