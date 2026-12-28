@@ -146,8 +146,10 @@ statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 statusLabel.Text = "STATUS · WAITING"
 statusLabel.Parent = panel
 
-local inventoryLabel = Instance.new("TextLabel")
+local inventoryLabel = Instance.new("TextButton")
 inventoryLabel.Name = "InventorySummary"
+inventoryLabel.Selectable = true
+inventoryLabel.AutoButtonColor = false
 inventoryLabel.BackgroundTransparency = 1
 inventoryLabel.Position = UDim2.fromOffset(14, 164)
 inventoryLabel.Size = UDim2.new(1, -28, 0, 58)
@@ -191,6 +193,112 @@ settingsPanel.BorderSizePixel = 0
 settingsPanel.Visible = false
 settingsPanel.Active = true
 settingsPanel.Parent = gui
+
+local inventoryPanel = Instance.new("Frame")
+inventoryPanel.Name = "InventoryScreen"
+inventoryPanel.Position = UDim2.fromOffset(18, 18)
+inventoryPanel.Size = UDim2.new(1, -36, 0, 400)
+local inventorySizeConstraint = Instance.new("UISizeConstraint")
+inventorySizeConstraint.MinSize = Vector2.new(220, 400)
+inventorySizeConstraint.MaxSize = Vector2.new(320, 400)
+inventorySizeConstraint.Parent = inventoryPanel
+inventoryPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
+inventoryPanel.BackgroundTransparency = 0.04
+inventoryPanel.BorderSizePixel = 0
+inventoryPanel.Visible = false
+inventoryPanel.Active = true
+inventoryPanel.Parent = gui
+local inventoryPanelCorner = Instance.new("UICorner")
+inventoryPanelCorner.CornerRadius = UDim.new(0, 8)
+inventoryPanelCorner.Parent = inventoryPanel
+local inventoryPanelStroke = Instance.new("UIStroke")
+inventoryPanelStroke.Color = Color3.fromRGB(83, 101, 119)
+inventoryPanelStroke.Parent = inventoryPanel
+
+local inventoryHeader = Instance.new("Frame")
+inventoryHeader.Name = "InventoryHeader"
+inventoryHeader.BackgroundTransparency = 1
+inventoryHeader.Position = UDim2.fromOffset(12, 4)
+inventoryHeader.Size = UDim2.new(1, -24, 0, 40)
+inventoryHeader.Parent = inventoryPanel
+
+local inventoryTitle = Instance.new("TextLabel")
+inventoryTitle.BackgroundTransparency = 1
+inventoryTitle.Position = UDim2.fromOffset(2, 8)
+inventoryTitle.Size = UDim2.new(1, -82, 0, 24)
+inventoryTitle.Font = Enum.Font.GothamSemibold
+inventoryTitle.TextSize = 14
+inventoryTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
+inventoryTitle.TextXAlignment = Enum.TextXAlignment.Left
+inventoryTitle.Text = "INVENTORY"
+inventoryTitle.Parent = inventoryHeader
+
+local inventoryCloseButton = Instance.new("TextButton")
+inventoryCloseButton.Name = "CloseInventory"
+inventoryCloseButton.AnchorPoint = Vector2.new(1, 0)
+inventoryCloseButton.Position = UDim2.new(1, 0, 0, 4)
+inventoryCloseButton.Size = UDim2.fromOffset(72, 32)
+inventoryCloseButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+inventoryCloseButton.BorderSizePixel = 0
+inventoryCloseButton.Font = Enum.Font.GothamSemibold
+inventoryCloseButton.TextSize = 10
+inventoryCloseButton.TextColor3 = Color3.fromRGB(235, 239, 243)
+inventoryCloseButton.Text = "CLOSE"
+inventoryCloseButton.Selectable = true
+inventoryCloseButton.Parent = inventoryHeader
+local inventoryCloseCorner = Instance.new("UICorner")
+inventoryCloseCorner.CornerRadius = UDim.new(0, 5)
+inventoryCloseCorner.Parent = inventoryCloseButton
+
+local inventoryCarryLabel = Instance.new("TextLabel")
+inventoryCarryLabel.BackgroundTransparency = 1
+inventoryCarryLabel.Position = UDim2.fromOffset(14, 48)
+inventoryCarryLabel.Size = UDim2.new(1, -28, 0, 18)
+inventoryCarryLabel.Font = Enum.Font.GothamSemibold
+inventoryCarryLabel.TextSize = 11
+inventoryCarryLabel.TextColor3 = Color3.fromRGB(191, 204, 216)
+inventoryCarryLabel.TextXAlignment = Enum.TextXAlignment.Left
+inventoryCarryLabel.Text = "CARRY · WAITING FOR SERVER STATE"
+inventoryCarryLabel.Parent = inventoryPanel
+
+local inventoryWeightBar = Instance.new("Frame")
+inventoryWeightBar.Position = UDim2.fromOffset(14, 70)
+inventoryWeightBar.Size = UDim2.new(1, -28, 0, 7)
+inventoryWeightBar.BackgroundColor3 = Color3.fromRGB(55, 65, 75)
+inventoryWeightBar.BorderSizePixel = 0
+inventoryWeightBar.ClipsDescendants = true
+inventoryWeightBar.Parent = inventoryPanel
+local inventoryWeightFill = Instance.new("Frame")
+inventoryWeightFill.Size = UDim2.new(0, 0, 1, 0)
+inventoryWeightFill.BackgroundColor3 = Color3.fromRGB(91, 151, 132)
+inventoryWeightFill.BorderSizePixel = 0
+inventoryWeightFill.Parent = inventoryWeightBar
+
+local inventoryScroll = Instance.new("ScrollingFrame")
+inventoryScroll.Name = "InventoryItems"
+inventoryScroll.Position = UDim2.fromOffset(12, 86)
+inventoryScroll.Size = UDim2.new(1, -24, 1, -98)
+inventoryScroll.BackgroundTransparency = 1
+inventoryScroll.BorderSizePixel = 0
+inventoryScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+inventoryScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+inventoryScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+inventoryScroll.ScrollBarThickness = 6
+inventoryScroll.Parent = inventoryPanel
+
+local inventoryRowsLayout = Instance.new("UIListLayout")
+inventoryRowsLayout.Padding = UDim.new(0, 5)
+inventoryRowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+inventoryRowsLayout.Parent = inventoryScroll
+local inventoryScrollPadding = Instance.new("UIPadding")
+inventoryScrollPadding.PaddingTop = UDim.new(0, 4)
+inventoryScrollPadding.PaddingBottom = UDim.new(0, 8)
+inventoryScrollPadding.PaddingLeft = UDim.new(0, 4)
+inventoryScrollPadding.PaddingRight = UDim.new(0, 4)
+inventoryScrollPadding.Parent = inventoryScroll
+local inventoryRows = {}
+local lastInventoryRevision = nil
+
 local settingsCorner = Instance.new("UICorner")
 settingsCorner.CornerRadius = UDim.new(0, 8)
 settingsCorner.Parent = settingsPanel
@@ -317,6 +425,50 @@ settingsCloseButton.Activated:Connect(function()
 	GuiService.SelectedObject = settingsButton
 end)
 
+inventoryLabel.Activated:Connect(function()
+	if not inventoryLabel.Visible then return end
+	panel.Visible = false
+	settingsPanel.Visible = false
+	inventoryPanel.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = inventoryCloseButton
+	end
+end)
+
+inventoryCloseButton.Activated:Connect(function()
+	inventoryPanel.Visible = false
+	panel.Visible = true
+	GuiService.SelectedObject = inventoryLabel
+end)
+
+local function clearInventoryRows()
+	for _, row in ipairs(inventoryRows) do row:Destroy() end
+	table.clear(inventoryRows)
+end
+
+local function addInventoryRow(textValue: string, order: number)
+	local row = Instance.new("TextLabel")
+	row.Name = "InventoryItem"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -8, 0, 34)
+	row.BackgroundColor3 = if settings:Get("HighContrast")
+		then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(36, 47, 60)
+	row.BackgroundTransparency = 0.08
+	row.BorderSizePixel = 0
+	row.Font = Enum.Font.Gotham
+	row.TextSize = math.floor(12 * settings:Get("TextScale"))
+	row.TextColor3 = if settings:Get("HighContrast")
+		then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(220, 228, 235)
+	row.TextXAlignment = Enum.TextXAlignment.Left
+	row.TextTruncate = Enum.TextTruncate.AtEnd
+	row.Text = "  " .. textValue
+	row.Parent = inventoryScroll
+	local rowCorner = Instance.new("UICorner")
+	rowCorner.CornerRadius = UDim.new(0, 5)
+	rowCorner.Parent = row
+	table.insert(inventoryRows, row)
+end
+
 local function applyAudioSettings()
 	local musicGroup = SoundService:FindFirstChild("Music")
 	if musicGroup ~= nil and musicGroup:IsA("SoundGroup") then
@@ -332,6 +484,15 @@ local function refreshSettings()
 	local contrast = settings:Get("HighContrast")
 	panel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
 	settingsPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	inventoryPanel.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(17, 24, 34)
+	inventoryPanelStroke.Color = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(83, 101, 119)
+	inventoryCarryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	inventoryWeightFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
+	inventoryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
+	for _, row in ipairs(inventoryRows) do
+		row.BackgroundColor3 = if contrast then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(36, 47, 60)
+		row.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(220, 228, 235)
+	end
 	healthFill.BackgroundColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(91, 151, 132)
 	inventoryLabel.TextColor3 = if contrast then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(191, 204, 216)
 	local scale = settings:Get("TextScale")
@@ -339,12 +500,17 @@ local function refreshSettings()
 	phase.TextSize = math.floor(13 * scale)
 	settingsTitle.TextSize = math.floor(14 * scale)
 	settingsCloseButton.TextSize = math.floor(10 * scale)
+	inventoryTitle.TextSize = math.floor(14 * scale)
+	inventoryCloseButton.TextSize = math.floor(10 * scale)
+	inventoryCarryLabel.TextSize = math.floor(11 * scale)
+	inventoryLabel.TextSize = math.floor(10 * scale)
 	settingsButton.TextSize = math.floor(10 * scale)
 	detail.TextSize = math.floor(11 * scale)
 	conditionLabel.TextSize = math.floor(11 * scale)
 	healthLabel.TextSize = math.floor(10 * scale)
 	statusLabel.TextSize = math.floor(10 * scale)
 	inventoryLabel.TextSize = math.floor(10 * scale)
+	for _, row in ipairs(inventoryRows) do row.TextSize = math.floor(12 * scale) end
 	for key, item in pairs(settingButtons) do
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
@@ -457,23 +623,40 @@ local function render()
 	local inventorySnapshot = state:GetDomainSnapshot("Inventory")
 	local inventoryPayload = inventorySnapshot and inventorySnapshot.Payload
 	if typeof(inventoryPayload) == "table" and typeof(inventoryPayload.Items) == "table"
-		and isFiniteNumber(inventoryPayload.CurrentWeight) and isFiniteNumber(inventoryPayload.MaxWeight) then
-		local itemLines = {}
-		for index, item in ipairs(inventoryPayload.Items) do
-			if index > 3 then break end
-			if typeof(item) == "table" and typeof(item.ItemId) == "string"
-				and isFiniteNumber(item.Quantity) then
-				table.insert(itemLines, string.format("%s ×%d", item.ItemId, math.floor(item.Quantity)))
-			end
-		end
-		if #inventoryPayload.Items > 3 then
-			table.insert(itemLines, string.format("+%d more", #inventoryPayload.Items - 3))
-		end
+		and isFiniteNumber(inventoryPayload.CurrentWeight) and isFiniteNumber(inventoryPayload.MaxWeight)
+		and inventoryPayload.MaxWeight > 0 then
+		local itemCount = #inventoryPayload.Items
 		local carryLine = string.format("INVENTORY · CARRY %.1f / %.1f",
 			inventoryPayload.CurrentWeight, inventoryPayload.MaxWeight)
-		inventoryLabel.Text = carryLine .. (if #itemLines > 0 then "\n" .. table.concat(itemLines, "  ·  ") else "\nEMPTY")
+		inventoryLabel.Text = carryLine .. string.format("\n%d STACKS · SELECT TO VIEW", itemCount)
+		inventoryCarryLabel.Text = string.format("CARRY WEIGHT · %.1f / %.1f",
+			inventoryPayload.CurrentWeight, inventoryPayload.MaxWeight)
+		inventoryWeightFill.Size = UDim2.new(
+			math.clamp(inventoryPayload.CurrentWeight / inventoryPayload.MaxWeight, 0, 1), 0, 1, 0
+		)
+		if lastInventoryRevision ~= inventorySnapshot.DomainRevision then
+			clearInventoryRows()
+			if itemCount == 0 then
+				addInventoryRow("No items carried", 1)
+			else
+				for index, item in ipairs(inventoryPayload.Items) do
+					if typeof(item) == "table" and typeof(item.ItemId) == "string"
+						and isFiniteNumber(item.Quantity) then
+						addInventoryRow(string.format("%s   × %d",
+							item.ItemId, math.floor(item.Quantity)), index)
+					end
+				end
+			end
+			lastInventoryRevision = inventorySnapshot.DomainRevision
+		end
 	else
-		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE"
+		inventoryLabel.Text = "INVENTORY · WAITING FOR SERVER STATE\nSELECT WHEN READY"
+		inventoryCarryLabel.Text = "CARRY WEIGHT · WAITING FOR SERVER STATE"
+		inventoryWeightFill.Size = UDim2.new(0, 0, 1, 0)
+		if lastInventoryRevision ~= nil then
+			clearInventoryRows()
+			lastInventoryRevision = nil
+		end
 	end
 end
 
