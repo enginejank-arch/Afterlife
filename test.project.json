@@ -20,6 +20,15 @@
         },
         "MatchmakingQueueServiceTest": {
           "$path": "tests/MatchmakingQueueServiceTest.server.lua"
+        },
+        "MatchResultsRepositoryTest": {
+          "$path": "tests/MatchResultsRepositoryTest.server.lua"
+        },
+        "ReturnArrivalServiceTest": {
+          "$path": "tests/ReturnArrivalServiceTest.server.lua"
+        },
+        "ReturnToHubCoordinatorTest": {
+          "$path": "tests/ReturnToHubCoordinatorTest.server.lua"
         }
       }
     }
