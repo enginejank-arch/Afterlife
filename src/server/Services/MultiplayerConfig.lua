@@ -18,6 +18,8 @@ local Config = {
 	-- Replace only through an approved design decision.
 	ReadinessPolicy = "AllReady",
 	ReadinessPolicyStatus = "Provisional",
+	-- Version-fence the server-authored MatchPlace snapshot protocol.
+	MatchConfigVersion = "match-config.v1",
 
 	-- PROVISIONAL: 25 seconds leaves a 5-second margin under Roblox's
 	-- 30-second BindToClose window. The single ShutdownCoordinator owns the budget.
@@ -144,6 +146,9 @@ function Config.Validate(config: any?): (boolean, string?)
 		return false, "InvalidShutdownDrainBudget"
 	end
 	if value.ReadinessPolicy ~= "AllReady" then return false, "ReadinessPolicyRequired" end
+	if typeof(value.MatchConfigVersion) ~= "string" or value.MatchConfigVersion == "" then
+		return false, "MatchConfigVersionRequired"
+	end
 	if typeof(value.RewardRecovery) ~= "table"
 		or not isFiniteNumber(value.RewardRecovery.MaxAttempts)
 		or value.RewardRecovery.MaxAttempts < 1
