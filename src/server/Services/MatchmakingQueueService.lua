@@ -174,7 +174,6 @@ function QueueService:QueueGroup(player: any)
 		if not rolledBack then self:_log("QueueRollbackFailed", tostring(rollbackReason)) end
 		return false, nil, enqueueReason or "QueuePersistencePending"
 	end
-	self:_publish(TOPICS.Lock, { WakeOnly = true, SourceJobId = self._jobId })
 	return true, saved, nil
 end
 
@@ -289,6 +288,10 @@ function QueueService:_handleDispatch(message: any)
 		self:_log("CompositeGroupDispatchDeferred", { MatchId = item.MatchId, GroupId = item.GroupId, Reason = tostring(transferId) })
 		return false
 	end
+	if not validId(transferId) then
+		self:_log("CompositeTransferIdMissing", { MatchId = item.MatchId, GroupId = item.GroupId })
+		return false
+	end
 	local acknowledged, ackReason = self._queueRepository:AcknowledgeDispatch(
 		self._jobId, item.OutboxId, message.AttemptId, transferId
 	)
@@ -375,7 +378,9 @@ function QueueService:_processReadyReservations()
 		)
 		if not prepared or composite == nil then
 			if prepareReason == "MapNotRuntimeReady" or prepareReason == "InvalidMapId"
-				or prepareReason == "InvalidRoster" or prepareReason == "InvalidGroups" then
+				or prepareReason == "InvalidRoster" or prepareReason == "InvalidGroups"
+				or prepareReason == "InvalidSourceGroup" or prepareReason == "InvalidGroupMembers"
+				or prepareReason == "InvalidPartySize" or prepareReason == "InvalidSoloGroup" then
 				self._queueRepository:AbortReservation(self._jobId, self._fence, reservation.ReservationId, prepareReason)
 			else
 				self:_log("CompositePrepareDeferred", tostring(prepareReason))
