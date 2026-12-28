@@ -61,8 +61,8 @@ local function validateAbilityProfile(profile: any, mapId: string, mapVersion: s
 		or not positive(profile.TelegraphSeconds) or not positive(profile.ActiveSeconds)
 		or not positive(profile.RangeStuds) or not positive(profile.MaxTargets)
 		or profile.MaxTargets % 1 ~= 0 or typeof(profile.RequireLineOfSight) ~= "boolean"
-		or profile.CooldownStartPolicy ~= "OnEffectCommit"
-		or profile.ResourceConsumptionPolicy ~= "OnEffectCommit"
+		or (profile.CooldownStartPolicy ~= "OnReservation" and profile.CooldownStartPolicy ~= "OnTelegraphStart" and profile.CooldownStartPolicy ~= "OnEffectCommit")
+		or (profile.ResourceConsumptionPolicy ~= "OnReservation" and profile.ResourceConsumptionPolicy ~= "OnTelegraphStart" and profile.ResourceConsumptionPolicy ~= "OnEffectCommit")
 		or typeof(profile.AllowedRegionIds) ~= "table" or #profile.AllowedRegionIds == 0
 		or not nonEmpty(profile.TelegraphEffectDefinitionId)
 		or not nonEmpty(profile.TelegraphEffectDefinitionVersion) then
