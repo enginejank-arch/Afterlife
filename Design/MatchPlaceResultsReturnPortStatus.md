@@ -41,12 +41,12 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 27 are present on this branch; these 13 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 40 required modules. 28 are present on this branch; these 12 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `ReturnDestinationPolicy`, `PartyContinuityPolicy`, `ReturnFailurePolicy`
+- `PartyContinuityPolicy`, `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
 - `MatchResultsStoreProvider`
 
@@ -68,7 +68,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 13 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 12 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -93,3 +93,11 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 
 ### Readiness-gate naming correction
 The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoordinator` constructor dependency. The previous `ReturnContinuityPolicy` name was not consumed by the implementation and would have allowed the real party-continuity dependency to remain untracked.
+
+
+## ReturnDestinationPolicy
+- Provides a deterministic, versioned return destination policy using only the configured LobbyPlaceId.
+- Requires configured, distinct LobbyPlaceId and MatchPlaceId values; validates source match identity and rejects any record that attempts to redirect to an unapproved LobbyPlace or claims the wrong MatchPlace source.
+- Returns the exact policy version expected by ReturnToHubCoordinator.
+- Adds ReturnDestinationPolicyTest for valid, mismatched and unapproved destinations.
+- No place IDs are invented; the existing MultiplayerConfig values remain the source of truth.

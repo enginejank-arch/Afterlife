@@ -59,6 +59,9 @@
         },
         "ResultBuilderValidatorTest": {
           "$path": "tests/ResultBuilderValidatorTest.server.lua"
+        },
+        "ReturnDestinationPolicyTest": {
+          "$path": "tests/ReturnDestinationPolicyTest.server.lua"
         }
       }
     }
