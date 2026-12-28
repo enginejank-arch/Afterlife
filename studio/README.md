@@ -1,0 +1,38 @@
+# Five-map greybox authoring
+
+This directory contains a Roblox Studio Command Bar generator for the five owner-approved Ruined Season V1 map identities.
+
+## Run
+
+1. Open a local Studio place with the Ruined Season source project.
+2. Open `studio/BuildFiveMapGreyboxes.lua`.
+3. Copy the complete source into Studio's Command Bar and execute it.
+4. Inspect `Workspace/AfterlifeGreyboxMaps`.
+5. Review each map using `Design/GreyboxReviewChecklist.md`.
+
+The generator replaces only `Workspace.AfterlifeGreyboxMaps`. It does not edit ServerStorage, publish, upload assets, or alter runtime admission.
+
+## Output status
+
+Every generated model carries the complete provisional map version bundle (MapVersion, ContentRevision, ObjectiveGraphVersion, ItemCatalogVersion, ResourceNodeSetVersion, RecipeCatalogVersion, ShelterRegionSetVersion, ThreatAbilityCatalogVersion and AccessibilityProfileVersion); every version remains `TBD`. It also records the survival pillar and threat archetype identity. Every generated model is marked:
+- `PrototypeOnly=true`
+- `RuntimeReady=false`
+- `ManifestStatus=DesignOnly`
+- `MapVersion="TBD"`
+- `NumericTuningApproved=false`
+
+The generated geometry is deliberately provisional. Coordinates, dimensions, routes, resource locations, shelters and marker placement are greybox placeholders for Studio traversal review. The objective graph IDs and dependency edges are transcribed from the canonical map specifications; progress thresholds, item requirements, costs, cooldowns, warning/active durations, yields, health and all other numeric tuning are not invented.
+
+The generator creates semantic folders and marker candidates to accelerate authoring, including provisional boundary walls and two non-enforcing opening review volumes (Survivor opening pocket and first objective interaction). The review volumes explicitly set `GameplayProtectionImplemented=false`; they do not grant immunity or alter runtime targeting. Objective prompts are disabled, ability definitions are incomplete, and the output is not a playable match template. MapLoader and MatchService must continue to fail closed for these prototypes.
+
+## Map-specific greybox goals
+
+- Hollow Forest: forest-edge opening, woodland loop, research-facility exterior/interior, optional underground branch, clearing and extraction bypass.
+- Forgotten Valley: town/civic/utility districts, flood corridor, mountain evacuation route, high-ground and underground shelter candidates.
+- Rookery Fairgrounds: main gate, midway loop, mirror pavilion, carousel/grandstand, service yard, maintenance bypass, first-aid pavilion and perimeter gate.
+- Ashglass Foundry: receiving yard, furnace hall, casting floor, pump/cooling plant, maintenance bypass, control loft, shipping bay and shelter.
+- Cinderline Ridge: ranger station, water infrastructure, firebreak, quarry bypass, ridge road, lookout, campground shelter and evacuation staging.
+
+## Production boundary
+
+These are blockout primitives, not final art, licensed assets, collision-certified routes, balance-approved hazard volumes or accessibility-approved layouts. Review actual traversability and all required solo objective routes in Roblox Studio before promoting any map manifest or setting RuntimeReady.
