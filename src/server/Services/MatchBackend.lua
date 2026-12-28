@@ -55,16 +55,14 @@ local function preparedMatch(record: any): any
 	}
 end
 
-local function recordKey(lobbyId: string): string
-	return "L_" .. lobbyId
-end
-
 function MatchBackend.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.TeleportService ~= nil, "TeleportServiceRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
-	assert(dependencies.DataStoreService ~= nil, "DataStoreServiceRequired")
+	assert(typeof(dependencies.MatchRecordRepository) == "table", "MatchRecordRepositoryRequired")
+	assert(typeof(dependencies.MatchRecordRepository.Read) == "function", "MatchRecordRepositoryReadRequired")
+	assert(typeof(dependencies.MatchRecordRepository.Update) == "function", "MatchRecordRepositoryUpdateRequired")
 	assert(typeof(dependencies.Config) == "table", "ConfigRequired")
 
 	local self = setmetatable({}, MatchBackend)
@@ -74,7 +72,7 @@ function MatchBackend.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	self._config = dependencies.Config
 	self._logger = dependencies.Logger
-	self._store = dependencies.DataStoreService:GetDataStore("AFTERLIFE_MatchTransfers_v1")
+	self._repository = dependencies.MatchRecordRepository
 	self._inFlight = {}
 	self._activeByUserId = {}
 	self._destroyed = false
@@ -112,19 +110,11 @@ function MatchBackend:_log(eventName: string, details: any?)
 end
 
 function MatchBackend:_read(lobbyId: string)
-	local ok, result = pcall(function()
-		return self._store:GetAsync(recordKey(lobbyId))
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Read(lobbyId)
 end
 
 function MatchBackend:_write(lobbyId: string, transform: (any) -> any)
-	local ok, result = pcall(function()
-		return self._store:UpdateAsync(recordKey(lobbyId), transform)
-	end)
-	if not ok then return nil, "Pending" end
-	return result, nil
+	return self._repository:Update(lobbyId, transform)
 end
 
 function MatchBackend:_validateSnapshot(snapshot: any): (boolean, string?, {number}?, {any}?)
