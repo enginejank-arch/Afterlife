@@ -122,8 +122,9 @@ local function canAppendToFormingMatch(match: any, candidate: any, now: number, 
 	local nextSize = rosterSize + #candidate.Members
 	if nextSize > config.MaximumPlayers then return false end
 	local nextHasController = hasControllerCandidate or candidate.RoleEligibility == "ControllerOrSurvivor"
-	-- Preserve one participant slot for a solo Threat candidate. A premade
-	-- party can never consume the final slot while the roster has no candidate.
+	-- Keep one slot for an additional controller-eligible group until one has
+	-- been admitted. Under OD-070 a whole party may supply that candidate; the
+	-- group remains indivisible and is never split to satisfy the reservation.
 	if not nextHasController and nextSize >= config.MaximumPlayers then return false end
 	return true
 end
@@ -214,8 +215,9 @@ function Policy.BuildRoster(groups: {any}, mapId: string, now: number, config: a
 	end
 
 	-- Subset-sum is bounded by the 12-player cap. Keep separate states for
-	-- controller-eligible and Survivor-only subsets. A roster without a solo
-	-- controller candidate is never launchable, regardless of its size.
+	-- controller-eligible and legacy SurvivorOnly subsets. OD-070 normalizes
+	-- admitted parties to controller-eligible; a roster without any eligible
+	-- candidate is never launchable, regardless of its size.
 	local bestBySize: {[number]: {[boolean]: any}} = {
 		[0] = {
 			[false] = { Groups = {}, Indices = {} },
