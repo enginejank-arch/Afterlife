@@ -312,11 +312,15 @@ function Service:_cancelRequest(match: any, record: any, reasonCode: string)
 		record.Reservation = nil
 	end
 	local now = self._now()
-	record.State = "Cancelled"
+	local terminalState = record.CleanupTerminalState or "Cancelled"
+	record.State = terminalState
 	record.Stage = "Completed"
 	record.CancelReasonCode = reasonCode
-	record.Reason = reasonCode
+	if terminalState == "Cancelled" then record.Reason = reasonCode
+	else record.Reason = record.CleanupFinalReason or record.Reason end
 	record.CompletedAt = if isFinite(now) then now else nil
+	record.CleanupTerminalState = nil
+	record.CleanupFinalReason = nil
 	match.Revision += 1
 	return true, nil
 end
@@ -350,9 +354,13 @@ function Service:_commitRequest(match: any, record: any)
 		record.State = "RecoveryPending"
 		record.Reason = reason or "EffectCommitPending"
 	else
-		record.State = "Rejected"
-		record.Reason = reason or "EffectCommitRejected"
-		pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+		record.CleanupTerminalState = "Rejected"
+		record.CleanupFinalReason = reason or "EffectCommitRejected"
+		record.State = "RecoveryPending"
+		record.Stage = "Cleanup"
+		record.CleanupTelegraphRequired = false
+		local cleaned, cleanupReason = self:_cancelRequest(match, record, "EffectCommitRejected")
+		if not cleaned then record.Reason = cleanupReason end
 	end
 	match.Revision += 1
 end
@@ -388,16 +396,24 @@ function Service:_advanceRequest(match: any, record: any)
 			return "Pending", self:_requestSnapshot(record), record.Reason
 		end
 		if status ~= "Succeeded" and status ~= "AlreadyApplied" then
-			record.State = "Rejected"
-			record.Reason = reason or "TelegraphStartRejected"
-			pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+			record.CleanupTerminalState = "Rejected"
+			record.CleanupFinalReason = reason or "TelegraphStartRejected"
+			record.State = "RecoveryPending"
+			record.Stage = "Cleanup"
+			record.CleanupTelegraphRequired = true
+			local cleaned, cleanupReason = self:_cancelRequest(match, record, "TelegraphStartRejected")
+			if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
 			return "Rejected", self:_requestSnapshot(record), record.Reason
 		end
 		if typeof(telegraphSnapshot) ~= "table" or not isFinite(telegraphSnapshot.DurationSeconds)
 			or telegraphSnapshot.DurationSeconds < 0 then
-			record.State = "Rejected"
-			record.Reason = "InvalidTelegraphSnapshot"
-			pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, record.Reason)
+			record.CleanupTerminalState = "Rejected"
+			record.CleanupFinalReason = "InvalidTelegraphSnapshot"
+			record.State = "RecoveryPending"
+			record.Stage = "Cleanup"
+			record.CleanupTelegraphRequired = true
+			local cleaned, cleanupReason = self:_cancelRequest(match, record, "InvalidTelegraphSnapshot")
+			if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
 			return "Rejected", self:_requestSnapshot(record), record.Reason
 		end
 		record.Stage = "EffectCommit"
