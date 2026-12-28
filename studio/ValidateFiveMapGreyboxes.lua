@@ -396,7 +396,8 @@ for mapId, spec in pairs(expected) do
 			or seenShelterIds[zoneId] or shelter:GetAttribute("PrototypeOnly") ~= true
 			or shelter:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
 			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId)
-			or typeof(shelter:GetAttribute("AllowedBuildables")) ~= "string"
+			or typeof(shelter:GetAttribute("CandidateAllowedBuildables")) ~= "string"
+			or shelter:GetAttribute("AllowedBuildables") ~= nil
 			or shelter:GetAttribute("FootprintBoundsStatus") ~= "TBD_MAP_ASSET"
 			or shelter:GetAttribute("StructureLimitStatus") ~= "TBD_POSITIVE_INTEGER"
 			or shelter:GetAttribute("PlacementValidationImplemented") ~= false then
