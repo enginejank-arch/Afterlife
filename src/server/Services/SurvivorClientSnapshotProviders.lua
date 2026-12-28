@@ -3,6 +3,7 @@
 -- The providers deliberately expose only the invoking player's own state.
 
 local Providers = {}
+local SurvivorObjectiveSnapshotProvider = require(script.Parent:WaitForChild("SurvivorObjectiveSnapshotProvider"))
 
 local function validRevision(value: any): boolean
 	return typeof(value) == "number" and value == value and value > 0
@@ -119,6 +120,15 @@ function Providers.new(dependencies: any)
 		SurvivorState = survivorProvider,
 		Combat = combatProvider,
 	}
+	if dependencies.ObjectiveService ~= nil or dependencies.RoleService ~= nil then
+		assert(dependencies.ObjectiveService ~= nil and dependencies.RoleService ~= nil,
+			"ObjectiveServiceAndRoleServiceRequired")
+		providers.Objectives = SurvivorObjectiveSnapshotProvider.new({
+			ObjectiveService = dependencies.ObjectiveService,
+			RoleService = dependencies.RoleService,
+			IsPlayer = isPlayer,
+		})
+	end
 	if dependencies.InventoryService ~= nil then
 		assert(typeof(dependencies.InventoryService) == "table", "InventoryServiceInvalid")
 		assert(typeof(dependencies.InventoryService.GetInventorySnapshot) == "function",
