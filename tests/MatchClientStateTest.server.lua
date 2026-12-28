@@ -31,6 +31,7 @@ local state = MatchClientState.new()
 local accepted, reason = state:ApplySnapshot(snapshot({ Payload = { OwnRole = "Survivor" } }))
 expect(accepted and reason == nil, "accept initial snapshot")
 expect(state:GetView().Phase == "Active", "publish phase from server")
+expect(state:GetView().MapVersion == "map-v1", "publish map version in defensive view")
 local matchDomain = state:GetDomainSnapshot("Match")
 expect(matchDomain ~= nil and matchDomain.Payload.OwnRole == "Survivor", "read server-owned domain payload")
 matchDomain.Payload.OwnRole = "Threat"
@@ -86,5 +87,14 @@ accepted, reason = state:ApplyResponse({
 	ProtocolVersion = "1", RequestId = "request-2", Status = "Invented",
 })
 expect(not accepted and reason == "InvalidResponseEnvelope", "reject unknown response status")
+
+local emptyInventoryState = MatchClientState.new()
+accepted, reason = emptyInventoryState:ApplySnapshot(snapshot({
+	DomainType = "Inventory", DomainRevision = 0, Payload = { Items = {}, CurrentWeight = 0, MaxWeight = 20 },
+}))
+expect(accepted and reason == nil, "accept initial empty inventory at revision zero")
+expect(emptyInventoryState:GetDomainSnapshot("Inventory").DomainRevision == 0, "retain zero domain revision")
+accepted, reason = emptyInventoryState:ApplySnapshot(snapshot({ DomainType = "Inventory", DomainRevision = -1 }))
+expect(not accepted and reason == "InvalidSnapshotEnvelope", "reject negative snapshot domain revision")
 
 print("MatchClientStateTest: passed")
