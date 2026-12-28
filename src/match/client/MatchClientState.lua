@@ -86,7 +86,8 @@ function MatchClientState:ApplySnapshot(envelope: any): (boolean, string?)
 	local previousDomainRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousDomainRevision then return false, "StaleDomainRevision" end
 	local existingDomainSnapshot = self._domainSnapshots[envelope.DomainType]
-	local duplicateDomainSnapshot = envelope.DomainRevision == previousDomainRevision and existingDomainSnapshot ~= nil
+	local duplicateDomainSnapshot = existingDomainSnapshot ~= nil
+		and envelope.DomainRevision == existingDomainSnapshot.DomainRevision
 	if duplicateDomainSnapshot and existingDomainSnapshot.SnapshotType ~= envelope.SnapshotType then
 		return false, "SnapshotTypeConflict"
 	end
@@ -119,11 +120,15 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		or not isNonEmptyString(envelope.ProtocolVersion)
 		or not isNonEmptyString(envelope.EventId)
 		or not isNonEmptyString(envelope.MatchId)
-		or not isNonEmptyString(envelope.MapVersion)
+		or not isNonEmptyString(envelope.MapId)
+		or not isVersionValue(envelope.MapVersion)
+		or not isNonEmptyString(envelope.MatchConfigVersion)
 		or not isRevision(envelope.PhaseRevision)
 		or not isNonEmptyString(envelope.DomainType)
 		or not isRevision(envelope.DomainRevision)
-		or not isNonEmptyString(envelope.EventType) then
+		or not isNonEmptyString(envelope.EventType)
+		or typeof(envelope.Payload) ~= "table"
+		or (envelope.OperationId ~= nil and not isNonEmptyString(envelope.OperationId)) then
 		return false, "InvalidNotificationEnvelope"
 	end
 	if self._matchId == nil then return false, "MatchSnapshotRequired" end
@@ -135,6 +140,7 @@ function MatchClientState:ApplyNotification(envelope: any): (boolean, string?)
 		return false, "NotificationIdentityMismatch"
 	end
 	if envelope.PhaseRevision < self._phaseRevision then return false, "StalePhaseRevision" end
+	if envelope.PhaseRevision > self._phaseRevision then return false, "FuturePhaseRevision" end
 	if self._seenEvents[envelope.EventId] then return false, "DuplicateEvent" end
 	local previousRevision = self._domainRevisions[envelope.DomainType] or 0
 	if envelope.DomainRevision < previousRevision then return false, "StaleDomainRevision" end
