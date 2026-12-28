@@ -218,31 +218,37 @@ interactions:
 objectivePoints:
   - pointId: INT_CR_WATER_PUMP
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_FIREBREAK
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_RIDGE_ROUTE
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_EVAC_SIGNAL
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_RESCUE_CAMPERS
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_CR_LOOKOUT_BEACON
     objectiveId: CR_RESTORE_WATER_PUMP
+    regionId: CR_WATER_TANK_CREEK
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
