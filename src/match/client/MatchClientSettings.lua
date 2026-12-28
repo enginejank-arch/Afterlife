@@ -5,6 +5,8 @@
 local MatchClientSettings = {}
 MatchClientSettings.__index = MatchClientSettings
 
+local sharedInstance: any = nil
+
 local TEXT_SCALES = { 0.9, 1, 1.15, 1.3, 1.5 }
 local DEFAULTS = table.freeze({
 	TextScale = 1,
@@ -30,6 +32,13 @@ function MatchClientSettings.new()
 	self._changed = Instance.new("BindableEvent")
 	self._destroyed = false
 	return self
+end
+
+function MatchClientSettings.GetShared()
+	if sharedInstance == nil or sharedInstance._destroyed then
+		sharedInstance = MatchClientSettings.new()
+	end
+	return sharedInstance
 end
 
 function MatchClientSettings:Get(key: string): any
@@ -89,6 +98,7 @@ end
 
 function MatchClientSettings:Destroy()
 	if self._destroyed then return end
+	if sharedInstance == self then sharedInstance = nil end
 	self._destroyed = true
 	self._changed:Destroy()
 	table.clear(self._values)
