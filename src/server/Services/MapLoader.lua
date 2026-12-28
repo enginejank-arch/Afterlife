@@ -2,6 +2,8 @@
 -- AFTERLIFE | MapLoader
 -- Clones server-authored map templates into the match server.
 
+local PerformanceDiagnostics = require(script.Parent:WaitForChild("PerformanceDiagnostics"))
+
 local MapLoader = {}
 MapLoader.__index = MapLoader
 
@@ -72,9 +74,12 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		return false, nil, "InvalidMapTemplate"
 	end
 
-	local clone = template:Clone()
+	local clone = PerformanceDiagnostics.Measure("MapLoader.CloneTemplate", function()
+		return template:Clone()
+	end)
 	clone.Name = "AFTERLIFE_ACTIVE_MAP_" .. suffix
-	for _, serverOnlyName in ipairs({
+	PerformanceDiagnostics.Measure("MapLoader.StripServerOnlyFolders", function()
+		for _, serverOnlyName in ipairs({
 		"SurvivorSpawns",
 		"ThreatSpawn",
 		"ObjectiveDefinitions",
@@ -82,9 +87,13 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		"ShelterZones",
 	}) do
 		local serverOnlyChild = clone:FindFirstChild(serverOnlyName)
-		if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
-	end
-	clone.Parent = self._workspace
+			if serverOnlyChild ~= nil then serverOnlyChild:Destroy() end
+		end
+	end)
+	PerformanceDiagnostics.Measure("MapLoader.PublishToWorkspace", function()
+		clone.Parent = self._workspace
+	end)
+	PerformanceDiagnostics.Increment("MapLoader.MapsCloned")
 	self._loaded[matchId] = clone
 	return true, {
 		MatchId = matchId,
@@ -118,7 +127,12 @@ function MapLoader:DestroyMap(matchId: string)
 	local map = self._loaded[matchId]
 	if map == nil then return true, nil end
 	self._loaded[matchId] = nil
-	if map.Parent ~= nil then map:Destroy() end
+	if map.Parent ~= nil then
+		PerformanceDiagnostics.Measure("MapLoader.DestroyMap", function()
+			map:Destroy()
+		end)
+	end
+	PerformanceDiagnostics.Increment("MapLoader.MapsDestroyed")
 	return true, nil
 end
 
