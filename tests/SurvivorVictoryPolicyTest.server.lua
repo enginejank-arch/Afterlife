@@ -58,6 +58,13 @@ run("pending disconnect blocks finalization", function()
 	expect(decision, "Pending", "decision")
 	expect(reason, "PendingDisconnectResolution", "reason")
 end)
+run("pending threat disconnect blocks outcome finalization", function()
+	local snapshot = fixture({ "Active" })
+	snapshot.Participants[1].ParticipationState = "DisconnectedPending"
+	local decision, reason = evaluate(snapshot)
+	expect(decision, "Pending", "decision")
+	expect(reason, "ThreatDisconnectResolution", "reason")
+end)
 run("infrastructure recovery blocks finalization", function()
 	local snapshot = fixture({ "Active" })
 	snapshot.InfrastructureRecoveryPending = true
