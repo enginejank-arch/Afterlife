@@ -36,27 +36,37 @@ local function applyParts(snapshot: any)
 	end
 end
 
-local function captureParts(region: Instance, folderName: string, change: (BasePart) -> ())
+local function captureParts(
+	region: Instance,
+	folderName: string,
+	change: (BasePart) -> (),
+	recordUndoState: ((any) -> ())?
+)
 	local folder = findRequired(region, folderName)
 	local snapshot = {}
 	for _, instance in ipairs(folder:GetDescendants()) do
 		if instance:IsA("BasePart") then
-			local entry = {
+			table.insert(snapshot, {
 				Instance = instance,
 				Transparency = instance.Transparency,
 				CanCollide = instance.CanCollide,
 				CanTouch = instance.CanTouch,
 				CanQuery = instance.CanQuery,
-			}
-			table.insert(snapshot, entry)
-			change(instance)
-			entry.ActiveTransparency = instance.Transparency
-			entry.ActiveCanCollide = instance.CanCollide
-			entry.ActiveCanTouch = instance.CanTouch
-			entry.ActiveCanQuery = instance.CanQuery
+			})
 		end
 	end
 	if #snapshot == 0 then error("MonsterEffectHasNoTargets:" .. folderName) end
+	-- Journal every baseline value before the first world mutation. If Apply
+	-- errors midway, MapHazardService can safely invoke Clear with this snapshot.
+	if recordUndoState ~= nil then recordUndoState(snapshot) end
+	for _, entry in ipairs(snapshot) do
+		local instance = entry.Instance
+		change(instance)
+		entry.ActiveTransparency = instance.Transparency
+		entry.ActiveCanCollide = instance.CanCollide
+		entry.ActiveCanTouch = instance.CanTouch
+		entry.ActiveCanQuery = instance.CanQuery
+	end
 	return snapshot
 end
 
@@ -72,16 +82,25 @@ local function staged(
 		HazardType = hazardType,
 		SupportsActive = supportsActive ~= false,
 		Apply = function(region: Instance, envelope: any)
-			if envelope.State == "Warning" then
-				return {
-					Stage = "Warning",
-					Snapshot = captureParts(region, "HazardWarnings", function(part)
-						part.Transparency = 0.15
-						part.CanCollide = false
-					end),
-				}
+			local function recordWarning(snapshot: any)
+				if typeof(envelope.RecordUndoState) == "function" then
+					envelope.RecordUndoState({ Stage = "Warning", Snapshot = snapshot })
+				end
 			end
-			return { Stage = "Active", Snapshot = applyActive(region, envelope) }
+			if envelope.State == "Warning" then
+				local snapshot = captureParts(region, "HazardWarnings", function(part)
+					part.Transparency = 0.15
+					part.CanCollide = false
+				end, recordWarning)
+				return { Stage = "Warning", Snapshot = snapshot }
+			end
+			local activeEnvelope = table.clone(envelope)
+			activeEnvelope.RecordUndoState = function(snapshot: any)
+				if typeof(envelope.RecordUndoState) == "function" then
+					envelope.RecordUndoState({ Stage = "Active", Snapshot = snapshot })
+				end
+			end
+			return { Stage = "Active", Snapshot = applyActive(region, activeEnvelope) }
 		end,
 		Pause = function(region: Instance, undoState: any)
 			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
@@ -181,11 +200,15 @@ local function rootSnare()
 						CanTouch = instance.CanTouch,
 						CanQuery = instance.CanQuery,
 					})
-					instance.Transparency = 0.15
-					instance.CanTouch = true
 				end
 			end
 			if #snapshot.Parts == 0 then error("RootSnareTrapsEmpty") end
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot.Parts) do
+				local instance = entry.Instance
+				instance.Transparency = 0.15
+				instance.CanTouch = true
+			end
 			connectTraps(snapshot)
 			return snapshot
 		end,
@@ -246,10 +269,14 @@ local function pounce()
 					local entry = { Humanoid = humanoid, WalkSpeed = humanoid.WalkSpeed }
 					entry.ActiveWalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
 					table.insert(snapshot, entry)
-					humanoid.WalkSpeed = entry.ActiveWalkSpeed
 				end
 			end
 			if #snapshot == 0 then error("PounceNoValidTargets") end
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot) do
+				local humanoid = entry.Humanoid
+				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = entry.ActiveWalkSpeed end
+			end
 			return snapshot
 		end,
 		function(_region, snapshot) restore(snapshot) end,
@@ -286,8 +313,12 @@ local function shadowStep()
 						ActiveTransparency = math.max(instance.Transparency, 0.7),
 					}
 					table.insert(snapshot, entry)
-					instance.Transparency = entry.ActiveTransparency
 				end
+			end
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot) do
+				local part = entry.Instance
+				if part ~= nil and part.Parent ~= nil then part.Transparency = entry.ActiveTransparency end
 			end
 			return snapshot
 		end,
@@ -311,8 +342,10 @@ local function falseCall()
 		function(region)
 			local sound = findRequired(region, "FalseCallSound")
 			if not sound:IsA("Sound") then error("FalseCallSoundMustBeSound") end
+			local snapshot = { Sound = sound }
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
 			sound:Play()
-			return { Sound = sound }
+			return snapshot
 		end,
 		function(_region, snapshot) stop(snapshot) end,
 		nil,
@@ -345,13 +378,18 @@ local function resonancePulse()
 			for _, instance in ipairs(folder:GetDescendants()) do
 				if instance:IsA("ParticleEmitter") then
 					table.insert(snapshot, { Instance = instance, Kind = "Emitter", Enabled = instance.Enabled })
-					instance.Enabled = true
 				elseif instance:IsA("Sound") then
 					table.insert(snapshot, { Instance = instance, Kind = "Sound" })
-					instance:Play()
 				end
 			end
 			if #snapshot == 0 then error("ResonanceNodesEmpty") end
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					if entry.Kind == "Sound" then instance:Play() else instance.Enabled = true end
+				end
+			end
 			return snapshot
 		end,
 		function(_region, snapshot)
@@ -370,12 +408,12 @@ end
 
 local function breachCharge()
 	return staged("BreachCharge",
-		function(region)
+		function(region, envelope)
 			return captureParts(region, "BreakableObstacles", function(part)
 				part.CanCollide = false
 				part.CanTouch = false
 				part.Transparency = math.max(part.Transparency, 0.65)
-			end)
+			end, envelope.RecordUndoState)
 		end,
 		function(_region, snapshot) restoreParts(snapshot) end,
 		nil,
@@ -386,12 +424,12 @@ end
 
 local function shatterGrip()
 	return staged("ShatterGrip",
-		function(region)
+		function(region, envelope)
 			return captureParts(region, "ReinforcedBarriers", function(part)
 				part.CanCollide = false
 				part.CanTouch = false
 				part.Transparency = math.max(part.Transparency, 0.65)
-			end)
+			end, envelope.RecordUndoState)
 		end,
 		function(_region, snapshot) restoreParts(snapshot) end,
 		nil,
@@ -426,7 +464,7 @@ local function reversibleMechanic(hazardType: string, folderName: string, eligib
 		end
 	end
 	return staged(hazardType,
-		function(region)
+		function(region, envelope)
 			local folder = findRequired(region, folderName)
 			local snapshot = {}
 			for _, instance in ipairs(folder:GetDescendants()) do
@@ -435,10 +473,15 @@ local function reversibleMechanic(hazardType: string, folderName: string, eligib
 						Instance = instance,
 						Previous = instance:GetAttribute(stateAttribute),
 					})
-					instance:SetAttribute(stateAttribute, true)
 				end
 			end
 			if #snapshot == 0 then error("ThreatMechanicHasNoEligibleTargets:" .. folderName) end
+			-- Journal the exact prior attribute values before mutating authored controls.
+			if typeof(envelope.RecordUndoState) == "function" then envelope.RecordUndoState(snapshot) end
+			for _, entry in ipairs(snapshot) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then instance:SetAttribute(stateAttribute, true) end
+			end
 			return snapshot
 		end,
 		function(_region, snapshot) restore(snapshot) end,
@@ -450,11 +493,11 @@ end
 
 local function mirrorLure()
 	return staged("MirrorLure",
-		function(region)
+		function(region, envelope)
 			return captureParts(region, "MirrorLureVisuals", function(part)
 				part.Transparency = math.max(part.Transparency, 0.35)
 				part.CanCollide = false
-			end)
+			end, envelope.RecordUndoState)
 		end,
 		function(_region, snapshot) restoreParts(snapshot) end,
 		nil,
@@ -465,10 +508,10 @@ end
 
 local function showtime()
 	return staged("Showtime",
-		function(region)
+		function(region, envelope)
 			return captureParts(region, "ShowtimeStage", function(part)
 				part.Transparency = math.min(part.Transparency, 0.15)
-			end)
+			end, envelope.RecordUndoState)
 		end,
 		function(_region, snapshot) restoreParts(snapshot) end,
 		nil,
