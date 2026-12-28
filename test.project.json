@@ -116,6 +116,9 @@
         },
         "ThreatAbilityPairingTest": {
           "$path": "tests/ThreatAbilityPairingTest.server.lua"
+        },
+        "MatchResultSnapshotBuilderTest": {
+          "$path": "tests/MatchResultSnapshotBuilderTest.server.lua"
         }
       }
     }
