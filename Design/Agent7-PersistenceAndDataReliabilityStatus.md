@@ -35,6 +35,8 @@ The payload is a correlation hint, not authority. Before recording a failure or 
 
 The destination admission path passes the same attempt data into `RecordArrival`. The backend validates it against the durable record before counting the player as arrived.
 
+A source-side failure acknowledgement retries the same attempt-fenced `UpdateAsync` up to three times with capped exponential backoff and jitter. This is safe to replay because the transform is idempotent for the same attempt; it cannot mutate a later launch/retry generation. If all three attempts fail, the failure remains unconfirmed and is logged as pending.
+
 ### 2.2 Unknown-write reconciliation reads
 
 Added cache-bypassing read methods for explicitly uncertain writes:
@@ -142,6 +144,7 @@ The persistence layer must distinguish business rejection from an unknown or una
 - **Profile grant commits but aggregate acknowledgement is lost:** after the outbox claim expires, the same grant is replayed; the profile reports the same fingerprint as already applied, then the aggregate can be acknowledged.
 - **Result finalization commits but the response is lost:** use `GetResultFresh` to verify the stored result and reward-plan fingerprints before reporting success.
 - **Match transfer request returns an uncertain result:** keep the launch claim in its pending state; use fresh record reads and attempt-scoped arrival/failure reconciliation. Do not infer that an entire match failed from a participant failure callback.
+- **Failure callback write is throttled or unavailable:** retry the same durable attempt mutation up to three times with bounded backoff/jitter. If all attempts fail, do not claim the callback was persisted; durable event replay/outbox recovery remains an open integration gate.
 - **Late transfer failure after arrival or a newer attempt:** reject it because arrival is monotonic or the attempt generation no longer matches.
 - **Return transfer launch is uncertain:** keep the durable return claim while its lease is live. If the transport snapshot is still `NotFound` after claim expiry, persist `RecoveryRequired` for that exact attempt. Do not relaunch solely because the process-local attempt snapshot is missing.
 
@@ -150,6 +153,7 @@ The persistence layer must distinguish business rejection from an unknown or una
 Registered in `test.project.json`:
 
 - `TransferAttemptCorrelationTest.server.lua`: current and stale full-launch/retry identities, roster membership, start/match identity, duplicate arrival, arrival-over-failure ordering, terminal-state rejection, missing record fields.
+- `MatchBackendFailurePersistenceTest.server.lua`: two injected write failures followed by successful attempt-fenced failure acknowledgement.
 - `PlayerDataServiceRewardIdempotencyTest.server.lua`: first application, exact replay, changed-payload reuse of a transaction ID, and legacy tombstone without payload evidence.
 - `MatchRecordRepositoryTest.server.lua`: pre-commit failure, commit-then-lost-response, no blind second write, and cache-bypassing reconciliation.
 - `MatchResultsRepositoryTest.server.lua`: commit-then-lost-response, fresh read, idempotent re-finalization, and no duplicate revision.
