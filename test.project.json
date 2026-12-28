@@ -21,6 +21,21 @@
         "MatchPlaceReadinessGateTest": {
           "$path": "tests/MatchPlaceReadinessGateTest.server.lua"
         },
+        "MatchRuntimeServiceTest": {
+          "$path": "tests/MatchRuntimeServiceTest.server.lua"
+        },
+        "MatchStartRetrySchedulerTest": {
+          "$path": "tests/MatchStartRetrySchedulerTest.server.lua"
+        },
+        "ObjectiveInteractionAdapterTest": {
+          "$path": "tests/ObjectiveInteractionAdapterTest.server.lua"
+        },
+        "GameplayCatalogTest": {
+          "$path": "tests/GameplayCatalogTest.server.lua"
+        },
+        "MapResourceDefinitionCompilerTest": {
+          "$path": "tests/MapResourceDefinitionCompilerTest.server.lua"
+        },
         "MapLoaderRuntimeReadinessTest": {
           "$path": "tests/MapLoaderRuntimeReadinessTest.server.lua"
         },
@@ -113,12 +128,6 @@
         },
         "RewardServiceTest": {
           "$path": "tests/RewardServiceTest.server.lua"
-        },
-        "MatchRuntimeServiceTest": {
-          "$path": "tests/MatchRuntimeServiceTest.server.lua"
-        },
-        "MatchStartRetrySchedulerTest": {
-          "$path": "tests/MatchStartRetrySchedulerTest.server.lua"
         }
       }
     }
