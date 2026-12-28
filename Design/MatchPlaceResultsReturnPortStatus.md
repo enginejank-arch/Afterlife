@@ -41,7 +41,7 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 27 are present on this branch; these 13 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 40 required modules. 28 are present on this branch; these 12 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
 - `RewardPolicy`
@@ -93,3 +93,11 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 
 ### Readiness-gate naming correction
 The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoordinator` constructor dependency. The previous `ReturnContinuityPolicy` name was not consumed by the implementation and would have allowed the real party-continuity dependency to remain untracked.
+
+
+## ReturnDestinationPolicy
+- Provides a deterministic, versioned return destination policy using only the configured LobbyPlaceId.
+- Requires configured, distinct LobbyPlaceId and MatchPlaceId values; validates source match identity and rejects any record that attempts to redirect to an unapproved LobbyPlace or claims the wrong MatchPlace source.
+- Returns the exact policy version expected by ReturnToHubCoordinator.
+- Adds ReturnDestinationPolicyTest for valid, mismatched and unapproved destinations.
+- No place IDs are invented; the existing MultiplayerConfig values remain the source of truth.
