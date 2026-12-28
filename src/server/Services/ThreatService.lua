@@ -594,14 +594,8 @@ function Service:ApplyMatchPhase(matchId: string, phase: string, phaseRevision: 
 	for _, record in pairs(match.Requests) do
 		local beforeCommit = record.Stage ~= "EffectCommit" or record.State == "Telegraphing"
 		if beforeCommit and record.State ~= "Applied" and record.State ~= "Rejected" and record.State ~= "Cancelled" then
-				pcall(match.Runtime.CancelTelegraph, match.Runtime, record.Context, record.AbilityRequestId, "PhaseChanged")
-				if record.Reservation ~= nil then
-					pcall(match.Runtime.ReleaseReservation, match.Runtime, record.Context, record.Reservation, "PhaseChanged")
-				end
-				record.State = "Cancelled"
-				record.CancelReasonCode = "PhaseChanged"
-				record.Reason = "PhaseChanged"
-				record.CompletedAt = self._now()
+			local cleaned, cleanupReason = self:_cancelRequest(match, record, "PhaseChanged")
+			if not cleaned then record.Reason = cleanupReason end
 		end
 	end
 	match.Revision += 1
