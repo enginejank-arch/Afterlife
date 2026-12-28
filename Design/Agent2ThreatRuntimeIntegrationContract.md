@@ -1,12 +1,12 @@
 # Agent 2 Threat Runtime and Match Completion Integration Contract
 
-**Status:** Source-audited against Agent 2 PR #66 head `3ad48fd9dccfc9e99867a709488d562201ab1022` (2026-12-28).  
+**Status:** Source-audited against Agent 2 PR #66 head `6e405fbcfe231fb0241a045218e2c45c8568cc66` (2026-12-28).  
 **Scope:** Agent 2-owned services and their boundary with Agent 1's MatchPlace composition.  
 **Authority:** MatchService remains the only match phase/winner owner. This note does not approve gameplay policy or production tuning.
 
 ## Integration delta requiring reconciliation
 
-PR #69 currently describes its Agent 2 import as commit `d6897ccff275330d650ea18e6eaf6c3ad864f9c0`; that is a historical import checkpoint and is now stale. The current PR #66 head is `cc1e360f07263816d74f56743268422de0bc0788`. The source delta since the import includes:
+PR #69 currently describes its Agent 2 import as commit `d6897ccff275330d650ea18e6eaf6c3ad864f9c0`; that is a historical import checkpoint and is now stale. The current PR #66 head is `6e405fbcfe231fb0241a045218e2c45c8568cc66`. The source delta since the import includes:
 
 - Threat controller identity fencing, multi-target effect reconciliation, and reservation conflict preservation.
 - Explicit approved ability charge lifecycle handling and reconciliation after uncertain effect commits.
@@ -98,7 +98,7 @@ Agent 1's PR #67 review found that the earlier `HandlePlayerRemoving` path could
 
 The Monster and Disaster effect adapters now export Pause/Resume hooks as well as Apply/Clear. MapHazardService coordinates those hooks with hazard expiry freezing, and the Root Snare adapter unregisters/re-registers touch connections while restoring only the movement state it owns. Catalog coverage now asserts that all five-map effect adapters expose the pause/resume contract and that active map hazard effects can pause and resume.
 
-**Current verification status:** 51 test suites are registered and all mapped file paths exist. GitHub Actions run [#52269965975](https://github.com/enginejank-arch/Afterlife/actions/runs/52269965975) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds of all three projects, and unique registration/path validation for 52 tests on head `3ad48fd9dccfc9e99867a709488d562201ab1022`. TestEZ, Studio, multiplayer, DataStore/Teleport, publish and deployment are not executed or claimed. Candidate policy versions remain rejected by the production provider.
+**Current verification status:** 52 test suites are registered and all mapped file paths exist. GitHub Actions run [#52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed pinned Luau CLI 0.751 compilation, Rojo 7.8.1 builds of all three projects, and unique registration/path validation for 52 tests on head `6e405fbcfe231fb0241a045218e2c45c8568cc66`. TestEZ, Studio, multiplayer, DataStore/Teleport, publish and deployment are not executed or claimed. Candidate policy versions remain rejected by the production provider.
 
 ## Integration action from PR #69 source audit
 
@@ -142,6 +142,10 @@ Malformed aggregates return RecoveryRequired before any grant claim. The dispatc
 
 `RewardServiceTest` adds regressions for mismatched result-plan identity, orphan/missing ledger entries and incomplete claimed lease identity. `MatchResultsRewardIntegrationTest` was updated to the current bounded `RewardRetryScheduler` / `ClaimLeaseSeconds` constructor and repository claim/release API; its offline assertion now uses the canonical Pending summary.
 
-**Current branch evidence:** 51 registered server suites, all 51 source paths present. GitHub Actions pinned Luau 0.751 compilation, Rojo 7.8.1 builds for default/match/test projects, and test-path validation passed on head `c3889c3b08164961a5211654dba20b1a91ae7d16`: https://github.com/enginejank-arch/Afterlife/actions/runs/52270395374. TestEZ, Roblox Studio and live service execution remain unclaimed.
+**Current branch evidence:** 52 registered server suites, all 52 source paths present. GitHub Actions pinned Luau 0.751 compilation, Rojo 7.8.1 builds for default/match/test projects, and test-path validation passed on head `c3889c3b08164961a5211654dba20b1a91ae7d16`: https://github.com/enginejank-arch/Afterlife/actions/runs/52270395374. TestEZ, Roblox Studio and live service execution remain unclaimed.
 
 Related research: [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]].
+
+## Authoritative latest validation — source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`
+
+GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) completed successfully on the exact PR head. It installed pinned Luau CLI 0.751 and Rojo 7.8.1, compiled every Luau source/test file, built default/match/test projects, and validated 52 unique registered test paths. The pull-request workflow is also running for this same source head. No TestEZ, Studio, multiplayer, DataStore/Teleport, publish or deployment outcome is claimed.
