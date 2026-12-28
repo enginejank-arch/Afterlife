@@ -231,6 +231,7 @@ function MatchService:_snapshot()
 		CreatedAt = match.CreatedAt,
 		EndedAt = match.EndedAt,
 		IsPaused = match.IsPaused == true,
+		PausePropagationPending = match.PausePropagationPending == true,
 		PausedFromPhase = match.PausedFromPhase,
 		PausedRemainingSeconds = match.PausedRemainingSeconds,
 		RosterUserIds = table.clone(match.RosterUserIds),
@@ -577,6 +578,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		ThreatForfeit = false,
 		DeadlineReached = false,
 		InfrastructureRecoveryPending = false,
+		PausePropagationPending = false,
 		InfrastructureTerminalFailure = false,
 		IsPaused = false,
 		PausedFromPhase = nil,
@@ -734,7 +736,7 @@ function MatchService:EvaluateMatchOutcome()
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
 		PreStartAborted = self._match.PreStartAborted == true,
-		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true,
+		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true or self._match.PausePropagationPending == true,
 		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
 		DownedEnabled = self._match.DownedEnabled == true,
 	}
@@ -854,11 +856,60 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	return true, nil
 end
 
+function MatchService:_setGameplayPaused(paused: boolean)
+	local match = self._match
+	if match == nil then return false, "MatchNotInitialized" end
+	local pauseOrder = {
+		{ "ThreatService", self._threats },
+		{ "ObjectiveService", self._objectives },
+		{ "EscapeCoordinator", self._escapeCoordinator },
+		{ "CombatService", self._combat },
+		{ "MapHazardService", self._hazards },
+		{ "WildfireSpreadService", self._wildfire },
+	}
+	local resumeOrder = {
+		{ "MapHazardService", self._hazards },
+		{ "WildfireSpreadService", self._wildfire },
+		{ "CombatService", self._combat },
+		{ "ObjectiveService", self._objectives },
+		{ "EscapeCoordinator", self._escapeCoordinator },
+		{ "ThreatService", self._threats },
+	}
+	local ordered = if paused then pauseOrder else resumeOrder
+	local failures = {}
+	for _, entry in ipairs(ordered) do
+		local serviceName, service = entry[1], entry[2]
+		if typeof(service) ~= "table" or typeof(service.SetMatchPaused) ~= "function" then
+			table.insert(failures, serviceName .. ":PauseApiMissing")
+		else
+			local ok, status, reason = pcall(service.SetMatchPaused, service, match.MatchId, paused)
+			if not ok or status ~= true then
+				table.insert(failures, serviceName .. ":" .. tostring(reason or status or "PauseRejected"))
+			end
+		end
+	end
+	if #failures > 0 then
+		-- A partial resume is never allowed: reassert pause across every domain.
+		if not paused then
+			for _, entry in ipairs(pauseOrder) do
+				local service = entry[2]
+				if typeof(service) == "table" and typeof(service.SetMatchPaused) == "function" then
+					pcall(service.SetMatchPaused, service, match.MatchId, true)
+				end
+			end
+		end
+		match.PausePropagationPending = true
+		return false, table.concat(failures, "|")
+	end
+	match.PausePropagationPending = false
+	return true, nil
+end
+
 function MatchService:_pauseForThreatDisconnect(disconnectId: string, graceDeadline: number)
 	local match = self._match
 	if match == nil then return false, "MatchNotInitialized" end
 	if match.IsPaused then
-		if match.ThreatDisconnectId == disconnectId then return true, nil end
+		if match.ThreatDisconnectId == disconnectId then return self:_setGameplayPaused(true) end
 		return false, "ConflictingThreatDisconnect"
 	end
 	local now = self:_now()
@@ -870,15 +921,22 @@ function MatchService:_pauseForThreatDisconnect(disconnectId: string, graceDeadl
 	match.ThreatDisconnectGraceDeadline = graceDeadline
 	match.PhaseDeadline = nil
 	self:_stopTimer()
+	local propagated, propagationReason = self:_setGameplayPaused(true)
 	self.PhaseChanged:Fire("Paused", self:_snapshot())
+	if not propagated then return false, "PausePropagationPending:" .. tostring(propagationReason) end
 	return true, nil
 end
 
 function MatchService:_resumeAfterThreatRejoin()
 	local match = self._match
 	if match == nil then return false, "MatchNotInitialized" end
-	if not match.IsPaused then return true, nil end
+	if not match.IsPaused and not match.PausePropagationPending then return true, nil end
 	local remaining = match.PausedRemainingSeconds
+	local resumed, resumeReason = self:_setGameplayPaused(false)
+	if not resumed then
+		self.PhaseChanged:Fire("ResumePropagationPending", self:_snapshot())
+		return false, "ResumePropagationPending:" .. tostring(resumeReason)
+	end
 	match.IsPaused = false
 	match.PausedFromPhase = nil
 	match.PausedRemainingSeconds = nil
@@ -922,7 +980,7 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	local flags = {
 		DeadlineReached = match.DeadlineReached == true,
 		ThreatForfeit = match.ThreatForfeit == true,
-		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true,
+		InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true or match.PausePropagationPending == true,
 		DownedEnabled = match.DownedEnabled == true,
 	}
 	local ok, action, detail, reason = pcall(
@@ -935,11 +993,7 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	end
 	if action == "ThreatForfeit" then
 		match.ThreatForfeit = true
-		match.IsPaused = false
-		match.PausedFromPhase = nil
-		match.PausedRemainingSeconds = nil
-		match.ThreatDisconnectId = nil
-		match.ThreatDisconnectGraceDeadline = nil
+		-- Keep every gameplay domain paused while the durable result is finalized.
 		return self:ResolveMatch("SurvivorVictory", reason, detail)
 	elseif action == "MarkDisconnectedTerminal" then
 		return self:EvaluateMatchOutcome()
