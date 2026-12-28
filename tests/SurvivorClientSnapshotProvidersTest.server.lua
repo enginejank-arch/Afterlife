@@ -61,6 +61,7 @@ local dependencies = {
 	},
 }
 local originalInventoryGetter = dependencies.InventoryService.GetInventorySnapshot
+local originalSurvivorGetter = dependencies.SurvivorStateService.GetParticipantSnapshot
 local providers = Providers.new(dependencies)
 local context = { MatchId = "match-1", MapId = "HollowForest", PhaseRevision = 3 }
 
@@ -104,7 +105,6 @@ local threatRoleSnapshot = providers.SurvivorState:GetSafeSnapshot(player, conte
 expect(threatRoleSnapshot ~= nil and threatRoleSnapshot.Payload.Role == "Threat",
 	"project a server-assigned Threat role without enabling Survivor-only UI")
 
-local originalSurvivorGetter = dependencies.SurvivorStateService.GetParticipantSnapshot
 dependencies.SurvivorStateService.GetParticipantSnapshot = function()
 	return "Found", { Role = "InventedRole", ParticipationState = "Active", StateRevision = 5, PhaseRevision = 3 }
 end
