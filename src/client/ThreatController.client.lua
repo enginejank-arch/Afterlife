@@ -831,8 +831,8 @@ local function refresh()
 	if monster == nil then disaster, disasterStatus = invokeSnapshot(DISASTER) end
 	local selected = monster or disaster
 	if selected == nil then
-		local providerUnavailable = monsterStatus == "Unavailable" or monsterStatus == "Rejected"
-			or disasterStatus == "Unavailable" or disasterStatus == "Rejected"
+		local providerUnavailable = monsterStatus == "Unavailable" or monsterStatus == "Rejected" or monsterStatus == "RemoteUnavailable"
+			or disasterStatus == "Unavailable" or disasterStatus == "Rejected" or disasterStatus == "RemoteUnavailable"
 		if providerUnavailable then
 			activeRemote = nil
 			currentSnapshot = nil
