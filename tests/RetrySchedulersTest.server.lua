@@ -1,6 +1,6 @@
 --!strict
 -- Bounded retry scheduler tests use an injected delay queue; no wall-clock wait.
-local Services = game:GetService("ServerScriptService"):WaitForChild("AfterlifeServices")
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Bounded = require(Services:WaitForChild("BoundedRetryScheduler"))
 local ResultScheduler = require(Services:WaitForChild("ResultRetryScheduler"))
 local RewardScheduler = require(Services:WaitForChild("RewardRetryScheduler"))
