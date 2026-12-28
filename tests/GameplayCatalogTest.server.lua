@@ -2,7 +2,7 @@
 -- Candidate identity/catalog contract tests. These do not approve tuning or
 -- prove that the catalog can initialize live match services.
 
-local Services = game:GetService("ServerScriptService"):WaitForChild("AfterlifeServices")
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local Catalog = require(Services:WaitForChild("GameplayCatalog"))
 local MapManifestCatalog = require(Services:WaitForChild("MapManifestCatalog"))
 
