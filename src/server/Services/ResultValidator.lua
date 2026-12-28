@@ -40,13 +40,19 @@ function Validator.ValidateCandidate(candidate: any, matchRecord: any, outcome: 
 	end
 	local participants = candidate.Participants
 	if typeof(participants) ~= "table" then return false, "ResultParticipantsMissing" end
-	local participantCount = 0
+	local participantKeys = {}
+	for key in pairs(participants) do
+		if not isInteger(key) or key < 1 then return false, "InvalidResultParticipantArray" end
+		table.insert(participantKeys, key)
+	end
+	table.sort(participantKeys)
+	local participantCount = #participantKeys
 	local seen = {}
 	local threatCount = 0
 	local survivorCount = 0
-	for key, participant in pairs(participants) do
-		if not isInteger(key) or key < 1 then return false, "InvalidResultParticipantArray" end
-		participantCount += 1
+	for expectedIndex, key in ipairs(participantKeys) do
+		if key ~= expectedIndex then return false, "InvalidResultParticipantArray" end
+		local participant = participants[key]
 		if typeof(participant) ~= "table" or not isInteger(participant.UserId)
 			or participant.UserId <= 0 then return false, "InvalidResultParticipant" end
 		if seen[participant.UserId] then return false, "DuplicateResultParticipant" end
