@@ -135,7 +135,8 @@ function Resolver:_regions(context: any, profile: any)
 	local manifest = mapContext and mapContext.Manifest
 	local folder = mapContext and mapContext.HazardZones
 	local protectedFolder = mapContext and mapContext.ProtectedVolumes
-	if typeof(manifest) ~= "table" or not denseStrings(manifest.Regions)
+	if typeof(mapContext) ~= "table" or mapContext.MapId ~= context.MapId or mapContext.MapVersion ~= context.MapVersion
+		or typeof(manifest) ~= "table" or not denseStrings(manifest.Regions)
 		or not denseStrings(manifest.ProtectedVolumes)
 		or typeof(folder) ~= "Instance" or not folder:IsA("Folder")
 		or typeof(protectedFolder) ~= "Instance" or not protectedFolder:IsA("Folder")
