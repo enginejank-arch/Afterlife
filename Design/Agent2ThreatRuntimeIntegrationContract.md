@@ -153,3 +153,19 @@ GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/a
 ## Latest exact-head validation
 
 The latest Agent 2 branch head `c08fd08cb76e2e7d30c71a225172d0866be030db` registers 53 unique server test paths, including `ObjectiveServiceOutcomeIdentityTest`. GitHub Actions [run #52271605496](https://github.com/enginejank-arch/Afterlife/actions/runs/52271605496) completed successfully on that exact PR head: pinned Luau CLI 0.751 compilation, all three Rojo 7.8.1 builds, and test registration/path validation passed. TestEZ, Roblox Studio, multiplayer, DataStore/Teleport, publish and deployment remain unverified.
+
+
+## Cross-domain result identity fence — 2026-12-28
+
+The current Agent 2 source now makes all terminal facts agree on one MatchId / MapId / MapVersion / RosterRevision before outcome or result construction:
+
+- `ObjectiveService:SetRoster(matchId, userIds, survivorUserIds, matchContext)` now requires the exact MatchService `baseContext`, pins MapVersion and RosterRevision, and rejects attempts to replace the pinned identity. Its `GetOutcomeSnapshot` includes MatchId, MapId, MapVersion, RosterRevision and IsPaused.
+- `MatchService.InitializeMatch` passes `baseContext` into ObjectiveService.SetRoster.
+- `ThreatService:GetThreatSnapshot` exposes RosterRevision in addition to its existing MatchId/MapId/MapVersion/ThreatUserId/phase/pause facts.
+- `MatchOutcomeCoordinator` verifies its initialized context against the request context, validates SurvivorStateService identity/phase/pause and ObjectiveService identity/pause, and returns Pending for stale phase/pause projections rather than evaluating them.
+- `MatchResultSnapshotBuilder` validates MatchService, SurvivorStateService, ObjectiveService and ThreatService snapshots against exact map/roster identity; participant, Threat phase and pause projections must agree with MatchService at terminal freeze.
+- New `tests/ObjectiveServiceOutcomeIdentityTest.server.lua` covers pinned ObjectiveService identity, rejected replacement context and pause projection. Coordinator, builder and ThreatService suites cover cross-domain stale identity cases.
+
+**Agent 1 port requirement:** the current PR #69 `MatchService.lua` still calls ObjectiveService.SetRoster without the new `baseContext` argument. Port the current PR #66 `ObjectiveService.lua` + callsite together; otherwise ObjectiveService fails closed with `ObjectiveRosterContextRequired` and the canonical outcome readiness gate cannot pass. Also port the current Coordinator/Builder/ThreatService identity checks and their matching test fixtures. Do not weaken the new validators to accommodate the old callsite.
+
+Current PR #66 registers 52 server suites with all 52 source paths present. GitHub Actions pinned Luau/Rojo validation passed on head `aba224c64002afcabdd27273b715f2c52b894907`: https://github.com/enginejank-arch/Afterlife/actions/runs/52271719544. This is static compilation/build/registration evidence only; it does not execute TestEZ or Roblox Studio.
