@@ -137,4 +137,36 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+
+run("four ready maps block the complete V1 launch", function()
+	local folder, catalog = fixture({
+		"AshglassFoundry", "CinderlineRidge", "ForgottenValley", "HollowForest",
+	})
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "RequiredMapRuntimeReadinessIncomplete", "map readiness blocker")
+	expect(#report.NotRuntimeReadyMapIds, 1, "one map remains blocked")
+end)
+
+run("missing canonical map blocks the launch catalog", function()
+	local ids = { "AshglassFoundry", "CinderlineRidge", "ForgottenValley", "HollowForest" }
+	local folder, catalog = fixture(ids, ids)
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "RequiredFiveMapCatalogMismatch", "catalog blocker")
+	expect(report.MissingRequiredMapIds[1], "RookeryFairgrounds", "missing map id")
+end)
+
+run("unexpected prototype map blocks the launch catalog", function()
+	local ids = {
+		"AshglassFoundry", "CinderlineRidge", "ForgottenValley",
+		"HollowForest", "RookeryFairgrounds", "PrototypeMap",
+	}
+	local folder, catalog = fixture(ids, ids)
+	local ready, report = Gate.Validate(folder, catalog)
+	expect(ready, false, "readiness")
+	expect(report.Blockers[1], "RequiredFiveMapCatalogMismatch", "catalog blocker")
+	expect(report.UnexpectedMapIds[1], "PrototypeMap", "unexpected map id")
+end)
+
+print(string.format("MatchPlaceReadinessGate self-test: %d/8 passed", passed))
