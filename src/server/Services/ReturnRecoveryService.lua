@@ -13,6 +13,7 @@ function Service.new(dependencies: any)
 	assert(dependencies.DestinationPolicy ~= nil, "ReturnDestinationPolicyRequired")
 	assert(dependencies.ContinuityPolicy ~= nil, "ReturnContinuityPolicyRequired")
 	assert(dependencies.Config ~= nil, "ConfigRequired")
+	assert(game.PlaceId == dependencies.Config.LobbyPlaceId, "ReturnRecoveryMustRunInLobbyPlace")
 	local self = setmetatable({
 		_players = dependencies.Players,
 		_repository = dependencies.Repository,
@@ -53,7 +54,14 @@ function Service:_recover(player: any)
 		local status, aggregate = self._repository:GetResult(matchId)
 		if status ~= "Found" or aggregate == nil then continue end
 		local entry = aggregate.ReturnLedger and aggregate.ReturnLedger[tostring(player.UserId)]
-		if entry == nil or entry.State == "Completed" then continue end
+		if entry == nil then continue end
+		if entry.State == "Completed" then
+			self._repository:CompleteReturnAtDestination(
+				matchId, player.UserId, game.PlaceId,
+				if game.JobId ~= "" then game.JobId else "PUBLIC_DESTINATION"
+			)
+			continue
+		end
 		if entry.TargetDestinationPolicyVersion ~= self._destinationPolicy.Version then
 			self:_log("ReturnPolicyVersionMismatch", { MatchId = matchId, UserId = player.UserId })
 			continue
