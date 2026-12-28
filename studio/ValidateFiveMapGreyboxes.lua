@@ -18,7 +18,7 @@ local expected = {
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 		openingObjectiveId = "HF_DISCOVER_ACCESS", openingObjectiveRegionId = "HF_FOREST_EDGE",
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Warden", survivalPillar = "MonsterSurvival", threatStartId = "HF_WARDEN_START_DEN", extractionId = "HF_EXTRACTION_MARKER_01", finalObjectiveId = "HF_FINAL_ESCAPE", extractionRegionId = "HF_EXTRACTION_CORRIDOR", survivorSpawnCount = 11, spawnPrefix = "HF", resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"}, interactionPointIds = {"INT_HF_FACILITY_ACCESS","INT_HF_FACILITY_SYSTEM","INT_HF_EXTRACTION_PREP","INT_HF_EXTRACTION_ACTIVATE","INT_HF_RESEARCH_CACHE","INT_HF_SAFE_ROUTE"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Warden", survivalPillar = "MonsterSurvival", threatStartId = "HF_WARDEN_START_DEN", extractionId = "HF_EXTRACTION_MARKER_01", finalObjectiveId = "HF_FINAL_ESCAPE", extractionRegionId = "HF_EXTRACTION_CORRIDOR", survivorSpawnCount = 11, spawnPrefix = "HF", protectedVolumeIds = { "HF_SPAWN_PROTECTION_VOLUME", "HF_FIRST_OBJECTIVE_PROTECTION_VOLUME" }, resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"}, interactionPointIds = {"INT_HF_FACILITY_ACCESS","INT_HF_FACILITY_SYSTEM","INT_HF_EXTRACTION_PREP","INT_HF_EXTRACTION_ACTIVATE","INT_HF_RESEARCH_CACHE","INT_HF_SAFE_ROUTE"},
 	},
 	ForgottenValley = {
 		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
@@ -31,7 +31,7 @@ local expected = {
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 		openingObjectiveId = "FV_RESTORE_POWER", openingObjectiveRegionId = "FV_UTILITY_DISTRICT",
-		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Tempest", survivalPillar = "DisasterSurvival", controllerAnchorId = "FV_CONTROLLER_ANCHOR", extractionId = "FV_EXTRACTION_MARKER_01", finalObjectiveId = "FV_FINAL_EVAC", extractionRegionId = "FV_MOUNTAIN_EVAC_ROUTE", survivorSpawnCount = 11, spawnPrefix = "FV", resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"}, interactionPointIds = {"INT_FV_POWER_PANEL","INT_FV_COMMS_CONSOLE","INT_FV_ROUTE_DEBRIS","INT_FV_EVAC_STAGING","INT_FV_RESCUE","INT_FV_BEACON"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Tempest", survivalPillar = "DisasterSurvival", controllerAnchorId = "FV_CONTROLLER_ANCHOR", extractionId = "FV_EXTRACTION_MARKER_01", finalObjectiveId = "FV_FINAL_EVAC", extractionRegionId = "FV_MOUNTAIN_EVAC_ROUTE", survivorSpawnCount = 11, spawnPrefix = "FV", protectedVolumeIds = { "FV_SPAWN_PROTECTION_VOLUME", "FV_FIRST_OBJECTIVE_PROTECTION_VOLUME" }, resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"}, interactionPointIds = {"INT_FV_POWER_PANEL","INT_FV_COMMS_CONSOLE","INT_FV_ROUTE_DEBRIS","INT_FV_EVAC_STAGING","INT_FV_RESCUE","INT_FV_BEACON"},
 	},
 	RookeryFairgrounds = {
 		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
@@ -44,7 +44,7 @@ local expected = {
 		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 		openingObjectiveId = "RF_FIND_MAINTENANCE_ACCESS", openingObjectiveRegionId = "RF_MAINTENANCE_TUNNEL",
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Bellman", survivalPillar = "MonsterSurvival", threatStartId = "RF_BELLMAN_START_SERVICE", extractionId = "RF_EXTRACTION_MARKER_01", finalObjectiveId = "RF_EXTRACTION_READY", extractionRegionId = "RF_MIDWAY", survivorSpawnCount = 11, spawnPrefix = "RF", resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"}, interactionPointIds = {"INT_RF_MAINTENANCE_ACCESS","INT_RF_POWER_CONTROL","INT_RF_PERIMETER_RELEASE","INT_RF_RESCUE_SIGNAL","INT_RF_INCIDENT_LEDGER","INT_RF_PUBLIC_LIGHTS"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Bellman", survivalPillar = "MonsterSurvival", threatStartId = "RF_BELLMAN_START_SERVICE", extractionId = "RF_EXTRACTION_MARKER_01", finalObjectiveId = "RF_EXTRACTION_READY", extractionRegionId = "RF_MIDWAY", survivorSpawnCount = 11, spawnPrefix = "RF", protectedVolumeIds = { "RF_SPAWN_PROTECTION_VOLUME", "RF_FIRST_OBJECTIVE_PROTECTION_VOLUME" }, resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"}, interactionPointIds = {"INT_RF_MAINTENANCE_ACCESS","INT_RF_POWER_CONTROL","INT_RF_PERIMETER_RELEASE","INT_RF_RESCUE_SIGNAL","INT_RF_INCIDENT_LEDGER","INT_RF_PUBLIC_LIGHTS"},
 	},
 	AshglassFoundry = {
 		regions = {"AF_RECEIVING_YARD","AF_FURNACE_HALL","AF_CASTING_FLOOR","AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT","AF_SHIPPING_BAY","AF_BREAK_ROOM_SHELTER"},
@@ -58,7 +58,7 @@ local expected = {
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 		openingObjectiveId = "AF_LOCATE_CONTROL_STATION", openingObjectiveRegionId = "AF_CONTROL_LOFT",
-		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Breaker", survivalPillar = "MonsterSurvival", threatStartId = "AF_BREAKER_START_FURNACE", extractionId = "AF_EXTRACTION_MARKER_01", finalObjectiveId = "AF_EXTRACTION_READY", extractionRegionId = "AF_BREAK_ROOM_SHELTER", survivorSpawnCount = 11, spawnPrefix = "AF", resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"}, interactionPointIds = {"INT_AF_CONTROL_STATION","INT_AF_FURNACE_STABILIZE","INT_AF_CLEAR_SHIPPING","INT_AF_SHIPPING_GATE","INT_AF_SAFETY_LIGHTS","INT_AF_SHIFT_RECORDS"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Breaker", survivalPillar = "MonsterSurvival", threatStartId = "AF_BREAKER_START_FURNACE", extractionId = "AF_EXTRACTION_MARKER_01", finalObjectiveId = "AF_EXTRACTION_READY", extractionRegionId = "AF_BREAK_ROOM_SHELTER", survivorSpawnCount = 11, spawnPrefix = "AF", protectedVolumeIds = { "AF_SPAWN_PROTECTION_VOLUME", "AF_FIRST_OBJECTIVE_PROTECTION_VOLUME" }, resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"}, interactionPointIds = {"INT_AF_CONTROL_STATION","INT_AF_FURNACE_STABILIZE","INT_AF_CLEAR_SHIPPING","INT_AF_SHIPPING_GATE","INT_AF_SAFETY_LIGHTS","INT_AF_SHIFT_RECORDS"},
 	},
 	CinderlineRidge = {
 		regions = {"CR_RANGER_STATION","CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK","CR_QUARRY","CR_RIDGE_ROAD","CR_LOOKOUT","CR_CAMPGROUND_SHELTER","CR_EVAC_STAGING"},
@@ -72,7 +72,7 @@ local expected = {
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
 		openingObjectiveId = "CR_RESTORE_WATER_PUMP", openingObjectiveRegionId = "CR_WATER_TANK_CREEK",
-		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Wildfire", survivalPillar = "DisasterSurvival", controllerAnchorId = "CR_CONTROLLER_ANCHOR", extractionId = "CR_EXTRACTION_MARKER_01", finalObjectiveId = "CR_EXTRACTION_READY", extractionRegionId = "CR_LOOKOUT", survivorSpawnCount = 11, spawnPrefix = "CR", resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"}, interactionPointIds = {"INT_CR_WATER_PUMP","INT_CR_FIREBREAK","INT_CR_RIDGE_ROUTE","INT_CR_EVAC_SIGNAL","INT_CR_RESCUE_CAMPERS","INT_CR_LOOKOUT_BEACON"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Wildfire", survivalPillar = "DisasterSurvival", controllerAnchorId = "CR_CONTROLLER_ANCHOR", extractionId = "CR_EXTRACTION_MARKER_01", finalObjectiveId = "CR_EXTRACTION_READY", extractionRegionId = "CR_LOOKOUT", survivorSpawnCount = 11, spawnPrefix = "CR", protectedVolumeIds = { "CR_SPAWN_PROTECTION_VOLUME", "CR_FIRST_OBJECTIVE_PROTECTION_VOLUME" }, resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"}, interactionPointIds = {"INT_CR_WATER_PUMP","INT_CR_FIREBREAK","INT_CR_RIDGE_ROUTE","INT_CR_EVAC_SIGNAL","INT_CR_RESCUE_CAMPERS","INT_CR_LOOKOUT_BEACON"},
 	},
 }
 
@@ -185,7 +185,7 @@ for mapId, spec in pairs(expected) do
 	local geometryFolder = childFolder(model, "GreyboxGeometry")
 	local regionFolder = childFolder(model, "GreyboxRegions")
 	local boundaryFolder = childFolder(model, "GreyboxBoundaries")
-	local openingProtection = childFolder(model, "OpeningProtectionZones")
+	local protectedVolumes = childFolder(model, "ProtectedVolumes")
 	local hazardFolder = childFolder(model, "HazardZones")
 	local objectiveFolder = childFolder(model, "ObjectiveDefinitions")
 	local objectivePoints = childFolder(model, "ObjectivePoints")
@@ -194,11 +194,31 @@ for mapId, spec in pairs(expected) do
 	local resourceSpawns = childFolder(model, "ResourceSpawns")
 	local shelterZones = childFolder(model, "ShelterZones")
 	local abilityFolder = childFolder(model, "ThreatAbilityDefinitions")
-	if not geometryFolder or not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
+	if not geometryFolder or not regionFolder or not boundaryFolder or not protectedVolumes or not hazardFolder or not objectiveFolder or not objectivePoints
 		or not extractionPoints or not survivorSpawns or not resourceSpawns or not shelterZones or not abilityFolder then
 		fail(mapId, "RequiredSemanticFolderMissing")
 		continue
 	end
+	local expectedProtectedIds = {}
+	for _, volumeId in ipairs(spec.protectedVolumeIds) do expectedProtectedIds[volumeId] = true end
+	local seenProtectedIds = {}
+	for _, volume in ipairs(protectedVolumes:GetChildren()) do
+		local volumeId = volume:GetAttribute("VolumeId")
+		local regionId = volume:GetAttribute("RegionId")
+		if not volume:IsA("BasePart") or volume.Name ~= volumeId or not expectedProtectedIds[volumeId]
+			or seenProtectedIds[volumeId] or volume:GetAttribute("PrototypeOnly") ~= true
+			or volume:GetAttribute("GameplayProtectionImplemented") ~= false
+			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId)
+			or volume.CanCollide ~= false or volume.CanTouch ~= false or volume.CanQuery ~= false then
+			fail(mapId, "InvalidOrNoncanonicalProtectedVolume:" .. volume.Name)
+		end
+		if typeof(volumeId) == "string" then seenProtectedIds[volumeId] = true end
+	end
+	if #protectedVolumes:GetChildren() ~= #spec.protectedVolumeIds then fail(mapId, "ProtectedVolumeCountMismatch") end
+	for volumeId in pairs(expectedProtectedIds) do
+		if not seenProtectedIds[volumeId] then fail(mapId, "CanonicalProtectedVolumeMissing:" .. volumeId) end
+	end
+
 	local markerPositionsByRegion: {[string]: {{position: Vector3, label: string}}} = {}
 
 	for _, regionId in ipairs(spec.regions) do
