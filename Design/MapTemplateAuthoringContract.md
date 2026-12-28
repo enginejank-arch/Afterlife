@@ -32,7 +32,7 @@ Each map Model must contain:
 | Child / attribute | Type | Requirement |
 |---|---|---|
 | MapVersion | Model attribute, non-empty string | Required; immutable for a published template revision |
-| SurvivorSpawns | Folder of BaseParts | At least one; enough distinct spawn parts for the admitted Survivor roster |
+| SurvivorSpawns | Folder of BaseParts | Exactly 11 unique authored markers for V1's maximum 11 Survivors; all markers must be valid and distinct |
 | ThreatSpawn | BasePart | Required only for EmbodiedHunter; forbidden for EnvironmentController |
 | ControllerAnchor | BasePart | Required only for EnvironmentController; forbidden for EmbodiedHunter |
 | ObjectiveDefinitions | Folder | At least one valid definition; exactly one prerequisite-gated FinalEscape |
