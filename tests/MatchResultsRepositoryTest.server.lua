@@ -23,15 +23,23 @@ local function clone(value: any): any
 end
 local function fixture()
 	local data = {}
-	local store = { FailRead = false, FailUpdate = false }
-	function store:GetAsync(key)
+	local store = { FailRead = false, FailUpdate = false, CommitThenFail = false, FreshReads = 0 }
+	function store:GetAsync(key, options)
 		if self.FailRead then error("ReadUnavailable") end
+		if options ~= nil then
+			assert(options.UseCache == false, "Fresh result read must bypass cache")
+			self.FreshReads += 1
+		end
 		return clone(data[key])
 	end
 	function store:UpdateAsync(key, transform)
 		if self.FailUpdate then error("WriteUnavailable") end
 		local nextValue = transform(clone(data[key]))
 		if nextValue ~= nil then data[key] = clone(nextValue) end
+		if self.CommitThenFail then
+			self.CommitThenFail = false
+			error("WriteResponseLostAfterCommit")
+		end
 		return clone(data[key])
 	end
 	local repository = Repository.new({
@@ -214,11 +222,27 @@ run("return failure replay is idempotent", function()
 	repository:Destroy()
 end)
 
-run("unknown update result remains pending", function()
+run("pre-commit update failure remains pending", function()
 	local repository, store, _, candidate, plan = fixture()
 	store.FailUpdate = true
 	local status = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
 	expect(status, "Pending", "unknown write")
+	repository:Destroy()
+end)
+
+run("commit with lost response is reconciled through an uncached read", function()
+	local repository, store, data, candidate, plan = fixture()
+	store.CommitThenFail = true
+	local writeStatus = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	expect(writeStatus, "Pending", "ambiguous commit result")
+	expect(data["RESULT:MATCH_001"] ~= nil, true, "record committed before response loss")
+	local readStatus, current = repository:GetResultFresh(candidate.MatchId)
+	expect(readStatus, "Found", "fresh reconciliation")
+	expect(current.Result.ResultFingerprint, candidate.ResultFingerprint, "immutable result recovered")
+	expect(store.FreshReads, 1, "cache bypass count")
+	local repeated, aggregate = repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	expect(repeated, "AlreadyFinalized", "replayed finalization")
+	expect(aggregate.RecordRevision, 1, "no duplicate aggregate revision")
 	repository:Destroy()
 end)
 
@@ -297,4 +321,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/21 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/22 passed", passed))
