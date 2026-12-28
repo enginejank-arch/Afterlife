@@ -8,11 +8,11 @@ local function expect(condition: boolean, message: string)
 	if not condition then error("SurvivorClientSnapshotProvidersTest:" .. message) end
 end
 
-local player = Instance.new("Folder")
-player.Name = "FakePlayer"
+local player: any = { UserId = 123 }
 local survivorCalls = {}
 local combatCalls = {}
 local dependencies = {
+	IsPlayer = function(target) return target == player end,
 	SurvivorStateService = {
 		GetParticipantSnapshot = function(_, matchId, userId)
 			table.insert(survivorCalls, { MatchId = matchId, UserId = userId })
@@ -72,5 +72,4 @@ end
 expect(providers.SurvivorState:GetSafeSnapshot(player, context) == nil,
 	"reject participant snapshot with stale phase revision")
 
-player:Destroy()
 print("SurvivorClientSnapshotProvidersTest: passed")
