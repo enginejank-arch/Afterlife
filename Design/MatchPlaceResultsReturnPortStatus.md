@@ -41,14 +41,14 @@ The original Afterlife PRs #18 and #19 remain the source branches for these revi
 
 
 ## Exact remaining MatchPlace readiness-gate modules
-The current structural gate lists 40 required modules. 24 are present on this branch; these 16 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
+The current structural gate lists 40 required modules. 27 are present on this branch; these 13 remain absent and must be implemented or explicitly reconciled against the runtime architecture:
 
 - `ThreatService`, `CombatService`, `SurvivorStateService`
-- `RewardPolicy`, `ResultBuilder`, `ResultValidator`
+- `RewardPolicy`
 - `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`
-- `ReturnDestinationPolicy`, `ReturnContinuityPolicy`, `ReturnFailurePolicy`
+- `ReturnDestinationPolicy`, `PartyContinuityPolicy`, `ReturnFailurePolicy`
 - `DisconnectPolicy`, `SurvivorVictoryPolicy`
-- `MatchResultsStoreProvider`, `ShutdownCoordinator`
+- `MatchResultsStoreProvider`
 
 These are not to be satisfied with empty placeholder ModuleScripts. Any policy requiring owner decisions, durable key/schema settings, destination allowlists, or bounded retry budgets must remain fail-closed until those values are explicitly approved.
 
@@ -60,7 +60,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Uses one global deadline for the entire drain; work not confirmed complete by the deadline remains Pending, exceptions remain Failed, and late completion is never promoted to success.
 - Status snapshots are defensive copies.
 - Adds a deterministic test for single registration, ordering, deadline exhaustion, exception handling and no success promotion.
-- The module is present but not yet constructed by MatchPlaceBootstrap; composition must register the approved profile/session/match/return drains.
+- LobbyPlace and MatchPlace bootstraps construct the process singleton, register one owned-service cleanup drain and start it before creating services. The live remaining-budget provider is passed into the PlayerDataService drain.
 
 
 ## Centralized BindToClose wiring
@@ -68,7 +68,7 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Both bootstraps inject the only `game:BindToClose(callback)` call into the coordinator; direct cleanup registrations were removed.
 - `MultiplayerConfig.ShutdownDrainBudgetSeconds` is a centralized provisional 25-second budget, leaving a 5-second margin under Roblox's 30-second BindToClose window. Config validation rejects missing/out-of-range values.
 - Cleanup callbacks return explicit success/failure; exceptions and explicit unconfirmed destroys remain incomplete and are logged by ShutdownCoordinator.
-- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 15 required modules remain missing; once the gate passes, the same coordinator wiring is used.
+- MatchPlace runs its readiness gate before constructing services or registering shutdown ownership. It currently fails closed because 13 required modules remain missing; once the gate passes, the same coordinator wiring is used.
 - The MatchPlace runtime composition root is still absent; centralized shutdown does not imply the match gameplay runtime is complete.
 
 
@@ -82,3 +82,14 @@ These are not to be satisfied with empty placeholder ModuleScripts. Any policy r
 - Adds PlayerDataServiceShutdownTest for release failure, queue pending, repeated Destroy and successful completion.
 
 - Shutdown drain callbacks receive a live remaining-budget provider, so cleanup services obtain the current global time remaining at the moment their drain begins rather than using a stale snapshot from the start of shutdown.
+
+
+## ResultBuilder / ResultValidator
+- `ResultBuilder.BuildCandidate` requires an authoritative `terminalSnapshot.Result`; it deep-copies and freezes the supplied result and rejects cycles, unsupported values, non-finite numbers and invalid keys. It does not invent ResultId, fingerprint, version, revision, winner or reward policy.
+- `ResultValidator.ValidateCandidate` validates required immutable identity/version/revision fields, exact match/outcome/map/Threat identity, unique participant IDs, a contiguous participant array, exactly one Threat Controller and 1–11 Survivors.
+- Winner semantics remain the responsibility of the separately approved SurvivorVictoryPolicy; the builder/validator do not infer an outcome.
+- Adds ResultBuilderValidatorTest for immutability, cycle rejection, identity mismatches, duplicate/sparse rosters and the approved 1v1-to-1v11 roster envelope.
+
+
+### Readiness-gate naming correction
+The gate now requires `PartyContinuityPolicy`, matching the actual `RequeueCoordinator` constructor dependency. The previous `ReturnContinuityPolicy` name was not consumed by the implementation and would have allowed the real party-continuity dependency to remain untracked.
