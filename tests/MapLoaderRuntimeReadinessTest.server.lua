@@ -37,6 +37,9 @@ run("ready map continues to template validation", function()
 		ServerStorage = storage,
 		Workspace = {},
 		IsMapRuntimeReady = function(_) return true end,
+		CompileManifest = function(mapId, _options)
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
+		end,
 	})
 	local ok, _, reason = loader:LoadMap("HollowForest", "MATCH_002")
 	expect(ok, false, "load")
