@@ -38,6 +38,7 @@ Each map Model must contain:
 | ObjectiveDefinitions | Folder | At least one valid definition; exactly one prerequisite-gated FinalEscape |
 | ObjectivePoints | Folder | Server-resolved stable objective marker IDs; must match definitions |
 | ExtractionPoints | Folder | Server-owned extraction markers; must match the extraction contract |
+| ProtectedVolumes | Folder of BaseParts | Exact canonical VolumeId set; server-only volumes must resolve to stable IDs and valid authored bounds |
 | ResourceSpawns | Folder | Authored resource nodes and stable IDs; empty placeholders are not valid production content |
 | ShelterZones | Folder | Authored shelter regions; no assumed protection values |
 | HazardZones | Folder | At least one authored region; IDs and geometry must match effect definitions |
@@ -48,6 +49,7 @@ The current loader removes server-only folders/markers from the Workspace clone 
 ## Authoring rules
 
 - Use stable, unique, versioned IDs for landmarks, routes, objective points, extraction points, resource nodes, shelters, hazard regions and connected wildfire regions.
+- ProtectedVolumes must contain exactly the canonical stable volume IDs for the map. Each BasePart carries a unique VolumeId attribute; the folder is retained server-side and removed from the active Workspace clone. Its bounds and purpose must be authored and validated, not inferred from arbitrary names.
 - Every required objective must be solo-completable. No required node may have a multi-player gate or depend on an optional node.
 - ObjectiveDefinitions must form a valid acyclic dependency graph with exactly one terminal FinalEscape node that has prerequisites.
 - Every non-FinalEscape objective definition must resolve to at least one server-owned ObjectivePoint with a valid ProximityPrompt and server-authored progress/cooldown attributes. FinalEscape must have no generic ObjectivePoint and must use the dedicated ExtractionPoints path. Every extraction interaction must resolve to a server-owned ExtractionPoint.
