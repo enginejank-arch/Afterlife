@@ -76,7 +76,63 @@ function DisasterControllerService.new(dependencies: any)
 		self._resultEvent.Name = "AfterlifeDisasterAbilityResult"
 		self._resultEvent.Parent = self._replicatedStorage
 	end
+	local catalogFunction = self._replicatedStorage:FindFirstChild("AfterlifeDisasterCatalogRequest")
+	if catalogFunction == nil then
+		catalogFunction = Instance.new("RemoteFunction")
+		catalogFunction.Name = "AfterlifeDisasterCatalogRequest"
+		catalogFunction.Parent = self._replicatedStorage
+	end
+	assert(catalogFunction:IsA("RemoteFunction"), "AfterlifeDisasterCatalogRequestTypeConflict")
+	self._catalogFunction = catalogFunction
+	self._ownsCatalogFunction = catalogFunction:GetAttribute("AfterlifeOwned") == true
+	if catalogFunction:GetAttribute("AfterlifeOwned") ~= true then
+		catalogFunction:SetAttribute("AfterlifeOwned", true)
+		self._ownsCatalogFunction = true
+	end
+	self._catalogFunction.OnServerInvoke = function(player)
+		return self:GetAbilityCatalog(player)
+	end
 	return self
+end
+
+function DisasterControllerService:GetAbilityCatalog(player: Player)
+	if self._destroyed or typeof(player) ~= "Instance" or not player:IsA("Player")
+		or player.Parent ~= self._players then
+		return { Status = "Unavailable" }
+	end
+	local matchId = self._roles:GetPlayerMatchId(player)
+	local context = matchId and self._matchContexts[matchId]
+	if context == nil then return { Status = "NotReady" } end
+	local assignments = self._roles:GetAssignments(matchId)
+	local assignment = assignments and assignments[player.UserId]
+	if assignment == nil or assignment.Role ~= "Threat"
+		or assignment.ThreatRole ~= MapCatalog.GetThreatRole(context.MapId) then
+		return { Status = "Forbidden" }
+	end
+	local abilities = {}
+	for _, ability in pairs(context.Abilities) do
+		local regions = table.clone(ability.AllowedRegions)
+		local phases = table.clone(ability.AllowedPhases)
+		table.sort(regions)
+		table.sort(phases)
+		table.insert(abilities, {
+			AbilityId = ability.AbilityId,
+			AllowedRegions = regions,
+			AllowedPhases = phases,
+			CooldownSeconds = ability.CooldownSeconds,
+			WarningSeconds = ability.WarningSeconds,
+			ActiveSeconds = ability.ActiveSeconds,
+			IsIntel = ability.IsIntel == true,
+		})
+	end
+	table.sort(abilities, function(a, b) return a.AbilityId < b.AbilityId end)
+	return {
+		Status = "Ready",
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		ControllerMode = "EnvironmentController",
+		Abilities = abilities,
+	}
 end
 
 function DisasterControllerService:Initialize(matchContext: any, mapContext: any)
@@ -358,6 +414,13 @@ function DisasterControllerService:Destroy()
 	for _, connection in ipairs(self._connections) do connection:Disconnect() end
 	table.clear(self._connections)
 	table.clear(self._matchContexts)
+	if self._catalogFunction ~= nil then
+		self._catalogFunction.OnServerInvoke = nil
+		if self._ownsCatalogFunction and self._catalogFunction.Parent ~= nil then
+			self._catalogFunction:Destroy()
+		end
+		self._catalogFunction = nil
+	end
 	table.clear(self._requestLedger)
 	table.clear(self._cooldowns)
 	return true
