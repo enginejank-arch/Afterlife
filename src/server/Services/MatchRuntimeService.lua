@@ -25,6 +25,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._arrival = dependencies.MatchArrivalService
 	self._profiles = dependencies.ProfileSessionService
 	self._matchService = dependencies.MatchService
+	self._rewardService = dependencies.RewardService
 	self._logger = dependencies.Logger
 	self._matchRecord = nil
 	self._initialized = false
@@ -122,7 +123,15 @@ function MatchRuntimeService:Start()
 		self._matchRecord = matchRecord
 		self:_tryStart()
 	end))
-	table.insert(self._connections, self._profiles.ProfileLoaded.Event:Connect(function()
+	table.insert(self._connections, self._profiles.ProfileLoaded.Event:Connect(function(player)
+		if self._rewardService ~= nil then
+			local rewardOk, rewardStatus, _, rewardReason = pcall(function()
+				return self._rewardService:OnProfileLoaded(player)
+			end)
+			if not rewardOk or rewardStatus == "Unavailable" then
+				self:_log("RewardReconciliationPending", rewardReason or rewardStatus or "RewardServiceUnavailable")
+			end
+		end
 		self:_tryStart()
 	end))
 	table.insert(self._connections, self._players.PlayerRemoving:Connect(function(player)
