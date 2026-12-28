@@ -293,7 +293,7 @@ function Repository:ListMatchIds(cursor: string?, pageSize: number)
 	end
 
 	local pagesOk, pages = pcall(function()
-		return self._store:ListKeysAsync(self._listKeyPrefix, pageSize, cursor or "", false)
+		return self._store:ListKeysAsync(self._listKeyPrefix, pageSize, cursor or "", true)
 	end)
 	if not pagesOk or pages == nil then
 		return "Pending", nil, cursor, false, "ResultKeyEnumerationUnavailable"
