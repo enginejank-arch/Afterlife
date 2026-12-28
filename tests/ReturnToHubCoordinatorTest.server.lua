@@ -91,7 +91,7 @@ run("return obligations are durable before independent player dispatch", functio
 	expect(began, true, "begin")
 	expect(aggregate.ReturnObligationsCreatedAt, 1, "obligations created")
 	expect(calls.Launch, 1, "online launch count")
-	expect(aggregate.ReturnLedger["1"].State, "Claimed", "player one state")
+	expect(aggregate.ReturnLedger["1"].State, "TeleportRequested", "player one state")
 	expect(aggregate.ReturnLedger["2"].State, "Pending", "player two state")
 	expect(calls.Scheduled > 0, true, "retry scheduled for offline participant")
 	service:Destroy()
