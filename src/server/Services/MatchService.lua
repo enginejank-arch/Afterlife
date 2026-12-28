@@ -621,13 +621,11 @@ end
 
 function MatchService:_scheduleRewardRetry(outcome: string)
 	if self._rewardRetryScheduled or self._destroyed or self._match == nil then return end
-	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
-		self.PhaseChanged:Fire("RewardRecoveryExhausted", self:_snapshot())
-		return
-	end
 	self._rewardRetryScheduled = true
 	local matchId = self._match.MatchId
-	task.delay(self._config.RewardRecovery.IntervalSeconds, function()
+	local baseDelay = self._config.RewardRecovery.IntervalSeconds
+	local delaySeconds = math.min(30, baseDelay * (2 ^ math.min(math.max(0, self._rewardAttempts - 1), 5)))
+	task.delay(delaySeconds, function()
 		self._rewardRetryScheduled = false
 		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
 			or self._pendingOutcome ~= outcome then
@@ -651,9 +649,6 @@ function MatchService:ResolveMatch(outcome: string)
 		return false, "OutcomeAlreadyPending"
 	end
 	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
-	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
-		return false, "ResultRetryLimitReached"
-	end
 	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
