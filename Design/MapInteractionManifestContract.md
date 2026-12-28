@@ -67,6 +67,7 @@ Rules:
 - Production requires a separately approved AllowedBuildables list, PlacementValidationImplemented=true, positive finite PlacementBounds CFrame/Size and positive integer StructureLimit.
 - Current maps contain only CandidateAllowedBuildables. No footprint bounds, limits or placement validation are approved.
 - When Production bounds are approved, the physical ShelterZones BasePart must have CFrame and Size exactly matching PlacementBounds.CFrame/Size, and its StructureLimit attribute must equal the compiled StructureLimit. MapLoader and MapInteractionManifestResolver both reject physical/manifest mismatch.
+- The compiler cross-checks every candidate against `GameplayCatalog.GetBuildableIds(MapId)` and records `CandidateBuildableCatalogComplete`, `CandidateBuildableCatalogStatus`, `UnresolvedCandidateBuildables` and `GameplayCatalogStatus` in the compiled zone. Authoring compilation retains unresolved candidates as explicit diagnostics; Production requires the GameplayCatalog to be Approved/RuntimeReady/NumericTuningApproved and all candidate IDs to resolve for that map.
 
 ## 4. ShelterPlace interaction schema
 
@@ -96,7 +97,7 @@ The compiler and resolver both require:
 - BuildableId is in CandidateAllowedBuildables during Authoring, or Approved AllowedBuildables during Production.
 - The resolved Instance is the matching shelter anchor in the active Workspace clone.
 
-No ShelterPlace interaction is currently authored in the five canonical map catalogs. Do not synthesize one or choose a buildable until the GameplayCatalog and shelter owners approve the candidate-to-buildable mapping.
+No ShelterPlace interaction is currently authored in the five canonical map catalogs. Do not synthesize one or choose a buildable until the GameplayCatalog and shelter owners approve the candidate-to-buildable mapping. Current cross-catalog audit: HollowForest has unresolved `KIT_NOISE_DECOY` (GameplayCatalog contains `ITEM_NOISE_DECOY`, so this is an owner naming decision); ForgottenValley candidates exist and are map-allowed but remain Draft; RookeryFairgrounds candidates `KIT_CROWD_BARRIER`, `KIT_EMERGENCY_LIGHT`, `KIT_REINFORCED_SHELTER` are unregistered or map-disallowed; AshglassFoundry candidates `KIT_COOLANT_LINE`, `KIT_WORKLIGHT`, `KIT_REINFORCED_SHELTER` are unregistered or map-disallowed; CinderlineRidge candidates `KIT_SMOKE_FILTER`, `KIT_WATER_HOSE`, `KIT_REINFORCED_SHELTER`, `KIT_EMERGENCY_BEACON` are unregistered or map-disallowed.
 
 ## 5. Other interaction target rules
 
