@@ -1,5 +1,5 @@
 --!strict
--- Pure matchmaking policy tests for OD-060/065/066/067.
+-- Pure matchmaking policy tests for OD-060/065/066/067/070.
 local ServerScriptService = game:GetService("ServerScriptService")
 local Policy = require(ServerScriptService:WaitForChild("RuinedSeasonServices"):WaitForChild("MatchmakingPolicy"))
 
