@@ -318,10 +318,12 @@ function Coordinator:RecoverClaimedAttempts(matchId: string)
 	end
 
 	local summary = { MatchId = matchId, Total = 0, Failed = 0, Pending = 0, Completed = 0 }
+	local pendingReason = nil
 	for _, participant in ipairs(aggregate.Result.Participants) do
 		local latest, latestStatus, latestReason = self:_read(matchId)
 		if latest == nil then
 			summary.Pending += 1
+			pendingReason = latestReason or latestStatus
 			continue
 		end
 		local userId = participant.UserId
@@ -351,7 +353,7 @@ function Coordinator:RecoverClaimedAttempts(matchId: string)
 		end
 		if attemptStatus == "Found" and attemptSnapshot ~= nil
 			and attemptSnapshot.State == "LaunchFailed" and nonEmpty(attemptSnapshot.FailureClass) then
-			local failureStatus = self._repository:RecordReturnFailure(
+			local failureStatus, _, failureReason = self._repository:RecordReturnFailure(
 				matchId, userId, entry.ReturnAttemptId, attemptSnapshot.FailureClass, latest.RecordRevision
 			)
 			if failureStatus == "Failed" then
@@ -360,9 +362,10 @@ function Coordinator:RecoverClaimedAttempts(matchId: string)
 				summary.Pending += 1
 			else
 				summary.Pending += 1
+				pendingReason = failureReason or failureStatus
 			end
 		elseif attemptStatus == "NotFound" then
-			local recoveryStatus = self._repository:MarkReturnRecoveryRequired(
+			local recoveryStatus, _, recoveryReason = self._repository:MarkReturnRecoveryRequired(
 				matchId,
 				userId,
 				entry.ReturnAttemptId,
@@ -376,8 +379,10 @@ function Coordinator:RecoverClaimedAttempts(matchId: string)
 				summary.Pending += 1
 			elseif recoveryStatus == "Pending" then
 				summary.Pending += 1
+				pendingReason = recoveryReason or recoveryStatus
 			else
 				summary.Pending += 1
+				pendingReason = recoveryReason or recoveryStatus
 			end
 		else
 			-- A request accepted by TeleportAsync, or an unclassified in-process
@@ -387,7 +392,7 @@ function Coordinator:RecoverClaimedAttempts(matchId: string)
 	end
 
 	if summary.Failed > 0 then return "RecoveryRequired", summary, nil end
-	if summary.Pending > 0 then return "Pending", summary, nil end
+	if summary.Pending > 0 then return "Pending", summary, pendingReason end
 	return "Reconciled", summary, nil
 end
 
