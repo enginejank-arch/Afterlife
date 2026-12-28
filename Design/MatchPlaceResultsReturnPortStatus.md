@@ -223,3 +223,23 @@ These are inputs to the versioned policy, not inferred defaults. The present Mat
 This branch is based on PR #40 and preserves its server-authoritative `ThreatService`, 21-ability five-map `ThreatAbilityCatalog`, effect/telegraph orchestration, request idempotency and phase-revision recovery. It does not replace that implementation with a thinner facade.
 
 The gate therefore includes the additional required `ThreatAbilityCatalog` module and is measured as 43 required modules. The branch is structurally complete at 43/43 source-module presence; the ability catalog and all five map runtime bundles remain DesignOnly until numeric tuning, assets, counterplay and complete production bundles are approved and built.
+
+
+## Durable RewardService/outbox integration — source follow-up
+
+- Replaces the legacy direct `AwardMatchRewards` calculation path with the `SetActiveMatch` / `DeliverPending` interface already called by MatchService.
+- RewardService reads the immutable plan and per-GrantId delivery ledger from MatchResultsRepository; it never recalculates amounts.
+- Each grant is claimed with a fresh claim identity and exact aggregate revision, applied through `PlayerDataService:ApplyDurableRewardGrant` using the unchanged PayloadFingerprint, then completed with `MarkGrantApplied`.
+- Adds `MatchResultsRepository:ReleaseGrantClaim`, guarded by both claim identity and expected record revision. Transient profile failures release only the matching claim back to Pending.
+- The reward retry schedule is required to have an interval at least as long as ClaimLeaseSeconds, so another worker does not repeatedly collide with an active lease.
+- Immutable fingerprint conflicts move the grant to Conflict; profile acquisition after reconnect invokes `RewardService:OnProfileLoaded` through MatchRuntimeService when the optional reward dispatcher is supplied.
+- Adds a deterministic RewardService suite covering the durable profile/outbox flow, offline delivery, release/retry, fingerprint conflict, active lease safety and profile reacquisition.
+- RewardService source is implemented, but the full bootstrap does not yet construct/inject it. No production reward, datastore or retry configuration has been added.
+
+## Remaining MatchPlace source integration
+
+The 43/43 readiness count is only structural module presence. The current MatchPlaceBootstrap still constructs/starts backend, PlayerDataService, arrival, profile sessions and monetization, but does not construct/start MatchRuntimeService or the complete match domain graph.
+
+MatchService also still has the legacy team-escape flag and mutable ActiveSurvivorCount outcome/disconnect path. The new pure DisconnectPolicy, SurvivorVictoryPolicy and canonical SurvivorStateService are not yet integrated into that owner. They remain fail-closed foundations; no candidate escape threshold is activated.
+
+Consequently no claim is made that the lobby-to-match-to-results-to-reward-to-return journey is playable.
