@@ -980,6 +980,14 @@ function MatchService:HandleDisconnectGraceExpired(userId: number, disconnectId:
 	if event == nil or event.DisconnectId ~= disconnectId or event.GraceDeadline ~= graceDeadline then
 		return false, "StaleDisconnectExpiry"
 	end
+	if match.PausePropagationPending then
+		local propagated, propagationReason = self:_setGameplayPaused(true)
+		if not propagated then
+			match.InfrastructureRecoveryPending = true
+			return false, "ThreatDisconnectPauseReconciliationPending:" .. tostring(propagationReason)
+		end
+	end
+	if not match.PausePropagationPending then match.InfrastructureRecoveryPending = false end
 	local context = table.clone(match.RuntimeContext)
 	context.Phase = match.Phase
 	context.PhaseRevision = match.PhaseRevision
