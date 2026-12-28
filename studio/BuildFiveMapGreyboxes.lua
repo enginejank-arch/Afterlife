@@ -179,6 +179,15 @@ local maps = {
 			{"HF_RECOVER_RESEARCH","Recover research evidence","Secondary",""},
 			{"HF_ESTABLISH_SAFE_ROUTE","Establish an optional safe route","Secondary","HF_DISCOVER_ACCESS"},
 		},
+		objectiveRegions = {
+			HF_DISCOVER_ACCESS = "HF_FOREST_EDGE",
+			HF_RESTORE_FACILITY = "HF_FACILITY_INTERIOR",
+			HF_PREPARE_EXTRACTION = "HF_FACILITY_EXTERIOR",
+			HF_ACTIVATE_EXTRACTION = "HF_EXTRACTION_CORRIDOR",
+			HF_FINAL_ESCAPE = "HF_EXTRACTION_CORRIDOR",
+			HF_RECOVER_RESEARCH = "HF_UNDERGROUND_FACILITY",
+			HF_ESTABLISH_SAFE_ROUTE = "HF_SHELTER_CLEARINGS",
+		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
 	},
 	{
@@ -202,6 +211,15 @@ local maps = {
 			{"FV_FINAL_EVAC","Extraction readiness","FinalEscape","FV_STAGE_EVACUATION"},
 			{"FV_RESCUE_SURVIVORS","Rescue survivors","Secondary",""},
 			{"FV_RESTORE_BEACONS","Restore warning beacons","Secondary","FV_RESTORE_POWER"},
+		},
+ 		objectiveRegions = {
+			FV_RESTORE_POWER = "FV_UTILITY_DISTRICT",
+			FV_RESTORE_COMMS = "FV_CIVIC_EMERGENCY_DISTRICT",
+			FV_CLEAR_EVAC_ROUTE = "FV_MOUNTAIN_EVAC_ROUTE",
+			FV_STAGE_EVACUATION = "FV_MOUNTAIN_EVAC_ROUTE",
+			FV_FINAL_EVAC = "FV_MOUNTAIN_EVAC_ROUTE",
+			FV_RESCUE_SURVIVORS = "FV_RESIDENTIAL_DISTRICT",
+			FV_RESTORE_BEACONS = "FV_CIVIC_EMERGENCY_DISTRICT",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
 	},
@@ -228,6 +246,15 @@ local maps = {
 			{"RF_RECOVER_INCIDENT_LEDGER","Recover the incident ledger","Secondary",""},
 			{"RF_RESTORE_PUBLIC_LIGHTS","Restore public lights","Secondary",""},
 		},
+		objectiveRegions = {
+			RF_FIND_MAINTENANCE_ACCESS = "RF_MAINTENANCE_TUNNEL",
+			RF_RESTORE_FAIR_POWER = "RF_SERVICE_YARD",
+			RF_RELEASE_PERIMETER_GATE = "RF_PERIMETER_GATE",
+			RF_ACTIVATE_RESCUE_SIGNAL = "RF_PERIMETER_GATE",
+			RF_EXTRACTION_READY = "RF_PERIMETER_GATE",
+			RF_RECOVER_INCIDENT_LEDGER = "RF_FIRST_AID_PAVILION",
+			RF_RESTORE_PUBLIC_LIGHTS = "RF_MIDWAY",
+		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
 	},
 	{
@@ -253,6 +280,15 @@ local maps = {
 			{"AF_RESTORE_SAFETY_LIGHTS","Restore safety lights","Secondary",""},
 			{"AF_RECOVER_SHIFT_RECORDS","Recover shift records","Secondary",""},
 		},
+		objectiveRegions = {
+			AF_LOCATE_CONTROL_STATION = "AF_CONTROL_LOFT",
+			AF_STABILIZE_FURNACE = "AF_FURNACE_HALL",
+			AF_CLEAR_SHIPPING_ROUTE = "AF_SHIPPING_BAY",
+			AF_RELEASE_SHIPPING_GATE = "AF_SHIPPING_BAY",
+			AF_EXTRACTION_READY = "AF_SHIPPING_BAY",
+			AF_RESTORE_SAFETY_LIGHTS = "AF_CASTING_FLOOR",
+			AF_RECOVER_SHIFT_RECORDS = "AF_BREAK_ROOM_SHELTER",
+		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
 	},
 	{
@@ -277,6 +313,15 @@ local maps = {
 			{"CR_EXTRACTION_READY","Extraction readiness","FinalEscape","CR_SIGNAL_EVACUATION"},
 			{"CR_RESCUE_CAMPERS","Rescue campers","Secondary",""},
 			{"CR_ACTIVATE_LOOKOUT_BEACON","Activate the lookout beacon","Secondary",""},
+		},
+		objectiveRegions = {
+			CR_RESTORE_WATER_PUMP = "CR_WATER_TANK_CREEK",
+			CR_ESTABLISH_FIREBREAK = "CR_NORTH_FIREBREAK",
+			CR_CLEAR_RIDGE_ROUTE = "CR_RIDGE_ROAD",
+			CR_SIGNAL_EVACUATION = "CR_EVAC_STAGING",
+			CR_EXTRACTION_READY = "CR_EVAC_STAGING",
+			CR_RESCUE_CAMPERS = "CR_CAMPGROUND_SHELTER",
+			CR_ACTIVATE_LOOKOUT_BEACON = "CR_LOOKOUT",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
 	},
@@ -407,12 +452,13 @@ local function buildMap(root: Folder, map)
 	local definitions, objectivePoints, extractionPoints = addObjectiveDefinitions(model, map)
 	for _, child in ipairs(objectivePoints:GetChildren()) do
 		local objectiveId = child:GetAttribute("ObjectiveId")
-		local targetRegion
-		for _, region in ipairs(map.regions) do
-			if string.find(objectiveId, region[1]:sub(1, 2), 1, true) then targetRegion = region break end
+		local targetRegionId = map.objectiveRegions and map.objectiveRegions[objectiveId]
+		local targetCenter = targetRegionId and centers[targetRegionId]
+		if targetCenter == nil then
+			error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId))
 		end
-		local index = table.find(map.objectives, nil)
-		child.CFrame = CFrame.new((centers[map.regions[math.min(#map.regions, 2) + 1][1]] or Vector3.zero) + Vector3.new(0, 4, 0))
+		child.CFrame = CFrame.new(targetCenter + Vector3.new(0, 4, 0))
+		child:SetAttribute("ObjectiveRegionId", targetRegionId)
 	end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
 		child.CFrame = CFrame.new(centers[map.regions[#map.regions][1]] + Vector3.new(0, 4, 0))
