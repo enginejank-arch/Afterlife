@@ -126,17 +126,40 @@ local settingsStroke = Instance.new("UIStroke")
 settingsStroke.Color = Color3.fromRGB(83, 101, 119)
 settingsStroke.Parent = settingsPanel
 
+local settingsHeader = Instance.new("Frame")
+settingsHeader.Name = "SettingsHeader"
+settingsHeader.LayoutOrder = 0
+settingsHeader.Size = UDim2.new(1, 0, 0, 24)
+settingsHeader.BackgroundTransparency = 1
+settingsHeader.Parent = settingsPanel
+
 local settingsTitle = Instance.new("TextLabel")
 settingsTitle.BackgroundTransparency = 1
-settingsTitle.LayoutOrder = 0
-settingsTitle.Position = UDim2.fromOffset(14, 8)
-settingsTitle.Size = UDim2.new(1, -28, 0, 24)
+settingsTitle.Position = UDim2.fromOffset(2, 0)
+settingsTitle.Size = UDim2.new(1, -76, 1, 0)
 settingsTitle.Font = Enum.Font.GothamSemibold
 settingsTitle.TextSize = 14
 settingsTitle.TextColor3 = Color3.fromRGB(235, 239, 243)
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
-settingsTitle.Text = "ACCESSIBILITY PREFERENCES"
-settingsTitle.Parent = settingsPanel
+settingsTitle.Text = "ACCESSIBILITY"
+settingsTitle.Parent = settingsHeader
+
+local settingsCloseButton = Instance.new("TextButton")
+settingsCloseButton.Name = "CloseSettings"
+settingsCloseButton.AnchorPoint = Vector2.new(1, 0)
+settingsCloseButton.Position = UDim2.new(1, 0, 0, 0)
+settingsCloseButton.Size = UDim2.fromOffset(66, 24)
+settingsCloseButton.BackgroundColor3 = Color3.fromRGB(45, 57, 70)
+settingsCloseButton.BorderSizePixel = 0
+settingsCloseButton.Font = Enum.Font.GothamSemibold
+settingsCloseButton.TextSize = 10
+settingsCloseButton.TextColor3 = Color3.fromRGB(235, 239, 243)
+settingsCloseButton.Text = "CLOSE"
+settingsCloseButton.Selectable = true
+settingsCloseButton.Parent = settingsHeader
+local settingsCloseCorner = Instance.new("UICorner")
+settingsCloseCorner.CornerRadius = UDim.new(0, 5)
+settingsCloseCorner.Parent = settingsCloseButton
 
 local settingsList = Instance.new("UIListLayout")
 settingsList.Padding = UDim.new(0, 5)
@@ -203,6 +226,11 @@ settingsButton.Activated:Connect(function()
 	elseif not settingsPanel.Visible then
 		GuiService.SelectedObject = settingsButton
 	end
+end)
+
+settingsCloseButton.Activated:Connect(function()
+	settingsPanel.Visible = false
+	GuiService.SelectedObject = settingsButton
 end)
 
 local function applyAudioSettings()
