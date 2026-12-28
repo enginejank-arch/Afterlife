@@ -152,7 +152,7 @@ The publisher uses per-player `FireClient` delivery. Do not replace this with a 
 
 Implemented safe projections:
 - SurvivorState: invoking player's own Role, ParticipationState, StateRevision and PhaseRevision only.
-- Combat: invoking player's Health/MaxHealth, allowlisted active StatusId/RemainingSeconds, participant state/revision and CombatRevision. It fails closed while Survivor/Combat phase fan-out is inconsistent.
+- Combat: invoking player's Health/MaxHealth, allowlisted active StatusId/RemainingSeconds, participant state/revision and CombatRevision. It fails closed while Survivor/Combat phase fan-out is inconsistent. The client additionally renders health/status only when Combat.ParticipantStateRevision matches the self SurvivorState.StateRevision and both phase revisions match the current Match phase.
 - Inventory: optional invoking-player ItemId/Quantity and carry-weight/revision projection; UniqueId, UserId and Metadata are omitted. InventoryService initializes Revision at 0 while the approved DomainRevision envelope currently requires a positive integer, so the initial empty inventory snapshot remains unavailable pending the Inventory owner/protocol decision.
 
 Still gated on owner contracts:
@@ -163,7 +163,7 @@ Still gated on owner contracts:
 - Map hazards and Controller telegraphs.
 - Per-player escape state, results and rewards.
 
-The client state reducer now reconciles a snapshot that arrives at the same domain revision as a previously accepted notification when its stored snapshot is older. A same-revision duplicate snapshot remains idempotent. Notifications require the full pinned match/map identity and the current PhaseRevision; future-phase notifications are rejected.
+The client state reducer now reconciles a snapshot that arrives at the same domain revision as a previously accepted notification when its stored snapshot is older. A same-revision duplicate snapshot remains idempotent. Notifications require the full pinned match/map identity and the current PhaseRevision; future-phase notifications are rejected. Client-cached snapshot and notification payloads are recursively frozen to prevent local UI code from mutating the presentation cache.
 
 Do not fabricate these payloads to make the HUD appear complete. The five maps also have unresolved resource/catalog/manifest parity issues, so the client must not present guessed item names, quantities, recipes, shelter footprints or objective requirements.
 
