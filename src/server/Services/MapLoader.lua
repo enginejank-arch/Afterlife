@@ -41,6 +41,7 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 		expected[zone.ZoneId] = {
 			RegionId = zone.RegionId,
 			CandidateAllowedBuildables = table.concat(zone.CandidateAllowedBuildables, ","),
+			AllowedBuildables = zone.AllowedBuildables,
 		}
 	end
 	for _, marker in ipairs(folder:GetChildren()) do
@@ -52,7 +53,7 @@ local function hasStableShelterZoneMarkers(folder: Instance, expectedZones: any)
 			or marker:GetAttribute("CandidateAllowedBuildables") ~= definition.CandidateAllowedBuildables then
 			return false
 		end
-		local approvedBuildables = zone.AllowedBuildables
+		local approvedBuildables = definition.AllowedBuildables
 		local physicalApprovedBuildables = marker:GetAttribute("AllowedBuildables")
 		if approvedBuildables == nil then
 			if physicalApprovedBuildables ~= nil then return false end
