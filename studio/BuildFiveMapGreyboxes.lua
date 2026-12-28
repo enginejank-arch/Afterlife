@@ -30,6 +30,8 @@ local function makePart(parent: Instance, name: string, size: Vector3, cf: CFram
 	value.Color = color or BLOCKOUT_COLOR
 	value.TopSurface = Enum.SurfaceType.Smooth
 	value.BottomSurface = Enum.SurfaceType.Smooth
+	value.CanTouch = false
+	value.CanQuery = true
 	value.Parent = parent
 	return value
 end
@@ -582,6 +584,7 @@ local function addObjectiveDefinitions(model: Model, map)
 		definition.Parent = definitions
 		if objectiveType == "FinalEscape" then
 			local p = marker(extraction, map.extraction, Vector3.new(0, 3, 0), {ExtractionId = map.extraction, PrototypeOnly = true})
+			p.CanQuery = true
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = "PrototypeExtractionPrompt"
 			prompt.ActionText = "Prototype extraction"
@@ -604,6 +607,7 @@ local function addObjectiveDefinitions(model: Model, map)
 			InteractionCooldownSecondsStatus = "TBD_SERVER_COOLDOWN",
 			PrototypeOnly = true,
 		})
+		p.CanQuery = true
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "PrototypeObjectivePrompt"
 		prompt.ActionText = "Prototype interaction"
