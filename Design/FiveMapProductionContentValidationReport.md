@@ -132,3 +132,17 @@ The Studio generator now creates six canonical ObjectivePoints markers per map, 
 - `864bf88bace903929ed47ad57907d01c27ad14db`, `e46c6915d661d50e25259d65c68a3061153ea62a` and `032e5ff3882f3d0fb2a690fe3b21557d6a4aea7b` — Studio README, authoring contract and review checklist.
 
 A static source cross-check passed for all five maps: each has six YAML interactions, six objective-point records and six generator interaction markers; point IDs, objective IDs, regions, action types, roles and phases match. This is source consistency only. Studio execution is still unverified. The PR #21 authoring owner was notified in comment 8144083105; the PR #59 interaction adapter owner was asked to confirm pointId → MarkerId in comment 8144083725. Neither comment constitutes approval.
+
+
+## 12. Map-specific 3D asset pack coverage
+
+The Obsidian Generated Asset Packs index explicitly states that its 56 pack documents are written briefs/generation prompts and that a pack title is not proof of a generated, licensed, imported or runtime-integrated asset.
+
+Inspected map-specific 3D briefs include:
+- Hollow Forest: understory/forest floor (Batch 014), underground facility structure/utilities (015), extraction-preparation equipment (017), research evidence artifacts (018).
+- Forgotten Valley: emergency infrastructure/evacuation route (013), mountain evacuation vista/terrain (016), flooded residential shells/salvage (019), floodwater/shoreline transitions (020), civic/commercial frontage (021).
+- Shared cross-map kits: environment landmarks (005), shelter/objective props (006), resource/crafting/survivor equipment (007), hazard/threat effects (008), environmental storytelling/route framing (009), door/gate/hatch components (012 and 022), materials/damage/decal and audio/lighting/weather systems.
+
+No dedicated map-specific 3D environment pack documents were found for Rookery Fairgrounds, Ashglass Foundry or Cinderline Ridge in the current asset-pack index. Their current environment support is the design map specification plus generic shared kits and the provisional Studio greybox. Those three maps therefore need approved environment asset briefs and actual model deliverables.
+
+No binary meshes, textures, Roblox model files, images or audio assets were found in either repository. The SVG animation prototypes are not environment geometry. No generated asset is currently available to import into Studio.
