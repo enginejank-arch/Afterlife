@@ -48,8 +48,16 @@ run("ready map continues to template validation", function()
 	loader:Destroy()
 end)
 
-if CFrame == nil or typeof(CFrame.new) ~= "function" then
-	print("LUNE_TEST_BLOCKED: CFrame datatype constructor/orientation operations are unavailable in this emulator")
+local cframeOrientationSupported = pcall(function()
+	local marker = CFrame.new(12, 7, -4)
+	local offset = CFrame.new(0, 3, 0)
+	local combined = marker * offset
+	assert(combined.Position ~= nil, "CFrame multiplication must preserve Position")
+	assert(combined.LookVector ~= nil and combined.UpVector ~= nil, "CFrame must expose orientation vectors")
+	assert(type(combined.LookVector.Dot) == "function" and type(combined.UpVector.Dot) == "function", "orientation vectors must support Dot")
+end)
+if not cframeOrientationSupported then
+	print("LUNE_TEST_BLOCKED: CFrame multiplication and orientation-vector operations are unavailable in this emulator")
 else
 	run("spawn placement preserves marker orientation", function()
 		local spawnPart = Instance.new("Part")
