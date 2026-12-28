@@ -203,6 +203,7 @@ local currentSnapshot: any = nil
 local selectedAim: Vector3? = nil
 local selectingTarget = false
 local lastRequestId: string? = nil
+local resultConnection: RBXScriptConnection? = nil
 
 local function clearAbilities()
 	for _, button in pairs(abilityButtons) do button:Destroy() end
@@ -381,12 +382,10 @@ local function refresh()
 		return
 	end
 	if activeRemote == nil or activeRemote.Mode ~= selected.Mode then
+		if resultConnection ~= nil then resultConnection:Disconnect() end
 		activeRemote = selected
 		clearAbilities()
-		for _, ability in ipairs(selected.Snapshot.Abilities or {}) do
-			-- Build below in stable catalog order.
-		end
-		activeRemote.Result.OnClientEvent:Connect(function(result)
+		resultConnection = activeRemote.Result.OnClientEvent:Connect(function(result)
 			if typeof(result) ~= "table" then return end
 			if result.RequestId ~= nil and lastRequestId ~= nil and result.RequestId ~= lastRequestId then return end
 			statusLabel.Text = tostring(result.Status or "UNKNOWN") .. ": " .. tostring(result.Reason or "No additional detail")
