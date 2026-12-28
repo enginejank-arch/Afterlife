@@ -26,6 +26,9 @@
         },
         "MatchRecordRepositoryTest": {
           "$path": "tests/MatchRecordRepositoryTest.server.lua"
+        },
+        "MatchBackendTransferAttemptTest": {
+          "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
         }
       }
     }
