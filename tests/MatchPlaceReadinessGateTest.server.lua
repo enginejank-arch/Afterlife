@@ -55,6 +55,11 @@ run("complete dependency inventory and one ready map pass", function()
 			if moduleName == "ThreatAbilityCatalog" then threatCatalogRequired = true end
 		end
 		expect(threatCatalogRequired, true, "threat ability catalog is a required runtime module")
+		local startupCoordinatorRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "MatchPlaceStartupCoordinator" then startupCoordinatorRequired = true end
+		end
+		expect(startupCoordinatorRequired, true, "startup coordinator is a required runtime module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
