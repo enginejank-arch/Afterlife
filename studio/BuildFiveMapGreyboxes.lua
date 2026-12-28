@@ -703,8 +703,8 @@ local function buildMap(root: Folder, map)
 		local ground = geometry:FindFirstChild("GreyboxGround")
 		if floorTile == nil or ground == nil then error("SemanticMarkerGroundMissing:" .. tostring(regionId)) end
 		local overlapParams = OverlapParams.new()
-		overlapParams.FilterType = Enum.RaycastFilterType.Exclude
-		overlapParams.FilterDescendantsInstances = {floorTile, ground}
+		overlapParams.IncludeInstances = {model}
+		overlapParams.ExcludeInstances = {floorTile, ground}
 		overlapParams.RespectCanCollide = true
 		local bestPosition: Vector3? = nil
 		local bestClearance = -1
@@ -720,7 +720,7 @@ local function buildMap(root: Folder, map)
 				if nearest >= 10 and nearest > bestClearance then bestClearance, bestPosition = nearest, candidate end
 			end
 		end
-		if bestPosition == nil then error(("NoCollisionFreeSemanticMarkerSlot:%s:%s"):format(map.id, regionId .. "/" .. label)) end
+		if bestPosition == nil then error(("NoBoundsClearSemanticMarkerSlot:%s:%s"):format(map.id, regionId .. "/" .. label)) end
 		registerRegionMarker(regionId, bestPosition, label)
 		return bestPosition
 	end
@@ -741,17 +741,17 @@ local function buildMap(root: Folder, map)
 	local region = map.regions[1]
 	for _, spawnName in ipairs(map.spawns) do
 		local spawnPosition = allocateRegionMarkerPosition(region[1], "SurvivorSpawn:" .. spawnName)
-		local spawn = marker(survivorSpawns, spawnName, spawnPosition, {SpawnRole = "Survivor", PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
+		local spawn = marker(survivorSpawns, spawnName, spawnPosition, {SpawnRole = "Survivor", PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype"})
 		spawn.Name = spawnName
 	end
 	if map.threatSpawn then
 		local spawnPosition = allocateRegionMarkerPosition(map.regions[2][1], "ThreatSpawn:" .. map.threatSpawn)
-		local spawn = marker(model, "ThreatSpawn", spawnPosition, {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
+		local spawn = marker(model, "ThreatSpawn", spawnPosition, {SpawnRole = "Threat", MarkerId = map.threatSpawn, PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype"})
 		spawn.Name = "ThreatSpawn"
 		addLabel(spawn, map.threatSpawn .. " / PROVISIONAL")
 	else
 		local anchorPosition = allocateRegionMarkerPosition(map.regions[2][1], "ControllerAnchor:" .. map.controllerAnchor)
-		local anchor = marker(model, "ControllerAnchor", anchorPosition, {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype"})
+		local anchor = marker(model, "ControllerAnchor", anchorPosition, {ControllerAnchorId = map.controllerAnchor, ControllerMode = "EnvironmentController", PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype"})
 		anchor.Name = "ControllerAnchor"
 		addLabel(anchor, map.controllerAnchor .. " / COMMAND ONLY")
 	end
@@ -781,7 +781,7 @@ local function buildMap(root: Folder, map)
 		if targetRegionId == nil or centers[targetRegionId] == nil then error("GreyboxObjectiveRegionMissing:" .. tostring(objectiveId)) end
 		child.CFrame = CFrame.new(allocateRegionMarkerPosition(targetRegionId, "Objective:" .. child.Name))
 		child:SetAttribute("ObjectiveRegionId", targetRegionId)
-		child:SetAttribute("MarkerPlacementStatus", "CollisionCheckedPrototype")
+		child:SetAttribute("MarkerPlacementStatus", "BoundsCheckedPrototype")
 	end
 	local finalObjectiveId
 	for _, objective in ipairs(map.objectives) do
@@ -795,7 +795,7 @@ local function buildMap(root: Folder, map)
 	if extractionRegionId == nil or centers[extractionRegionId] == nil then error("ExtractionRegionMissing:" .. map.id .. ":" .. tostring(extractionRegionId)) end
 	for _, child in ipairs(extractionPoints:GetChildren()) do
 		child.CFrame = CFrame.new(allocateRegionMarkerPosition(extractionRegionId, "Extraction:" .. child.Name))
-		child:SetAttribute("MarkerPlacementStatus", "CollisionCheckedPrototype")
+		child:SetAttribute("MarkerPlacementStatus", "BoundsCheckedPrototype")
 		child:SetAttribute("ObjectiveId", finalObjectiveId)
 		child:SetAttribute("RegionId", extractionRegionId)
 	end
@@ -809,7 +809,7 @@ local function buildMap(root: Folder, map)
 		local resource = marker(resourceSpawns, nodeId, resourcePosition, {
 			ManifestNodeId = nodeId, ItemId = itemId, RegionId = regionId, PrototypeOnly = true,
 			ResourceIdMappingStatus = "OwnerReviewRequired", QuantityStatus = "Unapproved", RespawnStatus = "Unapproved",
-			MarkerPlacementStatus = "CollisionCheckedPrototype",
+			MarkerPlacementStatus = "BoundsCheckedPrototype",
 		})
 		resource.Material = Enum.Material.Slate
 		addLabel(resource, nodeId .. " / " .. itemId .. " / PROTOTYPE")
@@ -822,7 +822,7 @@ local function buildMap(root: Folder, map)
 			ZoneId = shelterDefinition.id, RegionId = shelterDefinition.region,
 			AllowedBuildables = table.concat(shelterDefinition.buildables, ","),
 			FootprintBoundsStatus = "TBD_MAP_ASSET", StructureLimitStatus = "TBD_POSITIVE_INTEGER",
-			PlacementValidationImplemented = false, PrototypeOnly = true, MarkerPlacementStatus = "CollisionCheckedPrototype",
+			PlacementValidationImplemented = false, PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype",
 		})
 		shelter.Transparency = 0.55
 		addLabel(shelter, shelterDefinition.id .. " / FOOTPRINT TBD")

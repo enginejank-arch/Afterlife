@@ -103,15 +103,15 @@ local function pointInsideRegion(volume: BasePart, position: Vector3): boolean
 		and math.abs(localPosition.Y) <= half.Y - 1
 		and math.abs(localPosition.Z) <= half.Z - 1
 end
-local function hasSolidGeometryOverlap(model: Model, regionId: string, position: Vector3): boolean
+local function hasSolidBoundsOverlap(model: Model, regionId: string, position: Vector3): boolean
 	local geometry = model:FindFirstChild("GreyboxGeometry")
 	if geometry == nil then return true end
 	local floorTile = geometry:FindFirstChild(regionId .. "_GreyboxFloor")
 	local ground = geometry:FindFirstChild("GreyboxGround")
 	if floorTile == nil or ground == nil then return true end
 	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {floorTile, ground}
+	params.IncludeInstances = {model}
+	params.ExcludeInstances = {floorTile, ground}
 	params.RespectCanCollide = true
 	return #workspace:GetPartBoundsInBox(CFrame.new(position), Vector3.new(8, 6, 8), params) > 0
 end
@@ -121,8 +121,8 @@ local function recordMarkerPosition(mapId: string, model: Model, regionFolder: F
 		fail(mapId, "MarkerOutsideAssignedRegion:" .. label .. ":" .. regionId)
 		return
 	end
-	if checkGeometry and hasSolidGeometryOverlap(model, regionId, position) then
-		fail(mapId, "MarkerIntersectsSolidGeometry:" .. label .. ":" .. regionId)
+	if checkGeometry and hasSolidBoundsOverlap(model, regionId, position) then
+		fail(mapId, "MarkerIntersectsSolidBounds:" .. label .. ":" .. regionId)
 	end
 	local occupied = positionsByRegion[regionId]
 	if occupied == nil then occupied = {}; positionsByRegion[regionId] = occupied end
@@ -162,12 +162,12 @@ for mapId, spec in pairs(expected) do
 		fail(mapId, "ControllerMarkerMissing")
 	elseif spec.mode == "EmbodiedHunter" then
 		if spawnMarker:GetAttribute("MarkerId") ~= spec.threatStartId or spawnMarker:GetAttribute("SpawnRole") ~= "Threat"
-			or spawnMarker:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype" then
+			or spawnMarker:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype" then
 			fail(mapId, "ThreatStartIdentityMismatch")
 		end
 	elseif spawnMarker:GetAttribute("ControllerAnchorId") ~= spec.controllerAnchorId
 		or spawnMarker:GetAttribute("ControllerMode") ~= "EnvironmentController"
-		or spawnMarker:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype" then
+		or spawnMarker:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype" then
 		fail(mapId, "ControllerAnchorIdentityMismatch")
 	end
 
@@ -269,7 +269,7 @@ for mapId, spec in pairs(expected) do
 	for _, spawn in ipairs(survivorSpawnChildren) do
 		if not spawn:IsA("BasePart") or spawn:GetAttribute("SpawnRole") ~= "Survivor"
 			or spawn:GetAttribute("PrototypeOnly") ~= true
-			or spawn:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype" then
+			or spawn:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype" then
 			fail(mapId, "InvalidSurvivorSpawnMarker:" .. spawn.Name)
 		end
 		if seenSpawnNames[spawn.Name] then fail(mapId, "DuplicateSurvivorSpawnMarker:" .. spawn.Name) end
@@ -297,7 +297,7 @@ for mapId, spec in pairs(expected) do
 			or not expectedInteractionIds[markerId] or seenInteractionIds[markerId]
 			or not contains(spec.objectives, objectiveId) or not contains(spec.regions, regionId)
 			or point:GetAttribute("PrototypeOnly") ~= true
-			or point:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype"
+			or point:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
 			or point:GetAttribute("AllowedRoles") ~= "Survivor"
 			or (allowedPhases ~= "Active,Escalation" and allowedPhases ~= "FinalObjective")
 			or (point:GetAttribute("ActionType") ~= "Interact" and point:GetAttribute("ActionType") ~= "Repair" and point:GetAttribute("ActionType") ~= "Deliver")
@@ -326,7 +326,7 @@ for mapId, spec in pairs(expected) do
 		local regionId = resource:GetAttribute("RegionId")
 		if not resource:IsA("BasePart") or resource.Name ~= nodeId or not expectedResourceIds[nodeId]
 			or seenResourceIds[nodeId] or resource:GetAttribute("PrototypeOnly") ~= true
-			or resource:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype"
+			or resource:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
 			or typeof(resource:GetAttribute("ItemId")) ~= "string"
 			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then
 			fail(mapId, "InvalidOrNoncanonicalResourceNodeMarker:" .. resource.Name)
@@ -353,7 +353,7 @@ for mapId, spec in pairs(expected) do
 		local regionId = shelter:GetAttribute("RegionId")
 		if not shelter:IsA("BasePart") or shelter.Name ~= zoneId or not expectedShelterIds[zoneId]
 			or seenShelterIds[zoneId] or shelter:GetAttribute("PrototypeOnly") ~= true
-			or shelter:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype"
+			or shelter:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
 			or typeof(regionId) ~= "string" or not contains(spec.regions, regionId)
 			or typeof(shelter:GetAttribute("AllowedBuildables")) ~= "string"
 			or shelter:GetAttribute("FootprintBoundsStatus") ~= "TBD_MAP_ASSET"
@@ -454,7 +454,7 @@ for mapId, spec in pairs(expected) do
 				or point:GetAttribute("ObjectiveId") ~= spec.finalObjectiveId
 				or point:GetAttribute("RegionId") ~= spec.extractionRegionId
 				or point:GetAttribute("PrototypeOnly") ~= true
-				or point:GetAttribute("MarkerPlacementStatus") ~= "CollisionCheckedPrototype"
+				or point:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
 			then
 				fail(mapId, "ExtractionIdentityOrFinalObjectiveRegionMismatch")
 			end
