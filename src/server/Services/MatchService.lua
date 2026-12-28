@@ -193,6 +193,25 @@ function MatchService:SetEscapeCoordinator(coordinator: any)
 	return true, nil
 end
 
+function MatchService:_wildfireReadiness()
+	local match = self._match
+	if match == nil then return false, nil, "MatchNotInitialized" end
+	if match.MapId ~= "CinderlineRidge" then
+		return true, { Applicable = false, PendingSpreadCount = 0, RecoveryErrorCount = 0 }, nil
+	end
+	if typeof(self._wildfire) ~= "table" or typeof(self._wildfire.GetReadiness) ~= "function" then
+		return false, nil, "WildfireReadinessApiMissing"
+	end
+	local ok, ready, snapshot, reason = pcall(
+		self._wildfire.GetReadiness,
+		self._wildfire,
+		match.MatchId
+	)
+	if not ok then return false, nil, "WildfireReadinessCallFailed" end
+	if ready ~= true then return false, snapshot, reason or "WildfireRecoveryRequired" end
+	return true, snapshot, nil
+end
+
 function MatchService:_now(): number
 	return self._clock()
 end
@@ -207,6 +226,7 @@ function MatchService:_snapshot()
 	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(match.MatchId)
 	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(match.MatchId)
 	local threatSnapshot = self._threats:GetThreatSnapshot(match.MatchId)
+	local wildfireReady, wildfireReadiness, wildfireReason = self:_wildfireReadiness()
 	local escapedUserIds = {}
 	local activeSurvivorCount = 0
 	if participantStatus == "Found" and participantSnapshot ~= nil then
@@ -258,6 +278,9 @@ function MatchService:_snapshot()
 		ParticipantSnapshotStatus = participantStatus,
 		ObjectiveSnapshot = objectiveSnapshot,
 		ThreatSnapshot = threatSnapshot,
+		WildfireReadiness = wildfireReadiness,
+		WildfireRecoveryPending = wildfireReady ~= true,
+		WildfireRecoveryReason = wildfireReason,
 		ResultAggregate = match.ResultAggregate,
 	}
 end
@@ -714,6 +737,11 @@ function MatchService:StartMatch()
 			local snapshot, reason = self._hazards:GetReadiness(matchId)
 			return typeof(snapshot) == "table" and snapshot.PendingEffectCount == 0, reason
 		end },
+		{ Name = "WildfireSpreadService", Call = function()
+			if self._match.MapId ~= "CinderlineRidge" then return true, nil end
+			local ready, _, reason = self:_wildfireReadiness()
+			return ready, reason
+		end },
 		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
 	}
 	for _, check in ipairs(checks) do
@@ -759,12 +787,14 @@ function MatchService:EvaluateMatchOutcome()
 	context.Phase = self._match.Phase
 	context.PhaseRevision = self._match.PhaseRevision
 	context.IsPaused = self._match.IsPaused == true
+	local wildfireReady = self:_wildfireReadiness()
 	local flags = {
 		DeadlineReached = self._match.DeadlineReached == true,
 		ThreatForfeit = self._match.ThreatForfeit == true,
 		PreStartAborted = self._match.PreStartAborted == true,
 		InfrastructureRecoveryPending = self._match.InfrastructureRecoveryPending == true
-			or self._match.PausePropagationPending == true or self._match.DisconnectRecoveryPending == true,
+			or self._match.PausePropagationPending == true or self._match.DisconnectRecoveryPending == true
+			or wildfireReady ~= true,
 		InfrastructureTerminalFailure = self._match.InfrastructureTerminalFailure == true,
 		DownedEnabled = self._match.DownedEnabled == true,
 	}
@@ -984,12 +1014,14 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 		context.Phase = match.Phase
 		context.PhaseRevision = match.PhaseRevision
 		context.IsPaused = match.IsPaused == true
+		local wildfireReady = self:_wildfireReadiness()
 		local flags = {
 			DeadlineReached = match.DeadlineReached == true,
 			ThreatForfeit = match.ThreatForfeit == true,
 			PreStartAborted = match.PreStartAborted == true,
 			InfrastructureRecoveryPending = match.InfrastructureRecoveryPending == true
-				or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true,
+				or match.PausePropagationPending == true or match.DisconnectRecoveryPending == true
+				or wildfireReady ~= true,
 			InfrastructureTerminalFailure = match.InfrastructureTerminalFailure == true,
 			DownedEnabled = match.DownedEnabled == true,
 		}
