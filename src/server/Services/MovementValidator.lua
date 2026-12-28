@@ -75,8 +75,10 @@ function MovementValidator.EvaluateSample(
 		policy.BurstAllowanceStuds,
 		remainingBurstAllowance + policy.BurstRefillStudsPerSecond * elapsedSeconds
 	)
-	local delta = currentPosition - previousPosition
-	local horizontalDistance = Vector3.new(delta.X, 0, delta.Z).Magnitude
+	local deltaX = currentPosition.X - previousPosition.X
+	local deltaY = currentPosition.Y - previousPosition.Y
+	local deltaZ = currentPosition.Z - previousPosition.Z
+	local horizontalDistance = math.sqrt(deltaX * deltaX + deltaZ * deltaZ)
 	local speedBudget = policy.MaxHorizontalSpeed * elapsedSeconds
 	local excessDistance = math.max(0, horizontalDistance - speedBudget)
 	local allowedDistance = speedBudget + availableBurst
@@ -85,7 +87,7 @@ function MovementValidator.EvaluateSample(
 	return {
 		Accepted = accepted,
 		HorizontalDistance = horizontalDistance,
-		VerticalDelta = delta.Y,
+		VerticalDelta = deltaY,
 		ElapsedSeconds = elapsedSeconds,
 		ObservedHorizontalSpeed = horizontalDistance / elapsedSeconds,
 		SpeedBudgetDistance = speedBudget,
