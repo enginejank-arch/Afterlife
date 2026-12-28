@@ -92,7 +92,13 @@ local provider = Provider.new({
 	RoleService = roleService,
 	IsPlayer = function(player) return player == survivor or player == threat end,
 })
-local context = { MatchId = "match-1", MapId = "HollowForest", PhaseRevision = 2 }
+local context = {
+	MatchId = "match-1",
+	MapId = "HollowForest",
+	MapVersion = 3,
+	MatchConfigVersion = "hollow-v1",
+	PhaseRevision = 2,
+}
 
 local initial = provider:GetSafeSnapshot(survivor, context)
 expect(initial ~= nil and initial.SnapshotType == "SurvivorObjectiveBoard",
@@ -117,7 +123,10 @@ objectiveChanged:Fire("ProgressUpdated", "other-match", {
 	ObjectiveId = "HF_GEN_01", MapId = "HollowForest",
 	ObjectiveType = "Primary", State = "InProgress",
 })
-local otherMatchContext = { MatchId = "other-match", MapId = "HollowForest", PhaseRevision = 2 }
+local otherMatchContext = {
+	MatchId = "other-match", MapId = "HollowForest", MapVersion = 3,
+	MatchConfigVersion = "hollow-v1", PhaseRevision = 2,
+}
 expect(provider:GetSafeSnapshot(survivor, otherMatchContext) == nil,
 	"scope a provider instance to its first runtime match")
 local unchanged = provider:GetSafeSnapshot(survivor, context)
@@ -187,9 +196,20 @@ expect(threatBoard ~= nil and threatBoard.DomainRevision == 0
 	and threatBoard.Payload.Eligible == false and #threatBoard.Payload.Objectives == 0,
 	"return no Survivor objectives to the Threat role")
 
-local wrongMapContext = { MatchId = "match-1", MapId = "ForgottenValley", PhaseRevision = 2 }
+local wrongMapContext = {
+	MatchId = "match-1", MapId = "ForgottenValley", MapVersion = 3,
+	MatchConfigVersion = "hollow-v1", PhaseRevision = 2,
+}
 expect(provider:GetSafeSnapshot(survivor, wrongMapContext) == nil,
 	"fail closed on objective/map identity mismatch")
+local wrongMapVersion = table.clone(context)
+wrongMapVersion.MapVersion = "4"
+expect(provider:GetSafeSnapshot(survivor, wrongMapVersion) == nil,
+	"fail closed on pinned MapVersion mismatch")
+local wrongConfigVersion = table.clone(context)
+wrongConfigVersion.MatchConfigVersion = "hollow-v2"
+expect(provider:GetSafeSnapshot(survivor, wrongConfigVersion) == nil,
+	"fail closed on pinned MatchConfigVersion mismatch")
 expect(provider:DestroyMatch("match-1"), "clear per-match objective visibility state")
 expect(provider:Destroy(), "disconnect objective event listener")
 expect(provider:GetSafeSnapshot(survivor, context) == nil,
