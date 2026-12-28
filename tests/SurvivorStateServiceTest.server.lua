@@ -32,6 +32,12 @@ local config = {
 local status, initial = service:Initialize(context, roster, assignments, config)
 assert(status == "Succeeded" and initial ~= nil, "Valid match initialization failed")
 assert(initial.Counts.ActiveSurvivorCount == 2 and initial.Counts.ThreatControllerUserId == 1001, "Initial outcome counts incorrect")
+local repeatedInit = service:Initialize(context, roster, assignments, config)
+assert(repeatedInit == "AlreadyApplied", "Same match initialization must be idempotent")
+local conflictingContext = table.clone(context)
+conflictingContext.RosterRevision = 9
+local conflictingInit = service:Initialize(conflictingContext, roster, assignments, config)
+assert(conflictingInit == "Conflict", "Changed match initialization must conflict")
 
 local downedStatus, downed = service:MarkDowned(context.MatchId, 2001, "effect-001")
 assert(downedStatus == "Succeeded" and downed.ParticipationState == "Downed", "Downed transition failed")
@@ -79,6 +85,21 @@ local reconnectRejected = service:ReconcileRejoin(context.MatchId, Instance.new(
 	TransferId = "transfer-001",
 })
 assert(reconnectRejected == "Rejected", "Reconnect must remain disabled unless explicitly configured")
+
+local disabledNow = 200
+local disabledService = SurvivorStateService.new({ Now = function() disabledNow += 1; return disabledNow end })
+local disabledConfig = table.clone(config)
+disabledConfig.DownedEnabled = false
+local disabledInit = disabledService:Initialize({
+	MatchId = "match-no-downed",
+	RosterRevision = 1,
+	MapVersion = "HOLLOW-FOREST-V1",
+	PhaseRevision = 1,
+}, roster, assignments, disabledConfig)
+assert(disabledInit == "Succeeded", "Explicit no-downed configuration should initialize")
+local disabledDowned, _, disabledReason = disabledService:MarkDowned("match-no-downed", 2001, "effect-disabled")
+assert(disabledDowned == "Rejected" and disabledReason == "DownedDisabled", "Downed must remain disabled when policy says so")
+disabledService:Destroy()
 
 local badRosterStatus = service:Initialize({
 	MatchId = "bad-match",
