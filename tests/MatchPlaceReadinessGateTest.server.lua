@@ -57,6 +57,7 @@ run("no runtime-ready map blocks admission", function()
 	local ready, report = Gate.Validate(folder, catalog)
 	expect(ready, false, "readiness")
 	expect(report.Blockers[1], "NoRuntimeReadyMaps", "map blocker")
+	expect(#report.NotRuntimeReadyMapIds, 2, "not-ready map inventory")
 end)
 
 run("wrong instance class does not satisfy a required module", function()
