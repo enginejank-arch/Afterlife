@@ -134,7 +134,12 @@ function InventoryService.new(dependencies: any)
 	local context = dependencies.MatchContext
 	assert(typeof(context.MatchId) == "string" and #context.MatchId > 0 and #context.MatchId <= 64, "InvalidMatchId")
 	assert(typeof(context.MapId) == "string" and #context.MapId > 0 and #context.MapId <= 64, "InvalidMapId")
-	assert(isInteger(context.MapVersion) and context.MapVersion >= 1, "InvalidMapVersion")
+	assert(typeof(context.MapVersion) == "string" and #context.MapVersion > 0 and #context.MapVersion <= 64, "InvalidMapVersion")
+	assert(typeof(context.MapVersionBundle) == "table"
+		and context.MapVersionBundle.MapVersion == context.MapVersion, "MapVersionBundleRequired")
+	assert(typeof(dependencies.ItemCatalog.CatalogVersion) == "string"
+		and dependencies.ItemCatalog.CatalogVersion == context.MapVersionBundle.ItemCatalogVersion,
+		"ItemCatalogVersionMismatch")
 
 	local rules = dependencies.Rules
 	assert(isInteger(rules.MaxSlots) and rules.MaxSlots >= 1, "InvalidMaxSlots")
@@ -156,6 +161,7 @@ function InventoryService.new(dependencies: any)
 	self._matchId = context.MatchId
 	self._mapId = context.MapId
 	self._mapVersion = context.MapVersion
+	self._mapVersionBundle = table.clone(context.MapVersionBundle)
 	self._roster = table.freeze(roster)
 
 	local catalogCopy = {}
