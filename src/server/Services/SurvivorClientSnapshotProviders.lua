@@ -43,6 +43,7 @@ function Providers.new(dependencies: any)
 			SnapshotType = "SelfParticipantState",
 			DomainRevision = participant.StateRevision,
 			Payload = {
+				Role = participant.Role,
 				ParticipationState = participant.ParticipationState,
 				StateRevision = participant.StateRevision,
 				PhaseRevision = participant.PhaseRevision,
