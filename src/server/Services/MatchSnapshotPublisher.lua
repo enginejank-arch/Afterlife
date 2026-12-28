@@ -111,14 +111,24 @@ function MatchSnapshotPublisher:PublishAll(player: Player): (boolean, string?)
 	return true, nil
 end
 
-function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: string, eventType: string, payload: any, domainRevision: number, operationId: string?): (boolean, string?)
+function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: string, notification: any): (boolean, string?)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if self._providers[domainType] == nil then return false, "DomainUnavailable" end
-	if not nonEmpty(eventType) or typeof(payload) ~= "table" or not revision(domainRevision) then
-		return false, "InvalidNotificationProjection"
+	local provider = self._providers[domainType]
+	if provider == nil then return false, "DomainUnavailable" end
+	if typeof(provider.ProjectSafeNotification) ~= "function" then
+		return false, "NotificationProjectionUnavailable"
 	end
 	local context, contextReason = self:_contextFor(player)
 	if context == nil then return false, contextReason end
+
+	local projected, projection = pcall(provider.ProjectSafeNotification, provider, player, context, notification)
+	if not projected or typeof(projection) ~= "table"
+		or not nonEmpty(projection.EventType)
+		or not revision(projection.DomainRevision)
+		or typeof(projection.Payload) ~= "table"
+		or (projection.OperationId ~= nil and not nonEmpty(projection.OperationId)) then
+		return false, "InvalidNotificationProjection"
+	end
 
 	local envelope = {
 		ProtocolVersion = self._protocolVersion,
@@ -127,10 +137,10 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 		MapVersion = context.MapVersion,
 		PhaseRevision = context.PhaseRevision,
 		DomainType = domainType,
-		DomainRevision = domainRevision,
-		EventType = eventType,
-		OperationId = operationId,
-		Payload = payload,
+		DomainRevision = projection.DomainRevision,
+		EventType = projection.EventType,
+		OperationId = projection.OperationId,
+		Payload = projection.Payload,
 	}
 	local sent, sendReason = pcall(function()
 		self._notificationRemote:FireClient(player, envelope)
