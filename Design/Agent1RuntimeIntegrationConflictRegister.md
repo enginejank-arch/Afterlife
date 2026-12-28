@@ -320,3 +320,30 @@ No production-ready map or complete runtime is claimed.
 4. Publication tests are authored/registered; they have not yet been executed in Roblox Studio/TestEZ.
 
 **Status:** The publication composition module and lifecycle tests are implemented; end-to-end MatchPlace bootstrap activation remains blocked by the separate C13/C14/P0 construction and approval gates.
+
+
+### C17 — Durable source PartyGroups were omitted from the MatchBackend admitted-record projection
+
+**Observed defect:** The prepared durable lobby match record already stores validated, cloned `PartyGroups` and preserves them through the transfer reservation. However, `MatchBackend:GetMatchRecord()` returned MatchId/LobbyId/MapId/roster/arrival state without returning PartyGroups. The immutable `MatchResultSnapshotBuilder.Build()` explicitly rejects a missing `matchRecord.PartyGroups` with `AuthoritativePartyGroupSnapshotRequired`; reconstructing from the current live PartyService after teleport would not be authoritative.
+
+**Fix committed on PR #69:** `GetMatchRecord()` now includes `PartyGroups = copyPartyGroups(record.PartyGroups)`, preserving the durable party/solo source grouping and deep-copying the nested MemberUserIds arrays. The implementation does not derive group membership from current lobby state.
+
+**Regression coverage:** `MatchBackendTransferAttemptTest.server.lua` now mutates the returned group copy and asserts that the stored durable group and nested member array remain unchanged.
+
+**Verification:** PR #69 workflow run #336 (commit `bae21b108bdc4ad4876609089b2e65045b5ea699`) completed successfully: all three Rojo projects built; 186 Luau files compiled; 78 registered test paths validated. Tests were compiled, not executed in Roblox/TestEZ.
+
+**Status:** The admitted-record PartyGroups omission is fixed. It does not resolve the separate Phase B pinned map/roster tuple decision in C14.
+
+### C18 — Lobby return-arrival service can now be composed, but Junction continuity has no approved restoration contract
+
+**Implemented composition boundary:** `ReturnArrivalServiceFactory.lua` composes the existing `ReturnArrivalService`, `ReturnDestinationPolicyAdapter` and per-player `ReturnArrivalRetryAdapter`. It requires an explicit durable results repository, base deterministic destination policy, idempotent continuity owner, shared bounded scheduler, actual Lobby/Match PlaceIds, GameId and JobId. It validates the adapter contracts, starts the service, and destroys the arrival listener before the adapter. The scheduler/repository/policies remain caller-owned.
+
+**Regression coverage:** `ReturnArrivalServiceFactoryTest.server.lua` verifies exact dependency injection, per-player/per-attempt retry identity, lifecycle ordering, caller-owned scheduler semantics and fail-closed behavior for missing continuity policy, invalid/zero place identity and identical source/destination PlaceIds.
+
+**Current WaitingRoom state:** `WaitingRoomBootstrap.server.lua` still does not construct or start the return-arrival factory. This is intentional until there is a real continuity policy and durable result-store binding; leaving the service silently absent would acknowledge Teleport arrival at the platform layer without reconciling the durable ReturnLedger.
+
+**Missing canonical Junction continuity behavior:** `ReturnArrivalService:HandleTransfer()` invokes `ContinuityPolicy.Restore(player, context, entry, aggregate)` before `RecordReturnArrival`. The current `LobbyService` exposes local-server CreateLobby/JoinLobby/LeaveLobby operations, while `PartyService` exposes create/invite/join/leave and durable source-group snapshots. Neither service exposes an idempotent restore operation that safely reconstructs the exact result's `PartyGroups` across a returning cohort. Return teleports currently resolve to the configured LobbyPlaceId, not to a reserved cohort server. Players may therefore arrive in different Junction jobs, where their original party members may not be present. The source lobby itself may no longer exist.
+
+**Do not invent a continuity success:** Automatically creating a solo lobby, marking the return completed, or recreating partial premade parties would alter the approved meaning of party continuity and could split an intact group. A safe implementation needs a canonical decision on (1) whether returning premade parties must reunite, (2) how a cohort destination is selected/shared across jobs, (3) durable restoration claim/idempotency identity and lease, (4) partial member arrival/timeout semantics, and (5) fallback behavior for a closed/missing source lobby. The existing `ReturnLedger` and immutable `Result.PartyGroups` are the source facts; live PartyService state is not a substitute.
+
+**Status:** The ReturnArrival constructor/adapter integration is implementable and tested at source level; Junction continuity and approved return repository/PlaceId/retry configuration remain P0 production gates. Do not activate ReturnToHubCoordinator return dispatch or mark a player returned until these contracts are supplied.
