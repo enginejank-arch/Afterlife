@@ -65,10 +65,11 @@ local function fixture()
 	end
 	local repository = {
 		Groups = {}, Reservations = {}, EnqueueResult = nil, RemoveResult = nil,
-		EnqueueCalls = 0, RemoveCalls = 0, ReadPending = false,
+		EnqueueCalls = 0, RemoveCalls = 0, ReadPending = false, EnqueueHook = nil,
 	}
 	function repository:EnqueueGroup(group)
 		self.EnqueueCalls += 1
+		if self.EnqueueHook ~= nil then self.EnqueueHook() end
 		if self.EnqueueResult ~= nil then
 			if self.EnqueueResult[1] then table.insert(self.Groups, group) end
 			return table.unpack(self.EnqueueResult, 1, self.EnqueueResult.n)
@@ -208,6 +209,19 @@ run("reserved invalidation is left to reservation unlock recovery", function()
 	service:Destroy()
 end)
 
+run("invalidation racing a durable enqueue removes the late ticket", function()
+	local service, player, ticket, parties, repository = fixture()
+	repository.EnqueueHook = function()
+		parties.Queued = false
+		parties:FireChange("PartyInvalidated", { PartyId = ticket.GroupId, QueueStatus = nil }, ticket.GroupId, nil)
+	end
+	local ok, _, reason = service:Enqueue(player)
+	expect(ok, false, "enqueue")
+	expect(reason, "QueueInvalidated", "invalidation result")
+	expect(#repository.Groups, 0, "late durable ticket removed")
+	service:Destroy()
+end)
+
 run("repository read uncertainty preserves source state", function()
 	local service, player, _, parties, repository = fixture()
 	repository.EnqueueResult = { false, nil, "GroupAlreadyQueuedOrReservedOrCapacityReached" }
@@ -219,4 +233,4 @@ run("repository read uncertainty preserves source state", function()
 	service:Destroy()
 end)
 
-print(string.format("MatchmakingQueueAdmissionService self-test: %d/10 passed", passed))
+print(string.format("MatchmakingQueueAdmissionService self-test: %d/11 passed", passed))
