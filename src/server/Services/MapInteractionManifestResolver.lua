@@ -230,6 +230,9 @@ function Resolver.Resolve(mapData: any, manifest: any)
 			if shelterZone:GetAttribute("RegionId") ~= compiled.RegionId then
 				return nil, "ShelterZoneRegionMismatch:" .. targetId
 			end
+			if typeof(compiled.Placement) ~= "table" or compiled.Placement.ZoneId ~= targetId then
+				return nil, "ShelterPlacementZoneMismatch:" .. targetId
+			end
 			local zoneDefinition
 			for _, zone in ipairs(manifest.ShelterZones) do if zone.ZoneId == targetId then zoneDefinition = zone break end end
 			local eligibleBuildables = zoneDefinition and (zoneDefinition.AllowedBuildables or zoneDefinition.CandidateAllowedBuildables)
