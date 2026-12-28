@@ -37,15 +37,10 @@ end
 
 local function sameRoster(left: any, right: any): boolean
 	if typeof(left) ~= "table" or typeof(right) ~= "table" or #left ~= #right then return false end
-	local leftSet = {}
-	for _, userId in ipairs(left) do
-		if not positiveInteger(userId) or leftSet[userId] then return false end
-		leftSet[userId] = true
-	end
-	local rightSet = {}
-	for _, userId in ipairs(right) do
-		if not positiveInteger(userId) or not leftSet[userId] or rightSet[userId] then return false end
-		rightSet[userId] = true
+	local seen = {}
+	for index, userId in ipairs(left) do
+		if not positiveInteger(userId) or seen[userId] or right[index] ~= userId then return false end
+		seen[userId] = true
 	end
 	return true
 end
