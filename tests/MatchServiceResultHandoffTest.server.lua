@@ -124,4 +124,169 @@ expect(phaseAttempts, 2, "Results transition attempts")
 
 service._match = nil
 service:Destroy()
-print("MatchServiceResultHandoffTest: reward activation retry, Results transition and duplicate completion passed")
+
+local recoveryRewards = {
+	ActivationCalls = 0,
+	DeliveryCalls = 0,
+	SetActiveMatch = function(self, _matchId)
+		self.ActivationCalls += 1
+		return true, nil
+	end,
+	DeliverPending = function(self, _matchId)
+		self.DeliveryCalls += 1
+		return "Complete", { Applied = 1 }, nil
+	end,
+}
+local recoveryCandidate = {
+	MatchId = "MATCH_TERMINAL_INTENT_RECOVERY",
+	Outcome = "SurvivorVictory",
+	ResultId = "RECOVERED_RESULT_1",
+	ResultFingerprint = "RECOVERED_RESULT_FP_1",
+}
+local recoveryAggregate = {
+	Result = recoveryCandidate,
+	RewardPlan = { Fingerprint = "RECOVERED_REWARD_PLAN_FP_1" },
+}
+local recoveryResults = {
+	GetFinalizationIntent = function()
+		return "Found", {
+			OperationId = "RECOVERY_FINALIZE_OP_1",
+			Candidate = recoveryCandidate,
+		}, nil
+	end,
+	ResumeFinalization = function()
+		return "Finalized", recoveryAggregate, nil
+	end,
+}
+local recoveryOutcome = {
+	ValidateStoredCandidate = function(_self, context, candidate)
+		return context.MatchId == candidate.MatchId
+			and candidate.ResultFingerprint == "RECOVERED_RESULT_FP_1", nil
+	end,
+}
+local recoveryService = MatchService.new({
+	Players = {},
+	Config = { Validate = function() return true, nil end },
+	RoleService = {},
+	MapLoader = {},
+	MapHazardService = fakeDomain(),
+	WildfireSpreadService = fakeDomain(),
+	DisasterEffectCatalog = { GetForMap = function() return {} end },
+	MonsterEffectCatalog = { GetForMap = function() return {} end },
+	ObjectiveService = { ObjectiveChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	RewardService = recoveryRewards,
+	MatchResultsService = recoveryResults,
+	ReturnToHubCoordinator = {
+		ReturnReady = { Event = eventSignal() },
+		ReturnCompleted = { Event = eventSignal() },
+	},
+	SurvivorStateService = {
+		StateChanged = { Event = eventSignal() },
+		SetMatchPaused = function() return true end,
+	},
+	CombatService = fakeDomain(),
+	ThreatService = fakeDomain(),
+	MatchOutcomeCoordinator = recoveryOutcome,
+	SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	ResultSnapshotBuilder = { Build = function() error("MustNotRebuildRecoveredTerminalFacts") end },
+	OperationIdFactory = function() return "recovery-test-operation-id" end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleCleanupRetry = function() return true end,
+	ScheduleResultRetry = function() return true end,
+	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	Clock = os.clock,
+})
+recoveryService._match = {
+	MatchId = recoveryCandidate.MatchId,
+	MapId = "HollowForest",
+	MapVersion = "HF_RECOVERY_TEST_1",
+	RosterRevision = 9,
+	Phase = "Lobby",
+	PhaseRevision = 1,
+	RuntimeContext = {
+		MatchId = recoveryCandidate.MatchId,
+		MapId = "HollowForest",
+		MapVersion = "HF_RECOVERY_TEST_1",
+		RosterRevision = 9,
+		Phase = "Lobby",
+		PhaseRevision = 1,
+	},
+	MatchRecord = {
+		MatchId = recoveryCandidate.MatchId,
+		MapId = "HollowForest",
+		MapVersion = "HF_RECOVERY_TEST_1",
+		RosterRevision = 9,
+	},
+	IsPaused = false,
+	FinalizationIntentPending = true,
+}
+recoveryService._setGameplayPaused = function(self, paused)
+	self._match.IsPaused = paused
+	return true, nil
+end
+recoveryService._setPhase = function(self, phase)
+	self._match.Phase = phase
+	self._match.PhaseRevision += 1
+	return true, nil
+end
+local recoveryOk, recoveryReason = recoveryService:ResumePendingFinalization()
+expect(recoveryOk, true, "resume durable terminal intent")
+expect(recoveryReason, nil, "resume durable terminal intent reason")
+expect(recoveryService._match.Outcome, "SurvivorVictory", "recovered outcome")
+expect(recoveryService._match.ResultAggregate, recoveryAggregate, "recovered result aggregate")
+expect(recoveryService._match.Phase, "Results", "recovered match enters Results")
+expect(recoveryRewards.ActivationCalls, 1, "recovered reward activation")
+task.wait()
+expect(recoveryRewards.DeliveryCalls, 1, "recovered rewards delivered")
+recoveryService._match.Phase = "Closed"
+recoveryService:Destroy()
+
+local noIntentResults = {
+	GetFinalizationIntent = function() return "NotFound", nil, nil end,
+	ResumeFinalization = function() error("NoIntentMustNotResume") end,
+}
+local noIntentService = MatchService.new({
+	Players = {},
+	Config = { Validate = function() return true, nil end },
+	RoleService = {},
+	MapLoader = {},
+	MapHazardService = fakeDomain(),
+	WildfireSpreadService = fakeDomain(),
+	DisasterEffectCatalog = { GetForMap = function() return {} end },
+	MonsterEffectCatalog = { GetForMap = function() return {} end },
+	ObjectiveService = { ObjectiveChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	RewardService = recoveryRewards,
+	MatchResultsService = noIntentResults,
+	ReturnToHubCoordinator = {
+		ReturnReady = { Event = eventSignal() },
+		ReturnCompleted = { Event = eventSignal() },
+	},
+	SurvivorStateService = { StateChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	CombatService = fakeDomain(),
+	ThreatService = fakeDomain(),
+	MatchOutcomeCoordinator = recoveryOutcome,
+	SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
+	ResultSnapshotBuilder = { Build = function() error("NotUsed") end },
+	OperationIdFactory = function() return "no-intent-operation" end,
+	ScheduleDisconnectExpiry = function() return true end,
+	ScheduleCleanupRetry = function() return true end,
+	ScheduleResultRetry = function() return true end,
+	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
+	Clock = os.clock,
+})
+noIntentService._match = {
+	MatchId = "MATCH_WITHOUT_TERMINAL_INTENT",
+	Phase = "Lobby",
+	RuntimeContext = { MatchId = "MATCH_WITHOUT_TERMINAL_INTENT", MapId = "HollowForest", MapVersion = "HF", RosterRevision = 1 },
+	MatchRecord = { MatchId = "MATCH_WITHOUT_TERMINAL_INTENT" },
+}
+local noIntentOk, noIntentReason = noIntentService:ResumePendingFinalization()
+expect(noIntentOk, true, "no intent allows normal startup")
+expect(noIntentReason, "NotFound", "no intent startup result")
+expect(noIntentService._match.IsPaused, nil, "normal startup is not paused")
+noIntentService._match = nil
+noIntentService:Destroy()
+
+print("MatchServiceResultHandoffTest: reward activation retry, Results phase handoff and durable intent recovery passed")
