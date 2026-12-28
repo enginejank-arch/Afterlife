@@ -54,6 +54,17 @@ map:
     - CR_LOOKOUT
     - CR_CAMPGROUND_SHELTER
     - CR_EVAC_STAGING
+protectedVolumes:
+  - volumeId: CR_SPAWN_PROTECTION_VOLUME
+    purpose: SurvivorOpeningPocket
+    regionId: CR_RANGER_STATION
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
+  - volumeId: CR_FIRST_OBJECTIVE_PROTECTION_VOLUME
+    purpose: FirstObjectiveInteraction
+    regionId: CR_WATER_TANK_CREEK
+    bounds: TBD_MAP_ASSET
+    runtimeProtectionImplemented: false
 objectives:
   finalObjectiveSemantics: extraction-readiness-only
   individualEscapeOwner: EscapeCoordinator
