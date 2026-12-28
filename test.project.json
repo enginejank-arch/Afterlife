@@ -149,6 +149,15 @@
         },
         "MatchPhaseSnapshotProviderTest": {
           "$path": "tests/MatchPhaseSnapshotProviderTest.server.lua"
+        },
+        "MatchmakingQueueMessagingAdapterTest": {
+          "$path": "tests/MatchmakingQueueMessagingAdapterTest.server.lua"
+        },
+        "MatchmakingQueueWorkerTest": {
+          "$path": "tests/MatchmakingQueueWorkerTest.server.lua"
+        },
+        "MatchBackendTransferAttemptTest": {
+          "$path": "tests/MatchBackendTransferAttemptTest.server.lua"
         }
       }
     }
