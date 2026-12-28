@@ -41,11 +41,20 @@ region.Anchored = true
 region.Parent = hazardFolder
 
 local hazardEffects = {}
+local rejectActiveHazardOnce = false
+local activeHazardApplyCalls = 0
 local hazards = {
 	CreateEffectFingerprint = function(matchId, mapId, mapVersion, definitionId, targetId, state, expiresAt, signature)
 		return table.concat({ matchId, mapId, mapVersion, definitionId, targetId, state, tostring(expiresAt), signature }, "|")
 	end,
 	ApplyHazard = function(_, matchId, envelope)
+		if envelope.State == "Active" then
+			activeHazardApplyCalls += 1
+			if rejectActiveHazardOnce then
+				rejectActiveHazardOnce = false
+				return "Rejected", nil, "InjectedActiveHazardRejection"
+			end
+		end
 		hazardEffects[envelope.EffectId] = { Status = "Succeeded", Envelope = envelope }
 		return "Succeeded", { EffectId = envelope.EffectId, State = envelope.State }, nil
 	end,
@@ -305,6 +314,56 @@ local repairedResume, repairedResumeReason = runtime:SetMatchPaused(context.Matc
 expect(repairedResume, true, "repaired cooldown ledger resumes")
 expect(repairedResumeReason, nil, "repaired cooldown resume reason")
 expect(runtime._movement.Paused, false, "movement resumes after ledger repair")
+
+-- A deterministic adapter rejection is remembered by EffectId. Status lookup
+-- must return that rejection rather than interpreting an absent active hazard
+-- as NotFound and replaying the adapter mutation.
+local beforeRejectedResourceStatus, beforeRejectedResource = runtime:GetResourceSnapshot(
+	context.MatchId, player.UserId
+)
+expect(beforeRejectedResourceStatus, "Found", "resource before rejected effect")
+local rejectedReservationStatus, rejectedReservation = runtime:ValidateAndReserve(
+	context, player, releasedDefinition, nil,
+	"CLIENT-TERMINAL-REJECT", "SERVER-TERMINAL-REJECT", "SERVER-TERMINAL-REJECT-EFFECT"
+)
+expect(rejectedReservationStatus, "Succeeded", "rejected effect reservation")
+local rejectedTelegraphStatus = runtime:StartTelegraph(
+	context, player, releasedDefinition, rejectedReservation,
+	"SERVER-TERMINAL-REJECT", "SERVER-TERMINAL-REJECT-EFFECT"
+)
+expect(rejectedTelegraphStatus, "Succeeded", "rejected effect telegraph")
+now += releasedProfile.TelegraphSeconds
+local activeCallsBeforeRejection = activeHazardApplyCalls
+rejectActiveHazardOnce = true
+local terminalRejectStatus, _, terminalRejectReason = runtime:CommitEffect(
+	context, player, releasedDefinition, rejectedReservation,
+	"SERVER-TERMINAL-REJECT", "SERVER-TERMINAL-REJECT-EFFECT"
+)
+expect(terminalRejectStatus, "Rejected", "terminal active hazard rejection")
+expect(terminalRejectReason, "InjectedActiveHazardRejection", "terminal rejection reason")
+local terminalStatus, terminalRecord = runtime:GetEffectStatus(
+	context.MatchId, "SERVER-TERMINAL-REJECT-EFFECT"
+)
+expect(terminalStatus, "Found", "terminal rejection status lookup")
+expect(terminalRecord.Status, "Rejected", "terminal rejection remains authoritative")
+expect(terminalRecord.Reason, "InjectedActiveHazardRejection", "terminal rejection reason retained")
+local repeatedRejectStatus = runtime:CommitEffect(
+	context, player, releasedDefinition, rejectedReservation,
+	"SERVER-TERMINAL-REJECT", "SERVER-TERMINAL-REJECT-EFFECT"
+)
+expect(repeatedRejectStatus, "Rejected", "duplicate terminal commit rejection")
+expect(activeHazardApplyCalls, activeCallsBeforeRejection + 1, "rejected active adapter must not be replayed")
+local releasedRejectedReservation, rejectedReleaseReason = runtime:ReleaseReservation(
+	context, rejectedReservation, "TerminalEffectRejected"
+)
+expect(releasedRejectedReservation, true, "terminal rejected reservation release")
+expect(rejectedReleaseReason, nil, "terminal rejected reservation release reason")
+local afterRejectedResourceStatus, afterRejectedResource = runtime:GetResourceSnapshot(
+	context.MatchId, player.UserId
+)
+expect(afterRejectedResourceStatus, "Found", "resource after rejected effect")
+expect(afterRejectedResource.Balance, beforeRejectedResource.Balance,
+	"uncommitted resource reservation refunded after terminal rejection")
 
 local destroyed, destroyReason = runtime:DestroyMatch(context.MatchId, "TestComplete")
 expect(destroyed, true, "runtime destroy")
