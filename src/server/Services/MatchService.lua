@@ -33,6 +33,15 @@ local function isInteger(value: any): boolean
 		and value % 1 == 0
 end
 
+local function sortedUserIds(source: any): {number}
+	local result = {}
+	for userId, value in pairs(source or {}) do
+		if value == true and typeof(userId) == "number" then table.insert(result, userId) end
+	end
+	table.sort(result)
+	return result
+end
+
 local function safeAssignments(assignments: any): any
 	local result = {}
 	for userId, assignment in pairs(assignments) do
@@ -57,6 +66,8 @@ function MatchService.new(dependencies: any)
 	assert(typeof(dependencies.MonsterEffectCatalog) == "table", "MonsterEffectCatalogRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
 	assert(dependencies.RewardService ~= nil, "RewardServiceRequired")
+	assert(dependencies.MatchResultsService ~= nil, "MatchResultsServiceRequired")
+	assert(dependencies.ReturnToHubCoordinator ~= nil, "ReturnToHubCoordinatorRequired")
 	assert(typeof(dependencies.DisconnectPolicy) == "function", "DisconnectPolicyRequired")
 
 	local self = setmetatable({}, MatchService)
@@ -74,6 +85,9 @@ function MatchService.new(dependencies: any)
 	self._objectiveInteractions = dependencies.ObjectiveInteractionAdapter
 	self._escapeCoordinator = dependencies.EscapeCoordinator
 	self._rewards = dependencies.RewardService
+	self._results = dependencies.MatchResultsService
+	self._returnCoordinator = dependencies.ReturnToHubCoordinator
+	self._matchRecord = nil
 	self._disconnectPolicy = dependencies.DisconnectPolicy
 	self._clock = dependencies.Clock or os.time
 	self._match = nil
@@ -85,6 +99,11 @@ function MatchService.new(dependencies: any)
 	self._rewardRetryScheduled = false
 	self._cleaned = false
 	self.PhaseChanged = Instance.new("BindableEvent")
+ 	self._returnConnection = self._returnCoordinator.ReturnCompleted.Event:Connect(function(matchId)
+		if self._match == nil or self._match.MatchId ~= matchId then return end
+		if self._match.Phase == "Results" then self:_setPhase("Returning") end
+		if self._match.Phase == "Returning" then self:_setPhase("Closed") end
+	end)
 	self._objectiveConnection = self._objectives.ObjectiveChanged.Event:Connect(function(changeType, matchId)
 		if (changeType == "Completed" or changeType == "EscapeUpdated") and self._match ~= nil and self._match.MatchId == matchId then
 			self:EvaluateMatchOutcome()
@@ -138,8 +157,12 @@ function MatchService:_snapshot()
 	local survivorOutcome = self._objectives:GetOutcomeSnapshot(match.MatchId)
 	return {
 		MatchId = match.MatchId,
+		TransferId = match.TransferId,
 		MapId = match.MapId,
-		MapVersion = match.MapData and match.MapData.MapVersion or nil,
+		MapVersion = match.MapVersion or (match.MapData and match.MapData.MapVersion) or nil,
+		MatchConfigVersion = match.MatchConfigVersion,
+		StartedAt = match.StartedAt,
+		EndedAt = match.EndedAt,
 		Phase = match.Phase,
 		PhaseStartedAt = match.PhaseStartedAt,
 		PhaseDeadline = match.PhaseDeadline,
@@ -150,6 +173,8 @@ function MatchService:_snapshot()
 		ExtractionReady = survivorOutcome and survivorOutcome.ExtractionReady or false,
 		EscapedUserIds = survivorOutcome and survivorOutcome.EscapedUserIds or {},
 		EscapedCount = survivorOutcome and survivorOutcome.EscapedCount or 0,
+		DisconnectedUserIds = sortedUserIds(match.DisconnectedUserIds),
+		PendingDisconnectUserIds = sortedUserIds(match.PendingDisconnectUserIds),
 		Assignments = safeAssignments(match.Assignments),
 	}
 end
@@ -444,9 +469,15 @@ function MatchService:InitializeMatch(matchRecord: any)
 		return false, nil, "InvalidRoleAssignments"
 	end
 
+	self._matchRecord = matchRecord
 	self._match = {
 		MatchId = matchRecord.MatchId,
+		TransferId = matchRecord.TransferId,
 		MapId = matchRecord.MapId,
+		MapVersion = matchRecord.MapVersion or mapData.MapVersion,
+		MatchConfigVersion = matchRecord.MatchConfigVersion,
+		StartedAt = nil,
+		EndedAt = nil,
 		Phase = "Lobby",
 		PhaseStartedAt = self:_now(),
 		PhaseDeadline = nil,
@@ -456,6 +487,7 @@ function MatchService:InitializeMatch(matchRecord: any)
 		ThreatUserId = threatUserId,
 		ActiveSurvivorCount = activeSurvivorCount,
 		DisconnectedUserIds = {},
+		PendingDisconnectUserIds = {},
 		MapData = mapData,
 	}
 	return true, self:_snapshot(), nil
@@ -516,6 +548,7 @@ function MatchService:StartMatch()
 	if self._destroyed then return false, nil, "ServiceUnavailable" end
 	if self._match == nil then return false, nil, "MatchNotInitialized" end
 	if self._match.Phase ~= "Lobby" then return false, nil, "MatchAlreadyStarted" end
+	self._match.StartedAt = self:_now()
 	local transitioned, reason = self:_setPhase("Preparation")
 	if not transitioned then return false, nil, reason end
 	return true, self:_snapshot(), nil
@@ -532,6 +565,12 @@ function MatchService:_onPhaseTimerExpired(phase: string)
 	elseif phase == "FinalObjective" then
 		self:ResolveMatch("ThreatVictory")
 	elseif phase == "Results" then
+		if self._matchRecord ~= nil then
+			local ok, status, reason = pcall(function()
+				return self._returnCoordinator:BeginReturn(self._matchRecord)
+			end)
+			if not ok or not status then self._lastReturnFailure = reason or "ReturnBeginPending" end
+		end
 		self:_setPhase("Returning")
 	elseif phase == "Returning" then
 		self:_setPhase("Closed")
@@ -587,7 +626,7 @@ end
 
 function MatchService:ResolveMatch(outcome: string)
 	if self._destroyed then return false, "ServiceUnavailable" end
-	if self._match == nil then return false, "MatchNotInitialized" end
+	if self._match == nil or self._matchRecord == nil then return false, "MatchNotInitialized" end
 	if self._match.Phase == "Returning" or self._match.Phase == "Closed" then
 		return false, "MatchAlreadyClosed"
 	end
@@ -600,20 +639,21 @@ function MatchService:ResolveMatch(outcome: string)
 	end
 	if self._resolving or self._rewardRetryScheduled then return false, "ResolutionPending" end
 	if self._rewardAttempts >= self._config.RewardRecovery.MaxAttempts then
-		return false, "RewardRetryLimitReached"
+		return false, "ResultRetryLimitReached"
 	end
 	self._pendingOutcome = outcome
 	self._resolving = true
 	self:_stopTimer()
+	self._match.EndedAt = self._match.EndedAt or self:_now()
 
-	local ok, granted, rewardReason = pcall(function()
-		return self._rewards:AwardMatchRewards(self._match.MatchId, outcome, self:_snapshot())
+	local ok, resultStatus, aggregate, resultReason = pcall(function()
+		return self._results:FinalizeMatch(self:_snapshot(), outcome, self._matchRecord)
 	end)
-	if not ok or granted ~= true then
+	if not ok or (resultStatus ~= "Finalized" and resultStatus ~= "AlreadyFinalized") or aggregate == nil then
 		self._resolving = false
 		self._rewardAttempts += 1
 		self:_scheduleRewardRetry(outcome)
-		return false, rewardReason or "RewardPending"
+		return false, resultReason or resultStatus or "ResultPersistencePending"
 	end
 
 	self._match.Outcome = outcome
@@ -622,11 +662,28 @@ function MatchService:ResolveMatch(outcome: string)
 	local transitioned, phaseReason = self:_setPhase("Results")
 	self._resolving = false
 	if not transitioned then return false, phaseReason end
+
+	local rewardOk, rewardStatus, rewardReason = pcall(function()
+		return self._rewards:DispatchPendingGrants(self._match.MatchId)
+	end)
+	if not rewardOk or not rewardStatus then
+		self:_log("RewardDeliveryDeferred", tostring(rewardReason or rewardStatus))
+	end
+	local returnOk, returnStarted, returnReason = pcall(function()
+		return self._returnCoordinator:BeginReturn(self._matchRecord, aggregate)
+	end)
+	if not returnOk or not returnStarted then
+		self:_log("ReturnDispatchDeferred", tostring(returnReason or returnStarted))
+	end
 	return true, nil
 end
 
 function MatchService:HandlePlayerRemoving(player: any)
 	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
+		return true, nil
+	end
+	if self._match.Outcome ~= nil or self._match.Phase == "Results"
+		or self._match.Phase == "Returning" or self._match.Phase == "Closed" then
 		return true, nil
 	end
 	local userId = player.UserId
@@ -635,11 +692,11 @@ function MatchService:HandlePlayerRemoving(player: any)
 	for _, escapedUserId in ipairs(outcomeSnapshot and outcomeSnapshot.EscapedUserIds or {}) do
 		if escapedUserId == userId then return true, nil end
 	end
-	if self._match.DisconnectedUserIds[userId] then return true, nil end
-	self._match.DisconnectedUserIds[userId] = true
+	if self._match.DisconnectedUserIds[userId] or self._match.PendingDisconnectUserIds[userId] then return true, nil end
 
 	local assignment = self._match.Assignments[userId]
 	if assignment.Role == "Threat" then
+		self._match.DisconnectedUserIds[userId] = true
 		local ok, policyOutcome = pcall(
 			self._disconnectPolicy,
 			self._match.MatchId,
@@ -649,13 +706,39 @@ function MatchService:HandlePlayerRemoving(player: any)
 		if not ok or not VALID_OUTCOMES[policyOutcome] then
 			return false, "ThreatDisconnectPolicyFailed"
 		end
-		self._match.DisconnectedUserIds[userId] = true
 		return self:ResolveMatch(policyOutcome)
 	end
 
-	self._match.DisconnectedUserIds[userId] = true
-	self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
-	return self:EvaluateMatchOutcome()
+	self._match.PendingDisconnectUserIds[userId] = true
+	local matchId = self._match.MatchId
+	local grace = self._config.DisconnectGraceSeconds or 45
+	task.delay(grace, function()
+		if self._destroyed or self._match == nil or self._match.MatchId ~= matchId
+			or self._match.Outcome ~= nil or not self._match.PendingDisconnectUserIds[userId] then
+			return
+		end
+		self._match.PendingDisconnectUserIds[userId] = nil
+		self._match.DisconnectedUserIds[userId] = true
+		self._match.ActiveSurvivorCount = math.max(0, self._match.ActiveSurvivorCount - 1)
+		self:EvaluateMatchOutcome()
+	end)
+	return true, "DisconnectGraceStarted"
+end
+
+function MatchService:HandlePlayerRejoined(player: any)
+	if self._match == nil or typeof(player) ~= "Instance" or not player:IsA("Player") then
+		return false, "MatchNotInitialized"
+	end
+	local userId = player.UserId
+	if self._match.DisconnectedUserIds[userId] then
+		player:Kick("Your match disconnect grace period expired.")
+		return false, "DisconnectGraceExpired"
+	end
+	if self._match.PendingDisconnectUserIds[userId] then
+		self._match.PendingDisconnectUserIds[userId] = nil
+		return true, "ReconnectedWithinGrace"
+	end
+	return true, nil
 end
 
 function MatchService:GetPhase()
@@ -708,6 +791,10 @@ function MatchService:Destroy()
 	if self._objectiveConnection then
 		self._objectiveConnection:Disconnect()
 		self._objectiveConnection = nil
+	end
+	if self._returnConnection then
+		self._returnConnection:Disconnect()
+		self._returnConnection = nil
 	end
 	self.PhaseChanged:Destroy()
 	return true
