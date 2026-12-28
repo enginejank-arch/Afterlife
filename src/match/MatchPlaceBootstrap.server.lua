@@ -55,15 +55,18 @@ local arrivalService = nil
 local profileSessionService = nil
 local monetizationService = nil
 
-local function cleanup(): (boolean, string?)
+local function cleanup(remainingSeconds: number?): (boolean, string?)
 	local failures = {}
 	local function destroyOwned(service: any, name: string)
 		if service == nil then return end
-		local ok, result = pcall(function() return service:Destroy() end)
+		local ok, result, reason = pcall(function()
+			if service == playerDataService then return service:Destroy(remainingSeconds) end
+			return service:Destroy()
+		end)
 		if not ok then
 			table.insert(failures, name .. ":" .. tostring(result))
 		elseif result == false then
-			table.insert(failures, name .. ":DestroyUnconfirmed")
+			table.insert(failures, name .. ":" .. tostring(reason or "DestroyUnconfirmed"))
 		end
 	end
 	destroyOwned(monetizationService, "MonetizationService")
@@ -85,8 +88,8 @@ local ok, startupError = pcall(function()
 		DrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 		Clock = os.clock,
 	})
-	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(_remainingSeconds)
-		return cleanup()
+	local drainRegistered, drainReason = shutdownCoordinator:RegisterDrain("MatchPlaceOwnedServices", 100, function(remainingSeconds)
+		return cleanup(remainingSeconds)
 	end)
 	if not drainRegistered then error("MatchPlace shutdown drain registration failed: " .. tostring(drainReason)) end
 	local shutdownStarted, shutdownReason = shutdownCoordinator:Start()
@@ -105,6 +108,7 @@ local ok, startupError = pcall(function()
 		DataStoreService = DataStoreService,
 		HttpService = HttpService,
 		Clock = os.time,
+		ShutdownDrainBudgetSeconds = Config.ShutdownDrainBudgetSeconds,
 	})
 	arrivalService = MatchArrivalServiceModule.new({
 		Players = Players,
