@@ -57,6 +57,11 @@ local MAPS = {
 	},
 }
 
+for _, abilities in pairs(MAPS) do
+	for _, phases in pairs(abilities) do table.freeze(phases) end
+	table.freeze(abilities)
+end
+
 local AudioAbilityCueMap = {
 	Version = 1,
 	Status = "ProposedOnly",
