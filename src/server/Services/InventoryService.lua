@@ -316,13 +316,19 @@ end
 
 function InventoryService:GetInventorySnapshot(player: any)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
+	if userId == nil then
+		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, reason
+	end
 	return "Succeeded", self:_snapshot(userId), nil
 end
 
 function InventoryService:HasItem(player: any, itemId: string, quantity: number)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
+	if userId == nil then
+		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, reason
+	end
 	if typeof(itemId) ~= "string" or not isInteger(quantity) or quantity <= 0 then
 		return "Rejected", nil, "InvalidItemQuery"
 	end
@@ -333,7 +339,10 @@ end
 
 function InventoryService:ApplyInventoryTransaction(player: any, operationId: string, expectedRevision: number, inputs: any, outputs: any, sourceService: string, relatedContext: any)
 	local userId, playerReason = self:_validatePlayer(player)
-	if userId == nil then return if playerReason == "Unavailable" then "Unavailable" else "Rejected", nil, playerReason
+	if userId == nil then
+		local status = if playerReason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, playerReason
+	end
 	if not self._acceptingMutations then return "Unavailable", self:_snapshot(userId), "MutationsClosed" end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH
 		or not isInteger(expectedRevision) or expectedRevision < 0
@@ -390,7 +399,10 @@ end
 
 function InventoryService:GetTransactionStatus(player: any, operationId: string)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason
+	if userId == nil then
+		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, reason
+	end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH then
 		return "Rejected", self:_snapshot(userId), "InvalidOperationId"
 	end
@@ -402,7 +414,11 @@ end
 function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, operationId: string, sourceExpectedRevision: number, targetExpectedRevision: number, inputs: any, sourceService: string, relatedContext: any)
 	local sourceUserId, sourceReason = self:_validatePlayer(sourcePlayer)
 	local targetUserId, targetReason = self:_validatePlayer(targetPlayer)
-	if sourceUserId == nil or targetUserId == nil then\n\t\tlocal reason = sourceReason or targetReason\n\t\treturn if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason\n\tend
+	if sourceUserId == nil or targetUserId == nil then
+		local reason = sourceReason or targetReason
+		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, reason
+	end
 	if sourceUserId == targetUserId then return "Rejected", nil, "SameTransferParticipant" end
 	if not self._acceptingMutations then return "Unavailable", nil, "MutationsClosed" end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH
@@ -419,13 +435,14 @@ function InventoryService:TransferItems(sourcePlayer: any, targetPlayer: any, op
 	local sourceState = self._inventories[sourceUserId]
 	local targetState = self._inventories[targetUserId]
 	local fingerprint = table.concat({
-		self._matchId,
-		tostring(sourceUserId),
-		tostring(targetUserId),
-		sourceService,
-		encodeLines(normalizedInputs),
-		context,
-	}, "\n")
+		packFingerprintPart(self._matchId),
+		packFingerprintPart(tostring(self._mapVersion)),
+		packFingerprintPart(tostring(sourceUserId)),
+		packFingerprintPart(tostring(targetUserId)),
+		packFingerprintPart(sourceService),
+		packFingerprintPart(encodeLines(normalizedInputs)),
+		packFingerprintPart(context),
+	})
 	local previous = self._transferLedger[operationId]
 	if previous ~= nil then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", nil, "OperationIdPayloadConflict" end
@@ -481,7 +498,10 @@ end
 
 function InventoryService:GetTransferStatus(player: any, operationId: string)
 	local userId, reason = self:_validatePlayer(player)
-	if userId == nil then return if reason == "Unavailable" then "Unavailable" else "Rejected", nil, reason end
+	if userId == nil then
+		local status = if reason == "Unavailable" then "Unavailable" else "Rejected"
+		return status, nil, reason
+	end end
 	if typeof(operationId) ~= "string" or #operationId < 1 or #operationId > MAX_OPERATION_ID_LENGTH then
 		return "Rejected", nil, "InvalidOperationId"
 	end
