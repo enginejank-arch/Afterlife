@@ -24,26 +24,50 @@ local function restoreParts(snapshot: any)
 	end
 end
 
+local function applyParts(snapshot: any)
+	for _, entry in ipairs(snapshot or {}) do
+		local part = entry.Instance
+		if part ~= nil and part.Parent ~= nil then
+			part.Transparency = entry.ActiveTransparency
+			part.CanCollide = entry.ActiveCanCollide
+			part.CanTouch = entry.ActiveCanTouch
+			part.CanQuery = entry.ActiveCanQuery
+		end
+	end
+end
+
 local function captureParts(region: Instance, folderName: string, change: (BasePart) -> ())
 	local folder = findRequired(region, folderName)
 	local snapshot = {}
 	for _, instance in ipairs(folder:GetDescendants()) do
 		if instance:IsA("BasePart") then
-			table.insert(snapshot, {
+			local entry = {
 				Instance = instance,
 				Transparency = instance.Transparency,
 				CanCollide = instance.CanCollide,
 				CanTouch = instance.CanTouch,
 				CanQuery = instance.CanQuery,
-			})
+			}
+			table.insert(snapshot, entry)
 			change(instance)
+			entry.ActiveTransparency = instance.Transparency
+			entry.ActiveCanCollide = instance.CanCollide
+			entry.ActiveCanTouch = instance.CanTouch
+			entry.ActiveCanQuery = instance.CanQuery
 		end
 	end
 	if #snapshot == 0 then error("MonsterEffectHasNoTargets:" .. folderName) end
 	return snapshot
 end
 
-local function staged(hazardType: string, applyActive: (Instance, any) -> any, clearActive: (Instance, any) -> (), supportsActive: boolean?)
+local function staged(
+	hazardType: string,
+	applyActive: (Instance, any) -> any,
+	clearActive: (Instance, any) -> (),
+	supportsActive: boolean?,
+	pauseActive: ((Instance, any) -> ())?,
+	resumeActive: ((Instance, any) -> ())?
+)
 	return table.freeze({
 		HazardType = hazardType,
 		SupportsActive = supportsActive ~= false,
@@ -58,6 +82,16 @@ local function staged(hazardType: string, applyActive: (Instance, any) -> any, c
 				}
 			end
 			return { Stage = "Active", Snapshot = applyActive(region, envelope) }
+		end,
+		Pause = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or pauseActive == nil then return true end
+			pauseActive(region, undoState.Snapshot)
+			return true
+		end,
+		Resume = function(region: Instance, undoState: any)
+			if undoState == nil or undoState.Stage ~= "Active" or resumeActive == nil then return true end
+			resumeActive(region, undoState.Snapshot)
+			return true
 		end,
 		Clear = function(region: Instance, snapshot: any, reasonCode: string?)
 			if snapshot == nil then return end
