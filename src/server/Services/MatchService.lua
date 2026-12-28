@@ -688,7 +688,10 @@ function MatchService:StartMatch()
 				then self._disasterController else self._monsterController
 			return controller:GetReadiness(matchId)
 		end },
-		{ Name = "MapHazardService", Call = function() return self._hazards:GetReadiness(matchId) end },
+		{ Name = "MapHazardService", Call = function()
+			local snapshot, reason = self._hazards:GetReadiness(matchId)
+			return typeof(snapshot) == "table" and snapshot.PendingEffectCount == 0, reason
+		end },
 		{ Name = "MatchOutcomePolicies", Call = function() return self._outcomes:GetReadiness(self._match.RuntimeContext) end },
 	}
 	for _, check in ipairs(checks) do
