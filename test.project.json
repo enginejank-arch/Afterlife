@@ -101,6 +101,9 @@
         },
         "SurvivorClientSnapshotProvidersTest": {
           "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "SurvivorObjectiveSnapshotProviderTest": {
+          "$path": "tests/SurvivorObjectiveSnapshotProviderTest.server.lua"
         }
       }
     },
