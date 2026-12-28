@@ -101,3 +101,18 @@ The runtime loader previously enforced eleven distinct BaseParts but did not com
 - `625f739d20021abf199d8a0974843f75e901e34a` — test suite output count corrected to 10.
 
 The compiled manifest already exposes `SurvivorSpawnCandidates`; this change uses that existing contract and does not change the compiler. Tests remain authored, not executed. The #35 MapLoader owner was notified in PR #35 comment 8143930355 for review of the narrow validation extension.
+
+
+## 10. Canonical resource and shelter prototype markers
+
+The inherited greybox generator previously emitted generic `ResourceNodeCandidate_N` and `ShelterCandidate_N` placeholders. These did not preserve the per-node and per-zone IDs in the YAML manifests. Agent 3 has replaced those generic placeholders with one named prototype marker for every YAML resource node and shelter zone on all five maps.
+
+- `35b2443b8851569d0aace02e926996694dac4ba6` — generator emits canonical resource-node and shelter-zone marker IDs with their authored ItemId/RegionId and proposed buildable list.
+- `1f228d60271fb58f17138c9ba10441d96c609ac2` — Studio validator checks exact resource and shelter marker sets, known region references, prototype-only flags, and absence of unapproved runtime resource attributes.
+- `0ecbdda1f5776959434f63b75f849b6965a2da65` — malformed markers fail validation without nil-index errors.
+- `f76704f4ceb12219f0872abfc4d47a1e97f71773` and `224c925edd788212676754a142f42a564f2afb36` — corrected per-map expected identity arrays in the validator.
+- `9b9ccfc02020d9bcd4ce28e62f1bc57a34ca5c18`, `c02b15ff4bd77efb64009694684746d9b02f6eb4` and `06ad2688ea60e5d5745cff411abda633daf07e54` — updated Studio README, authoring contract and greybox checklist.
+
+A static source cross-check now confirms that for each of the five maps the YAML resource node IDs exactly match the generator and validator sets (7/8 nodes per map), and YAML shelter zone IDs exactly match the generator and validator sets (2/3 zones per map). This is source consistency only; the Studio generator and validator have not been run.
+
+All generated resource/shelter markers remain prototype-only. Resource markers intentionally omit `NodeInstanceId`, `ResourceId` and `Quantity` pending the PR #59 owner-approved mapping and numeric values. Shelter markers are location identifiers only; footprint bounds, structure limits and placement validation remain unresolved. This tranche does not create production resource nodes or approved shelter placement volumes.
