@@ -91,3 +91,23 @@ The runtime compiler and services must continue to fail closed when a required d
 3. Shelter owner confirms canonical zone IDs and the placement-validation adapter contract.
 4. Required item quantities/yields, respawn policy, recipe/buildable values, footprint bounds and structure limits receive explicit approval.
 5. The map builder can then author real server-owned marker instances with exact stable IDs and run the appropriate compiler/Studio tests.
+
+
+## 9. Objective interaction marker contract
+
+The PR #59 `ObjectiveInteractionAdapter` scans the server-authored `ObjectivePoints` folder. A bindable marker needs a stable `MarkerId` (or marker name), `ObjectiveId`, a ProximityPrompt, `AllowedRoles`, `AllowedPhases`, `ProgressAmount`, `MaxInteractionDistance` and `InteractionCooldownSeconds`. The adapter derives progress and validates the marker server-side; client prompt activation is not authority.
+
+The PR #21 YAML uses `interactionId` and `objectivePoints[].pointId` for the same marker identity. Agent 3's greybox generator now carries the point identity into `MarkerId` and `InteractionId`, and adds the corresponding `ObjectiveId`, `RegionId`, `ActionType`, allowed roles/phases and a disabled prototype ProximityPrompt.
+
+Numeric progress/range/cooldown attributes are intentionally absent and prompts remain disabled because the YAML values are still `TBD_SERVER_CATALOG`, `TBD_SERVER_RANGE` and `TBD_SERVER_COOLDOWN`. These markers are not runtime-bindable interactions. The PR #59 owner must confirm that `pointId` → `MarkerId` is the intended identity mapping and approve the numeric catalog values.
+
+### Corrected YAML objective-point bindings
+
+The source PR #21 manifests contained objective-point copy/paste errors:
+- Rookery Fairgrounds: five of six point records incorrectly referenced `RF_FIND_MAINTENANCE_ACCESS` / `RF_MAINTENANCE_TUNNEL`.
+- Ashglass Foundry: five of six point records incorrectly referenced `AF_LOCATE_CONTROL_STATION` / `AF_CONTROL_LOFT`.
+- Cinderline Ridge: five of six point records incorrectly referenced `CR_RESTORE_WATER_PUMP` / `CR_WATER_TANK_CREEK`.
+
+Agent 3 corrected each point's ObjectiveId and RegionId to match its corresponding interaction record and the map's objective-region assignment. A static source cross-check now confirms six interactions, six objective points and six generated marker definitions per map, with matching IDs, objectives, regions, actions, roles and phases. The Studio validator checks exact point IDs, valid objective/region references, disabled prompts and absence of unapproved numeric attributes.
+
+These YAML corrections were posted for review on PR #21 comment 8144083105; the marker mapping was posted to PR #59 comment 8144083725. Neither comment is an owner approval.
