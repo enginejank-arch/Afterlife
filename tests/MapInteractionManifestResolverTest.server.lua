@@ -228,7 +228,7 @@ run("rejects ShelterPlace buildables outside the zone candidate list", function(
 	manifest.Interactions = {
 		INT_HF_SHELTER_PLACE = {
 			TargetStableId = "HF_SHELTER_FOREST_EDGE", IntentType = "ShelterPlace",
-			BuildableId = "KIT_FLOOD_BARRIER", RegionId = "HF_FOREST_EDGE",
+			BuildableId = "KIT_FLOOD_BARRIER", Placement = { ZoneId = "HF_SHELTER_FOREST_EDGE" }, RegionId = "HF_FOREST_EDGE",
 			AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
 			MaxDistance = 10, CooldownSeconds = 1,
 		},
