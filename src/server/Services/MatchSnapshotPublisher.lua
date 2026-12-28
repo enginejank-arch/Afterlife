@@ -21,6 +21,42 @@ local function revision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local function safeCopy(value: any, ancestors: {[table]: boolean}?): any
+	local valueType = typeof(value)
+	if valueType == "nil" or valueType == "string" or valueType == "boolean" then return value end
+	if valueType == "number" then
+		if value ~= value or value == math.huge or value == -math.huge then return nil end
+		return value
+	end
+	if valueType ~= "table" then return nil end
+	local seen = ancestors or {}
+	if seen[value] then return nil end
+	seen[value] = true
+	local output = {}
+	for key, child in pairs(value) do
+		local keyType = typeof(key)
+		if keyType ~= "string" and not (keyType == "number" and key == key
+			and key ~= math.huge and key ~= -math.huge) then
+			seen[value] = nil
+			return nil
+		end
+		local copied = safeCopy(child, seen)
+		if child ~= nil and copied == nil then
+			seen[value] = nil
+			return nil
+		end
+		output[key] = copied
+	end
+	seen[value] = nil
+	return output
+end
+
+local function freezeDeep(value: any): any
+	if typeof(value) ~= "table" then return value end
+	for _, child in pairs(value) do freezeDeep(child) end
+	return table.freeze(value)
+end
+
 local function validContext(context: any): boolean
 	return typeof(context) == "table"
 		and nonEmpty(context.MatchId)
@@ -84,6 +120,8 @@ function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string
 		return false, "SafeSnapshotUnavailable"
 	end
 
+	local safePayload = safeCopy(projection.Payload)
+	if safePayload == nil then return false, "UnsafeSnapshotPayload" end
 	local envelope = {
 		ProtocolVersion = self._protocolVersion,
 		SnapshotType = projection.SnapshotType,
@@ -96,7 +134,7 @@ function MatchSnapshotPublisher:PublishDomain(player: Player, domainType: string
 		DomainType = domainType,
 		DomainRevision = projection.DomainRevision,
 		ServerTimestamp = self._clock(),
-		Payload = projection.Payload,
+		Payload = freezeDeep(safePayload),
 	}
 	local sent, sendReason = pcall(function()
 		self._snapshotRemote:FireClient(player, envelope)
@@ -136,6 +174,8 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 		return false, "InvalidNotificationProjection"
 	end
 
+	local safePayload = safeCopy(projection.Payload)
+	if safePayload == nil then return false, "UnsafeNotificationPayload" end
 	local envelope = {
 		ProtocolVersion = self._protocolVersion,
 		EventId = self._http:GenerateGUID(false),
@@ -146,7 +186,7 @@ function MatchSnapshotPublisher:PublishNotification(player: Player, domainType: 
 		DomainRevision = projection.DomainRevision,
 		EventType = projection.EventType,
 		OperationId = projection.OperationId,
-		Payload = projection.Payload,
+		Payload = freezeDeep(safePayload),
 	}
 	local sent, sendReason = pcall(function()
 		self._notificationRemote:FireClient(player, envelope)
