@@ -107,17 +107,21 @@ local function normalizeContext(context: any): (string?, string?)
 		else
 			return nil, "InvalidRelatedContext"
 		end
-		table.insert(parts, key .. "=" .. encoded)
+		table.insert(parts, packFingerprintPart(key) .. packFingerprintPart(encoded))
 	end
 	return table.concat(parts, "|"), nil
+end
+
+local function packFingerprintPart(value: string): string
+	return tostring(#value) .. ":" .. value
 end
 
 local function encodeLines(lines: {any}): string
 	local parts = {}
 	for _, line in ipairs(lines) do
-		table.insert(parts, line.ItemId .. "=" .. tostring(line.Quantity))
+		table.insert(parts, packFingerprintPart(line.ItemId) .. packFingerprintPart(tostring(line.Quantity)))
 	end
-	return table.concat(parts, ",")
+	return table.concat(parts)
 end
 
 local function safeCopyResult(result: any): any
@@ -151,6 +155,7 @@ function InventoryService.new(dependencies: any)
 	assert(isInteger(rules.MaxSlots) and rules.MaxSlots >= 1, "InvalidMaxSlots")
 	assert(isFiniteNumber(rules.MaxWeight) and rules.MaxWeight > 0, "InvalidMaxWeight")
 	assert(isInteger(rules.MaxOperationsPerPlayer) and rules.MaxOperationsPerPlayer >= 1, "InvalidOperationLedgerLimit")
+	assert(isInteger(rules.MaxTransferOperations) and rules.MaxTransferOperations >= 1, "InvalidTransferLedgerLimit")
 
 	local roster = {}
 	local seen = {}
