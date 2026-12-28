@@ -273,8 +273,8 @@ run("changed result facts or outcome are rejected after candidate capture", func
 	expect(builderCalls, 1, "conflicting retry must not rebuild candidate")
 	expect(validationCalls, 1, "conflicting retry must not revalidate candidate")
 	expect(planCalls, 1, "conflicting retry must not recalculate rewards")
-	expect(operationCalls, 0, "conflicting retry must not create operation")
-	expect(repositoryCalls, 0, "conflicting retry must not persist")
+	expect(operationCalls, 1, "conflicting retry must not create another operation")
+	expect(repositoryCalls, 1, "conflicting retry must not rewrite the durable intent")
 	f.Service:Destroy()
 end)
 
