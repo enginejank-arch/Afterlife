@@ -13,10 +13,10 @@ local expected = {
 	"CinderlineRidge",
 }
 local expectedDefinitions = {
-	HollowForest = { DisplayName = "The Hollow Forest", Pillar = "Monster", ThreatArchetypeId = "WARDEN", ControllerMode = "EmbodiedMonster", ThreatRole = "Warden" },
+	HollowForest = { DisplayName = "The Hollow Forest", Pillar = "Monster", ThreatArchetypeId = "WARDEN", ControllerMode = "EmbodiedHunter", ThreatRole = "Warden" },
 	ForgottenValley = { DisplayName = "The Forgotten Valley", Pillar = "Disaster", ThreatArchetypeId = "TEMPEST", ControllerMode = "EnvironmentController", ThreatRole = "Tempest" },
-	RookeryFairgrounds = { DisplayName = "Rookery Fairgrounds", Pillar = "Monster", ThreatArchetypeId = "BELLMAN", ControllerMode = "EmbodiedMonster", ThreatRole = "Bellman" },
-	AshglassFoundry = { DisplayName = "Ashglass Foundry", Pillar = "Monster", ThreatArchetypeId = "BREAKER", ControllerMode = "EmbodiedMonster", ThreatRole = "Breaker" },
+	RookeryFairgrounds = { DisplayName = "Rookery Fairgrounds", Pillar = "Monster", ThreatArchetypeId = "BELLMAN", ControllerMode = "EmbodiedHunter", ThreatRole = "Bellman" },
+	AshglassFoundry = { DisplayName = "Ashglass Foundry", Pillar = "Monster", ThreatArchetypeId = "BREAKER", ControllerMode = "EmbodiedHunter", ThreatRole = "Breaker" },
 	CinderlineRidge = { DisplayName = "Cinderline Ridge", Pillar = "Disaster", ThreatArchetypeId = "WILDFIRE", ControllerMode = "EnvironmentController", ThreatRole = "Wildfire" },
 }
 local all = MapCatalog.GetAll()
