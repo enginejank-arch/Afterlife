@@ -137,10 +137,17 @@ function Repository:_serialize(matchId: string, operation: () -> (any, any?, any
 	return result[2], result[3], result[4]
 end
 
-function Repository:_read(matchId: string)
+function Repository:_read(matchId: string, bypassCache: boolean?)
 	local key = self:_key(matchId)
 	if key == nil then return "Invalid", nil, "InvalidAggregateKey" end
-	local ok, record = pcall(function() return self._store:GetAsync(key) end)
+	local ok, record = pcall(function()
+		if bypassCache == true then
+			local options = Instance.new("DataStoreGetOptions")
+			options.UseCache = false
+			return self._store:GetAsync(key, options)
+		end
+		return self._store:GetAsync(key)
+	end)
 	if not ok then return "Pending", nil, "StoreReadUnavailable" end
 	if record == nil then return "NotFound", nil, nil end
 	if typeof(record) ~= "table" or record.MatchId ~= matchId then
@@ -248,7 +255,14 @@ end
 
 function Repository:GetResult(matchId: string)
 	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
-	return self:_serialize(matchId, function() return self:_read(matchId) end)
+	return self:_serialize(matchId, function() return self:_read(matchId, false) end)
+end
+
+-- Use only after an operation reports Pending/unknown outcome. A normal GetAsync
+-- may return a four-second local cache entry and falsely miss a committed write.
+function Repository:GetResultFresh(matchId: string)
+	if not self:_validMatchId(matchId) then return "Invalid", nil, "InvalidMatchId" end
+	return self:_serialize(matchId, function() return self:_read(matchId, true) end)
 end
 
 function Repository:_validMatchId(matchId: any): boolean
