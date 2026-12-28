@@ -127,7 +127,8 @@ function Providers.new(dependencies: any)
 				or inventory.UserId ~= player.UserId or not validRevision(inventory.Revision)
 				or typeof(inventory.Items) ~= "table"
 				or not finiteNumber(inventory.CurrentWeight) or inventory.CurrentWeight < 0
-				or not finiteNumber(inventory.MaxWeight) or inventory.MaxWeight <= 0 then
+				or not finiteNumber(inventory.MaxWeight) or inventory.MaxWeight <= 0
+				or inventory.CurrentWeight > inventory.MaxWeight then
 				return nil
 			end
 			local items = {}
