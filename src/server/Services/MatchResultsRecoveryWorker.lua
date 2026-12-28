@@ -170,6 +170,12 @@ function Worker:RunPass(cursor: string?)
 			end
 			summary.Discovered += 1
 			local readStatus, aggregate, readReason = self._repository:GetResultFresh(matchId)
+			if self._destroyed then
+				pageBudgetBlocked = true
+				passStatus = "Unavailable"
+				passReason = "ServiceUnavailable"
+				break
+			end
 			if readStatus ~= "Found" or aggregate == nil then
 				if isBudgetUnavailable(readReason) then
 					passStatus = "Pending"
@@ -192,6 +198,12 @@ function Worker:RunPass(cursor: string?)
 			end
 
 			local reconcileStatus, _, reconcileReason = self._repository:ReconcileAggregate(matchId)
+			if self._destroyed then
+				pageBudgetBlocked = true
+				passStatus = "Unavailable"
+				passReason = "ServiceUnavailable"
+				break
+			end
 			if reconcileStatus == "Reconciled" then
 				summary.Reconciled += 1
 			elseif reconcileStatus == "NotFound" then
@@ -218,6 +230,12 @@ function Worker:RunPass(cursor: string?)
 			local rewardOk, rewardStatus, rewardSummary, rewardReason = pcall(function()
 				return self._rewards:DeliverPending(matchId)
 			end)
+			if self._destroyed then
+				pageBudgetBlocked = true
+				passStatus = "Unavailable"
+				passReason = "ServiceUnavailable"
+				break
+			end
 			if not rewardOk then
 				summary.RewardsPending += 1
 				if passStatus ~= "RecoveryRequired" then passStatus = "Pending" end
@@ -240,6 +258,12 @@ function Worker:RunPass(cursor: string?)
 
 			if self._returns ~= nil and aggregate.ReturnObligationsCreatedAt ~= nil then
 				local returnStatus, _, returnReason = self._returns:RecoverClaimedAttempts(matchId)
+				if self._destroyed then
+					pageBudgetBlocked = true
+					passStatus = "Unavailable"
+					passReason = "ServiceUnavailable"
+					break
+				end
 				if returnStatus == "Reconciled" then
 					summary.ReturnsReconciled += 1
 				elseif returnStatus == "RecoveryRequired" then
@@ -261,6 +285,12 @@ function Worker:RunPass(cursor: string?)
 				-- factory; otherwise only existing claim receipts are reconciled.
 				if typeof(self._buildReturnContext) == "function" then
 					local contextOk, returnContext = pcall(self._buildReturnContext, aggregate)
+					if self._destroyed then
+						pageBudgetBlocked = true
+						passStatus = "Unavailable"
+						passReason = "ServiceUnavailable"
+						break
+					end
 					if contextOk and typeof(returnContext) == "table"
 						and returnContext.MatchId == matchId then
 						local dispatchStatus, _, dispatchReason =
