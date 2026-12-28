@@ -349,9 +349,9 @@ function Service:_commitRequest(match: any, record: any)
 		record.EffectSnapshot = effectSnapshot
 		record.CompletedAt = self._now()
 		record.Reason = nil
-	elseif status == "Pending" or status == "Unavailable" then
+	elseif status == "Pending" or status == "Unavailable" or status == "Conflict" then
 		record.State = "RecoveryPending"
-		record.Reason = reason or "EffectCommitPending"
+		record.Reason = reason or if status == "Conflict" then "EffectCommitIdentityConflict" else "EffectCommitPending"
 	else
 		record.CleanupTerminalState = "Rejected"
 		record.CleanupFinalReason = reason or "EffectCommitRejected"
@@ -547,9 +547,12 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 					record.EffectSnapshot = effectRecord.Snapshot
 					record.CompletedAt = self._now()
 					record.Reason = nil
-				elseif effectRecord.Status == "Rejected" or effectRecord.Status == "Conflict" then
+				elseif effectRecord.Status == "Rejected" then
 					record.State = "Rejected"
 					record.Reason = effectRecord.Reason or "EffectCommitRejected"
+				elseif effectRecord.Status == "Conflict" then
+					record.State = "RecoveryPending"
+					record.Reason = effectRecord.Reason or "EffectCommitIdentityConflict"
 				end
 			elseif ok and status == "NotFound" then
 				-- Retry only with the same server EffectId; the executor must deduplicate it.
