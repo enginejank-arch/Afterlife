@@ -20,7 +20,7 @@ end
 local manifests = {
 	HollowForest = {
 		MapId = "HollowForest",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		ManifestStatus = "DesignOnly",
 		RuntimeReady = false,
 		Pillar = "Monster",
@@ -71,7 +71,7 @@ local manifests = {
 	},
 	RookeryFairgrounds = {
 		MapId = "RookeryFairgrounds",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		ManifestStatus = "DesignOnly",
 		RuntimeReady = false,
 		Pillar = "Monster",
@@ -118,7 +118,7 @@ local manifests = {
 	},
 	AshglassFoundry = {
 		MapId = "AshglassFoundry",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		ManifestStatus = "DesignOnly",
 		RuntimeReady = false,
 		Pillar = "Monster",
@@ -165,7 +165,7 @@ local manifests = {
 	},
 	ForgottenValley = {
 		MapId = "ForgottenValley",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		ManifestStatus = "DesignOnly",
 		RuntimeReady = false,
 		Pillar = "Disaster",
@@ -217,7 +217,7 @@ local manifests = {
 	},
 	CinderlineRidge = {
 		MapId = "CinderlineRidge",
-		MapVersion = "GREYBOX-1",
+		MapVersion = "TBD",
 		ManifestStatus = "DesignOnly",
 		RuntimeReady = false,
 		Pillar = "Disaster",
