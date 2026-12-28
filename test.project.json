@@ -245,6 +245,15 @@
         },
         "ReturnArrivalServiceFactoryTest": {
           "$path": "tests/ReturnArrivalServiceFactoryTest.server.lua"
+        },
+        "MovementValidatorTest": {
+          "$path": "tests/MovementValidatorTest.server.lua"
+        },
+        "ProximityPromptMovementSecurityTest": {
+          "$path": "tests/ProximityPromptMovementSecurityTest.server.lua"
+        },
+        "TrustedInteractionAdapterSecurityTest": {
+          "$path": "tests/TrustedInteractionAdapterSecurityTest.server.lua"
         }
       }
     },
