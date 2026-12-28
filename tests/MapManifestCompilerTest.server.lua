@@ -20,7 +20,41 @@ for _, mapId in ipairs(ids) do
 	assert(compiled ~= nil and reason == nil, "Authoring compile failed for " .. mapId .. ": " .. tostring(reason))
 	assert(compiled.PrototypeOnly == true and compiled.RuntimeReady == false, "Authoring compile must remain prototype-only")
 	assert(#compiled.Regions > 0 and #compiled.Objectives > 0, "Compiled map graph is empty")
-	assert(table.isfrozen(compiled) and table.isfrozen(compiled.Objectives), "Compiled output must be deeply frozen")
+	assert(#compiled.ResourceNodeIds == #MapManifestCatalog.Get(mapId).ResourceNodeIds,
+		"Compiled resource node identity set must match the canonical map register")
+	for index, nodeId in ipairs(compiled.ResourceNodeIds) do
+		assert(nodeId == MapManifestCatalog.Get(mapId).ResourceNodeIds[index], "Resource node identity order mismatch")
+	end
+	assert(compiled.InteractionCount == 6, "Every map must compile six authored objective interactions")
+	local interactionCount = 0
+	for interactionId, interaction in pairs(compiled.Interactions) do
+		interactionCount += 1
+		assert(interactionId == interaction.InteractionId, "Interaction registry key mismatch")
+		assert(interaction.TargetStableId ~= nil and interaction.IntentType == "Objective", "Stable objective interaction identity missing")
+		assert(interaction.ProgressAmount == nil and interaction.MaxDistance == nil and interaction.CooldownSeconds == nil,
+			"Unapproved interaction tuning must remain unset")
+	end
+	assert(interactionCount == 6, "Compiled interaction registry count mismatch")
+	for _, objective in ipairs(compiled.Objectives) do
+		assert(objective.RequiredProgress == nil, "Unapproved objective progress must remain unset")
+	end
+	for _, hazard in ipairs(compiled.HazardZones) do
+		assert(typeof(hazard.HazardType) == "string", "Hazard type identity must survive compilation")
+		assert(hazard.PrototypeOnly == true and hazard.RuntimeEffectImplemented == false,
+			"Hazard effect readiness must remain explicitly false")
+		assert(hazard.FuelLoad == nil and hazard.FloodEligible == nil and hazard.FirebreakActive == nil,
+			"Unapproved hazard tuning and eligibility flags must not leak into compiled output")
+	end
+	for _, zone in ipairs(compiled.ShelterZones) do
+		assert(zone.PrototypeOnly == true and zone.PlacementValidationImplemented == false,
+			"Shelter placement must remain explicitly prototype-only")
+	end
+	for _, resource in ipairs(compiled.Resources) do
+		assert(resource.PrototypeOnly == true and resource.Quantity == nil,
+			"Resource definitions must remain identity-only until quantity approval")
+	end
+	assert(table.isfrozen(compiled) and table.isfrozen(compiled.Objectives) and table.isfrozen(compiled.Interactions),
+		"Compiled output must be deeply frozen")
 	local production, productionReason = Compiler.Compile(mapId, { Purpose = "Production" })
 	assert(production == nil and productionReason == "ManifestNotProductionReady", "Design-only map must fail production compile")
 end
@@ -32,6 +66,11 @@ local identityMismatch = deepClone(base)
 identityMismatch.Pillar = "Disaster"
 local identityResult, identityReason = Compiler.CompileManifest(identityMismatch, definition, { Purpose = "Authoring" })
 assert(identityResult == nil and identityReason == "MapIdentityMismatch", "Manifest/runtime identity mismatch must fail")
+
+local staleVersion = deepClone(base)
+staleVersion.MapVersion = "STALE-MAP-VERSION"
+local staleVersionResult, staleVersionReason = Compiler.CompileManifest(staleVersion, definition, { Purpose = "Authoring" })
+assert(staleVersionResult == nil and staleVersionReason == "MapVersionMismatch", "Manifest/template map version mismatch must fail")
 
 local invalidStatus = deepClone(base)
 invalidStatus.ManifestStatus = "Draft"
@@ -45,6 +84,93 @@ sparseObjectives.RequiredObjectives = {
 }
 local sparseResult, sparseReason = Compiler.CompileManifest(sparseObjectives, definition, { Purpose = "Authoring" })
 assert(sparseResult == nil and sparseReason == "ObjectiveCollectionsMissing", "Sparse objective collections must fail")
+
+local invalidInteractionTarget = deepClone(base)
+invalidInteractionTarget.Interactions[1].TargetStableId = ""
+local invalidTargetResult, invalidTargetReason = Compiler.CompileManifest(invalidInteractionTarget, definition, { Purpose = "Authoring" })
+assert(invalidTargetResult == nil and invalidTargetReason == "InvalidOrDuplicateInteractionDefinition",
+	"Missing stable interaction target must fail")
+
+local invalidInteractionObjective = deepClone(base)
+invalidInteractionObjective.Interactions[1].ObjectiveId = "UNKNOWN_OBJECTIVE"
+local invalidObjectiveResult, invalidObjectiveReason = Compiler.CompileManifest(invalidInteractionObjective, definition, { Purpose = "Authoring" })
+assert(invalidObjectiveResult == nil and invalidObjectiveReason == "InteractionObjectiveReferenceInvalid:INT_HF_FACILITY_ACCESS",
+	"Interaction must reference a known non-final objective")
+
+local missingInteractionCoverage = deepClone(base)
+table.remove(missingInteractionCoverage.Interactions, 1)
+local missingCoverageResult, missingCoverageReason = Compiler.CompileManifest(missingInteractionCoverage, definition, { Purpose = "Authoring" })
+assert(missingCoverageResult == nil and string.find(missingCoverageReason, "ObjectiveInteractionMissing:", 1, true) ~= nil,
+	"Every non-final objective must have an authored interaction")
+
+local duplicateInteractionTarget = deepClone(base)
+duplicateInteractionTarget.Interactions[2].TargetStableId = duplicateInteractionTarget.Interactions[1].TargetStableId
+local duplicateTargetResult, duplicateTargetReason = Compiler.CompileManifest(duplicateInteractionTarget, definition, { Purpose = "Authoring" })
+assert(duplicateTargetResult == nil and string.find(duplicateTargetReason, "DuplicateInteractionTarget:", 1, true) ~= nil,
+	"Duplicate interaction target IDs must fail")
+
+local mixedIntents = deepClone(base)
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_RESOURCE_WOOD", TargetStableId = "HF_NODE_WOOD_01",
+	IntentType = "Resource", ResourceNodeId = "HF_NODE_WOOD_01", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_CRAFT_TEST", TargetStableId = "INT_HF_CRAFT_TEST",
+	IntentType = "CraftBegin", RecipeId = "RECIPE_TEST", StationContext = { StationTag = "TEST_STATION" },
+	RegionId = "HF_FOREST_EDGE", AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+table.insert(mixedIntents.Interactions, {
+	InteractionId = "INT_HF_SHELTER_TEST", TargetStableId = "INT_HF_SHELTER_TEST",
+	IntentType = "ShelterPlace", BuildableId = "KIT_CONCEALED_SHELTER",
+	Placement = { ZoneId = "HF_SHELTER_CLEARING" }, RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local mixedResult, mixedReason = Compiler.CompileManifest(mixedIntents, definition, { Purpose = "Authoring" })
+assert(mixedResult ~= nil and mixedReason == nil and mixedResult.InteractionCount == 9,
+	"Compiler must preserve supported Resource, CraftBegin and ShelterPlace interaction intents")
+assert(mixedResult.Interactions.INT_HF_RESOURCE_WOOD.ResourceNodeId == "HF_NODE_WOOD_01",
+	"Resource node identity must survive compilation")
+assert(mixedResult.Interactions.INT_HF_CRAFT_TEST.StationContext.StationTag == "TEST_STATION",
+	"Crafting station context must survive compilation")
+assert(mixedResult.Interactions.INT_HF_SHELTER_TEST.BuildableId == "KIT_CONCEALED_SHELTER",
+	"Shelter buildable identity must survive compilation")
+
+local invalidResourceInteraction = deepClone(base)
+table.insert(invalidResourceInteraction.Interactions, {
+	InteractionId = "INT_HF_RESOURCE_BAD", TargetStableId = "HF_NODE_WOOD_01",
+	IntentType = "Resource", ResourceNodeId = "HF_NODE_WRONG", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidResourceResult, invalidResourceReason = Compiler.CompileManifest(invalidResourceInteraction, definition, { Purpose = "Authoring" })
+assert(invalidResourceResult == nil and invalidResourceReason == "InvalidResourceInteraction:INT_HF_RESOURCE_BAD",
+	"Resource interaction node and target identities must match")
+
+local invalidCraftInteraction = deepClone(base)
+table.insert(invalidCraftInteraction.Interactions, {
+	InteractionId = "INT_HF_CRAFT_BAD", TargetStableId = "INT_HF_CRAFT_BAD",
+	IntentType = "CraftBegin", RecipeId = "RECIPE_TEST", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidCraftResult, invalidCraftReason = Compiler.CompileManifest(invalidCraftInteraction, definition, { Purpose = "Authoring" })
+assert(invalidCraftResult == nil and invalidCraftReason == "InvalidCraftInteraction:INT_HF_CRAFT_BAD",
+	"Craft interactions require a station context")
+
+local invalidShelterInteraction = deepClone(base)
+table.insert(invalidShelterInteraction.Interactions, {
+	InteractionId = "INT_HF_SHELTER_BAD", TargetStableId = "INT_HF_SHELTER_BAD",
+	IntentType = "ShelterPlace", RegionId = "HF_FOREST_EDGE",
+	AllowedRoles = { "Survivor" }, AllowedPhases = { "Active" },
+})
+local invalidShelterResult, invalidShelterReason = Compiler.CompileManifest(invalidShelterInteraction, definition, { Purpose = "Authoring" })
+assert(invalidShelterResult == nil and invalidShelterReason == "InvalidShelterInteraction:INT_HF_SHELTER_BAD",
+	"Shelter placement interactions require a buildable identity")
+
+local missingHazardType = deepClone(base)
+missingHazardType.HazardZones[1].HazardType = nil
+local missingHazardResult, missingHazardReason = Compiler.CompileManifest(missingHazardType, definition, { Purpose = "Authoring" })
+assert(missingHazardResult == nil and missingHazardReason == "HazardTypeMissing:" .. base.HazardZones[1].HazardId,
+	"Hazard definitions require explicit type identity")
 
 local invalidRegion = deepClone(base)
 invalidRegion.HazardZones[1].RegionId = "UNKNOWN_REGION"
