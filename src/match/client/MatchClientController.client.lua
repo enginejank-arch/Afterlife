@@ -97,7 +97,7 @@ conditionLabel.Font = Enum.Font.GothamSemibold
 conditionLabel.TextSize = 11
 conditionLabel.TextColor3 = Color3.fromRGB(220, 228, 235)
 conditionLabel.TextXAlignment = Enum.TextXAlignment.Left
-conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
+conditionLabel.Text = "ROLE · WAITING FOR SERVER STATE"
 conditionLabel.Parent = panel
 
 local healthLabel = Instance.new("TextLabel")
@@ -383,7 +383,7 @@ local function render()
 	local survivorPayload = survivorSnapshot and survivorSnapshot.Payload
 	if typeof(survivorPayload) == "table" and typeof(survivorPayload.ParticipationState) == "string" then
 		local roleLabel = if typeof(survivorPayload.Role) == "string"
-			then string.upper(survivorPayload.Role) else "SURVIVOR"
+			then string.upper(survivorPayload.Role) else "WAITING"
 		conditionLabel.Text = "ROLE · " .. roleLabel .. "  |  " .. string.upper(survivorPayload.ParticipationState)
 	else
 		conditionLabel.Text = "SURVIVOR · WAITING FOR SERVER STATE"
