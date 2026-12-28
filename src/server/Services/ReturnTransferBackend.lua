@@ -29,11 +29,16 @@ function Backend.new(dependencies: any)
 		_destroyed = false,
 	}, Backend)
 	self._failureConnection = self._teleport.TeleportInitFailed:Connect(function(
-		player, teleportResult, errorMessage, placeId
+		player, teleportResult, errorMessage, placeId, teleportOptions
 	)
 		if player == nil or not positiveInteger(player.UserId) then return end
 		local attempt = self._attemptsByUserId[player.UserId]
-		if attempt == nil or attempt.PlaceId ~= placeId then return end
+		if attempt == nil or attempt.PlaceId ~= placeId or teleportOptions ~= attempt.TeleportOptions then return end
+		local dataOk, eventData = pcall(function() return teleportOptions:GetTeleportData() end)
+		if not dataOk or typeof(eventData) ~= "table"
+			or eventData.MatchId ~= attempt.MatchId
+			or eventData.ReturnId ~= attempt.ReturnId
+			or eventData.ReturnAttemptId ~= attempt.ReturnAttemptId then return end
 		local ok, failureClass = pcall(self._classifyFailure, teleportResult, errorMessage, attempt.Context)
 		if ok and nonEmpty(failureClass) then
 			attempt.State = "Failed"
@@ -80,7 +85,9 @@ function Backend:LaunchReturn(player: any, context: any)
 		ResultId = context.ResultId,
 		ReturnId = context.ReturnId,
 		ReturnAttemptId = context.ReturnAttemptId,
+		ClaimIdentity = context.ClaimIdentity,
 		PlaceId = destination.DestinationPlaceId,
+		TeleportOptions = options,
 		State = "Starting",
 		Context = context,
 	}
@@ -109,7 +116,8 @@ function Backend:ReconcileReturnAttempt(context: any)
 		or not nonEmpty(context.ReturnAttemptId) then return "Unknown", nil end
 	local active = self._attemptsByUserId[context.UserId]
 	if active == nil or active.MatchId ~= context.MatchId
-		or active.ReturnId ~= context.ReturnId or active.ReturnAttemptId ~= context.ReturnAttemptId then
+		or active.ReturnId ~= context.ReturnId or active.ReturnAttemptId ~= context.ReturnAttemptId
+		or active.ClaimIdentity ~= context.ClaimIdentity then
 		return "Unknown", nil
 	end
 	if active.State == "Accepted" then return "Launched", nil end
