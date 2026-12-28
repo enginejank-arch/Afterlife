@@ -87,6 +87,10 @@ function WildfireSpreadService:Initialize(matchContext: any, mapContext: any)
 		MapVersion = mapContext.MapVersion,
 		Regions = regions,
 		SpreadLedger = {},
+		PendingSpreads = {},
+		ScheduleGeneration = 1,
+		IsPaused = false,
+		PausedAt = nil,
 		Connection = connection,
 	}
 	return true, { MatchId = matchContext.MatchId, RegionCount = (function()
@@ -96,9 +100,103 @@ function WildfireSpreadService:Initialize(matchContext: any, mapContext: any)
 	end)() }, nil
 end
 
+function WildfireSpreadService:_scheduleTarget(matchId: string, targetId: string, remainingSeconds: number)
+	local match = self._matches[matchId]
+	if match == nil or match.IsPaused == true or self._destroyed then return end
+	local entry = match.PendingSpreads[targetId]
+	if entry == nil then return end
+	local now = self._clock()
+	entry.DueAt = now + remainingSeconds
+	local generation = match.ScheduleGeneration
+	task.delay(remainingSeconds, function()
+		local current = self._matches[matchId]
+		if self._destroyed or current == nil or current.IsPaused == true
+			or current.ScheduleGeneration ~= generation
+			or current.PendingSpreads[targetId] ~= entry then
+			return
+		end
+		local target = current.Regions[targetId]
+		if target == nil or target.Instance.Parent == nil
+			or target.Instance:GetAttribute("FirebreakActive") == true
+			or target.Instance:GetAttribute("RuinedSeasonFuelConsumed") == true then
+			current.PendingSpreads[targetId] = nil
+			current.SpreadLedger[targetId] = nil
+			return
+		end
+		local sourceStatus, latestSource = self._hazards:GetHazardStatus(matchId, entry.SourceEffectId)
+		if sourceStatus ~= "Succeeded" or latestSource == nil or latestSource.State ~= "Active"
+			or latestSource.ExpiresAt <= self._clock() then
+			current.PendingSpreads[targetId] = nil
+			current.SpreadLedger[targetId] = nil
+			return
+		end
+		local regionStatus = self._hazards:GetRegionHazardSnapshot(matchId, current.MapVersion, targetId)
+		if regionStatus ~= "Succeeded" then
+			current.PendingSpreads[targetId] = nil
+			current.SpreadLedger[targetId] = nil
+			return
+		end
+		local effectId = self._http:GenerateGUID(false)
+		local expiresAt = latestSource.ExpiresAt
+		local definitionId = "WILDFIRE_SPOT_IGNITION"
+		local fingerprint = self._hazards.CreateEffectFingerprint(
+			matchId, "CinderlineRidge", current.MapVersion,
+			definitionId, targetId, "Active", expiresAt
+		)
+		local applied = self._hazards:ApplyHazard(matchId, {
+			EffectId = effectId,
+			MatchId = matchId,
+			MapId = "CinderlineRidge",
+			MapVersion = current.MapVersion,
+			EffectDefinitionId = definitionId,
+			TargetId = targetId,
+			State = "Active",
+			ExpiresAt = expiresAt,
+			PayloadFingerprint = fingerprint,
+		})
+		current.PendingSpreads[targetId] = nil
+		if applied ~= "Succeeded" and applied ~= "AlreadyApplied" then
+			current.SpreadLedger[targetId] = nil
+		end
+	end)
+end
+
+function WildfireSpreadService:SetMatchPaused(matchId: string, paused: boolean)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(paused) ~= "boolean" then return false, "InvalidPauseState" end
+	local match = self._matches[matchId]
+	if match == nil then return false, "WildfireNotInitialized" end
+	if match.IsPaused == paused then return true, nil end
+	local now = self._clock()
+	if typeof(now) ~= "number" or now ~= now or now == math.huge or now == -math.huge then
+		return false, "WildfireClockUnavailable"
+	end
+	if paused then
+		match.IsPaused = true
+		match.PausedAt = now
+		match.ScheduleGeneration += 1
+		for _, entry in pairs(match.PendingSpreads) do
+			entry.RemainingSeconds = math.max(0, entry.DueAt - now)
+		end
+		return true, nil
+	end
+	local pausedAt = match.PausedAt
+	if typeof(pausedAt) ~= "number" or now < pausedAt then return false, "WildfirePauseClockInvalid" end
+	match.IsPaused = false
+	match.PausedAt = nil
+	match.ScheduleGeneration += 1
+	for targetId, entry in pairs(match.PendingSpreads) do
+		local remaining = entry.RemainingSeconds
+		if typeof(remaining) ~= "number" then remaining = math.max(0, entry.DueAt - pausedAt) end
+		entry.RemainingSeconds = nil
+		self:_scheduleTarget(matchId, targetId, remaining)
+	end
+	return true, nil
+end
+
 function WildfireSpreadService:_scheduleNeighbors(matchId: string, sourceEffect: any)
 	local match = self._matches[matchId]
-	if match == nil then return end
+	if match == nil or match.IsPaused == true then return end
 	local sourceRegion = match.Regions[sourceEffect.RegionId]
 	if sourceRegion == nil then return end
 	for _, targetId in ipairs(sourceRegion.Neighbors) do
@@ -108,44 +206,12 @@ function WildfireSpreadService:_scheduleNeighbors(matchId: string, sourceEffect:
 			and target.Instance:GetAttribute("RuinedSeasonFuelConsumed") ~= true
 			and match.SpreadLedger[targetId] ~= true then
 			match.SpreadLedger[targetId] = true
-			local delaySeconds = target.SpreadDelaySeconds
-			task.delay(delaySeconds, function()
-				local current = self._matches[matchId]
-				if self._destroyed or current == nil then return end
-				if target.Instance.Parent == nil or target.Instance:GetAttribute("FirebreakActive") == true then
-					current.SpreadLedger[targetId] = nil
-					return
-				end
-				if sourceEffect.ExpiresAt <= self._clock() then return end
-				local sourceStatus, latestSource = self._hazards:GetHazardStatus(matchId, sourceEffect.EffectId)
-				if sourceStatus ~= "Succeeded" or latestSource == nil or latestSource.State ~= "Active" then return end
-				local regionStatus = self._hazards:GetRegionHazardSnapshot(matchId, current.MapVersion, targetId)
-				if regionStatus ~= "Succeeded" then return end
-				local effectId = self._http:GenerateGUID(false)
-				local expiresAt = sourceEffect.ExpiresAt
-				local definitionId = "WILDFIRE_SPOT_IGNITION"
-				local fingerprint = self._hazards.CreateEffectFingerprint(
-					matchId,
-					"CinderlineRidge",
-					current.MapVersion,
-					definitionId,
-					targetId,
-					"Active",
-					expiresAt
-				)
-				local applied = self._hazards:ApplyHazard(matchId, {
-					EffectId = effectId,
-					MatchId = matchId,
-					MapId = "CinderlineRidge",
-					MapVersion = current.MapVersion,
-					EffectDefinitionId = definitionId,
-					TargetId = targetId,
-					State = "Active",
-					ExpiresAt = expiresAt,
-					PayloadFingerprint = fingerprint,
-				})
-				if applied ~= "Succeeded" then current.SpreadLedger[targetId] = nil end
-			end)
+			match.PendingSpreads[targetId] = {
+				SourceEffectId = sourceEffect.EffectId,
+				RemainingSeconds = target.SpreadDelaySeconds,
+				DueAt = self._clock() + target.SpreadDelaySeconds,
+			}
+			self:_scheduleTarget(matchId, targetId, target.SpreadDelaySeconds)
 		end
 	end
 end
