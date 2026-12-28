@@ -1202,6 +1202,9 @@ function MatchService:GetThreatControllerSnapshot(player: Player)
 		MapVersion = match.MapVersion,
 		ThreatArchetypeId = match.MatchRecord.ThreatArchetypeId,
 		ControllerMode = match.ControllerMode,
+		ControllerAnchorCFrame = if match.ControllerMode == "EnvironmentController"
+			and match.MapData ~= nil and match.MapData.ControllerAnchor ~= nil
+			then match.MapData.ControllerAnchor.CFrame else nil,
 		Phase = match.Phase,
 		PhaseRevision = match.PhaseRevision,
 		IsPaused = match.IsPaused == true,
