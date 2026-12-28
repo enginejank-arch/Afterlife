@@ -60,6 +60,11 @@ run("complete dependency inventory and one ready map pass", function()
 			if moduleName == "MatchPlaceStartupCoordinator" then startupCoordinatorRequired = true end
 		end
 		expect(startupCoordinatorRequired, true, "startup coordinator is a required runtime module")
+		local gameplayRuntimeRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "GameplayRuntimeService" then gameplayRuntimeRequired = true end
+		end
+		expect(gameplayRuntimeRequired, true, "per-match gameplay runtime owner is a required module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
