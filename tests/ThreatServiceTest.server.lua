@@ -51,6 +51,10 @@ local runtime = {
 	PendingCommitOnce = false,
 	CancelFailOnce = false,
 	StuckEffect = false,
+	RejectedCommitPendingOnce = false,
+	ReleaseCalls = 0,
+	DestroyCalls = 0,
+	DestroyFailOnce = false,
 	ValidateAndReserve = function(self, _context, _player, _definition, _aim, _clientId, _requestId, _effectId)
 		self.ValidateCalls += 1
 		if self.PendingValidationOnce then
@@ -68,6 +72,11 @@ local runtime = {
 			self.PendingCommitOnce = false
 			return "Pending", nil, "EffectCommitPending"
 		end
+		if self.RejectedCommitPendingOnce then
+			self.RejectedCommitPendingOnce = false
+			self.Effects[effectId] = { Status = "Rejected", Reason = "InjectedDeterministicEffectRejection" }
+			return "Pending", nil, "EffectCommitResponseUnknown"
+		end
 		if self.StuckEffect then return "Pending", nil, "EffectStillPending" end
 		local result = { Status = "Succeeded", Snapshot = { EffectId = effectId } }
 		self.Effects[effectId] = result
@@ -79,7 +88,18 @@ local runtime = {
 		if result then return "Found", result, nil end
 		return "NotFound", nil, "EffectNotFound"
 	end,
-	ReleaseReservation = function(_self, _context, _reservation, _reason) return true end,
+	ReleaseReservation = function(self, _context, _reservation, _reason)
+		self.ReleaseCalls += 1
+		return true
+	end,
+	DestroyMatch = function(self, _matchId, _reason)
+		self.DestroyCalls += 1
+		if self.DestroyFailOnce then
+			self.DestroyFailOnce = false
+			return false, "InjectedRuntimeTeardownPending"
+		end
+		return true, nil
+	end,
 	CancelTelegraph = function(self, _context, _requestId, _reason)
 		if self.CancelFailOnce then
 			self.CancelFailOnce = false
@@ -138,6 +158,28 @@ assert(pendingCommit == "Pending" and pendingSnapshot.State == "RecoveryPending"
 local recoveredCommit = service:GetAbilityRequestStatus(context.MatchId, pendingSnapshot.AbilityRequestId)
 assert(recoveredCommit == "Succeeded", "Effect commit recovery failed")
 
+-- A deterministic rejection discovered only during recovery must be terminal,
+-- must not retry CommitEffect, and must release its still-reserved resources.
+runtime.RejectedCommitPendingOnce = true
+local rejectedPending, rejectedSnapshot = service:RequestAbility(player, abilityId, "client-commit-rejected")
+assert(rejectedPending == "Pending" and rejectedSnapshot.State == "RecoveryPending",
+	"Lost rejection response must remain recoverable")
+local releasesBeforeRejectedRecovery = runtime.ReleaseCalls
+local commitsBeforeRejectedRecovery = runtime.CommitCalls
+local recoveredRejectedStatus, recoveredRejectedSnapshot =
+	service:GetAbilityRequestStatus(context.MatchId, rejectedSnapshot.AbilityRequestId)
+assert(recoveredRejectedStatus == "Rejected" and recoveredRejectedSnapshot.State == "Rejected",
+	"Recovered deterministic rejection must become terminal")
+assert(recoveredRejectedSnapshot.Stage == "Completed", "Rejected reservation cleanup must complete")
+assert(runtime.ReleaseCalls == releasesBeforeRejectedRecovery + 1,
+	"Recovered deterministic rejection must release reservation exactly once")
+assert(runtime.CommitCalls == commitsBeforeRejectedRecovery + 1,
+	"Terminal rejection reconciliation must not replay CommitEffect")
+local replayRejected = service:GetAbilityRequestStatus(context.MatchId, rejectedSnapshot.AbilityRequestId)
+assert(replayRejected == "Rejected", "Repeated rejected status must remain idempotent")
+assert(runtime.CommitCalls == commitsBeforeRejectedRecovery + 1,
+	"Repeated rejected status must not replay CommitEffect")
+
 runtime.TelegraphDuration = 20
 runtime.CancelFailOnce = true
 local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilityId, "client-telegraph")
@@ -163,6 +205,14 @@ assert(destroyPending == false and destroyReason ~= nil, "Shutdown must not repo
 runtime.StuckEffect = false
 local recoveredBeforeDestroy = service:GetAbilityRequestStatus(context.MatchId, stuckSnapshot.AbilityRequestId)
 assert(recoveredBeforeDestroy == "Succeeded", "Effect outcome must reconcile before shutdown")
-assert(service:DestroyMatch(context.MatchId, "TestComplete") == true, "Threat match cleanup failed")
+runtime.DestroyFailOnce = true
+local firstDestroy, firstDestroyReason = service:DestroyMatch(context.MatchId, "TestComplete")
+assert(firstDestroy == false and firstDestroyReason == "InjectedRuntimeTeardownPending",
+	"ThreatService must retain orchestration state while runtime teardown is uncertain")
+assert(service:GetThreatSnapshot(context.MatchId) ~= nil,
+	"Threat match must remain available for teardown retry")
+assert(service:DestroyMatch(context.MatchId, "TestComplete") == true,
+	"Threat match cleanup must succeed after runtime teardown recovery")
+assert(runtime.DestroyCalls == 2, "Per-match runtime teardown must be retried until confirmed")
 service:Destroy()
 print("ThreatService self-test: passed")
