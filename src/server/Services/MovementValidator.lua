@@ -42,6 +42,7 @@ local function validatePolicy(value: any): (any?, string?)
 		MaxHorizontalSpeed = maxSpeed,
 		BurstAllowanceStuds = burstCapacity,
 		BurstRefillStudsPerSecond = refillRate,
+		MatchId = matchId,
 	}, nil
 end
 
@@ -74,8 +75,9 @@ function MovementValidator.EvaluateSample(
 	local delta = currentPosition - previousPosition
 	local horizontalDistance = Vector3.new(delta.X, 0, delta.Z).Magnitude
 	local speedBudget = policy.MaxHorizontalSpeed * elapsedSeconds
+	local excessDistance = math.max(0, horizontalDistance - speedBudget)
 	local allowedDistance = speedBudget + availableBurst
-	local accepted = horizontalDistance <= allowedDistance
+	local accepted = excessDistance <= availableBurst
 
 	return {
 		Accepted = accepted,
@@ -85,8 +87,9 @@ function MovementValidator.EvaluateSample(
 		ObservedHorizontalSpeed = horizontalDistance / elapsedSeconds,
 		SpeedBudgetDistance = speedBudget,
 		AvailableBurstAllowance = availableBurst,
+		ExcessDistance = excessDistance,
 		AllowedHorizontalDistance = allowedDistance,
-		RemainingBurstAllowance = if accepted then availableBurst - horizontalDistance else 0,
+		RemainingBurstAllowance = if accepted then availableBurst - excessDistance else 0,
 		Reason = if accepted then nil else "HorizontalMovementBudgetExceeded",
 	}, nil
 end
