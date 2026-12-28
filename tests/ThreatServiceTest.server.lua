@@ -1,6 +1,6 @@
 --!strict
 -- ThreatService facade tests: five-map controller routing, role ownership and cleanup.
-local Services = game:GetService("ServerScriptService"):WaitForChild("AfterlifeServices")
+local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local ThreatService = require(Services:WaitForChild("ThreatService"))
 
 local passed = 0
