@@ -5,7 +5,7 @@ local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local PlayerDataService = require(Services:WaitForChild("PlayerDataService"))
 
 local function newService()
-	local dataStoreService = {}
+	local dataStoreService: any = {}
 	function dataStoreService:GetDataStore(_name: string)
 		return {}
 	end
