@@ -98,6 +98,14 @@ run("roster identity mismatch fails closed", function()
 	expect(reason, "InvalidDurableGameplayContext", "reason")
 end)
 
+run("roster order mismatch fails closed", function()
+	local factory, record, service, snapshot = fixture()
+	record.RosterUserIds = { 200, 100 }
+	local runtime, reason = factory:CreateRuntime(record, service, snapshot)
+	expect(runtime, nil, "runtime")
+	expect(reason, "InvalidDurableGameplayContext", "reason")
+end)
+
 run("stale authoritative phase revision fails closed", function()
 	local factory, record, service, snapshot = fixture()
 	service.GetMatchSnapshot = function()
@@ -147,4 +155,4 @@ run("duplicate roster identity fails closed", function()
 	expect(reason, "InvalidDurableGameplayContext", "reason")
 end)
 
-print(string.format("GameplayRuntimeFactory identity tests: %d/8 passed", passed))
+print(string.format("GameplayRuntimeFactory identity tests: %d/9 passed", passed))
