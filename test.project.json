@@ -126,6 +126,9 @@
         "MatchResultSnapshotBuilderTest": {
           "$path": "tests/MatchResultSnapshotBuilderTest.server.lua"
         },
+        "MatchOutcomeCoordinatorTest": {
+          "$path": "tests/MatchOutcomeCoordinatorTest.server.lua"
+        },
         "ThreatFiveMapOrchestrationTest": {
           "$path": "tests/ThreatFiveMapOrchestrationTest.server.lua"
         },
