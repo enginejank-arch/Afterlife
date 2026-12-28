@@ -85,7 +85,7 @@ The worker rejects a RewardService or ReturnToHubCoordinator that does not use t
 
 Without BuildReturnContext, the worker does not construct a new destination context or launch new returns. Pending obligations remain durable. This is important because a restarted server does not hold the prior in-memory MatchRecord and must not invent destination policy or map context.
 
-On StandardRead/StandardWrite/StandardList budget exhaustion, the current page cursor is retained and the worker schedules a pending-recovery pass instead of advancing beyond unprocessed result records. Completed passes schedule a fresh full sweep. Each pass is bounded and sequential. The worker exposes a status snapshot.
+On StandardRead/StandardWrite/StandardList budget exhaustion, the current page cursor is retained and the worker schedules a pending-recovery pass instead of advancing beyond unprocessed result records. Completed passes schedule a fresh full sweep. Each pass is bounded and sequential. The worker exposes a status snapshot. Repository listing, fresh-read, aggregate-reconciliation and return-reconciliation calls are protected by `pcall`; adapter exceptions become Pending states instead of leaving the worker's `_running` flag stuck. The dispatcher protects reward delivery too. Destruction is checked after yielding adapter boundaries before the next side effect begins.
 
 Worker Destroy returns false with `RecoveryPassStillRunning` while a repository operation is yielding. Once the pass observes shutdown and stops before starting further reward/return mutations, a repeated Destroy returns success. This allows the single shutdown owner to report incomplete work instead of destroying the repository underneath an active worker.
 
@@ -132,7 +132,7 @@ Added/registered:
 - `MatchResultsKeyDiscoveryTest.server.lua`: multi-page cursor enumeration, canonical key parsing, deleted-key exclusion, empty StandardList budget, empty StandardRead budget and empty StandardWrite budget.
 - `MatchResultsStoreProviderTest.server.lua`: explicit store name/scope/schema/key/lease/failure-policy binding, modern budget enum use, missing config and DataStore acquisition failures.
 - `MatchResultsRecoverySchedulerTest.server.lua`: full-sweep/page-continuation/pending intervals, one pending callback, cancellation, synchronous scheduler reentrancy, invalid cadence and unknown reason rejection.
-- `MatchResultsRecoveryWorkerTest.server.lua`: bounded paging, fresh aggregate dispatch, return-claim reconciliation without new transfers, same-repository enforcement, budget exhaustion cursor preservation, and shutdown during a yielding fresh read.
+- `MatchResultsRecoveryWorkerTest.server.lua`: bounded paging, fresh aggregate dispatch, return-claim reconciliation without new transfers, same-repository enforcement for reward and return services, budget exhaustion cursor preservation, shutdown during a yielding fresh read, and recovery from throwing list/read adapters without a stuck worker.
 - `MatchPlaceReadinessGateTest.server.lua`: provider, worker and scheduler are part of the required module inventory.
 
 Existing MatchResultsRepository and RewardService suites cover commit-then-response-loss, fresh result reconciliation, immutable fingerprints, outbox idempotency and aggregate consistency. The results-reward integration suite now asserts the reward dispatcher uses fresh aggregate reads instead of stale cached snapshots.
