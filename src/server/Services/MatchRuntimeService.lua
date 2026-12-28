@@ -48,6 +48,7 @@ function MatchRuntimeService.new(dependencies: any)
 	self._pendingRemovals = {}
 	self._preStartRemovalUserIds = {}
 	self._destroyed = false
+	self._unwound = false
 	self._connections = {}
 	return self
 end
@@ -79,6 +80,32 @@ function MatchRuntimeService:_rejectRoster(message: string)
 			player:Kick(message)
 		end
 	end
+end
+
+function MatchRuntimeService:_unwindMatch()
+	if self._unwound then return true end
+	self._unwound = true
+	local failures = {}
+	if self._matchRecord ~= nil then
+		local gameplayOk, gameplayDestroyed, gameplayReason = pcall(function()
+			return self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId)
+		end)
+		if not gameplayOk or gameplayDestroyed == false then
+			table.insert(failures, "GameplayRuntime:" .. tostring(gameplayReason or gameplayDestroyed))
+		end
+	end
+	if typeof(self._matchService.Destroy) == "function" then
+		local matchOk, matchDestroyed, matchReason = pcall(function()
+			return self._matchService:Destroy()
+		end)
+		if not matchOk or matchDestroyed == false then
+			table.insert(failures, "MatchService:" .. tostring(matchReason or matchDestroyed))
+		end
+	end
+	self._gameplayInitialized = false
+	self._initialized = false
+	if #failures > 0 then return false, table.concat(failures, ";") end
+	return true, nil
 end
 
 function MatchRuntimeService:_tryStart()
@@ -189,11 +216,15 @@ function MatchRuntimeService:_tryStart()
 				self._failed = true
 				self:_log("MatchStartRetryExhausted", scheduleReason or "RetrySchedulerUnavailable")
 				self:_rejectRoster("The match could not be initialized. Please return to the lobby.")
+				local unwound, unwindReason = self:_unwindMatch()
+				if not unwound then self:_log("MatchStartUnwindFailed", unwindReason) end
 			end
 		else
 			self._failed = true
 			self:_log("MatchStartRejected", reason)
 			self:_rejectRoster("The match could not be initialized.")
+			local unwound, unwindReason = self:_unwindMatch()
+			if not unwound then self:_log("MatchStartUnwindFailed", unwindReason) end
 		end
 	end)
 end
@@ -250,9 +281,8 @@ function MatchRuntimeService:Destroy()
 	if self._matchRecord ~= nil then
 		pcall(function() self._startRetry:CancelMatch(self._matchRecord.MatchId) end)
 	end
-	if self._matchRecord ~= nil then
-		pcall(function() self._gameplayRuntime:DestroyMatch(self._matchRecord.MatchId) end)
-	end
+	local unwound, unwindReason = self:_unwindMatch()
+	if not unwound then self:_log("MatchRuntimeDestroyUnwindFailed", unwindReason) end
 	table.clear(self._pendingRemovals)
 	table.clear(self._preStartRemovalUserIds)
 	return true
