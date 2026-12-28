@@ -91,6 +91,23 @@ function Repository.new(dependencies: any)
 	self._clock = dependencies.Clock or os.time
 	self._queues = {}
 	self._destroyed = false
+
+	-- Durable discovery is an opt-in adapter over the same result store. The
+	-- prefix/parser are injected because the result key contract is owned by the
+	-- composition root; this repository does not invent a store/key migration.
+	self._listKeyPrefix = dependencies.ListKeyPrefix
+	self._matchIdFromKey = dependencies.MatchIdFromKey
+	self._getListRequestBudget = dependencies.GetListRequestBudget
+	local discoveryConfigured = self._listKeyPrefix ~= nil
+		or self._matchIdFromKey ~= nil
+		or self._getListRequestBudget ~= nil
+	if discoveryConfigured then
+		assert(nonEmpty(self._listKeyPrefix), "ResultListKeyPrefixRequired")
+		assert(typeof(self._matchIdFromKey) == "function", "MatchIdFromResultKeyParserRequired")
+		assert(typeof(self._getListRequestBudget) == "function", "StandardListBudgetProviderRequired")
+		assert(typeof(self._store.ListKeysAsync) == "function", "ResultStoreListKeysAsyncRequired")
+	end
+	self._discoveryEnabled = discoveryConfigured
 	return self
 end
 
@@ -251,6 +268,72 @@ function Repository:FinalizeResult(candidate: any, rewardPlan: any, operationId:
 			return nextRecord, "Finalized", nil
 		end)
 	end)
+end
+
+-- Enumerates result aggregates from the same durable DataStore that owns
+-- their immutable result and reward/return ledgers. No second index write is
+-- required, so finalization cannot commit while silently omitting an index row.
+-- A process restart simply starts again with cursor=nil and scans the key prefix.
+function Repository:ListMatchIds(cursor: string?, pageSize: number)
+	if self._destroyed then return "Unavailable", nil, nil, true, "ServiceUnavailable" end
+	if not self._discoveryEnabled then
+		return "Unavailable", nil, nil, true, "ResultKeyDiscoveryNotConfigured"
+	end
+	if typeof(pageSize) ~= "number" or pageSize % 1 ~= 0 or pageSize < 1 or pageSize > 50
+		or (cursor ~= nil and typeof(cursor) ~= "string") then
+		return "Invalid", nil, nil, true, "InvalidResultListRequest"
+	end
+
+	local budgetOk, budget = pcall(self._getListRequestBudget)
+	if not budgetOk or typeof(budget) ~= "number" then
+		return "Unavailable", nil, cursor, false, "StandardListBudgetUnavailable"
+	end
+	if budget < 1 then
+		return "Pending", nil, cursor, false, "StandardListBudgetExhausted"
+	end
+
+	local pagesOk, pages = pcall(function()
+		return self._store:ListKeysAsync(self._listKeyPrefix, pageSize, cursor or "", false)
+	end)
+	if not pagesOk or pages == nil then
+		return "Pending", nil, cursor, false, "ResultKeyEnumerationUnavailable"
+	end
+
+	local currentOk, currentPage = pcall(function()
+		return pages:GetCurrentPage()
+	end)
+	if not currentOk or typeof(currentPage) ~= "table" then
+		return "Pending", nil, cursor, false, "ResultKeyPageUnavailable"
+	end
+
+	local matchIds, seen = {}, {}
+	for _, keyInfo in ipairs(currentPage) do
+		local keyName = if typeof(keyInfo) == "table" then keyInfo.KeyName else nil
+		if not nonEmpty(keyName) or string.sub(keyName, 1, #self._listKeyPrefix) ~= self._listKeyPrefix then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyPrefixMismatch"
+		end
+
+		local parseOk, matchId = pcall(self._matchIdFromKey, keyName)
+		if not parseOk or not self:_validMatchId(matchId) then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyIdentityUnparseable"
+		end
+		local canonicalKey = self:_key(matchId)
+		if canonicalKey ~= keyName then
+			return "RecoveryRequired", nil, cursor, false, "ResultKeyIdentityMismatch"
+		end
+		if not seen[matchId] then
+			seen[matchId] = true
+			table.insert(matchIds, matchId)
+		end
+	end
+
+	local finishedOk, isFinished = pcall(function() return pages.IsFinished end)
+	local cursorOk, nextCursor = pcall(function() return pages.Cursor end)
+	if not finishedOk or typeof(isFinished) ~= "boolean" or not cursorOk
+		or (not isFinished and (typeof(nextCursor) ~= "string" or nextCursor == "")) then
+		return "Pending", nil, cursor, false, "ResultKeyCursorUnavailable"
+	end
+	return "Found", matchIds, if isFinished then nil else nextCursor, isFinished, nil
 end
 
 function Repository:GetResult(matchId: string)
