@@ -17,7 +17,7 @@ This tranche implements a new runtime foundation without promoting old prototype
 
 - `src/shared/Audio/AudioCueCatalog.lua`
   - Semantic cue registry for five map sound families, Warden/Bellman/Breaker, Tempest/Wildfire and common match/gameplay events.
-  - All entries explicitly have `AssetId=nil`, `AssetStatus="Missing"`, and `PrototypeOnly=true`.
+  - All entries explicitly have `AssetId=nil`, `AssetStatus="Concept"`, and `PrototypeOnly=true`. Each cue records intent, bus, priority, cooldown, mix behavior, 2D spatial mode, recipient-scoped privacy and caption/visual-equivalent metadata.
   - Caption strings are available without sound playback.
 - `src/shared/Audio/AudioMixPolicy.lua`
   - Pure adaptive mix resolver for Headphones, Speakers, Mobile and Mono profiles.
