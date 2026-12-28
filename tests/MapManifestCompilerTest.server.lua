@@ -237,6 +237,12 @@ local invalidApprovedShelterListResult, invalidApprovedShelterListReason = Compi
 assert(invalidApprovedShelterListResult == nil and invalidApprovedShelterListReason == "InvalidApprovedShelterBuildables:HF_SHELTER_FOREST_EDGE",
 	"Malformed approved shelter lists must fail closed")
 
+local emptyApprovedShelterList = deepClone(base)
+emptyApprovedShelterList.ShelterZones[1].AllowedBuildables = {}
+local emptyApprovedShelterResult, emptyApprovedShelterReason = Compiler.CompileManifest(emptyApprovedShelterList, definition, { Purpose = "Authoring" })
+assert(emptyApprovedShelterResult == nil and emptyApprovedShelterReason == "EmptyApprovedShelterBuildables:HF_SHELTER_FOREST_EDGE",
+	"Empty approved shelter allowlists must fail closed")
+
 local invalidShelterBounds = deepClone(base)
 invalidShelterBounds.ShelterZones[1].PlacementBounds = { CFrame = CFrame.new(), Size = Vector3.new(0, 10, 10) }
 local invalidShelterBoundsResult, invalidShelterBoundsReason = Compiler.CompileManifest(invalidShelterBounds, definition, { Purpose = "Authoring" })
