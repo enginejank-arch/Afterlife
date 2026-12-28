@@ -179,11 +179,19 @@ shelters:
       regionId: RF_FIRST_AID_PAVILION
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
     - zoneId: RF_SHELTER_SERVICE
       regionId: RF_SERVICE_YARD
       footprintBounds: TBD_MAP_ASSET
       candidateAllowedBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT]
+      candidateBuildableCatalogStatus: UnresolvedCandidateIds
+      candidateBuildableCatalogComplete: false
+      unresolvedCandidateBuildables: [KIT_CROWD_BARRIER, KIT_EMERGENCY_LIGHT, KIT_REINFORCED_SHELTER]
+      gameplayCatalogStatus: OwnerReviewRequired
       structureLimit: TBD_POSITIVE_INTEGER
 interactions:
   - interactionId: INT_RF_MAINTENANCE_ACCESS
