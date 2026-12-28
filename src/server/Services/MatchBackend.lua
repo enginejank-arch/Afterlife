@@ -624,7 +624,10 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 		local now = self:_now()
 		local claimed = {}
 		local retryLimitReached = false
-		local retryAttemptId = self._http:GenerateGUID(false)
+		local retryAttemptIds = {}
+		for userIdString in pairs(candidatePlayers) do
+			retryAttemptIds[userIdString] = self._http:GenerateGUID(false)
+		end
 		local updated, updateReason = self:_write(lobbyId, function(previous)
 			claimed = {}
 			retryLimitReached = false
@@ -660,60 +663,56 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 			nextRecord.RetryAttempts = attempts
 			nextRecord.PlayerTransferAttemptIds = copyMap(previous.PlayerTransferAttemptIds)
 			for userIdString in pairs(claimed) do
-				nextRecord.PlayerTransferAttemptIds[userIdString] = retryAttemptId
+				nextRecord.PlayerTransferAttemptIds[userIdString] = retryAttemptIds[userIdString]
 			end
-			nextRecord.LaunchAttemptId = retryAttemptId
 			nextRecord.UpdatedAt = now
 			return nextRecord
 		end)
 		if updated == nil then return false, updateReason or "Pending" end
 
-		local playersToTeleport = {}
+		local attemptedAny = false
 		for userIdString in pairs(claimed) do
 			local player = candidatePlayers[userIdString]
 			if player ~= nil and player.Parent == self._players then
-				table.insert(playersToTeleport, player)
+				local attemptId = retryAttemptIds[userIdString]
+				local options = Instance.new("TeleportOptions")
+				options.ReservedServerId = prepared.ReservedServerId
+				options:SetTeleportData({
+					MatchId = prepared.MatchId,
+					LobbyId = lobbyId,
+					LaunchAttemptId = attemptId,
+				})
+				-- OD-004: a LaunchUnknown group is never automatically relaunched.
+				-- Only individually failed users are retried, one Player per call.
+				local teleportOk = pcall(function()
+					self._teleport:TeleportAsync(prepared.PlaceId, { player }, options)
+				end)
+				local updatedAttempt = self:_write(lobbyId, function(previous)
+					if previous == nil or previous.StartToken ~= startToken
+						or previous.MatchId ~= prepared.MatchId
+						or previous.State == "Completed"
+						or previous.PlayerTransferAttemptIds == nil
+						or previous.PlayerTransferAttemptIds[userIdString] ~= attemptId then
+						return previous
+					end
+					local nextRecord = table.clone(previous)
+					if teleportOk then
+						nextRecord.State = "Launched"
+					else
+						nextRecord.State = "LaunchUnknown"
+					end
+					nextRecord.UpdatedAt = self:_now()
+					return nextRecord
+				end)
+				if updatedAttempt == nil then
+					self:_log("PlayerRetryOutcomePending", { LobbyId = lobbyId, UserId = player.UserId })
+				end
+				if teleportOk then attemptedAny = true end
 			end
 		end
-		if #playersToTeleport == 0 then
+		if not attemptedAny then
 			return false, if retryLimitReached then "RetryLimitReached" else "Pending"
 		end
-
-		local options = Instance.new("TeleportOptions")
-		options.ReservedServerId = prepared.ReservedServerId
-		options:SetTeleportData({
-			MatchId = prepared.MatchId,
-			LobbyId = lobbyId,
-			LaunchAttemptId = retryAttemptId,
-		})
-
-		local teleportOk = pcall(function()
-			self._teleport:TeleportAsync(prepared.PlaceId, playersToTeleport, options)
-		end)
-		if not teleportOk then
-			self:_write(lobbyId, function(previous)
-				if previous == nil or previous.StartToken ~= startToken
-					or previous.MatchId ~= prepared.MatchId
-					or previous.LaunchAttemptId ~= retryAttemptId
-					or previous.State == "Completed" then return previous end
-				local nextRecord = table.clone(previous)
-				nextRecord.State = "LaunchUnknown"
-				nextRecord.UpdatedAt = self:_now()
-				return nextRecord
-			end)
-			return false, "Pending"
-		end
-		local launchedRecord = self:_write(lobbyId, function(previous)
-			if previous == nil or previous.StartToken ~= startToken
-				or previous.MatchId ~= prepared.MatchId
-				or previous.LaunchAttemptId ~= retryAttemptId
-				or previous.State == "Completed" then return previous end
-			local nextRecord = table.clone(previous)
-			nextRecord.State = "Launched"
-			nextRecord.UpdatedAt = self:_now()
-			return nextRecord
-		end)
-		if launchedRecord == nil then return false, "Pending" end
 		return true, "Launched"
 	end)
 
