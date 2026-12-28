@@ -17,6 +17,7 @@ local matchSnapshot = {
 	ControllerMode = "EmbodiedHunter",
 	StartedAt = 100,
 	EndedAt = 220,
+	ReachedActive = true,
 	ResultDefinitionVersion = "RS_RESULT_V1_TEST",
 	PolicyRevision = "RS_POLICY_TEST",
 	SurvivorVictoryPolicyVersion = "RS_SVP_AT_LEAST_ONE_ESCAPED_V1",
