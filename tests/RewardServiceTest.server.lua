@@ -250,6 +250,19 @@ run("another worker claim is not stolen before its durable lease expires", funct
 	expect(f.Scheduled[f.Grant.GrantId] ~= nil, true, "reconcile scheduled")
 end)
 
+run("profile-loaded event reconciles an offline participant's pending grant", function()
+	local f = fixture()
+	f.Players.Current = nil
+	f.Service:SetActiveMatch("MATCH_1")
+	expect(f.Service:DeliverPending("MATCH_1"), "Pending", "offline delivery")
+	f.Players.Current = f.Player
+	local status, summary = f.Service:OnProfileLoaded(f.Player)
+	expect(status, "Reconciled", "profile load status")
+	expect(summary.AttemptedMatches, 1, "attempted match count")
+	expect(f.Repository.Aggregate.GrantDeliveryLedger[f.Grant.GrantId].State, "Applied", "ledger applied")
+	expect(f.PlayerData.Calls, 1, "profile call count")
+end)
+
 run("claim release refuses a stale or different claim identity", function()
 	local f = fixture()
 	f.Service:SetActiveMatch("MATCH_1")
@@ -264,4 +277,4 @@ run("claim release refuses a stale or different claim identity", function()
 	expect(entry.State, "Claimed", "claim preserved")
 end)
 
-print(string.format("RewardService self-test: %d/8 passed", passed))
+print(string.format("RewardService self-test: %d/9 passed", passed))
