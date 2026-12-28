@@ -1,10 +1,10 @@
 --!strict
 -- Deterministic recipe/catalog schema tests. Not executed automatically.
-local services = game:GetService("ServerScriptService"):FindFirstChild("AfterlifeServices")
-if services == nil then
-	services = game:GetService("ServerScriptService"):WaitForChild("Afterlife"):WaitForChild("Services")
-end
+local services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeasonServices")
 local CraftingService = require(services:WaitForChild("CraftingService"))
+
+local versionBundle = { MapVersion = "map-v1", RecipeCatalogVersion = "catalog-v1" }
+local mismatchBundle = { MapVersion = "map-v2", RecipeCatalogVersion = "catalog-v1" }
 
 local passed = 0
 local function expect(actual: any, expected: any, label: string)
@@ -123,12 +123,12 @@ end)
 
 run("design-only recipe catalog cannot be admitted", function()
 	local ok, reason = CraftingService.ValidateProductionManifestHeader(
-		{ MapId = "ForgottenValley", MapVersion = 1 },
+		{ MapId = "ForgottenValley", MapVersion = "map-v1", MapVersionBundle = versionBundle },
 		{
-			MapId = "ForgottenValley", MapVersion = 1,
+			MapId = "ForgottenValley", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "DesignOnly", RuntimeReady = false,
 			NumericTuningApproved = false, Purpose = "Authoring",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(ok, false, "valid")
@@ -137,12 +137,12 @@ end)
 
 run("recipe catalog map identity must match", function()
 	local ok, reason = CraftingService.ValidateProductionManifestHeader(
-		{ MapId = "ForgottenValley", MapVersion = 2 },
+		{ MapId = "ForgottenValley", MapVersion = "map-v2", MapVersionBundle = mismatchBundle },
 		{
-			MapId = "ForgottenValley", MapVersion = 1,
+			MapId = "ForgottenValley", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "Approved", RuntimeReady = true,
 			NumericTuningApproved = true, Purpose = "Production",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(ok, false, "valid")
@@ -151,12 +151,12 @@ end)
 
 run("approved production recipe catalog is accepted", function()
 	local ok, reason = CraftingService.ValidateProductionManifestHeader(
-		{ MapId = "ForgottenValley", MapVersion = 1 },
+		{ MapId = "ForgottenValley", MapVersion = "map-v1", MapVersionBundle = versionBundle },
 		{
-			MapId = "ForgottenValley", MapVersion = 1,
+			MapId = "ForgottenValley", MapVersion = "map-v1", VersionBundle = versionBundle,
 			CatalogStatus = "Approved", RuntimeReady = true,
 			NumericTuningApproved = true, Purpose = "Production",
-			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = {},
+			SchemaVersion = 1, CatalogVersion = "catalog-v1", VersionBundle = versionBundle,
 		}
 	)
 	expect(ok, true, "valid")
