@@ -15,19 +15,66 @@ local function run(name: string, callback: () -> ())
 end
 local function resultFixture()
 	local aggregate = nil
+	local intent = nil
 	local repository = {}
+	function repository:StoreFinalizationIntent(candidate, operationId)
+		if aggregate ~= nil then
+			if aggregate.Result.ResultFingerprint == candidate.ResultFingerprint then
+				return "AlreadyFinalized", aggregate, nil
+			end
+			return "Conflict", nil, "ImmutableResultConflict"
+		end
+		if intent ~= nil then
+			if intent.OperationId == operationId
+				and intent.Candidate.ResultFingerprint == candidate.ResultFingerprint then
+				return "AlreadyStored", intent, nil
+			end
+			return "Conflict", nil, "FinalizationIntentIdentityConflict"
+		end
+		intent = { Candidate = candidate, OperationId = operationId, StoredAt = 100 }
+		return "IntentStored", intent, nil
+	end
+	function repository:GetFinalizationIntent(_)
+		if aggregate ~= nil then return "AlreadyFinalized", aggregate, nil end
+		if intent ~= nil then return "Found", intent, nil end
+		return "NotFound", nil, nil
+	end
 	function repository:FinalizeResult(candidate, plan, operationId, expectedRevision)
 		if aggregate ~= nil then
-			if aggregate.Result.ResultFingerprint == candidate.ResultFingerprint and aggregate.RewardPlan.Fingerprint == plan.Fingerprint then return "AlreadyFinalized", aggregate, nil end
+			if aggregate.Result.ResultFingerprint == candidate.ResultFingerprint
+				and aggregate.RewardPlan.Fingerprint == plan.Fingerprint then
+				return "AlreadyFinalized", aggregate, nil
+			end
 			return "Conflict", nil, "ImmutableResultConflict"
 		end
 		if expectedRevision ~= 0 then return "Conflict", nil, "RevisionMismatch" end
-		aggregate = { Result = candidate, RewardPlan = plan, RecordRevision = 1, GrantDeliveryLedger = {}, ReturnLedger = {} }
-		for _, grant in ipairs(plan.Grants) do aggregate.GrantDeliveryLedger[grant.GrantId] = { State = "Pending", PayloadFingerprint = grant.PayloadFingerprint } end
+		if intent == nil or intent.OperationId ~= operationId
+			or intent.Candidate.ResultFingerprint ~= candidate.ResultFingerprint then
+			return "Conflict", nil, "FinalizationIntentIdentityConflict"
+		end
+		aggregate = {
+			MatchId = candidate.MatchId,
+			Result = candidate,
+			RewardPlan = plan,
+			RecordRevision = 1,
+			GrantDeliveryLedger = {},
+			ReturnLedger = {},
+		}
+		for _, grant in ipairs(plan.Grants) do
+			aggregate.GrantDeliveryLedger[grant.GrantId] = {
+				GrantId = grant.GrantId,
+				UserId = grant.UserId,
+				PayloadFingerprint = grant.PayloadFingerprint,
+				State = "Pending",
+				AttemptCount = 0,
+			}
+		end
+		intent = nil
 		return "Finalized", aggregate, nil
 	end
 	function repository:GetResult(_)
-		if aggregate then return "Found", aggregate, nil end
+		if aggregate ~= nil then return "Found", aggregate, nil end
+		if intent ~= nil then return "Pending", nil, "FinalizationIntentPending" end
 		return "NotFound", nil, nil
 	end
 	local builderCalls, planCalls = 0, 0
@@ -37,7 +84,10 @@ local function resultFixture()
 			builderCalls += 1
 			return { MatchId = record.MatchId, ResultId = "R1", ResultFingerprint = outcome .. snapshot.Marker,
 				ResultDefinitionVersion = "injected", ResultRevision = 1, RosterRevision = 1,
-				Participants = { { UserId = 10, Role = "Survivor" } } }
+				MapId = "HollowForest", MapVersion = "TEST_MAP_V1",
+				ThreatArchetypeId = "WARDEN", ControllerMode = "EmbodiedHunter",
+				ReachedActive = true, Outcome = outcome,
+				Participants = { { UserId = 10, Role = "Survivor" }, { UserId = 20, Role = "Threat" } } }
 		end,
 		ValidateCandidate = function(candidate) return candidate.MatchId == "M1", nil end,
 		RewardPolicy = { BuildRewardPlan = function(candidate)
@@ -50,7 +100,23 @@ local function resultFixture()
 				ResultRevision = candidate.ResultRevision,
 				ResultFingerprint = candidate.ResultFingerprint,
 				Fingerprint = "FP1",
-				Grants = { { GrantId = "G1", UserId = 10, PayloadFingerprint = "GF1", Payload = { Currency = 5 } } },
+				Grants = { {
+					GrantId = "G1",
+					UserId = 10,
+					RewardDefinitionVersion = "injected",
+					ResultId = candidate.ResultId,
+					ResultRevision = candidate.ResultRevision,
+					PayloadFingerprint = "GF1",
+					Payload = {
+						MatchId = candidate.MatchId,
+						ResultId = candidate.ResultId,
+						ResultRevision = candidate.ResultRevision,
+						ResultFingerprint = candidate.ResultFingerprint,
+						UserId = 10,
+						Role = "Survivor",
+						Currency = 5,
+					},
+				} },
 			}
 		end },
 		OperationIdFactory = function() return "M1:R1:finalize" end,
