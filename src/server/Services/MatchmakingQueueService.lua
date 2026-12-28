@@ -222,7 +222,7 @@ end
 
 function QueueService:_handleLockRequest(message: any)
 	local request = message.LockRequest
-	if message.SourceJobId ~= nil or typeof(request) ~= "table"
+	if typeof(request) ~= "table"
 		or request.SourceJobId ~= self._jobId or request.SourcePlaceId ~= self._placeId then return false end
 	if typeof(message.WorkerId) ~= "string" or typeof(message.Fence) ~= "number" then return false end
 	local locked, lock, reason = self._partyService:LockQueueGroup(
@@ -277,10 +277,10 @@ function QueueService:_handleUnlock(message: any)
 end
 
 function QueueService:_handleDispatch(message: any)
-	if message.WorkerId ~= self._jobId or message.Fence ~= self._fence
+	if not validId(message.WorkerId) or typeof(message.Fence) ~= "number"
 		or not validId(message.OutboxId) or not validId(message.AttemptId) then return false end
 	local claimed, item = self._queueRepository:ClaimDispatch(
-		self._jobId, self._fence, message.OutboxId, message.AttemptId, DISPATCH_LEASE_SECONDS
+		message.WorkerId, message.Fence, message.OutboxId, message.AttemptId, DISPATCH_LEASE_SECONDS
 	)
 	if not claimed or item == nil then return false end
 	if item.SourceJobId ~= self._jobId or item.SourcePlaceId ~= self._placeId then return false end
