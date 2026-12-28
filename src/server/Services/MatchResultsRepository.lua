@@ -26,11 +26,32 @@ local function copy(value: any): any
 	return result
 end
 
+local function denseArrayLength(value: any): number?
+	if typeof(value) ~= "table" then return nil end
+	local count, maximumIndex = 0, 0
+	for key in pairs(value) do
+		if not isInteger(key) or key < 1 then return nil end
+		count += 1
+		maximumIndex = math.max(maximumIndex, key)
+	end
+	if count ~= maximumIndex then return nil end
+	return count
+end
+
+local VALID_OUTCOMES = table.freeze({
+	SurvivorVictory = true,
+	ThreatVictory = true,
+	Draw = true,
+	InvalidMatch = true,
+	AbortedNoContest = true,
+})
+
 local function participantSet(participants: any)
-	if typeof(participants) ~= "table" or #participants < 2 or #participants > 12 then return nil end
+	local participantCount = denseArrayLength(participants)
+	if participantCount == nil or participantCount < 2 or participantCount > 12 then return nil end
 	local seen = {}
 	local threatCount, survivorCount = 0, 0
-	for index = 1, #participants do
+	for index = 1, participantCount do
 		local participant = participants[index]
 		if typeof(participant) ~= "table" or not isInteger(participant.UserId)
 			or participant.UserId <= 0
@@ -42,33 +63,37 @@ local function participantSet(participants: any)
 		if participant.Role == "Threat" then threatCount += 1 else survivorCount += 1 end
 	end
 	if threatCount ~= 1 or survivorCount < 1 or survivorCount > 11 then return nil end
-	return seen
+	return seen, participantCount
 end
 
 local function validateFinalization(candidate: any, rewardPlan: any): (boolean, string?)
 	if typeof(candidate) ~= "table" or not nonEmpty(candidate.MatchId)
+		or #candidate.MatchId > 128
 		or not nonEmpty(candidate.ResultId) or not nonEmpty(candidate.ResultFingerprint)
 		or not nonEmpty(candidate.ResultDefinitionVersion)
+		or not nonEmpty(candidate.MapId) or not nonEmpty(candidate.MapVersion)
+		or not nonEmpty(candidate.ThreatArchetypeId) or not nonEmpty(candidate.ControllerMode)
+		or not VALID_OUTCOMES[candidate.Outcome]
+		or typeof(candidate.ReachedActive) ~= "boolean"
 		or not isInteger(candidate.ResultRevision) or candidate.ResultRevision < 1
 		or not isInteger(candidate.RosterRevision) or candidate.RosterRevision < 1 then
 		return false, "InvalidResultCandidate"
 	end
 	local participants = participantSet(candidate.Participants)
 	if participants == nil then return false, "InvalidResultParticipants" end
+	local grantCount = denseArrayLength(rewardPlan and rewardPlan.Grants)
 	if typeof(rewardPlan) ~= "table" or not nonEmpty(rewardPlan.RewardPlanId)
 		or not nonEmpty(rewardPlan.RewardDefinitionVersion)
 		or not nonEmpty(rewardPlan.Fingerprint)
-		or typeof(rewardPlan.Grants) ~= "table" then
-		return false, "InvalidRewardPlan"
-	end
-	if rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
+		or rewardPlan.MatchId ~= candidate.MatchId or rewardPlan.ResultId ~= candidate.ResultId
 		or rewardPlan.ResultRevision ~= candidate.ResultRevision
-		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint then
-		return false, "RewardPlanResultIdentityMismatch"
+		or rewardPlan.ResultFingerprint ~= candidate.ResultFingerprint
+		or grantCount == nil or grantCount > 12 then
+		return false, "InvalidRewardPlan"
 	end
 	local grantIds = {}
 	local grantUsers = {}
-	for index = 1, #rewardPlan.Grants do
+	for index = 1, grantCount do
 		local grant = rewardPlan.Grants[index]
 		if typeof(grant) ~= "table" or not nonEmpty(grant.GrantId)
 			or not isInteger(grant.UserId) or grant.UserId <= 0
