@@ -1,0 +1,315 @@
+-- RUINED SEASON | Five-map greybox semantic validator
+-- Run manually in Roblox Studio after BuildFiveMapGreyboxes.lua.
+-- Checks structure and stable IDs only; it does NOT validate geometry, traversal,
+-- balance, accessibility, performance, Luau runtime integration or production readiness.
+
+local root = workspace:FindFirstChild("AfterlifeGreyboxMaps")
+assert(root ~= nil and root:IsA("Folder"), "Run BuildFiveMapGreyboxes.lua first")
+
+local expected = {
+	HollowForest = {
+		regions = {"HF_FOREST_EDGE","HF_DEEP_WOODLAND","HF_FACILITY_EXTERIOR","HF_FACILITY_INTERIOR","HF_UNDERGROUND_FACILITY","HF_SHELTER_CLEARINGS","HF_EXTRACTION_CORRIDOR"},
+		objectives = {"HF_DISCOVER_ACCESS","HF_RESTORE_FACILITY","HF_PREPARE_EXTRACTION","HF_ACTIVATE_EXTRACTION","HF_FINAL_ESCAPE","HF_RECOVER_RESEARCH","HF_ESTABLISH_SAFE_ROUTE"},
+		dependencies = {
+			HF_DISCOVER_ACCESS = "", HF_RESTORE_FACILITY = "HF_DISCOVER_ACCESS",
+			HF_PREPARE_EXTRACTION = "HF_RESTORE_FACILITY", HF_ACTIVATE_EXTRACTION = "HF_PREPARE_EXTRACTION",
+			HF_FINAL_ESCAPE = "HF_ACTIVATE_EXTRACTION", HF_RECOVER_RESEARCH = "",
+			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
+		},
+		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
+	},
+	ForgottenValley = {
+		regions = {"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT","FV_FLOOD_CORRIDOR","FV_MOUNTAIN_EVAC_ROUTE","FV_HIGH_GROUND_SHELTER_ZONES","FV_UNDERGROUND_SHELTER"},
+		objectives = {"FV_RESTORE_POWER","FV_RESTORE_COMMS","FV_CLEAR_EVAC_ROUTE","FV_STAGE_EVACUATION","FV_FINAL_EVAC","FV_RESCUE_SURVIVORS","FV_RESTORE_BEACONS"},
+		dependencies = {
+			FV_RESTORE_POWER = "", FV_RESTORE_COMMS = "FV_RESTORE_POWER",
+			FV_CLEAR_EVAC_ROUTE = "", FV_STAGE_EVACUATION = "FV_RESTORE_COMMS,FV_CLEAR_EVAC_ROUTE",
+			FV_FINAL_EVAC = "FV_STAGE_EVACUATION", FV_RESCUE_SURVIVORS = "",
+			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
+		},
+		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11,
+	},
+	RookeryFairgrounds = {
+		regions = {"RF_MAIN_GATE","RF_MIDWAY","RF_MIRROR_PAVILION","RF_CAROUSEL_GRANDSTAND","RF_SERVICE_YARD","RF_MAINTENANCE_TUNNEL","RF_FIRST_AID_PAVILION","RF_PERIMETER_GATE"},
+		objectives = {"RF_FIND_MAINTENANCE_ACCESS","RF_RESTORE_FAIR_POWER","RF_RELEASE_PERIMETER_GATE","RF_ACTIVATE_RESCUE_SIGNAL","RF_EXTRACTION_READY","RF_RECOVER_INCIDENT_LEDGER","RF_RESTORE_PUBLIC_LIGHTS"},
+		dependencies = {
+			RF_FIND_MAINTENANCE_ACCESS = "", RF_RESTORE_FAIR_POWER = "RF_FIND_MAINTENANCE_ACCESS",
+			RF_RELEASE_PERIMETER_GATE = "RF_RESTORE_FAIR_POWER", RF_ACTIVATE_RESCUE_SIGNAL = "RF_RELEASE_PERIMETER_GATE",
+			RF_EXTRACTION_READY = "RF_ACTIVATE_RESCUE_SIGNAL", RF_RECOVER_INCIDENT_LEDGER = "",
+			RF_RESTORE_PUBLIC_LIGHTS = "",
+		},
+		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
+	},
+	AshglassFoundry = {
+		regions = {"AF_RECEIVING_YARD","AF_FURNACE_HALL","AF_CASTING_FLOOR","AF_PUMP_COOLING_PLANT","AF_MAINTENANCE_TUNNEL","AF_CONTROL_LOFT","AF_SHIPPING_BAY","AF_BREAK_ROOM_SHELTER"},
+		objectives = {"AF_LOCATE_CONTROL_STATION","AF_STABILIZE_FURNACE","AF_CLEAR_SHIPPING_ROUTE","AF_RELEASE_SHIPPING_GATE","AF_EXTRACTION_READY","AF_RESTORE_SAFETY_LIGHTS","AF_RECOVER_SHIFT_RECORDS"},
+		dependencies = {
+			AF_LOCATE_CONTROL_STATION = "", AF_STABILIZE_FURNACE = "AF_LOCATE_CONTROL_STATION",
+			AF_CLEAR_SHIPPING_ROUTE = "AF_LOCATE_CONTROL_STATION",
+			AF_RELEASE_SHIPPING_GATE = "AF_STABILIZE_FURNACE,AF_CLEAR_SHIPPING_ROUTE",
+			AF_EXTRACTION_READY = "AF_RELEASE_SHIPPING_GATE", AF_RESTORE_SAFETY_LIGHTS = "",
+			AF_RECOVER_SHIFT_RECORDS = "",
+		},
+		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
+		mode = "EmbodiedHunter", spawn = "ThreatSpawn", survivorSpawnCount = 11,
+	},
+	CinderlineRidge = {
+		regions = {"CR_RANGER_STATION","CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK","CR_QUARRY","CR_RIDGE_ROAD","CR_LOOKOUT","CR_CAMPGROUND_SHELTER","CR_EVAC_STAGING"},
+		objectives = {"CR_RESTORE_WATER_PUMP","CR_ESTABLISH_FIREBREAK","CR_CLEAR_RIDGE_ROUTE","CR_SIGNAL_EVACUATION","CR_EXTRACTION_READY","CR_RESCUE_CAMPERS","CR_ACTIVATE_LOOKOUT_BEACON"},
+		dependencies = {
+			CR_RESTORE_WATER_PUMP = "", CR_ESTABLISH_FIREBREAK = "CR_RESTORE_WATER_PUMP",
+			CR_CLEAR_RIDGE_ROUTE = "CR_RESTORE_WATER_PUMP",
+			CR_SIGNAL_EVACUATION = "CR_ESTABLISH_FIREBREAK,CR_CLEAR_RIDGE_ROUTE",
+			CR_EXTRACTION_READY = "CR_SIGNAL_EVACUATION", CR_RESCUE_CAMPERS = "",
+			CR_ACTIVATE_LOOKOUT_BEACON = "",
+		},
+		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
+		mode = "EnvironmentController", spawn = "ControllerAnchor", survivorSpawnCount = 11,
+	},
+}
+
+local errors = {}
+local blockers = {}
+local function fail(mapId: string, reason: string)
+	table.insert(errors, mapId .. ": " .. reason)
+end
+local function block(mapId: string, reason: string)
+	table.insert(blockers, mapId .. ": " .. reason)
+end
+local function childFolder(parent: Instance, name: string): Folder?
+	local value = parent:FindFirstChild(name)
+	if value and value:IsA("Folder") then return value end
+	return nil
+end
+local function contains(list: {string}, value: string): boolean
+	return table.find(list, value) ~= nil
+end
+
+for mapId, spec in pairs(expected) do
+	local model = root:FindFirstChild(mapId)
+	if model == nil or not model:IsA("Model") then
+		fail(mapId, "GreyboxModelMissing")
+		continue
+	end
+	if model:GetAttribute("PrototypeOnly") ~= true or model:GetAttribute("RuntimeReady") ~= false then
+		fail(mapId, "PrototypeReadinessGuardMissing")
+	end
+	if model:GetAttribute("MapVersion") ~= "TBD" or model:GetAttribute("NumericTuningApproved") ~= false then
+		fail(mapId, "PrototypeVersionOrTuningGuardMissing")
+	end
+	for _, versionKey in ipairs({
+		"ContentRevision", "ObjectiveGraphVersion", "ItemCatalogVersion", "ResourceNodeSetVersion",
+		"RecipeCatalogVersion", "ShelterRegionSetVersion", "ThreatAbilityCatalogVersion", "AccessibilityProfileVersion",
+	}) do
+		if model:GetAttribute(versionKey) ~= "TBD" then fail(mapId, "PrototypeVersionBundleMustRemainTBD:" .. versionKey) end
+	end
+	if model:GetAttribute("ControllerMode") ~= spec.mode then fail(mapId, "ControllerModeMismatch") end
+	local spawnMarker = model:FindFirstChild(spec.spawn)
+	if spawnMarker == nil or not spawnMarker:IsA("BasePart") then fail(mapId, "ControllerMarkerMissing") end
+
+	local geometryFolder = childFolder(model, "GreyboxGeometry")
+	local regionFolder = childFolder(model, "GreyboxRegions")
+	local boundaryFolder = childFolder(model, "GreyboxBoundaries")
+	local openingProtection = childFolder(model, "OpeningProtectionZones")
+	local hazardFolder = childFolder(model, "HazardZones")
+	local objectiveFolder = childFolder(model, "ObjectiveDefinitions")
+	local objectivePoints = childFolder(model, "ObjectivePoints")
+	local extractionPoints = childFolder(model, "ExtractionPoints")
+	local survivorSpawns = childFolder(model, "SurvivorSpawns")
+	local abilityFolder = childFolder(model, "ThreatAbilityDefinitions")
+	if not geometryFolder or not regionFolder or not boundaryFolder or not openingProtection or not hazardFolder or not objectiveFolder or not objectivePoints
+		or not extractionPoints or not survivorSpawns or not abilityFolder then
+		fail(mapId, "RequiredSemanticFolderMissing")
+		continue
+	end
+
+	for _, regionId in ipairs(spec.regions) do
+		local region = regionFolder:FindFirstChild(regionId)
+		local floor = geometryFolder:FindFirstChild(regionId .. "_GreyboxFloor")
+		local landmarkBase = geometryFolder:FindFirstChild(regionId .. "_LandmarkBase")
+		local hazard = hazardFolder:FindFirstChild(regionId)
+		local volume = hazard and hazard:FindFirstChild("RegionVolume", true)
+		if region == nil or floor == nil or not floor:IsA("BasePart") or landmarkBase == nil or not landmarkBase:IsA("BasePart")
+			or (landmarkBase and (landmarkBase:GetAttribute("RegionId") ~= regionId or typeof(landmarkBase:GetAttribute("LandmarkKind")) ~= "string"))
+			or hazard == nil or volume == nil or not volume:IsA("BasePart") then
+			fail(mapId, "RegionLandmarkOrHazardVolumeMissing:" .. regionId)
+		end
+	end
+	local adjacency = {}
+	for _, regionId in ipairs(spec.regions) do adjacency[regionId] = {} end
+	local geometry = childFolder(model, "GreyboxGeometry")
+	if geometry then
+		for _, route in ipairs(geometry:GetChildren()) do
+			local fromId = route:GetAttribute("FromRegionId")
+			local toId = route:GetAttribute("ToRegionId")
+			if typeof(fromId) == "string" and typeof(toId) == "string" then
+				if adjacency[fromId] == nil or adjacency[toId] == nil then
+					fail(mapId, "RouteReferencesUnknownRegion")
+				else
+					adjacency[fromId][toId] = true
+					adjacency[toId][fromId] = true
+				end
+			end
+		end
+	end
+	local reached = {}
+	local queue = {spec.regions[1]}
+	local cursor = 1
+	while cursor <= #queue do
+		local current = queue[cursor]
+		cursor += 1
+		if not reached[current] then
+			reached[current] = true
+			for neighbor in pairs(adjacency[current] or {}) do
+				if not reached[neighbor] then table.insert(queue, neighbor) end
+			end
+		end
+	end
+	for _, regionId in ipairs(spec.regions) do
+		if not reached[regionId] then fail(mapId, "DisconnectedPrototypeRouteGraph:" .. regionId) end
+	end
+	if #boundaryFolder:GetChildren() ~= 4 then fail(mapId, "MapBoundarySetIncomplete") end
+	local protectionKinds = {}
+	for _, volume in ipairs(openingProtection:GetChildren()) do
+		local kind = volume:GetAttribute("ProtectionKind")
+		local regionId = volume:GetAttribute("RegionId")
+		if typeof(kind) ~= "string" or typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then
+			fail(mapId, "InvalidOpeningProtectionVolume")
+		else
+			protectionKinds[kind] = true
+		end
+		if volume:GetAttribute("GameplayProtectionImplemented") ~= false then
+			fail(mapId, "PrototypeProtectionMustNotClaimRuntimeEnforcement")
+		end
+	end
+	if not protectionKinds.SurvivorOpeningPocket or not protectionKinds.FirstObjectiveInteraction then
+		fail(mapId, "OpeningProtectionReviewVolumesMissing")
+	end
+	local survivorSpawnChildren = survivorSpawns:GetChildren()
+	if #survivorSpawnChildren ~= spec.survivorSpawnCount then
+		fail(mapId, "SurvivorSpawnCountMismatch:" .. tostring(#survivorSpawnChildren))
+	end
+	local seenSpawnNames = {}
+	for _, spawn in ipairs(survivorSpawnChildren) do
+		if not spawn:IsA("BasePart") or spawn:GetAttribute("SpawnRole") ~= "Survivor"
+			or spawn:GetAttribute("PrototypeOnly") ~= true then
+			fail(mapId, "InvalidSurvivorSpawnMarker:" .. spawn.Name)
+		end
+		if seenSpawnNames[spawn.Name] then fail(mapId, "DuplicateSurvivorSpawnMarker:" .. spawn.Name) end
+		seenSpawnNames[spawn.Name] = true
+	end
+
+	local definitionsById = {}
+	local finalCount = 0
+	for _, definition in ipairs(objectiveFolder:GetChildren()) do
+		local id = definition:GetAttribute("ObjectiveId")
+		if typeof(id) ~= "string" or definitionsById[id] then
+			fail(mapId, "InvalidOrDuplicateObjectiveDefinition")
+		else
+			definitionsById[id] = definition
+		end
+		if definition:GetAttribute("IsFinalEscape") == true then finalCount += 1 end
+		if definition:GetAttribute("RequiredPlayers") ~= 1 then fail(mapId, "ObjectiveNotSoloCompletable:" .. tostring(id)) end
+		if definition:GetAttribute("RequiredProgress") == nil then block(mapId, "UnapprovedRequiredProgress:" .. tostring(id)) end
+	end
+	for _, objectiveId in ipairs(spec.objectives) do
+		local definition = definitionsById[objectiveId]
+		if definition == nil then
+			fail(mapId, "ObjectiveDefinitionMissing:" .. objectiveId)
+		else
+			local actualDependencies = definition:GetAttribute("Dependencies") or ""
+			if actualDependencies ~= spec.dependencies[objectiveId] then
+				fail(mapId, "ObjectiveDependencyMismatch:" .. objectiveId)
+			end
+		end
+	end
+	if finalCount ~= 1 then fail(mapId, "ExpectedExactlyOneFinalEscapeDefinition") end
+
+	local markerByObjective = {}
+	for _, point in ipairs(objectivePoints:GetChildren()) do
+		local id = point:GetAttribute("ObjectiveId")
+		if typeof(id) ~= "string" or markerByObjective[id] then
+			fail(mapId, "InvalidOrDuplicateObjectiveMarker")
+		else
+			markerByObjective[id] = point
+		end
+		local regionId = point:GetAttribute("ObjectiveRegionId")
+		if typeof(regionId) ~= "string" or not contains(spec.regions, regionId) then fail(mapId, "ObjectiveRegionUnassigned:" .. tostring(id)) end
+		if typeof(id) == "string" and definitionsById[id] == nil then fail(mapId, "MarkerReferencesUnknownObjective:" .. id) end
+		if point:FindFirstChildOfClass("ProximityPrompt") == nil then fail(mapId, "ObjectivePromptMissing:" .. tostring(id)) end
+	end
+	for objectiveId, definition in pairs(definitionsById) do
+		local isFinal = definition:GetAttribute("IsFinalEscape") == true
+		if isFinal then
+			if markerByObjective[objectiveId] ~= nil then fail(mapId, "FinalEscapeUsesGenericObjectiveMarker") end
+		else
+			if markerByObjective[objectiveId] == nil then fail(mapId, "ObjectiveMarkerMissing:" .. objectiveId) end
+		end
+		local dependencies = definition:GetAttribute("Dependencies")
+		if typeof(dependencies) == "string" and dependencies ~= "" then
+			for dependencyId in string.gmatch(dependencies, "[^,]+") do
+				local normalized = string.gsub(dependencyId, "^%s*(.-)%s*$", "%1")
+				if definitionsById[normalized] == nil then fail(mapId, "UnknownObjectiveDependency:" .. normalized) end
+			end
+		end
+	end
+	local visiting, visited = {}, {}
+	local function visitObjective(objectiveId: string): boolean
+		if visiting[objectiveId] then return false end
+		if visited[objectiveId] then return true end
+		local definition = definitionsById[objectiveId]
+		if definition == nil then return false end
+		visiting[objectiveId] = true
+		local dependencies = definition:GetAttribute("Dependencies")
+		if typeof(dependencies) == "string" and dependencies ~= "" then
+			for dependencyId in string.gmatch(dependencies, "[^,]+") do
+				local normalized = string.gsub(dependencyId, "^%s*(.-)%s*$", "%1")
+				if not visitObjective(normalized) then return false end
+			end
+		end
+		visiting[objectiveId] = nil
+		visited[objectiveId] = true
+		return true
+	end
+	for objectiveId in pairs(definitionsById) do
+		if not visitObjective(objectiveId) then fail(mapId, "ObjectiveGraphCycleOrInvalidEdge") break end
+	end
+	local extractionCount = 0
+	for _, point in ipairs(extractionPoints:GetChildren()) do
+		if point:IsA("BasePart") then extractionCount += 1 end
+	end
+	if extractionCount ~= 1 then fail(mapId, "ExpectedOneExtractionMarker") end
+
+	local abilityIds = {}
+	for _, ability in ipairs(abilityFolder:GetChildren()) do
+		abilityIds[ability:GetAttribute("AbilityId")] = true
+		if ability:GetAttribute("CooldownSeconds") == nil
+			or ability:GetAttribute("WarningSeconds") == nil
+			or ability:GetAttribute("ActiveSeconds") == nil
+			or ability:GetAttribute("EffectDefinitionId") == nil
+			or ability:GetAttribute("AllowedRegionIds") == nil then
+			block(mapId, "AbilityNeedsApprovedDefinition:" .. tostring(ability:GetAttribute("AbilityId")))
+		end
+	end
+	for _, abilityId in ipairs(spec.abilities) do
+		if not abilityIds[abilityId] then fail(mapId, "AbilityDefinitionMissing:" .. abilityId) end
+	end
+	block(mapId, "GeometryAndTraversalNeedHumanStudioReview")
+	block(mapId, "MapVersionBundleAndRuntimeApprovalOutstanding")
+end
+
+local modelCount = 0
+for _, child in ipairs(root:GetChildren()) do
+	if child:IsA("Model") then modelCount += 1 end
+end
+if modelCount ~= 5 then table.insert(errors, "Expected exactly five V1 greybox models; found " .. modelCount) end
+
+print(("Greybox semantic validation: %d errors, %d explicit production blockers"):format(#errors, #blockers))
+for _, value in ipairs(errors) do warn("[GREYBOX ERROR] " .. value) end
+for _, value in ipairs(blockers) do print("[NOT READY] " .. value) end
+assert(#errors == 0, "Greybox semantic validation failed; see errors above")
+print("PASS: stable IDs, folder contract, controller mode and marker references are structurally present.")
+print("NOT PASS: this is not geometry, traversal, gameplay, performance or production-readiness certification.")
