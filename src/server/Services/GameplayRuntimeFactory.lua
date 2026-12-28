@@ -103,6 +103,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		or not nonEmpty(matchRecord.MatchId) or not nonEmpty(matchRecord.MapId)
 		or not nonEmpty(matchRecord.MapVersion)
 		or not positiveInteger(matchRecord.RosterRevision)
+		or snapshot.RosterRevision ~= matchRecord.RosterRevision
 		or typeof(matchRecord.MapVersionBundle) ~= "table"
 		or not sameRoster(matchRecord.RosterUserIds, snapshot.RosterUserIds)
 		or snapshot.MatchId ~= matchRecord.MatchId or snapshot.MapId ~= matchRecord.MapId
@@ -146,17 +147,13 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local requiredFunctions = {
 		"IsInventoryEligible", "ValidateResourceCollector", "ValidateCraftingPlayer",
 		"ValidateCraftingStation", "ValidateShelterPlayer", "ValidateShelterPlacement",
-		"SpawnStructure", "OperationIdFactory", "Now", "Clock", "GetPhase", "ResolveInteractionManifest",
+		"SpawnStructure", "Clock", "GetPhase", "ResolveInteractionManifest",
 	}
 	for _, key in ipairs(requiredFunctions) do
 		if not requiredFunction(bindings, key) then return nil, "RuntimeBindingMissing:" .. key end
 	end
 	if typeof(bindings.InventoryConfig) ~= "table"
 		or typeof(bindings.GameplayCatalogApproval) ~= "table"
-		or typeof(bindings.SurvivorStateConfiguration) ~= "table"
-		or typeof(bindings.CombatConfigurations) ~= "table"
-		or typeof(bindings.ThreatAbilityProfiles) ~= "table"
-		or typeof(bindings.ThreatResourcePolicies) ~= "table"
 		or typeof(bindings.TrustedInteractionPolicy) ~= "table"
 		or typeof(bindings.TrustedInteractionPolicy.AllowRequest) ~= "function"
 		or typeof(bindings.TrustedInteractionPolicy.RateConfig) ~= "table" then
@@ -213,6 +210,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		MapVersion = mapData.MapVersion,
 		MapVersionBundle = table.clone(matchRecord.MapVersionBundle),
 		RosterRevision = matchRecord.RosterRevision,
+		RosterUserIds = table.clone(authoritative.RosterUserIds),
 		Phase = authoritative.Phase,
 		PhaseRevision = authoritative.PhaseRevision,
 		ThreatUserId = authoritative.ThreatUserId,
