@@ -515,14 +515,19 @@ function Repository:ReconcileAggregate(matchId: string)
 		return "RecoveryRequired", nil, "AggregateShapeInvalid"
 	end
 	local grantCount, appliedCount, pendingGrantCount = 0, 0, 0
+	local plannedGrantIds = {}
 	for _, grant in ipairs(aggregate.RewardPlan.Grants or {}) do
 		grantCount += 1
+		plannedGrantIds[grant.GrantId] = true
 		local ledger = aggregate.GrantDeliveryLedger[grant.GrantId]
 		if ledger == nil or ledger.PayloadFingerprint ~= grant.PayloadFingerprint then
 			return "RecoveryRequired", nil, "GrantLedgerMismatch"
 		end
 		if ledger.State == "Applied" then appliedCount += 1
 		elseif ledger.State == "Pending" or ledger.State == "Claimed" then pendingGrantCount += 1 end
+	end
+	for grantId in pairs(aggregate.GrantDeliveryLedger) do
+		if not plannedGrantIds[grantId] then return "RecoveryRequired", nil, "UnexpectedGrantLedgerEntry" end
 	end
 	local returnCount, completedReturnCount = 0, 0
 	for userKey, entry in pairs(aggregate.ReturnLedger) do
@@ -531,6 +536,18 @@ function Repository:ReconcileAggregate(matchId: string)
 			return "RecoveryRequired", nil, "ReturnLedgerMismatch"
 		end
 		if entry.State == "Completed" then completedReturnCount += 1 end
+	end
+	if aggregate.ReturnObligationsCreatedAt ~= nil then
+		for userId in pairs(participants) do
+			if aggregate.ReturnLedger[tostring(userId)] == nil then
+				return "RecoveryRequired", nil, "ReturnObligationMissing"
+			end
+		end
+		if returnCount ~= #aggregate.Result.Participants then
+			return "RecoveryRequired", nil, "ReturnLedgerCountMismatch"
+		end
+	elseif returnCount > 0 then
+		return "RecoveryRequired", nil, "ReturnLedgerWithoutObligations"
 	end
 	return "Reconciled", {
 		MatchId = matchId,
