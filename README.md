@@ -404,3 +404,10 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 ## Branch reconciliation and MatchPlace composition audit — 2026-12-28
 
 [Research/109](Research/109%20-%20AFTERLIFE%20Git%20Branch%20Stack%20Reconciliation%20and%20MatchPlace%20Composition%20Safety%20Audit.md) records the current Git branch divergence and the exact dependency/event-order blockers to reconcile before MatchPlace composition. Parallel implementation branches must be reconciled by module/API ownership; no blind merge or runtime readiness claim is made.
+
+
+## Agent 4 client experience continuation — 2026-12-28
+
+- `Design/Agent4ClientExperienceCrosswalk.md` — screen/state crosswalk, service ownership, safe presentation rules, accessibility/input behavior and remaining integration gates.
+- `Research/113 - AFTERLIFE Agent 4 Client Presentation Runtime Audit and Completion.md` — source audit and implementation evidence for the restored Survivor client, snapshot/notification fixes, remote-folder reconciliation, platform accessibility integration and verification boundaries.
+- Continuation branch: `codex/agent4-client-experience-completion-2026-12-28`, stacked on PR #65. This work remains subject to reconciliation with Agent 1's PR #67/#69 branch and does not claim Studio/device/multiplayer validation.
