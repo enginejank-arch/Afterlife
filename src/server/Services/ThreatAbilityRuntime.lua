@@ -340,6 +340,10 @@ function Runtime:ValidateMapReadiness(context: any, definitions: {any})
 		seen[definition.AbilityId] = true
 		local profile, profileReason = self:_loadProfile(context, definition)
 		if profile == nil then return false, profileReason or "ThreatAbilityProfileUnavailable" end
+		local effectReady, effectReason = self._hazards:ValidateEffectDefinition(
+			context.MatchId, profile.TelegraphEffectDefinitionId
+		)
+		if effectReady ~= true then return false, effectReason or ("ThreatTelegraphEffectMissing:" .. definition.AbilityId) end
 		if sharedCooldownStartPolicy == nil then
 			sharedCooldownStartPolicy = profile.CooldownStartPolicy
 		elseif sharedCooldownStartPolicy ~= profile.CooldownStartPolicy then
