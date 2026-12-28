@@ -207,6 +207,14 @@ resultsPhaseEnvelope.PhaseRevision = 3
 local resultsPhaseEffect, _, resultsPhaseReason = combat:ApplyEffect(context.MatchId, { UserId = 2002 }, resultsPhaseEnvelope)
 assert(resultsPhaseEffect == "Rejected" and resultsPhaseReason == "CombatPhaseNotActive",
 	"Effects must be rejected in Results phase")
+local duplicateAfterResults = combat:ApplyEffect(context.MatchId, { UserId = 2001 },
+	envelope("effect-light-1", "LIGHT"))
+assert(duplicateAfterResults == "AlreadyApplied",
+	"Committed effect retry must remain idempotent after phase transition")
+local conflictingAfterResults = combat:ApplyEffect(context.MatchId, { UserId = 2001 },
+	envelope("effect-light-1", "HEAVY"))
+assert(conflictingAfterResults == "Conflict",
+	"Reusing a committed effect ID with changed payload must conflict after phase transition")
 local resultsRevive = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-after-results")
 assert(resultsRevive == "Rejected", "Revive requests must be rejected outside active combat phases")
 local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
