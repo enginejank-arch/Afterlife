@@ -413,3 +413,8 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 - Continuation branch: `codex/agent4-client-experience-completion-2026-12-28`, stacked on PR #65. This work remains subject to reconciliation with Agent 1's PR #67/#69 branch and does not claim Studio/device/multiplayer validation.
 
 - Reconciled PR #62 source omissions from PR #65: restored the settings module, domain publication bridge/providers, remote provisioner, two design contracts and six tests; the test project now registers 36 unique tests. The latest provider-publisher API now exposes RegisterDomain/PublishDomain/PublishAll(player) and matches the restored bridge; MatchPlace composition and provider registration remain pending.
+
+
+## Research
+
+See [Research/Index.md](Research/Index.md) for the Ruin Season research index and current Roblox client UX, accessibility, networking and performance references.
