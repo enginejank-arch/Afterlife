@@ -121,7 +121,9 @@ function MatchService.new(dependencies: any)
 	self._pendingOutcome = nil
 	self._resultRetryScheduled = false
 	self._cleaned = false
-	self.PhaseChanged = Instance.new("BindableEvent")
+	self.PhaseChanged = if typeof(dependencies.CreateSignal) == "function"
+		then dependencies.CreateSignal()
+		else Instance.new("BindableEvent")
 	self._returnReadyConnection = self._returns.ReturnReady.Event:Connect(function(matchId)
 		if self._match ~= nil and self._match.MatchId == matchId and self._match.Phase == "Results" then
 			self:_setPhase("Returning")
