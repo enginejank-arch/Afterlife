@@ -517,7 +517,10 @@ function Service:GetAbilityRequestStatus(matchId: string, abilityRequestId: stri
 	local record = match.Requests[abilityRequestId]
 	if record == nil then return "NotFound", nil, "AbilityRequestNotFound" end
 	if record.State == "RecoveryPending" then
-		if record.Stage == "Validation" or record.Stage == "Telegraph" then
+		if record.Stage == "Cleanup" then
+			local cleaned, cleanupReason = self:_cancelRequest(match, record, record.CancelReasonCode or "CleanupRetry")
+			if not cleaned then return "Pending", self:_requestSnapshot(record), cleanupReason end
+		elseif record.Stage == "Validation" or record.Stage == "Telegraph" then
 			return self:_advanceRequest(match, record)
 		elseif record.Stage == "EffectCommit" then
 			local ok, status, effectRecord, reason = pcall(
