@@ -145,6 +145,9 @@ ok, reason = publisher:PublishNotification(player, "Objectives", "safe-objective
 expect(ok and #notificationCalls == 1, "publish safe notification")
 local notification = notificationCalls[1].Envelope
 expect(notification.EventId == "event-guid-1", "server generates event id")
+expect(notification.MapId == "HollowForest" and notification.MapVersion == "map-v1"
+	and notification.MatchConfigVersion == "config-v1",
+	"notification must carry complete pinned match/map identity")
 expect(notification.OperationId == "operation-1" and notification.DomainRevision == 8, "preserve operation and revision")
 
 ok, reason = publisher:PublishNotification(player, "ThreatPositions", "raw-threat-state")
