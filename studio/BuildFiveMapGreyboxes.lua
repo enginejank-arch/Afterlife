@@ -152,6 +152,94 @@ local function landmark(parent: Instance, kind: string, center: Vector3)
 	elseif kind == "Lookout" then
 		makePart(parent, "LookoutTower", Vector3.new(8, 34, 8), CFrame.new(center + Vector3.new(0, 18, 0)), Enum.Material.Wood, DARK_COLOR)
 		makePart(parent, "LookoutDeck", Vector3.new(24, 3, 24), CFrame.new(center + Vector3.new(0, 32, 0)), Enum.Material.WoodPlanks, LIGHT_COLOR)
+	elseif kind == "FacilityInterior" then
+		makePart(parent, "FacilityInteriorFloor", Vector3.new(38, 2, 30), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		for index = 1, 4 do
+			makePart(parent, "ResearchConsole_" .. index, Vector3.new(7, 8, 4), CFrame.new(center + Vector3.new((index - 2.5) * 10, 5, -8)), Enum.Material.Metal, DARK_COLOR)
+		end
+		makePart(parent, "FacilityInteriorWall", Vector3.new(38, 14, 3), CFrame.new(center + Vector3.new(0, 8, 14)), Enum.Material.Concrete, DARK_COLOR)
+	elseif kind == "UndergroundFacility" then
+		makePart(parent, "UndergroundAccessHatch", Vector3.new(18, 2, 18), CFrame.new(center + Vector3.new(0, 2, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "UndergroundAccessRamp", Vector3.new(12, 2, 34), CFrame.new(center + Vector3.new(0, -4, -22)) * CFrame.Angles(math.rad(18), 0, 0), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "UndergroundLabBlock", Vector3.new(30, 12, 26), CFrame.new(center + Vector3.new(0, -12, -42)), Enum.Material.Metal, BLOCKOUT_COLOR)
+	elseif kind == "ShelterClearing" then
+		makePart(parent, "ClearingShelterFloor", Vector3.new(24, 2, 20), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.WoodPlanks, DARK_COLOR)
+		for index = 1, 4 do
+			makePart(parent, "ClearingShelterPost_" .. index, Vector3.new(2, 12, 2), CFrame.new(center + Vector3.new(index % 2 == 0 and 10 or -10, 7, index <= 2 and -8 or 8)), Enum.Material.Wood, BLOCKOUT_COLOR)
+		end
+		makePart(parent, "ClearingShelterRoof", Vector3.new(28, 2, 24), CFrame.new(center + Vector3.new(0, 14, 0)), Enum.Material.WoodPlanks, DARK_COLOR)
+	elseif kind == "ExtractionCorridor" then
+		makePart(parent, "ExtractionApproach", Vector3.new(20, 2, 46), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "ExtractionWallLeft", Vector3.new(3, 12, 46), CFrame.new(center + Vector3.new(-12, 6, 0)), Enum.Material.Concrete, DARK_COLOR)
+		makePart(parent, "ExtractionWallRight", Vector3.new(3, 12, 46), CFrame.new(center + Vector3.new(12, 6, 0)), Enum.Material.Concrete, DARK_COLOR)
+	elseif kind == "FloodChannel" then
+		makePart(parent, "FloodChannelBed", Vector3.new(64, 2, 30), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, DARK_COLOR)
+		makePart(parent, "FloodWallLeft", Vector3.new(64, 10, 3), CFrame.new(center + Vector3.new(0, 5, -17)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "FloodWallRight", Vector3.new(64, 10, 3), CFrame.new(center + Vector3.new(0, 5, 17)), Enum.Material.Concrete, LIGHT_COLOR)
+	elseif kind == "MountainRoad" or kind == "RidgeRoad" then
+		makePart(parent, "EvacuationRoad", Vector3.new(24, 2, 60), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Asphalt, DARK_COLOR)
+		makePart(parent, "RoadGuardrailLeft", Vector3.new(2, 4, 60), CFrame.new(center + Vector3.new(-14, 3, 0)), Enum.Material.Metal, LIGHT_COLOR)
+		makePart(parent, "RoadGuardrailRight", Vector3.new(2, 4, 60), CFrame.new(center + Vector3.new(14, 3, 0)), Enum.Material.Metal, LIGHT_COLOR)
+	elseif kind == "HighGroundShelter" then
+		makePart(parent, "HighGroundDeck", Vector3.new(34, 3, 28), CFrame.new(center + Vector3.new(0, 9, 0)), Enum.Material.WoodPlanks, LIGHT_COLOR)
+		makePart(parent, "HighGroundRamp", Vector3.new(16, 2, 34), CFrame.new(center + Vector3.new(0, 4, 26)) * CFrame.Angles(math.rad(-18), 0, 0), Enum.Material.Concrete, DARK_COLOR)
+		makePart(parent, "HighGroundShelterRoof", Vector3.new(30, 2, 24), CFrame.new(center + Vector3.new(0, 20, 0)), Enum.Material.Metal, BLOCKOUT_COLOR)
+	elseif kind == "UndergroundShelter" then
+		makePart(parent, "ShelterEntryHatch", Vector3.new(20, 2, 20), CFrame.new(center + Vector3.new(0, 2, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "ShelterEntryRamp", Vector3.new(12, 2, 34), CFrame.new(center + Vector3.new(0, -4, -22)) * CFrame.Angles(math.rad(18), 0, 0), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "UndergroundRefugeBlock", Vector3.new(30, 12, 28), CFrame.new(center + Vector3.new(0, -12, -42)), Enum.Material.Concrete, BLOCKOUT_COLOR)
+	elseif kind == "GateArch" or kind == "PerimeterGate" then
+		makePart(parent, "GatePostLeft", Vector3.new(5, 22, 5), CFrame.new(center + Vector3.new(-18, 12, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "GatePostRight", Vector3.new(5, 22, 5), CFrame.new(center + Vector3.new(18, 12, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "GateHeader", Vector3.new(42, 4, 6), CFrame.new(center + Vector3.new(0, 24, 0)), Enum.Material.Metal, LIGHT_COLOR)
+		if kind == "PerimeterGate" then
+			makePart(parent, "PerimeterGatePanelLeft", Vector3.new(16, 12, 2), CFrame.new(center + Vector3.new(-9, 7, 0)), Enum.Material.Metal, DARK_COLOR)
+			makePart(parent, "PerimeterGatePanelRight", Vector3.new(16, 12, 2), CFrame.new(center + Vector3.new(9, 7, 0)), Enum.Material.Metal, DARK_COLOR)
+		end
+	elseif kind == "CarouselGrandstand" then
+		local platform = makePart(parent, "CarouselPlatform", Vector3.new(32, 3, 32), CFrame.new(center + Vector3.new(-14, 2, 0)), Enum.Material.Metal, DARK_COLOR)
+		platform.Shape = Enum.PartType.Cylinder
+		makePart(parent, "CarouselCenter", Vector3.new(4, 22, 4), CFrame.new(center + Vector3.new(-14, 13, 0)), Enum.Material.Metal, LIGHT_COLOR)
+		for index = 1, 4 do
+			makePart(parent, "GrandstandTier_" .. index, Vector3.new(38, 2, 7), CFrame.new(center + Vector3.new(18, index * 2, (index - 2.5) * 7)), Enum.Material.WoodPlanks, BLOCKOUT_COLOR)
+		end
+	elseif kind == "MaintenanceTunnel" then
+		makePart(parent, "TunnelFloor", Vector3.new(20, 2, 52), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, DARK_COLOR)
+		makePart(parent, "TunnelWallLeft", Vector3.new(3, 16, 52), CFrame.new(center + Vector3.new(-12, 8, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "TunnelWallRight", Vector3.new(3, 16, 52), CFrame.new(center + Vector3.new(12, 8, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "TunnelRoof", Vector3.new(27, 3, 52), CFrame.new(center + Vector3.new(0, 17, 0)), Enum.Material.Metal, DARK_COLOR)
+	elseif kind == "FirstAidPavilion" then
+		makePart(parent, "FirstAidFloor", Vector3.new(32, 2, 26), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		for index = 1, 4 do
+			makePart(parent, "PavilionPost_" .. index, Vector3.new(2, 12, 2), CFrame.new(center + Vector3.new(index % 2 == 0 and 13 or -13, 7, index <= 2 and -10 or 10)), Enum.Material.Metal, DARK_COLOR)
+		end
+		makePart(parent, "PavilionCanopy", Vector3.new(36, 2, 30), CFrame.new(center + Vector3.new(0, 14, 0)), Enum.Material.Fabric, BLOCKOUT_COLOR)
+	elseif kind == "ReceivingDock" or kind == "ShippingBay" then
+		makePart(parent, "WarehouseBlock", Vector3.new(42, 20, 32), CFrame.new(center + Vector3.new(0, 11, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "LoadingDoor", Vector3.new(18, 14, 3), CFrame.new(center + Vector3.new(0, 8, -17)), Enum.Material.Metal, LIGHT_COLOR)
+		for index = 1, 3 do
+			makePart(parent, "LoadingDock_" .. index, Vector3.new(12, 3, 8), CFrame.new(center + Vector3.new((index - 2) * 14, 2, -24)), Enum.Material.Concrete, BLOCKOUT_COLOR)
+		end
+	elseif kind == "ControlLoft" then
+		makePart(parent, "LoftSupport", Vector3.new(6, 20, 6), CFrame.new(center + Vector3.new(-12, 10, 0)), Enum.Material.Metal, DARK_COLOR)
+		makePart(parent, "LoftPlatform", Vector3.new(36, 3, 26), CFrame.new(center + Vector3.new(0, 20, 0)), Enum.Material.Metal, LIGHT_COLOR)
+		makePart(parent, "LoftConsole", Vector3.new(18, 8, 6), CFrame.new(center + Vector3.new(0, 25, -7)), Enum.Material.Metal, DARK_COLOR)
+	elseif kind == "BreakRoomShelter" then
+		makePart(parent, "BreakRoomShell", Vector3.new(30, 14, 24), CFrame.new(center + Vector3.new(0, 8, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "BreakRoomRoof", Vector3.new(34, 3, 28), CFrame.new(center + Vector3.new(0, 16, 0)), Enum.Material.Metal, DARK_COLOR)
+	elseif kind == "FirebreakClearing" then
+		for index = 1, 5 do
+			makePart(parent, "FirebreakLogLine_" .. index, Vector3.new(34, 3, 3), CFrame.new(center + Vector3.new(0, 2, (index - 3) * 9)), Enum.Material.Wood, DARK_COLOR)
+		end
+	elseif kind == "CampgroundShelter" then
+		makePart(parent, "CampCabin", Vector3.new(22, 12, 18), CFrame.new(center + Vector3.new(-12, 7, 0)), Enum.Material.WoodPlanks, DARK_COLOR)
+		for index = 1, 2 do
+			local tent = makePart(parent, "CampTent_" .. index, Vector3.new(14, 8, 12), CFrame.new(center + Vector3.new(12, 5, (index - 1.5) * 18)), Enum.Material.Fabric, LIGHT_COLOR)
+			tent.Shape = Enum.PartType.Ball
+		end
+	elseif kind == "EvacStaging" then
+		makePart(parent, "EvacStagingPad", Vector3.new(42, 2, 34), CFrame.new(center + Vector3.new(0, 1, 0)), Enum.Material.Concrete, LIGHT_COLOR)
+		makePart(parent, "EvacSignalMast", Vector3.new(3, 28, 3), CFrame.new(center + Vector3.new(16, 15, -10)), Enum.Material.Metal, DARK_COLOR)
 	end
 end
 
@@ -162,10 +250,10 @@ local maps = {
 			{"HF_FOREST_EDGE", "ForestGrove", -170, 0, "Forest edge / arrival"},
 			{"HF_DEEP_WOODLAND", "ForestGrove", -65, -105, "Deep woodland"},
 			{"HF_FACILITY_EXTERIOR", "ResearchFacility", 70, -125, "Research facility exterior"},
-			{"HF_FACILITY_INTERIOR", "ResearchFacility", 165, -25, "Research facility interior"},
-			{"HF_UNDERGROUND_FACILITY", "ResearchFacility", 75, 105, "Underground facility access"},
-			{"HF_SHELTER_CLEARINGS", "ForestGrove", -70, 115, "Shelter clearings"},
-			{"HF_EXTRACTION_CORRIDOR", "ForestGrove", -170, 105, "Extraction corridor / bypass"},
+			{"HF_FACILITY_INTERIOR", "FacilityInterior", 165, -25, "Research facility interior"},
+			{"HF_UNDERGROUND_FACILITY", "UndergroundFacility", 75, 105, "Underground facility access"},
+			{"HF_SHELTER_CLEARINGS", "ShelterClearing", -70, 115, "Shelter clearings"},
+			{"HF_EXTRACTION_CORRIDOR", "ExtractionCorridor", -170, 105, "Extraction corridor / bypass"},
 		},
 		links = {
 			{"HF_FOREST_EDGE","HF_DEEP_WOODLAND"},{"HF_DEEP_WOODLAND","HF_FACILITY_EXTERIOR"},
@@ -201,10 +289,10 @@ local maps = {
 			{"FV_RESIDENTIAL_DISTRICT","TownBlock",-165,0,"Residential district"},
 			{"FV_CIVIC_EMERGENCY_DISTRICT","CivicHall",-55,-105,"Civic / emergency district"},
 			{"FV_UTILITY_DISTRICT","UtilityPlant",85,-115,"Utility district"},
-			{"FV_FLOOD_CORRIDOR","TownBlock",175,0,"Flood corridor"},
-			{"FV_MOUNTAIN_EVAC_ROUTE","TownBlock",85,120,"Mountain evacuation route"},
-			{"FV_HIGH_GROUND_SHELTER_ZONES","CivicHall",-55,120,"High-ground shelter"},
-			{"FV_UNDERGROUND_SHELTER","TownBlock",-165,120,"Underground shelter"},
+			{"FV_FLOOD_CORRIDOR","FloodChannel",175,0,"Flood corridor"},
+			{"FV_MOUNTAIN_EVAC_ROUTE","MountainRoad",85,120,"Mountain evacuation route"},
+			{"FV_HIGH_GROUND_SHELTER_ZONES","HighGroundShelter",-55,120,"High-ground shelter"},
+			{"FV_UNDERGROUND_SHELTER","UndergroundShelter",-165,120,"Underground shelter"},
 		},
 		links = {
 			{"FV_RESIDENTIAL_DISTRICT","FV_CIVIC_EMERGENCY_DISTRICT"},{"FV_CIVIC_EMERGENCY_DISTRICT","FV_UTILITY_DISTRICT"},
@@ -237,14 +325,14 @@ local maps = {
 	{
 		id = "RookeryFairgrounds", display = "Rookery Fairgrounds", threat = "Bellman", mode = "EmbodiedHunter",
 		regions = {
-			{"RF_MAIN_GATE","FairgroundMidway",-170,0,"Main gate"},
+			{"RF_MAIN_GATE","GateArch",-170,0,"Main gate"},
 			{"RF_MIDWAY","FairgroundMidway",-65,-105,"Midway"},
 			{"RF_MIRROR_PAVILION","MirrorPavilion",70,-125,"Mirror pavilion"},
-			{"RF_CAROUSEL_GRANDSTAND","Carousel",165,-25,"Carousel / grandstand"},
+			{"RF_CAROUSEL_GRANDSTAND","CarouselGrandstand",165,-25,"Carousel / grandstand"},
 			{"RF_SERVICE_YARD","UtilityPlant",75,105,"Service yard"},
-			{"RF_MAINTENANCE_TUNNEL","FairgroundMidway",-70,115,"Maintenance tunnel"},
-			{"RF_FIRST_AID_PAVILION","CivicHall",-170,105,"First aid pavilion"},
-			{"RF_PERIMETER_GATE","Grandstand",170,115,"Perimeter gate"},
+			{"RF_MAINTENANCE_TUNNEL","MaintenanceTunnel",-70,115,"Maintenance tunnel"},
+			{"RF_FIRST_AID_PAVILION","FirstAidPavilion",-170,105,"First aid pavilion"},
+			{"RF_PERIMETER_GATE","PerimeterGate",170,115,"Perimeter gate"},
 		},
 		links = {
 			{"RF_MAIN_GATE","RF_MIDWAY"},{"RF_MIDWAY","RF_CAROUSEL_GRANDSTAND"},{"RF_CAROUSEL_GRANDSTAND","RF_PERIMETER_GATE"},
@@ -277,14 +365,14 @@ local maps = {
 	{
 		id = "AshglassFoundry", display = "Ashglass Foundry", threat = "Breaker", mode = "EmbodiedHunter",
 		regions = {
-			{"AF_RECEIVING_YARD","TownBlock",-170,0,"Receiving yard"},
+			{"AF_RECEIVING_YARD","ReceivingDock",-170,0,"Receiving yard"},
 			{"AF_FURNACE_HALL","FoundryFurnace",-65,-105,"Furnace hall"},
 			{"AF_CASTING_FLOOR","CastingFloor",70,-125,"Casting floor"},
 			{"AF_PUMP_COOLING_PLANT","PumpPlant",165,-25,"Pump / cooling plant"},
-			{"AF_MAINTENANCE_TUNNEL","TownBlock",75,105,"Maintenance tunnel"},
-			{"AF_CONTROL_LOFT","CivicHall",-70,115,"Control loft"},
-			{"AF_SHIPPING_BAY","TownBlock",-170,105,"Shipping bay"},
-			{"AF_BREAK_ROOM_SHELTER","TownBlock",170,115,"Break-room shelter"},
+			{"AF_MAINTENANCE_TUNNEL","MaintenanceTunnel",75,105,"Maintenance tunnel"},
+			{"AF_CONTROL_LOFT","ControlLoft",-70,115,"Control loft"},
+			{"AF_SHIPPING_BAY","ShippingBay",-170,105,"Shipping bay"},
+			{"AF_BREAK_ROOM_SHELTER","BreakRoomShelter",170,115,"Break-room shelter"},
 		},
 		links = {
 			{"AF_RECEIVING_YARD","AF_FURNACE_HALL"},{"AF_FURNACE_HALL","AF_CASTING_FLOOR"},
@@ -320,12 +408,12 @@ local maps = {
 		regions = {
 			{"CR_RANGER_STATION","RangerStation",-170,0,"Ranger station"},
 			{"CR_WATER_TANK_CREEK","WaterTank",-65,-105,"Water tank / creek"},
-			{"CR_NORTH_FIREBREAK","ForestGrove",70,-125,"North firebreak"},
+			{"CR_NORTH_FIREBREAK","FirebreakClearing",70,-125,"North firebreak"},
 			{"CR_QUARRY","Quarry",165,-25,"Quarry"},
-			{"CR_RIDGE_ROAD","TownBlock",75,105,"Ridge road"},
+			{"CR_RIDGE_ROAD","RidgeRoad",75,105,"Ridge road"},
 			{"CR_LOOKOUT","Lookout",-70,115,"Lookout"},
-			{"CR_CAMPGROUND_SHELTER","ForestGrove",-170,105,"Campground shelter"},
-			{"CR_EVAC_STAGING","RangerStation",170,115,"Evacuation staging"},
+			{"CR_CAMPGROUND_SHELTER","CampgroundShelter",-170,105,"Campground shelter"},
+			{"CR_EVAC_STAGING","EvacStaging",170,115,"Evacuation staging"},
 		},
 		links = {
 			{"CR_RANGER_STATION","CR_WATER_TANK_CREEK"},{"CR_WATER_TANK_CREEK","CR_NORTH_FIREBREAK"},
