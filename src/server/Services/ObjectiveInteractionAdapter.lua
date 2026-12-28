@@ -76,6 +76,7 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
 	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.ObjectiveService ~= nil, "ObjectiveServiceRequired")
+	assert(dependencies.MovementValidator ~= nil, "MovementValidatorRequired")
 
 	local self = setmetatable({}, ObjectiveInteractionAdapter)
 	self._players = dependencies.Players
@@ -84,6 +85,7 @@ function ObjectiveInteractionAdapter.new(dependencies: any)
 	self._matchService = dependencies.MatchService
 	self._mapLoader = dependencies.MapLoader
 	self._objectives = dependencies.ObjectiveService
+	self._movementValidator = dependencies.MovementValidator
 	self._clock = dependencies.Clock or os.clock
 	assert(typeof(self._clock) == "function", "InvalidClock")
 	self._logger = dependencies.Logger
@@ -189,6 +191,14 @@ function ObjectiveInteractionAdapter:_onTriggered(marker: BasePart, prompt: Prox
 
 	local character, root, humanoid = getCharacterRoot(player)
 	if character == nil or root == nil or humanoid == nil or humanoid.Health <= 0 then return end
+	local movementCallOk, movementTrusted, movementReason = pcall(function()
+		return self._movementValidator:IsTrusted(player)
+	end)
+	if not movementCallOk or movementTrusted ~= true then
+		self:_log("ObjectiveInteractionRejected", if movementCallOk then movementReason or "MovementUntrusted" else "MovementValidatorError")
+		return
+	end
+
 	local distance = (root.Position - marker.Position).Magnitude
 	if distance > config.Radius then return end
 	if not self:_hasLineOfSight(character, root, marker) then return end
