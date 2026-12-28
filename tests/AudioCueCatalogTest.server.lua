@@ -71,6 +71,11 @@ for _, profile in ipairs(MixPolicy.GetDeviceProfiles()) do
 	end
 end
 
+local malformedScaleOk = pcall(function()
+	MixPolicy.Resolve("Mobile", { userScale = "not-a-table" } :: any)
+end)
+if not malformedScaleOk then error("MalformedUserScaleMustNotCrashMixResolution") end
+
 local mutedCritical = MixPolicy.Resolve("Speakers", { userScale = { Critical = 0 } })
 if mutedCritical.Critical ~= 0 then error("CriticalBusMustRespectExplicitUserVolume") end
 local mutedMaster = MixPolicy.Resolve("Mobile", { userScale = { Master = 0 } })
