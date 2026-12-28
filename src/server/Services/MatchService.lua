@@ -792,12 +792,19 @@ function MatchService:ResolveMatch(outcome: string, outcomeReason: string?, _eva
 	if self._match.EndedAt == nil then self._match.EndedAt = self:_now() end
 	self._match.OutcomeReason = outcomeReason or policyReason
 	local participantStatus, participantSnapshot = self._participants:GetOutcomeSnapshot(self._match.MatchId)
-	local objectiveSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
+	local objectiveOutcomeSnapshot = self._objectives:GetOutcomeSnapshot(self._match.MatchId)
+	local objectiveRows, objectiveRowsReason = self._objectives:GetAllObjectiveSnapshots(self._match.MatchId)
 	if participantStatus ~= "Found" or typeof(participantSnapshot) ~= "table"
-		or typeof(objectiveSnapshot) ~= "table" then
+		or typeof(objectiveOutcomeSnapshot) ~= "table" or typeof(objectiveRows) ~= "table" then
 		self._resolving = false
-		return false, "TerminalFactsUnavailable"
+		self._match.InfrastructureRecoveryPending = true
+		self.PhaseChanged:Fire("TerminalFactsUnavailable", self:_snapshot())
+		return false, objectiveRowsReason or "TerminalFactsUnavailable"
 	end
+	local objectiveSnapshot = {
+		Outcome = objectiveOutcomeSnapshot,
+		Objectives = objectiveRows,
+	}
 	local matchSnapshot = self:_snapshot()
 	matchSnapshot.ResultDefinitionVersion = canonicalOutcomeSnapshot.ResultDefinitionVersion
 	matchSnapshot.PolicyRevision = canonicalOutcomeSnapshot.PolicyRevision
