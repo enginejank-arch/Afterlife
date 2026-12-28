@@ -260,10 +260,10 @@ local function validateAggregate(record: any, matchId: string, schemaVersion: st
 			or not nonEmpty(record.ReturnPolicyVersion) then
 			return false, "ReturnPolicyVersionMissing"
 		end
-		if returnCount ~= participantCount then return false, "ReturnLedgerCountMismatch" end
 		for userId in pairs(participantIds) do
 			if returnLedger[tostring(userId)] == nil then return false, "ReturnObligationMissing" end
 		end
+		if returnCount ~= participantCount then return false, "ReturnLedgerCountMismatch" end
 	elseif returnCount ~= 0 or record.ReturnPolicyVersion ~= nil then
 		return false, "ReturnLedgerWithoutObligations"
 	end
