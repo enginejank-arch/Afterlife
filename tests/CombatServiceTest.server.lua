@@ -99,7 +99,8 @@ assert(combat:Initialize(context, roster, roles, combatConfig) == "Succeeded", "
 local selfCombatStatus, selfCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
 assert(selfCombatStatus == "Found" and selfCombat.Health == 100 and selfCombat.MaxHealth == 100,
 	"Self-only combat snapshot failed")
-assert(selfCombat.ParticipationState == "Active" and selfCombat.PhaseRevision == 2,
+assert(selfCombat.ParticipationState == "Active" and selfCombat.PhaseRevision == 2
+	and selfCombat.ParticipantPhaseRevision == 2,
 	"Self-only combat snapshot must include safe participant/phase state")
 assert(selfCombat.UserId == nil and selfCombat.PolicyVersion == nil,
 	"Self-only combat snapshot must omit internal identity/policy fields")
@@ -184,6 +185,8 @@ local effectStatus, effectRecord = combat:GetEffectStatus(context.MatchId, "effe
 assert(effectStatus == "Found" and effectRecord.Status == "Succeeded", "Effect ledger lookup failed")
 local phaseReviveStatus, _, phaseReviveId = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-phase")
 assert(phaseReviveStatus == "Succeeded", "Phase-cancelled revive should begin in an active phase")
+local statePhaseStatus = stateService:ApplyMatchPhase(context.MatchId, "Results", 3)
+assert(statePhaseStatus == "Succeeded", "Survivor phase fan-out failed")
 local phaseStatus, phaseSnapshot = combat:ApplyMatchPhase(context.MatchId, "Results", 3)
 assert(phaseStatus == "Succeeded" and phaseSnapshot.Phase == "Results"
 	and phaseSnapshot.PhaseRevision == 3, "Phase advance failed")
@@ -200,7 +203,8 @@ assert(resultsPhaseEffect == "Rejected" and resultsPhaseReason == "CombatPhaseNo
 local resultsRevive = combat:BeginRevive(context.MatchId, { UserId = 2001 }, 2002, "client-revive-after-results")
 assert(resultsRevive == "Rejected", "Revive requests must be rejected outside active combat phases")
 local updatedCombatStatus, updatedCombat = combat:GetParticipantCombatSnapshot(context.MatchId, { UserId = 2001 })
-assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 3 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
+assert(updatedCombatStatus == "Found" and updatedCombat.PhaseRevision == 3
+	and updatedCombat.ParticipantPhaseRevision == 3 and updatedCombat.CombatRevision > selfCombat.CombatRevision,
 	"Combat snapshot must advance with phase revision")
 assert(combat:DestroyMatch(context.MatchId, "TestComplete") == true, "Combat match cleanup failed")
 combat:Destroy()
