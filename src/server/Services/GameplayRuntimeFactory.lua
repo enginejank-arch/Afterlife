@@ -106,6 +106,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 		or typeof(matchService) ~= "table"
 		or typeof(matchService.GetMatchSnapshot) ~= "function"
 		or not nonEmpty(matchRecord.MatchId) or not nonEmpty(matchRecord.MapId)
+		or not nonEmpty(matchRecord.MapVersion)
 		or not positiveInteger(matchRecord.RosterRevision)
 		or typeof(matchRecord.MapVersionBundle) ~= "table"
 		or not sameRoster(matchRecord.RosterUserIds, snapshot.RosterUserIds)
@@ -131,6 +132,7 @@ function Factory:CreateRuntime(matchRecord: any, matchService: any, snapshot: an
 	local mapData, mapReason = self._mapLoader:GetLoadedMapData(matchRecord.MatchId)
 	if typeof(mapData) ~= "table" or mapData.MapId ~= matchRecord.MapId
 		or mapData.MapVersion ~= authoritative.MapVersion
+		or mapData.MapVersion ~= matchRecord.MapVersion
 		or not equalTables(matchRecord.MapVersionBundle, mapData.VersionBundle)
 		or typeof(mapData.Manifest) ~= "table"
 		or mapData.Manifest.MapId ~= matchRecord.MapId
@@ -387,8 +389,12 @@ function Runtime:Start()
 		local movementReady, movementReason = requireReadiness(movement, c.MatchId, "ThreatMovement")
 		if not movementReady then return false, nil, movementReason end
 	end
-	local objectiveReady, objectiveReason = requireReadiness(self._objectives, c.MatchId, "Objective")
-	if not objectiveReady then return false, nil, objectiveReason end
+	local objectiveOk, objectiveSnapshot = pcall(function()
+		return self._objectives:GetOutcomeSnapshot(c.MatchId)
+	end)
+	if not objectiveOk or typeof(objectiveSnapshot) ~= "table" then
+		return false, nil, "ObjectiveRuntimeNotReady"
+	end
 
 	local readiness = {
 		MatchId = c.MatchId, MapId = c.MapId, MapVersion = c.MapVersion,
