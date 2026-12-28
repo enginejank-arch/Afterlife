@@ -78,7 +78,11 @@ function RewardService:DispatchPendingGrants(matchId: string)
 		local currentStatus, current = self._repository:GetResult(matchId)
 		if currentStatus ~= "Found" or current == nil then pending += 1; continue end
 		local entry = current.GrantDeliveryLedger[grantId]
-		if entry == nil then continue end
+		if entry == nil then
+			pending += 1
+			self:_scheduleRetry(matchId, 0)
+			continue
+		end
 		if entry.State == "Applied" then
 			self._repository:MarkGrantApplied(
 				matchId, grantId, entry.ClaimIdentity or "ALREADY_APPLIED",
