@@ -9,6 +9,16 @@ local function validRevision(value: any): boolean
 		and value % 1 == 0 and value < math.huge
 end
 
+local VALID_PARTICIPATION_STATES = table.freeze({
+	Active = true,
+	Downed = true,
+	Revived = true,
+	Eliminated = true,
+	Escaped = true,
+	Disconnected = true,
+	ReconnectPending = true,
+})
+
 local function finiteNumber(value: any): boolean
 	return typeof(value) == "number" and value == value
 		and value ~= math.huge and value ~= -math.huge
@@ -35,6 +45,7 @@ function Providers.new(dependencies: any)
 			matchContext.MatchId, player.UserId
 		)
 		if status ~= "Found" or typeof(participant) ~= "table"
+			or not VALID_PARTICIPATION_STATES[participant.ParticipationState]
 			or participant.PhaseRevision ~= matchContext.PhaseRevision
 			or not validRevision(participant.StateRevision) then
 			return nil
@@ -59,10 +70,27 @@ function Providers.new(dependencies: any)
 			matchContext.MatchId, player
 		)
 		if status ~= "Found" or typeof(combat) ~= "table"
+			or not finiteNumber(combat.Health) or not finiteNumber(combat.MaxHealth)
+			or combat.MaxHealth <= 0 or combat.Health < 0 or combat.Health > combat.MaxHealth
+			or not VALID_PARTICIPATION_STATES[combat.ParticipationState]
+			or not validRevision(combat.ParticipantStateRevision)
+			or typeof(combat.StatusEffects) ~= "table"
 			or combat.PhaseRevision ~= matchContext.PhaseRevision
 			or combat.ParticipantPhaseRevision ~= matchContext.PhaseRevision
 			or not validRevision(combat.CombatRevision) then
 			return nil
+		end
+		local statusEffects = {}
+		for _, effect in ipairs(combat.StatusEffects) do
+			if typeof(effect) ~= "table" or typeof(effect.StatusId) ~= "string"
+				or effect.StatusId == "" or not finiteNumber(effect.RemainingSeconds)
+				or effect.RemainingSeconds <= 0 then
+				return nil
+			end
+			table.insert(statusEffects, {
+				StatusId = effect.StatusId,
+				RemainingSeconds = effect.RemainingSeconds,
+			})
 		end
 		return {
 			SnapshotType = "SelfCombatStatus",
@@ -70,7 +98,7 @@ function Providers.new(dependencies: any)
 			Payload = {
 				Health = combat.Health,
 				MaxHealth = combat.MaxHealth,
-				StatusEffects = combat.StatusEffects,
+				StatusEffects = statusEffects,
 				ParticipationState = combat.ParticipationState,
 				ParticipantStateRevision = combat.ParticipantStateRevision,
 				ParticipantPhaseRevision = combat.ParticipantPhaseRevision,
