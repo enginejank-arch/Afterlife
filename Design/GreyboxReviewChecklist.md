@@ -84,3 +84,11 @@
 - [ ] A ProximityPrompt exists but remains disabled in prototype builds.
 - [ ] ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds remain absent until approved server catalog values exist.
 - [ ] FinalEscape is represented only by its extraction marker and remains owned by EscapeCoordinator.
+
+
+## Spawn orientation and arrival readability
+
+- [ ] Confirm all eleven Survivor spawn markers face the first required objective's assigned region and that its landmark/signage is visible at avatar eye height.
+- [ ] Validate that the facing direction does not expose the entire opening ring to a straight-line Threat charge, pounce or disaster telegraph.
+- [ ] Confirm the opening objective is visually understandable from every spawn position, including low graphics and mobile camera height.
+- [ ] Review spawn-ring crowding, camera obstruction and safe-ground collision in a full 11-Survivor Studio session.

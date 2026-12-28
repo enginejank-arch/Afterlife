@@ -78,3 +78,8 @@ The validator also reports explicit remaining production blockers for imported p
 ## Semantic marker placement hardening
 
 The greybox generator now allocates all eleven Survivor spawn positions and each map's Threat/controller start using a deterministic perimeter search inside the assigned region. Objective interactions, extraction, resource candidates and shelter candidates then use the same allocator. Each candidate must be clear of collidable part bounding boxes in the current map model and at least 10 studs from already reserved semantic markers. This is a conservative bounds check, not exact mesh/collision certification. Generation fails closed when no clear slot remains. The Studio validator independently checks RegionVolume containment, collidable bounding-box overlap and cross-category marker spacing. These prototype checks do not certify avatar traversal, prompt reach, sightlines, map balance or production collision.
+
+
+## Survivor spawn orientation pass
+
+All eleven prototype Survivor spawn candidates now face the map's first required objective region. Each spawn records the canonical opening ObjectiveId and target RegionId; the Studio validator checks the stored identity and verifies the horizontal LookVector points toward the assigned region center. This is a deterministic orientation aid only. It does not certify the spawn's sightline, concealment, safe-ground clearance, or first-second threat counterplay.

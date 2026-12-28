@@ -750,12 +750,22 @@ local function buildMap(root: Folder, map)
 		setAttributes(road, {PrototypeOnly = true, RouteReviewRequired = true, FromRegionId = link[1], ToRegionId = link[2]})
 	end
 
+	local firstObjectiveId = map.objectives[1][1]
+	local firstObjectiveRegionId = map.objectiveRegions[firstObjectiveId]
+	local firstObjectiveCenter = firstObjectiveRegionId and centers[firstObjectiveRegionId]
+	if firstObjectiveCenter == nil then error("OpeningObjectiveRegionMissing:" .. map.id .. ":" .. tostring(firstObjectiveRegionId)) end
 	if #map.spawns ~= 11 then error("SurvivorSpawnCountMismatch:" .. map.id) end
 	local region = map.regions[1]
 	for _, spawnName in ipairs(map.spawns) do
 		local spawnPosition = allocateRegionMarkerPosition(region[1], "SurvivorSpawn:" .. spawnName)
-		local spawn = marker(survivorSpawns, spawnName, spawnPosition, {SpawnRole = "Survivor", PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype"})
+		local spawn = marker(survivorSpawns, spawnName, spawnPosition, {
+			SpawnRole = "Survivor", PrototypeOnly = true, MarkerPlacementStatus = "BoundsCheckedPrototype",
+			FacingObjectiveId = firstObjectiveId, FacingRegionId = firstObjectiveRegionId, SpawnFacingStatus = "PrototypeFacing",
+		})
 		spawn.Name = spawnName
+		local facingTarget = Vector3.new(firstObjectiveCenter.X, spawnPosition.Y, firstObjectiveCenter.Z)
+		if (facingTarget - spawnPosition).Magnitude < 1 then error("OpeningObjectiveFacingVectorTooSmall:" .. map.id .. ":" .. spawnName) end
+		spawn.CFrame = CFrame.lookAt(spawnPosition, facingTarget)
 	end
 	if map.threatSpawn then
 		local spawnPosition = allocateRegionMarkerPosition(map.regions[2][1], "ThreatSpawn:" .. map.threatSpawn)
@@ -771,9 +781,6 @@ local function buildMap(root: Folder, map)
 
 
 	local definitions, objectivePoints, extractionPoints = addObjectiveDefinitions(model, map)
-	local firstObjectiveId = map.objectives[1][1]
-	local firstObjectiveRegionId = map.objectiveRegions[firstObjectiveId]
-	local firstObjectiveCenter = centers[firstObjectiveRegionId]
 	local openingCenter = centers[map.regions[1][1]]
 	for _, protection in ipairs({
 		{"SurvivorOpeningPocket", openingCenter, map.regions[1][1]},

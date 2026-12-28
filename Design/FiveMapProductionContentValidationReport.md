@@ -232,3 +232,17 @@ Roblox Creator Hub documents `WorldRoot:GetPartBoundsInBox` as testing part boun
 The `OverlapParams` query includes only descendants of the current map model and excludes that map's walkable region floor and shared greybox ground. It sets `RespectCanCollide=true`, so non-collidable semantic and volume markers do not block placement. This prevents unrelated Workspace content or another map from contaminating the candidate query while preserving collidable landmarks, route pieces and walls in the screen.
 
 This is a conservative placement filter: the bounding box of a non-box part can overlap the query even where its exact occupied geometry does not. It also does not certify character capsule clearance, traversal, prompt access or production mesh collision. Studio review remains required.
+
+
+## 17. Opening-objective spawn orientation
+
+The five map prototypes now explicitly orient every Survivor spawn marker toward the region containing the first required objective:
+- Hollow Forest → `HF_DISCOVER_ACCESS` / `HF_FOREST_EDGE`;
+- Forgotten Valley → `FV_RESTORE_POWER` / `FV_UTILITY_DISTRICT`;
+- Rookery Fairgrounds → `RF_FIND_MAINTENANCE_ACCESS` / `RF_MAINTENANCE_TUNNEL`;
+- Ashglass Foundry → `AF_LOCATE_CONTROL_STATION` / `AF_CONTROL_LOFT`;
+- Cinderline Ridge → `CR_RESTORE_WATER_PUMP` / `CR_WATER_TANK_CREEK`.
+
+The builder stores `FacingObjectiveId`, `FacingRegionId` and `SpawnFacingStatus=PrototypeFacing`, with each marker rotated using `CFrame.lookAt`. The Studio validator independently checks canonical target identity and requires a horizontal LookVector dot product of at least 0.98 toward the target region center.
+
+This verifies deterministic authoring intent, not whether the objective is visible, whether the position has safe ground/sightlines, or whether Warden/Bellman/Breaker can immediately attack the arrival pocket. Those remain human Studio review gates.

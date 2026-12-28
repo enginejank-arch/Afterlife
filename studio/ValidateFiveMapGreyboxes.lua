@@ -17,6 +17,7 @@ local expected = {
 			HF_ESTABLISH_SAFE_ROUTE = "HF_DISCOVER_ACCESS",
 		},
 		abilities = {"HF_SCENT_TRACE","HF_POUNCE","HF_ROOT_SNARE","HF_ECHO_HOWL","HF_SHADOW_STEP"},
+		openingObjectiveId = "HF_DISCOVER_ACCESS", openingObjectiveRegionId = "HF_FOREST_EDGE",
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Warden", survivalPillar = "MonsterSurvival", threatStartId = "HF_WARDEN_START_DEN", extractionId = "HF_EXTRACTION_MARKER_01", finalObjectiveId = "HF_FINAL_ESCAPE", extractionRegionId = "HF_EXTRACTION_CORRIDOR", survivorSpawnCount = 11, spawnPrefix = "HF", resourceNodeIds = {"HF_NODE_WOOD_01","HF_NODE_SCRAP_01","HF_NODE_METAL_01","HF_NODE_CLOTH_01","HF_NODE_MEDICAL_01","HF_NODE_ELECTRICAL_01","HF_NODE_RESEARCH_01"}, shelterZoneIds = {"HF_SHELTER_FOREST_EDGE","HF_SHELTER_CLEARING"}, interactionPointIds = {"INT_HF_FACILITY_ACCESS","INT_HF_FACILITY_SYSTEM","INT_HF_EXTRACTION_PREP","INT_HF_EXTRACTION_ACTIVATE","INT_HF_RESEARCH_CACHE","INT_HF_SAFE_ROUTE"},
 	},
 	ForgottenValley = {
@@ -29,6 +30,7 @@ local expected = {
 			FV_RESTORE_BEACONS = "FV_RESTORE_POWER",
 		},
 		abilities = {"FV_PRESSURE_FRONT","FV_FLASH_FLOOD","FV_GRID_BLACKOUT","FV_STRUCTURAL_SHOCK"},
+		openingObjectiveId = "FV_RESTORE_POWER", openingObjectiveRegionId = "FV_UTILITY_DISTRICT",
 		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Tempest", survivalPillar = "DisasterSurvival", controllerAnchorId = "FV_CONTROLLER_ANCHOR", extractionId = "FV_EXTRACTION_MARKER_01", finalObjectiveId = "FV_FINAL_EVAC", extractionRegionId = "FV_MOUNTAIN_EVAC_ROUTE", survivorSpawnCount = 11, spawnPrefix = "FV", resourceNodeIds = {"FV_NODE_WOOD_01","FV_NODE_SCRAP_01","FV_NODE_METAL_01","FV_NODE_CLOTH_01","FV_NODE_FOOD_01","FV_NODE_MEDICAL_01","FV_NODE_ELECTRICAL_01","FV_NODE_FUEL_01"}, shelterZoneIds = {"FV_SHELTER_RESIDENTIAL","FV_SHELTER_HIGH_GROUND","FV_SHELTER_UNDERGROUND"}, interactionPointIds = {"INT_FV_POWER_PANEL","INT_FV_COMMS_CONSOLE","INT_FV_ROUTE_DEBRIS","INT_FV_EVAC_STAGING","INT_FV_RESCUE","INT_FV_BEACON"},
 	},
 	RookeryFairgrounds = {
@@ -41,6 +43,7 @@ local expected = {
 			RF_RESTORE_PUBLIC_LIGHTS = "",
 		},
 		abilities = {"RF_TOLLING_BELL","RF_MIRROR_LURE","RF_RIDE_REVERSAL","RF_SHOWTIME"},
+		openingObjectiveId = "RF_FIND_MAINTENANCE_ACCESS", openingObjectiveRegionId = "RF_MAINTENANCE_TUNNEL",
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Bellman", survivalPillar = "MonsterSurvival", threatStartId = "RF_BELLMAN_START_SERVICE", extractionId = "RF_EXTRACTION_MARKER_01", finalObjectiveId = "RF_EXTRACTION_READY", extractionRegionId = "RF_MIDWAY", survivorSpawnCount = 11, spawnPrefix = "RF", resourceNodeIds = {"RF_NODE_WOOD_01","RF_NODE_SCRAP_01","RF_NODE_METAL_01","RF_NODE_CLOTH_01","RF_NODE_MEDICAL_01","RF_NODE_ELECTRICAL_01","RF_NODE_LEDGER_01"}, shelterZoneIds = {"RF_SHELTER_MAIN","RF_SHELTER_SERVICE"}, interactionPointIds = {"INT_RF_MAINTENANCE_ACCESS","INT_RF_POWER_CONTROL","INT_RF_PERIMETER_RELEASE","INT_RF_RESCUE_SIGNAL","INT_RF_INCIDENT_LEDGER","INT_RF_PUBLIC_LIGHTS"},
 	},
 	AshglassFoundry = {
@@ -54,6 +57,7 @@ local expected = {
 			AF_RECOVER_SHIFT_RECORDS = "",
 		},
 		abilities = {"AF_GROUNDING_BLOW","AF_RIPPER_CHARGE","AF_FORGE_LOCK","AF_TEMPERED_HIDE"},
+		openingObjectiveId = "AF_LOCATE_CONTROL_STATION", openingObjectiveRegionId = "AF_CONTROL_LOFT",
 		mode = "EmbodiedHunter", spawn = "ThreatSpawn", threatId = "Breaker", survivalPillar = "MonsterSurvival", threatStartId = "AF_BREAKER_START_FURNACE", extractionId = "AF_EXTRACTION_MARKER_01", finalObjectiveId = "AF_EXTRACTION_READY", extractionRegionId = "AF_BREAK_ROOM_SHELTER", survivorSpawnCount = 11, spawnPrefix = "AF", resourceNodeIds = {"AF_NODE_WOOD_01","AF_NODE_SCRAP_01","AF_NODE_METAL_01","AF_NODE_CLOTH_01","AF_NODE_MEDICAL_01","AF_NODE_ELECTRICAL_01","AF_NODE_FUEL_01"}, shelterZoneIds = {"AF_SHELTER_BREAKROOM","AF_SHELTER_CONTROL"}, interactionPointIds = {"INT_AF_CONTROL_STATION","INT_AF_FURNACE_STABILIZE","INT_AF_CLEAR_SHIPPING","INT_AF_SHIPPING_GATE","INT_AF_SAFETY_LIGHTS","INT_AF_SHIFT_RECORDS"},
 	},
 	CinderlineRidge = {
@@ -67,6 +71,7 @@ local expected = {
 			CR_ACTIVATE_LOOKOUT_BEACON = "",
 		},
 		abilities = {"CR_WIND_SHIFT","CR_SPOT_FIRE","CR_SMOKE_SURGE","CR_FALLING_TIMBER"},
+		openingObjectiveId = "CR_RESTORE_WATER_PUMP", openingObjectiveRegionId = "CR_WATER_TANK_CREEK",
 		mode = "EnvironmentController", spawn = "ControllerAnchor", threatId = "Wildfire", survivalPillar = "DisasterSurvival", controllerAnchorId = "CR_CONTROLLER_ANCHOR", extractionId = "CR_EXTRACTION_MARKER_01", finalObjectiveId = "CR_EXTRACTION_READY", extractionRegionId = "CR_LOOKOUT", survivorSpawnCount = 11, spawnPrefix = "CR", resourceNodeIds = {"CR_NODE_WOOD_01","CR_NODE_SCRAP_01","CR_NODE_METAL_01","CR_NODE_CLOTH_01","CR_NODE_FOOD_01","CR_NODE_MEDICAL_01","CR_NODE_FUEL_01","CR_NODE_ELECTRICAL_01"}, shelterZoneIds = {"CR_SHELTER_CAMPGROUND","CR_SHELTER_RANGER"}, interactionPointIds = {"INT_CR_WATER_PUMP","INT_CR_FIREBREAK","INT_CR_RIDGE_ROUTE","INT_CR_EVAC_SIGNAL","INT_CR_RESCUE_CAMPERS","INT_CR_LOOKOUT_BEACON"},
 	},
 }
@@ -269,13 +274,22 @@ for mapId, spec in pairs(expected) do
 	for _, spawn in ipairs(survivorSpawnChildren) do
 		if not spawn:IsA("BasePart") or spawn:GetAttribute("SpawnRole") ~= "Survivor"
 			or spawn:GetAttribute("PrototypeOnly") ~= true
-			or spawn:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype" then
+			or spawn:GetAttribute("MarkerPlacementStatus") ~= "BoundsCheckedPrototype"
+			or spawn:GetAttribute("FacingObjectiveId") ~= spec.openingObjectiveId
+			or spawn:GetAttribute("FacingRegionId") ~= spec.openingObjectiveRegionId
+			or spawn:GetAttribute("SpawnFacingStatus") ~= "PrototypeFacing" then
 			fail(mapId, "InvalidSurvivorSpawnMarker:" .. spawn.Name)
 		end
 		if seenSpawnNames[spawn.Name] then fail(mapId, "DuplicateSurvivorSpawnMarker:" .. spawn.Name) end
 		if not expectedSpawnNames[spawn.Name] then fail(mapId, "NonCanonicalSurvivorSpawnMarker:" .. spawn.Name) end
 		seenSpawnNames[spawn.Name] = true
 		if spawn:IsA("BasePart") then
+			local objectiveVolume = regionVolumeFor(regionFolder, spec.openingObjectiveRegionId)
+			local target = objectiveVolume and Vector3.new(objectiveVolume.Position.X, spawn.Position.Y, objectiveVolume.Position.Z)
+			local facing = target and (target - spawn.Position)
+			if facing == nil or facing.Magnitude < 1 or spawn.CFrame.LookVector:Dot(facing.Unit) < 0.98 then
+				fail(mapId, "SurvivorSpawnOpeningObjectiveFacingMismatch:" .. spawn.Name)
+			end
 			recordMarkerPosition(mapId, model, regionFolder, markerPositionsByRegion, spec.regions[1], spawn.Position, "SurvivorSpawn:" .. spawn.Name, true)
 		end
 	end
