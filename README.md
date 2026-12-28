@@ -341,3 +341,8 @@ ObjectiveInteractionAdapter now requires a MovementValidator dependency and reje
 ## Crafting service implementation — 2026-12-27
 
 `src/server/Services/InventoryService.lua` now exposes `PreviewInventoryTransaction`, a read-only candidate build using the same line normalizer, item rules, slot/weight validation and candidate builder as atomic commits. `src/server/Services/CraftingService.lua` adds preview-only BeginCraft, one stable-ID atomic CommitCraft, status reconciliation, pre-commit cancellation and idempotent CraftCommitted delivery. It requires a production-approved recipe catalog, item rules, station markers, injected eligibility/rate policies and runtime composition. Eighteen schema tests are authored but not executed. Timed crafting and resource/economy values remain unapproved. See Research/106.
+
+
+### Concurrent catalog integration constraint
+
+PR #59's GameplayCatalog compiler is not directly compatible with CraftingService's strict runtime RecipeManifest: keyed outputs, missing role/station/operation-schema policy and string MapVersion need an explicit owner-approved adapter/schema reconciliation. Catalog readiness remains closed. See Research/106.
