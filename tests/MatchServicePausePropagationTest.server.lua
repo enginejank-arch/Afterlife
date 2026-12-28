@@ -4,7 +4,25 @@ local Services = game:GetService("ServerScriptService"):WaitForChild("RuinedSeas
 local MatchService = require(Services:WaitForChild("MatchService"))
 
 local function eventSignal()
-	return { Connect = function(_self, _callback) return { Disconnect = function() end } end }
+	local listeners = {}
+	local signal = {}
+	signal.Event = signal
+	function signal:Connect(callback)
+		table.insert(listeners, callback)
+		local connected = true
+		return { Disconnect = function()
+			if not connected then return end
+			connected = false
+			for i, candidate in ipairs(listeners) do
+				if candidate == callback then table.remove(listeners, i) break end
+			end
+		end }
+	end
+	function signal:Fire(...)
+		for _, callback in ipairs(table.clone(listeners)) do callback(...) end
+	end
+	function signal:Destroy() table.clear(listeners) end
+	return signal
 end
 local function fakeDomain(name)
 	local domain = { Name = name, IsPaused = false, Calls = {} }
@@ -45,6 +63,7 @@ local service = MatchService.new({
 	CombatService = combat,
 	ThreatService = threat,
 	MatchOutcomeCoordinator = {},
+	CreateSignal = eventSignal,
 	SurvivorStateConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
 	CombatConfigProvider = { GetConfig = function() return "Unavailable", nil, "NotUsed" end },
 	ResultSnapshotBuilder = { Build = function() error("NotUsed") end },
