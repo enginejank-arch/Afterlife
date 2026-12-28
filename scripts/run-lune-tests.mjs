@@ -27,7 +27,7 @@ if (uniquePaths.length === 0) {
 
 const localLune = path.join(root, '.tools', 'bin', 'lune');
 const lune = process.env.LUNE_BIN || (fs.existsSync(localLune) ? localLune : 'lune');
-const runner = process.env.LUNE_TEST_RUNNER || path.join(root, '.tools', 'bin', 'lune-test.luau');
+const runner = process.env.LUNE_TEST_RUNNER || path.join(root, 'QA', 'vendor', 'lune-test', 'src', 'main.lua');
 if (!fs.existsSync(runner)) {
   console.error('Missing pinned lune-test runner: ' + runner);
   process.exit(1);
@@ -39,6 +39,7 @@ fs.mkdirSync(logDirectory, { recursive: true });
 
 function classifyFailure(output) {
   if (output.includes('Unsupported fake instance type')) return 'blocked:unsupported-fake-instance-class';
+  if (output.includes('SchedulerRunUntilStepLimitExceeded')) return 'failed:scheduler-step-limit';
   if (output.includes('_assertManagedThread') || output.includes('top-level execution yielded while waiting') || output.includes('yielded while waiting')) return 'blocked:lune-scheduler-emulation';
   if (output.includes('syntax error:') || output.includes('SyntaxError:')) return 'failed:source-syntax';
   if (output.includes('table is already frozen') || output.includes('attempt to modify a readonly table') || output.includes('attempt to modify a read-only table')) return 'failed:table-freeze-or-immutability';
@@ -92,8 +93,8 @@ async function worker() {
 
 await Promise.all(Array.from({ length: Math.min(concurrency, uniquePaths.length) }, () => worker()));
 const summary = {
-  runner: 'lune-test 0.3.2 / Lune 0.11.2',
-  executionEnvironment: 'Lune Roblox-API emulation; not Roblox Studio',
+  runner: 'AFTERLIFE-patched lune-test 0.3.2 / Lune 0.11.2',
+  executionEnvironment: 'Lune fake Roblox DataModel with AFTERLIFE compatibility shims; not Roblox Studio',
   concurrency,
   total: results.length,
   passed: results.filter((item) => item.status === 'passed').length,

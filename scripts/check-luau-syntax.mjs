@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 const root = process.cwd();
 const localCompiler = path.join(root, '.tools', 'bin', 'luau-compile');
 const compiler = process.env.LUAU_COMPILE || (fs.existsSync(localCompiler) ? localCompiler : 'luau-compile');
-const scanRoots = ['src', 'tests', 'prototypes', 'test'];
+const scanRoots = ['src', 'tests', 'prototypes', 'test', 'QA/vendor/lune-test/src'];
 const files = [];
 
 function walk(directory) {
