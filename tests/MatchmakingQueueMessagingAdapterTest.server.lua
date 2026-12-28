@@ -142,4 +142,4 @@ run("destroy disconnects subscriptions and prevents later publish", function()
 	expect(reason, "AdapterUnavailable", "destroyed publish reason")
 end)
 
-print(string.format("MatchmakingQueueMessagingAdapter self-test: %d/5 passed", passed))
+print(string.format("MatchmakingQueueMessagingAdapter self-test: %d/6 passed", passed))
