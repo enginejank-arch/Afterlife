@@ -37,6 +37,11 @@ run("complete dependency inventory and one ready map pass", function()
 	local ready, report, reason = Gate.Validate(folder, catalog)
 	expect(ready, true, "readiness")
 	expect(#report.MissingModules, 0, "missing modules")
+		local publisherRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "MatchSnapshotPublisher" then publisherRequired = true end
+		end
+		expect(publisherRequired, true, "snapshot publisher is a required runtime module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
