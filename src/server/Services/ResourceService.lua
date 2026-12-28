@@ -153,6 +153,39 @@ local function validateNodeDefinition(definition: any, regions: {[string]: boole
 	}, nil
 end
 
+local function validateNodeDefinitions(definitions: any, regionIds: any): (any?, string?)
+	local regionsArray, regionReason = validateStringArray(regionIds)
+	if regionsArray == nil then return nil, regionReason end
+	local regions = {}
+	for _, regionId in ipairs(regionsArray) do regions[regionId] = true end
+	if typeof(definitions) ~= "table" then return nil, "ResourceNodesRequired" end
+	local count = 0
+	for key in pairs(definitions) do
+		if not isInteger(key) or key < 1 or key > 512 then
+			return nil, "InvalidResourceNodes"
+		end
+		count += 1
+	end
+	if count == 0 or count > 512 or #definitions ~= count then
+		return nil, "InvalidResourceNodes"
+	end
+	local nodes = {}
+	local seen = {}
+	for _, rawDefinition in ipairs(definitions) do
+		local definition, definitionReason = validateNodeDefinition(rawDefinition, regions)
+		if definition == nil then return nil, definitionReason end
+		if seen[definition.NodeInstanceId] then return nil, "DuplicateResourceNodeInstanceId" end
+		seen[definition.NodeInstanceId] = true
+		table.insert(nodes, definition)
+	end
+	table.sort(nodes, function(a, b) return a.NodeInstanceId < b.NodeInstanceId end)
+	return {
+		Regions = regions,
+		RegionIds = regionsArray,
+		Nodes = nodes,
+	}, nil
+end
+
 local function parseGeneration(part: BasePart): number?
 	local generation = part:GetAttribute("AfterlifeCollectionGeneration")
 	if not isInteger(generation) or generation < 1 then return nil end
@@ -184,6 +217,10 @@ end
 
 function ResourceService.NormalizeOutputs(outputs: any): ({any}?, string?)
 	return normalizeOutputs(outputs)
+end
+
+function ResourceService.ValidateNodeDefinitions(definitions: any, regionIds: any): (any?, string?)
+	return validateNodeDefinitions(definitions, regionIds)
 end
 
 function ResourceService.new(dependencies: any)
@@ -309,37 +346,25 @@ function ResourceService:Initialize(matchContext: any, mapManifest: any)
 		or mapManifest.MapVersion ~= matchContext.MapVersion then
 		return "Rejected", nil, "ManifestIdentityMismatch"
 	end
-	local regionIds, regionReason = validateStringArray(mapManifest.ResourceRegions)
-	if regionIds == nil then return "Rejected", nil, regionReason or "InvalidResourceRegions" end
-	if typeof(mapManifest.ResourceNodes) ~= "table" then
-		return "Rejected", nil, "ResourceNodesRequired"
+	local validatedManifest, manifestReason = validateNodeDefinitions(
+		mapManifest.ResourceNodes,
+		mapManifest.ResourceRegions
+	)
+	if validatedManifest == nil then
+		return "Rejected", nil, manifestReason or "InvalidResourceManifest"
 	end
-	local nodeCount = 0
-	for key in pairs(mapManifest.ResourceNodes) do
-		if not isInteger(key) or key < 1 or key > 512 then
-			return "Rejected", nil, "InvalidResourceNodes"
-		end
-		nodeCount += 1
-	end
-	if nodeCount == 0 or nodeCount > 512 or #mapManifest.ResourceNodes ~= nodeCount then
-		return "Rejected", nil, "InvalidResourceNodes"
-	end
+	local regionIds = validatedManifest.RegionIds
+	local regionLookup = validatedManifest.Regions
+	local definitions = validatedManifest.Nodes
+	local nodeCount = #definitions
 
-	local regionLookup = {}
-	for _, regionId in ipairs(regionIds) do regionLookup[regionId] = true end
 	local mapModel, mapReason = self._mapLoader:GetLoadedMap(matchContext.MatchId)
 	if mapModel == nil or not mapModel:IsA("Model") then
 		return "Unavailable", nil, mapReason or "LoadedMapUnavailable"
 	end
 
 	local nodes = {}
-	for _, rawDefinition in ipairs(mapManifest.ResourceNodes) do
-		local definition, definitionReason = validateNodeDefinition(rawDefinition, regionLookup)
-		if definition == nil then return "Rejected", nil, definitionReason end
-		if nodes[definition.NodeInstanceId] ~= nil then
-			return "Rejected", nil, "DuplicateResourceNodeInstanceId"
-		end
-
+	for _, definition in ipairs(definitions) do
 		local resolveOk, part = pcall(
 			self._resolveNodePart,
 			matchContext.MatchId,
@@ -382,7 +407,12 @@ function ResourceService:Initialize(matchContext: any, mapManifest: any)
 		Nodes = nodes,
 		NodeCount = nodeCount,
 	}
-	return "Ready", self:GetReadiness(matchContext.MatchId), nil
+	local readinessStatus, readinessSnapshot, readinessReason = self:GetReadiness(matchContext.MatchId)
+	if readinessStatus ~= "Ready" then
+		self._active = nil
+		return "Unavailable", nil, readinessReason or "ResourceReadinessFailed"
+	end
+	return "Ready", readinessSnapshot, nil
 end
 
 function ResourceService:_snapshotNode(node: any)
@@ -519,6 +549,12 @@ function ResourceService:_completeInventoryCommit(operation: any, snapshot: any)
 	operation.InventoryStatus = "Succeeded"
 	operation.InventoryRevision = if typeof(snapshot) == "table" then snapshot.Revision else nil
 	operation.CompletedAt = self._clock()
+	local cooldowns = self._playerCooldowns[operation.UserId]
+	if cooldowns == nil then
+		cooldowns = {}
+		self._playerCooldowns[operation.UserId] = cooldowns
+	end
+	cooldowns[node.Definition.NodeId] = self._clock()
 	node.State = "Depleted"
 	node.LastOperationId = operation.CollectionOperationId
 	node.ClaimOperationId = nil
@@ -585,9 +621,13 @@ function ResourceService:_applyInventory(operation: any, player: Player): (strin
 		if status == "Succeeded" or status == "AlreadyApplied" then
 			return self:_completeInventoryCommit(operation, updatedSnapshot)
 		end
-		if status == "Conflict" and resultOrReason == "InventoryRevisionConflict"
-			and attempt < self._policy.MaxRevisionRetries then
-			continue
+		if status == "Conflict" and resultOrReason == "InventoryRevisionConflict" then
+			if attempt < self._policy.MaxRevisionRetries then
+				continue
+			end
+			operation.Status = "Pending"
+			operation.Reason = "InventoryRevisionRetryBudgetExhausted"
+			return "Pending", self:_operationSnapshot(operation), operation.Reason
 		end
 		if status == "Rejected" then
 			local reason = if typeof(resultOrReason) == "table"
@@ -736,7 +776,6 @@ function ResourceService:CollectResource(player: any, nodeInstanceId: string, cl
 	local node, nodeReason = self:_matchNode(context, nodeInstanceId)
 	if node == nil then return "Rejected", nil, nodeReason end
 	local fingerprint = context.MatchId .. "|" .. nodeInstanceId .. "|" .. tostring(node.Generation)
-	local key = requestKey(player.UserId, clientRequestId)
 	local previous = self._requestsByPlayer[player.UserId]
 	local previousRequest = if previous ~= nil then previous[clientRequestId] else nil
 	if previousRequest ~= nil then
@@ -763,8 +802,10 @@ function ResourceService:CollectResource(player: any, nodeInstanceId: string, cl
 	if not guidOk or typeof(guid) ~= "string" or #guid == 0 then
 		return "Unavailable", nil, "CollectionOperationIdUnavailable"
 	end
-	local operationId = context.MatchId .. ":" .. tostring(player.UserId) .. ":resource:"
-		.. nodeInstanceId .. ":" .. tostring(node.Generation) .. ":" .. guid
+	-- InventoryService limits operation IDs to 128 characters. The GUID is
+	-- unique within this match-local inventory ledger; match/node identity lives
+	-- in the immutable transaction fingerprint and RelatedContext.
+	local operationId = "resource:" .. guid
 
 	local operation = {
 		CollectionOperationId = operationId,
@@ -799,13 +840,6 @@ function ResourceService:CollectResource(player: any, nodeInstanceId: string, cl
 		CollectionOperationId = operationId,
 	}
 	self._requestCounts[player.UserId] = count + 1
-
-	local cooldowns = self._playerCooldowns[player.UserId]
-	if cooldowns == nil then
-		cooldowns = {}
-		self._playerCooldowns[player.UserId] = cooldowns
-	end
-	cooldowns[node.Definition.NodeId] = self._clock()
 
 	local status, snapshot, reason = self:_applyInventory(operation, player)
 	return status, snapshot, operationId
