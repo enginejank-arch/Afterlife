@@ -105,12 +105,73 @@ local function staged(
 end
 
 local function rootSnare()
+	local function applyToCharacter(snapshot: any, character: Model)
+		local player = Players:GetPlayerFromCharacter(character)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if player == nil or player:GetAttribute("RuinedSeasonRole") ~= "Survivor"
+			or humanoid == nil or humanoid.Health <= 0 or snapshot.Slowed[humanoid] ~= nil then
+			return
+		end
+		snapshot.Slowed[humanoid] = humanoid.WalkSpeed
+		humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, snapshot.TargetWalkSpeed)
+	end
+
+	local function disconnectTraps(snapshot: any)
+		for _, connection in ipairs(snapshot.Connections) do
+			connection:Disconnect()
+		end
+		table.clear(snapshot.Connections)
+	end
+
+	local function restoreSlowed(snapshot: any)
+		for humanoid, walkSpeed in pairs(snapshot.Slowed) do
+			if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = walkSpeed end
+		end
+		table.clear(snapshot.Slowed)
+	end
+
+	local function connectTraps(snapshot: any)
+		for _, entry in ipairs(snapshot.Parts) do
+			local part = entry.Instance
+			if part ~= nil and part.Parent ~= nil then
+				local connection = part.Touched:Connect(function(hit)
+					if snapshot.Paused then return end
+					local character = hit:FindFirstAncestorOfClass("Model")
+					if character ~= nil then applyToCharacter(snapshot, character) end
+				end)
+				table.insert(snapshot.Connections, connection)
+			end
+		end
+	end
+
+	local function pointInsidePart(position: Vector3, part: BasePart): boolean
+		local localPosition = part.CFrame:PointToObjectSpace(position)
+		local half = part.Size * 0.5
+		return math.abs(localPosition.X) <= half.X
+			and math.abs(localPosition.Y) <= half.Y
+			and math.abs(localPosition.Z) <= half.Z
+	end
+
+	local function clearActive(_region: Instance, snapshot: any)
+		snapshot.Paused = true
+		disconnectTraps(snapshot)
+		restoreParts(snapshot.Parts)
+		restoreSlowed(snapshot)
+	end
+
 	return staged("RootSnare",
 		function(region, envelope)
 			local targetSpeed = envelope.TargetWalkSpeed
 			if typeof(targetSpeed) ~= "number" or targetSpeed <= 0 then error("RootSnareTuningMissing") end
 			local folder = findRequired(region, "RootSnareTraps")
-			local snapshot = { Parts = {}, Connections = {}, Slowed = {} }
+			local snapshot = {
+				Region = region,
+				TargetWalkSpeed = targetSpeed,
+				Parts = {},
+				Connections = {},
+				Slowed = {},
+				Paused = false,
+			}
 			for _, instance in ipairs(folder:GetDescendants()) do
 				if instance:IsA("BasePart") then
 					table.insert(snapshot.Parts, {
@@ -122,28 +183,36 @@ local function rootSnare()
 					})
 					instance.Transparency = 0.15
 					instance.CanTouch = true
-					local connection = instance.Touched:Connect(function(hit)
-						local character = hit:FindFirstAncestorOfClass("Model")
-						local player = character and Players:GetPlayerFromCharacter(character)
-						local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-						if player == nil or player:GetAttribute("RuinedSeasonRole") ~= "Survivor"
-							or humanoid == nil or humanoid.Health <= 0 or snapshot.Slowed[humanoid] ~= nil then
-							return
-						end
-						snapshot.Slowed[humanoid] = humanoid.WalkSpeed
-						humanoid.WalkSpeed = math.min(humanoid.WalkSpeed, targetSpeed)
-					end)
-					table.insert(snapshot.Connections, connection)
 				end
 			end
 			if #snapshot.Parts == 0 then error("RootSnareTrapsEmpty") end
+			connectTraps(snapshot)
 			return snapshot
 		end,
+		clearActive,
+		nil,
 		function(_region, snapshot)
-			for _, connection in ipairs(snapshot.Connections or {}) do connection:Disconnect() end
-			restoreParts(snapshot.Parts)
-			for humanoid, walkSpeed in pairs(snapshot.Slowed or {}) do
-				if humanoid ~= nil and humanoid.Parent ~= nil then humanoid.WalkSpeed = walkSpeed end
+			snapshot.Paused = true
+			disconnectTraps(snapshot)
+			restoreSlowed(snapshot)
+		end,
+		function(_region, snapshot)
+			snapshot.Paused = false
+			connectTraps(snapshot)
+			-- Reapply only to survivors still standing inside a trap; someone who
+			-- left during the paused interval must not inherit a stale snare.
+			for _, entry in ipairs(snapshot.Parts) do
+				local part = entry.Instance
+				if part ~= nil and part.Parent ~= nil then
+					for _, player in ipairs(Players:GetPlayers()) do
+						local character = player.Character
+						local root = character and character:FindFirstChild("HumanoidRootPart")
+						if player:GetAttribute("RuinedSeasonRole") == "Survivor"
+							and root ~= nil and root:IsA("BasePart") and pointInsidePart(root.Position, part) then
+							applyToCharacter(snapshot, character)
+						end
+					end
+				end
 			end
 		end
 	)
