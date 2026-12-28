@@ -39,7 +39,7 @@ New registered suite `MatchResultsServiceTest.server.lua` covers:
 
 The existing `MatchResultsRewardIntegrationTest` conflicting-result fixture was updated to return a fully candidate-bound reward plan, matching the production RewardPolicy envelope.
 
-Current source registration check: `test.project.json` contains 52 suites and all 52 registered source paths are present in the Agent 2 branch tree. This is not evidence that the TestEZ scripts have executed.
+Current source registration check: `test.project.json` contains 53 suites and all 52 registered source paths are present in the Agent 2 branch tree. This is not evidence that the TestEZ scripts have executed.
 
 ## Roblox Creator Hub cross-reference
 
@@ -63,10 +63,14 @@ These are platform design references, not runtime verification of this game.
 ## Verification status
 
 - Static source: changed source and test registration are committed.
-- GitHub Actions: pinned Luau CLI/Rojo validation workflow passed on source head `6e405fbcfe231fb0241a045218e2c45c8568cc66` in [GitHub Actions run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571). The job compiled every Luau source/test file, built all three Rojo projects and validated the 52 unique registered test paths.
+- GitHub Actions: pinned Luau CLI/Rojo validation workflow passed on source head `c08fd08cb76e2e7d30c71a225172d0866be030db` in [GitHub Actions run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571). The job compiled every Luau source/test file, built all three Rojo projects and validated the 53 unique registered test paths.
 - Not claimed unless independently evidenced: TestEZ execution, Roblox Studio execution, multiplayer test, DataStore/TeleportService live test, publish or deployment.
 - Obsidian vault: repository research index is the synchronized source available in this workflow. A live Obsidian connector is not exposed in this session, so do not report direct vault synchronization.
 
 ## Current combined verification checkpoint
 
 The later pinned Luau/Rojo run supersedes the earlier source checkpoint above. GitHub Actions [run #52271252571](https://github.com/enginejank-arch/Afterlife/actions/runs/52271252571) passed on PR #66 source head `6e405fbcfe231fb0241a045218e2c45c8568cc66`: Luau CLI 0.751 compiled every source and test file; Rojo 7.8.1 built default, match and test projects; test registry validation found 52 unique registered test paths and no missing files. It does not execute TestEZ or Studio.
+
+## Updated source checkpoint
+
+The latest PR #66 head `c08fd08cb76e2e7d30c71a225172d0866be030db` registers 53 server suites, including `ObjectiveServiceOutcomeIdentityTest`. GitHub Actions [run #52271605496](https://github.com/enginejank-arch/Afterlife/actions/runs/52271605496) passed Luau CLI 0.751 compilation, all three Rojo 7.8.1 project builds, and 53 unique test-registration/path checks. TestEZ and Roblox Studio are not run by this workflow.
