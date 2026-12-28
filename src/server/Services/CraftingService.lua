@@ -1,402 +1,951 @@
 --!strict
--- RUINED_SEASON | CraftingService
--- BeginCraft creates a non-consuming Ready operation. CommitCraft performs one
--- all-or-nothing InventoryService transaction. Timed crafting is intentionally absent.
+-- AFTERLIFE | CraftingService
+-- V1 crafting is an immediate, atomic inventory transaction. BeginCraft is a
+-- read-only preview; CommitCraft performs the only inventory mutation.
+-- Timed crafting and ingredient reservations are deliberately not implemented.
 
 local CraftingService = {}
 CraftingService.__index = CraftingService
 
-local MAX_REQUEST_ID = 40
-local MAX_OPERATIONS = 512
+local MAX_ID_LENGTH = 64
+local MAX_CATALOG_RECIPES = 256
+local MAX_ITEM_LINES = 16
+local MAX_TRANSACTION_QUANTITY = 100000
+local VALID_PHASES = table.freeze({
+	Preparation = true,
+	Active = true,
+	Escalation = true,
+	FinalObjective = true,
+})
 
 local function isInteger(value: any): boolean
-	return typeof(value) == "number" and value == value
-		and value ~= math.huge and value ~= -math.huge
-		and value > 0 and value % 1 == 0
+	return typeof(value) == "number"
+		and value == value
+		and value ~= math.huge
+		and value ~= -math.huge
+		and value % 1 == 0
 end
 
-local function copy(value: any): any
+local function isFiniteNumber(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value ~= math.huge
+		and value ~= -math.huge
+end
+
+local function safeCopy(value: any): any
 	if typeof(value) ~= "table" then return value end
 	local result = {}
-	for key, child in pairs(value) do result[key] = copy(child) end
+	for key, nested in pairs(value) do
+		result[key] = safeCopy(nested)
+	end
 	return result
 end
 
-local function canonical(value: any): string?
-	if value == nil then return "nil" end
-	local kind = typeof(value)
-	if kind == "string" then return "s" .. #value .. ":" .. value end
-	if kind == "number" then
-		if value ~= value or value == math.huge or value == -math.huge then return nil end
-		return "n" .. string.format("%.17g", value)
+local function validateStringArray(values: any, allowed: {[string]: boolean}?): ({string}?, string?)
+	if typeof(values) ~= "table" then return nil, "InvalidStringArray" end
+	local count = 0
+	for key in pairs(values) do
+		if not isInteger(key) or key < 1 or key > 128 then return nil, "InvalidStringArray" end
+		count += 1
 	end
-	if kind == "boolean" then return if value then "b1" else "b0" end
-	if kind ~= "table" then return nil end
-	local keys = {}
-	for key in pairs(value) do
-		if typeof(key) ~= "string" then return nil end
-		table.insert(keys, key)
+	if count == 0 or count > 128 or #values ~= count then return nil, "InvalidStringArray" end
+	local output = {}
+	local seen = {}
+	for _, value in ipairs(values) do
+		if typeof(value) ~= "string" or #value < 1 or #value > MAX_ID_LENGTH then
+			return nil, "InvalidStringArrayValue"
+		end
+		if seen[value] then return nil, "DuplicateStringArrayValue" end
+		if allowed ~= nil and allowed[value] ~= true then return nil, "UnsupportedValue" end
+		seen[value] = true
+		table.insert(output, value)
 	end
-	table.sort(keys)
-	local parts = {}
-	for _, key in ipairs(keys) do
-		local child = canonical(value[key])
-		if child == nil then return nil end
-		table.insert(parts, key .. "=" .. child)
-	end
-	return "{" .. table.concat(parts, ";") .. "}"
+	table.sort(output)
+	return output, nil
 end
 
-local function validId(value: any): boolean
-	return typeof(value) == "string" and #value > 0 and #value <= MAX_REQUEST_ID
-		and string.match(value, "^[%w_%-:%.]+$") ~= nil
+local function normalizeItemLines(lines: any): ({any}?, string?)
+	if typeof(lines) ~= "table" then return nil, "InvalidRecipeItemLines" end
+	local count = 0
+	for key in pairs(lines) do
+		if not isInteger(key) or key < 1 or key > MAX_ITEM_LINES then
+			return nil, "InvalidRecipeItemLines"
+		end
+		count += 1
+	end
+	if count == 0 or count > MAX_ITEM_LINES or #lines ~= count then
+		return nil, "InvalidRecipeItemLines"
+	end
+	local aggregate: {[string]: number} = {}
+	for _, line in ipairs(lines) do
+		if typeof(line) ~= "table" then return nil, "InvalidRecipeItemLine" end
+		local itemId = line.ItemId
+		local quantity = line.Quantity
+		if typeof(itemId) ~= "string" or #itemId < 1 or #itemId > MAX_ID_LENGTH
+			or not isInteger(quantity) or quantity <= 0 or quantity > MAX_TRANSACTION_QUANTITY then
+			return nil, "InvalidRecipeItemLine"
+		end
+		aggregate[itemId] = (aggregate[itemId] or 0) + quantity
+		if aggregate[itemId] > MAX_TRANSACTION_QUANTITY then
+			return nil, "RecipeItemQuantityTooLarge"
+		end
+	end
+	local normalized = {}
+	for itemId, quantity in pairs(aggregate) do
+		table.insert(normalized, { ItemId = itemId, Quantity = quantity })
+	end
+	table.sort(normalized, function(a, b) return a.ItemId < b.ItemId end)
+	return normalized, nil
 end
+
+local function validateRecipeDefinition(definition: any, catalogVersion: string): (any?, string?)
+	if typeof(definition) ~= "table" then return nil, "InvalidRecipeDefinition" end
+	local recipeId = definition.RecipeId
+	local recipeVersion = definition.RecipeVersion
+	local stationType = definition.StationType
+	if typeof(recipeId) ~= "string" or #recipeId < 1 or #recipeId > MAX_ID_LENGTH
+		or typeof(recipeVersion) ~= "string" or #recipeVersion < 1 or #recipeVersion > MAX_ID_LENGTH
+		or typeof(stationType) ~= "string" or #stationType < 1 or #stationType > MAX_ID_LENGTH then
+		return nil, "InvalidRecipeIdentity"
+	end
+	if definition.OperationSchemaVersion ~= 1 then
+		return nil, "UnsupportedOperationSchemaVersion"
+	end
+	if definition.CraftMode ~= "InstantAtomic" then
+		return nil, "UnsupportedCraftMode"
+	end
+
+	local phases, phaseReason = validateStringArray(definition.AllowedPhases, VALID_PHASES)
+	if phases == nil then return nil, phaseReason or "InvalidRecipePhases" end
+	local roles, roleReason = validateStringArray(definition.AllowedRoles)
+	if roles == nil then return nil, roleReason or "InvalidRecipeRoles" end
+	local maps, mapReason = validateStringArray(definition.AllowedMaps)
+	if maps == nil then return nil, mapReason or "InvalidRecipeMaps" end
+	local inputs, inputReason = normalizeItemLines(definition.Inputs)
+	if inputs == nil then return nil, inputReason or "InvalidRecipeInputs" end
+	local outputs, outputReason = normalizeItemLines(definition.Outputs)
+	if outputs == nil then return nil, outputReason or "InvalidRecipeOutputs" end
+
+	return table.freeze({
+		RecipeId = recipeId,
+		RecipeVersion = recipeVersion,
+		CatalogVersion = catalogVersion,
+		OperationSchemaVersion = definition.OperationSchemaVersion,
+		CraftMode = definition.CraftMode,
+		StationType = stationType,
+		AllowedPhases = table.freeze(phases),
+		AllowedRoles = table.freeze(roles),
+		AllowedMaps = table.freeze(maps),
+		Inputs = table.freeze(inputs),
+		Outputs = table.freeze(outputs),
+	}), nil
+end
+
+local function validateProductionManifestHeader(matchContext: any, recipeManifest: any): (boolean, string?)
+	if typeof(matchContext) ~= "table" or typeof(recipeManifest) ~= "table" then
+		return false, "MatchContextAndRecipeManifestRequired"
+	end
+	if typeof(matchContext.MapId) ~= "string" or not isInteger(matchContext.MapVersion)
+		or recipeManifest.MapId ~= matchContext.MapId
+		or recipeManifest.MapVersion ~= matchContext.MapVersion then
+		return false, "RecipeManifestIdentityMismatch"
+	end
+	if recipeManifest.CatalogStatus ~= "Approved"
+		or recipeManifest.RuntimeReady ~= true
+		or recipeManifest.NumericTuningApproved ~= true
+		or recipeManifest.Purpose ~= "Production"
+		or not isInteger(recipeManifest.SchemaVersion) or recipeManifest.SchemaVersion < 1
+		or typeof(recipeManifest.CatalogVersion) ~= "string"
+		or #recipeManifest.CatalogVersion < 1 or #recipeManifest.CatalogVersion > MAX_ID_LENGTH
+		or typeof(recipeManifest.VersionBundle) ~= "table" then
+		return false, "RecipeCatalogNotProductionReady"
+	end
+	return true, nil
+end
+
+local function validateRecipeCatalog(recipeManifest: any): ({[string]: any}?, string?)
+	local source = recipeManifest.Recipes
+	if typeof(source) ~= "table" then return nil, "RecipeCatalogMissing" end
+	local count = 0
+	for key in pairs(source) do
+		if not isInteger(key) or key < 1 or key > MAX_CATALOG_RECIPES then
+			return nil, "InvalidRecipeCatalog"
+		end
+		count += 1
+	end
+	if count == 0 or count > MAX_CATALOG_RECIPES or #source ~= count then
+		return nil, "InvalidRecipeCatalog"
+	end
+	local recipes = {}
+	for _, rawRecipe in ipairs(source) do
+		local recipe, reason = validateRecipeDefinition(rawRecipe, recipeManifest.CatalogVersion)
+		if recipe == nil then return nil, reason end
+		if recipes[recipe.RecipeId] ~= nil then return nil, "DuplicateRecipeId" end
+		recipes[recipe.RecipeId] = recipe
+	end
+	return recipes, nil
+end
+
+local function getCharacterParts(player: Player): (Model?, BasePart?, Humanoid?)
+	local character = player.Character
+	if character == nil or not character:IsA("Model") then return nil, nil, nil end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if root == nil or not root:IsA("BasePart") or humanoid == nil then
+		return character, nil, humanoid
+	end
+	return character, root, humanoid
+end
+
+function CraftingService.NormalizeItemLines(lines: any): ({any}?, string?)
+	return normalizeItemLines(lines)
+end
+
+function CraftingService.ValidateRecipeDefinition(definition: any, catalogVersion: string): (any?, string?)
+	return validateRecipeDefinition(definition, catalogVersion)
+end
+
+function CraftingService.ValidateRecipeCatalog(recipeManifest: any): ({[string]: any}?, string?)
+	return validateRecipeCatalog(recipeManifest)
+end
+
+function CraftingService.ValidateProductionManifestHeader(matchContext: any, recipeManifest: any): (boolean, string?)
+	return validateProductionManifestHeader(matchContext, recipeManifest)
+end
+
+function CraftingService.GetNonReconcileStatus(operationStatus: string): string?
+	if operationStatus == "Ready" then return "Ready" end
+	if operationStatus == "Succeeded" then return "AlreadyApplied" end
+	if operationStatus == "Rejected" or operationStatus == "Conflict" or operationStatus == "Cancelled" then
+		return operationStatus
+	end
+	return nil
+end
+
 
 function CraftingService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
+	assert(dependencies.Workspace ~= nil, "WorkspaceRequired")
+	assert(dependencies.HttpService ~= nil, "HttpServiceRequired")
+	assert(dependencies.MapLoader ~= nil, "MapLoaderRequired")
 	assert(dependencies.InventoryService ~= nil, "InventoryServiceRequired")
-	assert(typeof(dependencies.MatchId) == "string" and #dependencies.MatchId <= 48 and dependencies.MatchId ~= "", "MatchIdRequired")
-	assert(typeof(dependencies.ValidatePlayer) == "function", "ValidatePlayerRequired")
-	assert(typeof(dependencies.GetPhase) == "function", "GetPhaseRequired")
-	assert(typeof(dependencies.Clock or os.time) == "function", "InvalidClock")
+	assert(dependencies.MovementValidator ~= nil, "MovementValidatorRequired")
+	assert(typeof(dependencies.GetPlayerContext) == "function", "GetPlayerContextRequired")
+	assert(typeof(dependencies.CanCraft) == "function", "CanCraftPolicyRequired")
+	assert(typeof(dependencies.ResolveStation) == "function", "ResolveStationRequired")
+	assert(typeof(dependencies.ConsumeRateLimit) == "function", "ConsumeRateLimitRequired")
+	assert(typeof(dependencies.EmitCraftCommitted) == "function", "EmitCraftCommittedRequired")
+	assert(typeof(dependencies.MapLoader.GetLoadedMap) == "function", "MapLoaderInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.GetInventorySnapshot) == "function", "InventorySnapshotInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.PreviewInventoryTransaction) == "function", "InventoryPreviewInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.ApplyInventoryTransaction) == "function", "InventoryTransactionInterfaceRequired")
+	assert(typeof(dependencies.InventoryService.GetTransactionStatus) == "function", "InventoryStatusInterfaceRequired")
+	assert(typeof(dependencies.MovementValidator.IsTrusted) == "function", "MovementTrustInterfaceRequired")
+	assert(typeof(dependencies.Players.GetPlayerByUserId) == "function", "PlayerLookupInterfaceRequired")
+	assert(typeof(dependencies.Workspace.Raycast) == "function", "WorldRaycastInterfaceRequired")
+
+	local policy = dependencies.Policy
+	assert(typeof(policy) == "table", "CraftingPolicyRequired")
+	assert(isInteger(policy.MaxClientRequestIdLength)
+		and policy.MaxClientRequestIdLength >= 1 and policy.MaxClientRequestIdLength <= 128,
+		"InvalidMaxClientRequestIdLength")
+	assert(isInteger(policy.MaxOperationsPerPlayer) and policy.MaxOperationsPerPlayer >= 1,
+		"InvalidMaxOperationsPerPlayer")
+	assert(isInteger(policy.MaxRevisionRetries) and policy.MaxRevisionRetries >= 0,
+		"InvalidMaxRevisionRetries")
+
 	local self = setmetatable({}, CraftingService)
 	self._players = dependencies.Players
+	self._workspace = dependencies.Workspace
+	self._http = dependencies.HttpService
+	self._mapLoader = dependencies.MapLoader
 	self._inventory = dependencies.InventoryService
-	self._matchId = dependencies.MatchId
-	self._clock = dependencies.Clock or os.time
-	self._validatePlayer = dependencies.ValidatePlayer
-	self._validateStation = dependencies.ValidateStation
-	self._getPhase = dependencies.GetPhase
-	self._catalog = {}
-	self._operations = {}
-	self._initialized = false
+	self._movement = dependencies.MovementValidator
+	self._getPlayerContext = dependencies.GetPlayerContext
+	self._canCraft = dependencies.CanCraft
+	self._resolveStation = dependencies.ResolveStation
+	self._consumeRateLimit = dependencies.ConsumeRateLimit
+	self._emitCraftCommitted = dependencies.EmitCraftCommitted
+	self._policy = table.freeze(table.clone(policy))
+	self._clock = dependencies.Clock or os.clock
+	assert(typeof(self._clock) == "function", "InvalidClock")
+	self._logger = dependencies.Logger
+	assert(self._logger == nil or typeof(self._logger) == "function", "InvalidLogger")
+	self._active = nil
+	self._requestsByPlayer = {}
+	self._requestCounts = {}
+	self._operationsById = {}
 	self._destroyed = false
-	self.CraftChanged = Instance.new("BindableEvent")
 	return self
 end
 
-function CraftingService:Initialize(matchContext: any, recipeCatalog: any)
-	if self._destroyed then return false, nil, "ServiceUnavailable" end
-	if self._initialized then return false, nil, "AlreadyInitialized" end
-	if typeof(matchContext) ~= "table" or matchContext.MatchId ~= self._matchId
-		or typeof(matchContext.MapId) ~= "string" or typeof(matchContext.MapVersion) ~= "string"
-		or typeof(recipeCatalog) ~= "table" then
-		return false, nil, "InvalidMatchContext"
+function CraftingService:_log(eventName: string, reason: string?)
+	if typeof(self._logger) == "function" then
+		task.defer(function() pcall(self._logger, eventName, reason) end)
 	end
-	local catalog = {}
-	for recipeId, recipe in pairs(recipeCatalog) do
-		if typeof(recipeId) ~= "string" or typeof(recipe) ~= "table"
-			or recipe.RecipeId ~= recipeId or typeof(recipe.RecipeVersion) ~= "string"
-			or typeof(recipe.Inputs) ~= "table" or typeof(recipe.Outputs) ~= "table"
-			or #recipe.Inputs == 0 or #recipe.Outputs == 0 then
-			return false, nil, "InvalidRecipeDefinition"
-		end
-		for _, line in ipairs(recipe.Inputs) do
-			if typeof(line) ~= "table" or typeof(line.ItemId) ~= "string" or not isInteger(line.Quantity) then
-				return false, nil, "InvalidRecipeInputs"
-			end
-		end
-		for _, line in ipairs(recipe.Outputs) do
-			if typeof(line) ~= "table" or typeof(line.ItemId) ~= "string" or not isInteger(line.Quantity) then
-				return false, nil, "InvalidRecipeOutputs"
-			end
-		end
-		catalog[recipeId] = copy(recipe)
+end
+
+function CraftingService:_getContext(player: Player): (any?, string?)
+	local ok, context = pcall(self._getPlayerContext, player)
+	if not ok or typeof(context) ~= "table" then return nil, "PlayerContextUnavailable" end
+	if context.UserId ~= player.UserId or context.InMatch ~= true
+		or typeof(context.MatchId) ~= "string"
+		or typeof(context.MapId) ~= "string"
+		or not isInteger(context.MapVersion)
+		or typeof(context.Phase) ~= "string"
+		or typeof(context.Role) ~= "string" then
+		return nil, "InvalidPlayerContext"
 	end
-	self._context = {
-		MatchId = self._matchId, MapId = matchContext.MapId,
-		MapVersion = matchContext.MapVersion, ConfigVersion = matchContext.ConfigVersion,
+	return context, nil
+end
+
+function CraftingService:Initialize(matchContext: any, recipeManifest: any)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if self._active ~= nil then return "Conflict", nil, "AlreadyInitialized" end
+	if typeof(matchContext) ~= "table" or typeof(matchContext.MatchId) ~= "string"
+		or #matchContext.MatchId < 1 or #matchContext.MatchId > MAX_ID_LENGTH then
+		return "Rejected", nil, "InvalidMatchContext"
+	end
+	local headerValid, headerReason = validateProductionManifestHeader(matchContext, recipeManifest)
+	if not headerValid then
+		return if headerReason == "RecipeManifestIdentityMismatch" then "Rejected" else "Unavailable",
+			nil, headerReason
+	end
+	local recipes, catalogReason = validateRecipeCatalog(recipeManifest)
+	if recipes == nil then return "Rejected", nil, catalogReason end
+	local mapModel, mapReason = self._mapLoader:GetLoadedMap(matchContext.MatchId)
+	if mapModel == nil or not mapModel:IsA("Model") then
+		return "Unavailable", nil, mapReason or "LoadedMapUnavailable"
+	end
+	self._active = {
+		MatchId = matchContext.MatchId,
+		MapId = matchContext.MapId,
+		MapVersion = matchContext.MapVersion,
+		MapModel = mapModel,
+		CatalogVersion = recipeManifest.CatalogVersion,
+		SchemaVersion = recipeManifest.SchemaVersion,
+		Recipes = recipes,
+		RecipeCount = 0,
 	}
-	self._catalog = catalog
-	self._initialized = true
-	return true, self:GetReadiness(self._matchId), nil
-end
-
-function CraftingService:_eligible(player: any, recipe: any, stationContext: any)
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
-		return false, "InvalidPlayer"
+	for _ in pairs(recipes) do self._active.RecipeCount += 1 end
+	local readinessStatus, readinessSnapshot, readinessReason = self:GetReadiness(matchContext.MatchId)
+	if readinessStatus ~= "Ready" then
+		self._active = nil
+		return "Unavailable", nil, readinessReason or "CraftingReadinessFailed"
 	end
-	local policyOk, ok, reason = pcall(self._validatePlayer, player, recipe)
-	if not policyOk then return false, "PlayerEligibilityPolicyError" end
-	if not ok then return false, reason or "PlayerNotEligible" end
-	local phaseOk, phase = pcall(self._getPhase)
-	if not phaseOk then return false, "MatchPhaseUnavailable" end
-	if typeof(recipe.AllowedPhases) == "table" and recipe.AllowedPhases[phase] ~= true then
-		return false, "PhaseNotAllowed"
-	end
-	if recipe.RequiredStationTag ~= nil then
-		if self._validateStation == nil then return false, "StationValidatorUnavailable" end
-		local stationCallOk, stationOk, stationReason = pcall(self._validateStation, player, stationContext, recipe)
-		if not stationCallOk then return false, "StationPolicyError" end
-		if not stationOk then return false, stationReason or "InvalidStation" end
-	end
-	return true, nil
-end
-
-function CraftingService:GetRecipeSnapshot(recipeId: string, playerContext: any)
-	if not self._initialized or self._destroyed then return nil, "ServiceUnavailable" end
-	local recipe = self._catalog[recipeId]
-	if recipe == nil then return nil, "RecipeNotFound" end
-	return {
-		RecipeId = recipe.RecipeId, RecipeVersion = recipe.RecipeVersion,
-		DisplayName = recipe.DisplayName or recipeId, Description = recipe.Description or "",
-		Category = recipe.Category or "General", Inputs = copy(recipe.Inputs),
-		Outputs = copy(recipe.Outputs), RequiredStationTag = recipe.RequiredStationTag,
-	}, nil
-end
-
-function CraftingService:GetAvailableRecipeSnapshots(player: any)
-	if not self._initialized then return nil, "ServiceUnavailable" end
-	local result = {}
-	for recipeId in pairs(self._catalog) do
-		local snapshot = self:GetRecipeSnapshot(recipeId, nil)
-		if snapshot ~= nil then table.insert(result, snapshot) end
-	end
-	table.sort(result, function(a, b) return a.RecipeId < b.RecipeId end)
-	return result, nil
-end
-
-function CraftingService:CanCraft(player: any, recipeId: string, stationContext: any)
-	if not self._initialized or self._destroyed then return false, "ServiceUnavailable" end
-	local recipe = self._catalog[recipeId]
-	if recipe == nil then return false, "RecipeNotFound" end
-	local eligible, reason = self:_eligible(player, recipe, stationContext)
-	if not eligible then return false, reason end
-	local snapshot, inventoryReason = self._inventory:GetInventorySnapshot(player)
-	if snapshot == nil then return false, inventoryReason end
-	local totals = {}
-	for _, stack in ipairs(snapshot.Items) do totals[stack.ItemId] = (totals[stack.ItemId] or 0) + stack.Quantity end
-	for _, input in ipairs(recipe.Inputs) do
-		if (totals[input.ItemId] or 0) < input.Quantity then return false, "InsufficientItems" end
-	end
-	return true, nil
-end
-
-function CraftingService:_operationSnapshot(record: any)
-	return {
-		MatchId = record.MatchId, UserId = record.UserId, RequestId = record.RequestId,
-		OperationId = record.OperationId, RecipeId = record.RecipeId,
-		RecipeVersion = record.RecipeVersion, State = record.State,
-		Status = record.Status, InventoryRevision = record.InventoryRevision,
-		CreatedAt = record.CreatedAt, CompletedAt = record.CompletedAt,
-		Reason = record.Reason,
-	}
-end
-
-function CraftingService:BeginCraft(player: any, recipeId: string, stationContext: any, requestId: string)
-	if not self._initialized or self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
-	if not validId(requestId) then return "Rejected", nil, "InvalidRequestId" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
-		return "Rejected", nil, "InvalidPlayer"
-	end
-	local recipe = self._catalog[recipeId]
-	if recipe == nil then return "Rejected", nil, "RecipeNotFound" end
-	local stationFingerprint = canonical(stationContext)
-	if stationFingerprint == nil then return "Rejected", nil, "InvalidStationContext" end
-	local fingerprint = recipeId .. "|" .. recipe.RecipeVersion .. "|" .. stationFingerprint
-	local key = tostring(player.UserId) .. "|" .. requestId
-	local previous = self._operations[key]
-	if previous ~= nil then
-		if previous.Fingerprint ~= fingerprint then return "Conflict", self:_operationSnapshot(previous), "RequestPayloadMismatch" end
-		local replayStatus = if previous.State == "Ready" or previous.State == "Completed" or previous.State == "Cancelled"
-			then "AlreadyApplied" else previous.Status
-		return replayStatus, self:_operationSnapshot(previous), previous.Reason
-	end
-	local count = 0
-	for _ in pairs(self._operations) do count += 1 end
-	if count >= MAX_OPERATIONS then return "Unavailable", nil, "CraftLedgerFull" end
-	local canCraft, canReason = self:CanCraft(player, recipeId, stationContext)
-	if not canCraft then return "Rejected", nil, canReason end
-	local inventorySnapshot, snapshotReason = self._inventory:GetInventorySnapshot(player)
-	if inventorySnapshot == nil then return "Unavailable", nil, snapshotReason end
-	local operationId = self._matchId .. ":craft:" .. tostring(player.UserId) .. ":" .. requestId
-	local record = {
-		MatchId = self._matchId, UserId = player.UserId, RequestId = requestId,
-		OperationId = operationId, RecipeId = recipeId, RecipeVersion = recipe.RecipeVersion,
-		Recipe = copy(recipe), StationContext = copy(stationContext),
-		Fingerprint = fingerprint, Status = "Succeeded", State = "Ready",
-		InventoryRevision = inventorySnapshot.Revision, CreatedAt = self._clock(),
-	}
-	self._operations[key] = record
-	self.CraftChanged:Fire("CraftReady", self:_operationSnapshot(record))
-	return "Succeeded", self:_operationSnapshot(record), nil
-end
-
-function CraftingService:CommitCraft(player: any, requestId: string)
-	if not self._initialized or self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
-		or not validId(requestId) then
-		return "Rejected", nil, "InvalidCraftCommit"
-	end
-	local key = tostring(player.UserId) .. "|" .. requestId
-	local record = self._operations[key]
-	if record == nil then return "Rejected", nil, "CraftOperationNotFound" end
-	if record.State == "Completed" then return "AlreadyApplied", self:_operationSnapshot(record), nil end
-	if record.State == "Cancelled" then return "Rejected", self:_operationSnapshot(record), "CraftCancelled" end
-	if record.State == "Rejected" then return "Rejected", self:_operationSnapshot(record), record.Reason or "CraftRejected" end
-	if record.State == "Committing" then return "Pending", self:_operationSnapshot(record), "CraftCommitInProgress" end
-	if record.State == "PendingReconciliation" then
-		local status, snapshot, result = self._inventory:GetTransactionStatus(player, record.OperationId)
-		if status == "Succeeded" or status == "AlreadyApplied" then
-			record.Status = "Succeeded"
-			record.State = "Completed"
-			record.InventoryRevision = if snapshot then snapshot.Revision else record.InventoryRevision
-			record.CompletedAt = self._clock()
-			record.Reason = nil
-			self.CraftChanged:Fire("CraftCompleted", self:_operationSnapshot(record))
-			return "AlreadyApplied", self:_operationSnapshot(record), nil
-		end
-		if status == "Rejected" and result == "OperationNotFound" then
-			record.Status = "Succeeded"
-			record.State = "Ready"
-			record.Reason = nil
-			return self:CommitCraft(player, requestId)
-		end
-		if status == "Rejected" then
-			record.Status = "Rejected"
-			record.State = "Rejected"
-			record.Reason = result
-			return "Rejected", self:_operationSnapshot(record), result
-		end
-		return "Pending", self:_operationSnapshot(record), result or "CraftOutcomeUncertain"
-	end
-	if record.State ~= "Ready" then return "Conflict", self:_operationSnapshot(record), "CraftNotCommittable" end
-	record.State = "Committing"
-	record.Status = "Pending"
-	local recipe = self._catalog[record.RecipeId]
-	if recipe == nil or recipe.RecipeVersion ~= record.RecipeVersion then
-		record.Status = "Rejected"
-		record.State = "Rejected"
-		record.Reason = "RecipeVersionUnavailable"
-		return "Rejected", self:_operationSnapshot(record), record.Reason
-	end
-	local eligible, eligibleReason = self:_eligible(player, recipe, record.StationContext)
-	if not eligible then
-		record.Status = "Rejected"
-		record.State = "Rejected"
-		record.Reason = eligibleReason
-		return "Rejected", self:_operationSnapshot(record), eligibleReason
-	end
-	local snapshot, snapshotReason = self._inventory:GetInventorySnapshot(player)
-	if snapshot == nil then
-		record.Status = "Unavailable"
-		record.State = "Ready"
-		record.Reason = snapshotReason
-		return "Unavailable", self:_operationSnapshot(record), snapshotReason
-	end
-	local status, updatedSnapshot, result = self._inventory:ApplyInventoryTransaction(
-		player, record.OperationId, snapshot.Revision, recipe.Inputs, recipe.Outputs,
-		"CraftingService", { RecipeId = record.RecipeId, RecipeVersion = record.RecipeVersion }
-	)
-	if status == "Conflict" then
-		local refreshed = self._inventory:GetInventorySnapshot(player)
-		if refreshed ~= nil then
-			status, updatedSnapshot, result = self._inventory:ApplyInventoryTransaction(
-				player, record.OperationId, refreshed.Revision, recipe.Inputs, recipe.Outputs,
-				"CraftingService", { RecipeId = record.RecipeId, RecipeVersion = record.RecipeVersion }
-			)
-		end
-	end
-	record.Status = status
-	record.InventoryRevision = if updatedSnapshot then updatedSnapshot.Revision else record.InventoryRevision
-	record.Reason = if status == "Succeeded" or status == "AlreadyApplied" then nil else result
-	if status == "Succeeded" or status == "AlreadyApplied" then
-		record.State = "Completed"
-		record.CompletedAt = self._clock()
-		self.CraftChanged:Fire("CraftCompleted", self:_operationSnapshot(record))
-	elseif status == "Pending" or status == "Unavailable" then
-		record.State = "PendingReconciliation"
-		self.CraftChanged:Fire("CraftPendingReconciliation", self:_operationSnapshot(record))
-	elseif status == "Conflict" then
-		record.State = "Ready"
-		self.CraftChanged:Fire("CraftConflict", self:_operationSnapshot(record))
-	else
-		record.State = "Rejected"
-		self.CraftChanged:Fire("CraftRejected", self:_operationSnapshot(record))
-	end
-	return status, self:_operationSnapshot(record), record.Reason
-end
-
-function CraftingService:GetCraftStatus(matchId: string, userId: number, requestId: string)
-	if matchId ~= self._matchId or not isInteger(userId) or not validId(requestId) then
-		return "Rejected", nil, "InvalidCraftIdentity"
-	end
-	local record = self._operations[tostring(userId) .. "|" .. requestId]
-	if record == nil then return "Rejected", nil, "OperationNotFound" end
-	return record.Status, self:_operationSnapshot(record), record.Reason
-end
-
-function CraftingService:CancelCraft(player: any, requestId: string, reason: string)
-	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players
-		or not validId(requestId) then return "Rejected", nil, "InvalidCraftCancellation" end
-	local record = self._operations[tostring(player.UserId) .. "|" .. requestId]
-	if record == nil then return "Rejected", nil, "CraftOperationNotFound" end
-	if record.State == "Ready" then
-		record.State = "Cancelled"
-		record.Status = "Succeeded"
-		record.Reason = reason
-		self.CraftChanged:Fire("CraftCancelled", self:_operationSnapshot(record))
-		return "Succeeded", self:_operationSnapshot(record), nil
-	end
-	if record.State == "Completed" then return "Rejected", self:_operationSnapshot(record), "CraftAlreadyCommitted" end
-	return "Conflict", self:_operationSnapshot(record), "CraftNotCancellable"
-end
-
-function CraftingService:ReconcilePendingOperations()
-	local pending = {}
-	for _, record in pairs(self._operations) do
-		if record.State == "PendingReconciliation" then
-			local player = self._players:GetPlayerByUserId(record.UserId)
-			if player ~= nil then
-				local status, snapshot, result = self._inventory:GetTransactionStatus(player, record.OperationId)
-				if status == "Succeeded" or status == "AlreadyApplied" then
-					record.Status = "Succeeded"
-					record.State = "Completed"
-					record.InventoryRevision = if snapshot then snapshot.Revision else record.InventoryRevision
-					record.CompletedAt = self._clock()
-					record.Reason = nil
-				elseif status == "Rejected" and result == "OperationNotFound" then
-					record.Status = "Succeeded"
-					record.State = "Ready"
-					record.Reason = nil
-				elseif status == "Rejected" then
-					record.Status = "Rejected"
-					record.State = "Rejected"
-					record.Reason = result
-				end
-			end
-			table.insert(pending, self:_operationSnapshot(record))
-		end
-	end
-	return pending, nil
+	return "Ready", readinessSnapshot, nil
 end
 
 function CraftingService:GetReadiness(matchId: string)
-	if self._destroyed or not self._initialized or matchId ~= self._matchId then
-		return { Ready = false, Reason = "NotInitialized" }
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	local active = self._active
+	if active == nil then return "Unavailable", nil, "CraftingServiceNotInitialized" end
+	if matchId ~= active.MatchId then return "Rejected", nil, "MatchContextMismatch" end
+	if active.MapModel.Parent == nil then return "Unavailable", nil, "ActiveMapUnavailable" end
+	return "Ready", table.freeze({
+		MatchId = active.MatchId,
+		MapId = active.MapId,
+		MapVersion = active.MapVersion,
+		CatalogVersion = active.CatalogVersion,
+		RecipeCount = active.RecipeCount,
+		CraftMode = "InstantAtomic",
+	}), nil
+end
+
+function CraftingService:_resolveStation(context: any, recipe: any, stationRef: any): (any?, string?)
+	if recipe.StationType == "None" then
+		if stationRef ~= nil and stationRef ~= "" then return nil, "UnexpectedStationReference" end
+		return { StationRef = "", StationId = "", StationType = "None", Part = nil, Radius = 0 }, nil
 	end
-	local count = 0
-	for _ in pairs(self._catalog) do count += 1 end
-	return { Ready = count > 0, MatchId = self._matchId, MapId = self._context.MapId, RecipeCount = count,
-		Reason = if count > 0 then nil else "RecipeCatalogEmpty" }
+	if typeof(stationRef) ~= "string" or #stationRef < 1 or #stationRef > MAX_ID_LENGTH then
+		return nil, "InvalidStationReference"
+	end
+	local active = self._active
+	if active == nil then return nil, "CraftingServiceNotInitialized" end
+	local ok, part = pcall(
+		self._resolveStation,
+		context.MatchId,
+		context.MapVersion,
+		active.MapModel,
+		stationRef,
+		recipe
+	)
+	if not ok or part == nil or typeof(part) ~= "Instance" or not part:IsA("BasePart") then
+		return nil, "CraftStationUnavailable"
+	end
+	if not part:IsDescendantOf(active.MapModel) or part.Anchored ~= true or part.CanQuery ~= true then
+		return nil, "InvalidCraftStationPart"
+	end
+	if part:GetAttribute("AfterlifeCraftStationId") ~= stationRef
+		or part:GetAttribute("AfterlifeCraftStationType") ~= recipe.StationType then
+		return nil, "CraftStationMarkerMismatch"
+	end
+	local radius = part:GetAttribute("AfterlifeCraftInteractionRadius")
+	if not isFiniteNumber(radius) or radius <= 0 then return nil, "CraftStationInteractionRadiusMissing" end
+	return {
+		StationRef = stationRef,
+		StationId = stationRef,
+		StationType = recipe.StationType,
+		Part = part,
+		Radius = radius,
+	}, nil
+end
+
+function CraftingService:_authorize(
+	player: Player,
+	context: any,
+	recipe: any,
+	stationRef: any,
+	consumeRateLimit: boolean
+): (any?, string?)
+	local active = self._active
+	if active == nil or context.MatchId ~= active.MatchId
+		or context.MapId ~= active.MapId or context.MapVersion ~= active.MapVersion then
+		return nil, "MatchContextMismatch"
+	end
+	if not table.find(recipe.AllowedMaps, context.MapId) then return nil, "RecipeNotAllowedOnMap" end
+	if not table.find(recipe.AllowedPhases, context.Phase) then return nil, "RecipeNotAllowedInPhase" end
+	if not table.find(recipe.AllowedRoles, context.Role) then return nil, "RecipeNotAllowedForRole" end
+
+	local policyOk, allowed, policyReason = pcall(self._canCraft, player, context, recipe)
+	if not policyOk or allowed ~= true then
+		return nil, if policyOk then tostring(policyReason or "CraftingNotAllowed") else "CraftPolicyError"
+	end
+	local movementOk, trusted, movementReason = pcall(self._movement.IsTrusted, self._movement, player)
+	if not movementOk or trusted ~= true then
+		return nil, if movementOk then tostring(movementReason or "MovementUntrusted") else "MovementValidatorError"
+	end
+
+	local character, root, humanoid = getCharacterParts(player)
+	if character == nil or root == nil or humanoid == nil or humanoid.Health <= 0 then
+		return nil, "CharacterUnavailable"
+	end
+	local station, stationReason = self:_resolveStation(context, recipe, stationRef)
+	if station == nil then return nil, stationReason end
+	if station.Part ~= nil then
+		local distance = (root.Position - station.Part.Position).Magnitude
+		if distance > station.Radius then return nil, "OutOfRange" end
+		local direction = station.Part.Position - root.Position
+		if direction.Magnitude > 0 then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { character }
+			params.IgnoreWater = true
+			local raycast = self._workspace:Raycast(root.Position, direction, params)
+			if raycast == nil or raycast.Instance ~= station.Part then return nil, "LineOfSightBlocked" end
+		end
+	end
+
+	if consumeRateLimit then
+		local rateOk, rateAllowed, rateReason = pcall(self._consumeRateLimit, player, context, self._clock())
+		if not rateOk or rateAllowed ~= true then
+			return nil, if rateOk then tostring(rateReason or "RateLimited") else "RateLimitUnavailable"
+		end
+	end
+	return station, nil
+end
+
+function CraftingService:_operationSnapshot(operation: any)
+	return table.freeze({
+		CraftOperationId = operation.CraftOperationId,
+		ClientRequestId = operation.ClientRequestId,
+		UserId = operation.UserId,
+		MatchId = operation.MatchId,
+		MapId = operation.MapId,
+		MapVersion = operation.MapVersion,
+		RecipeId = operation.RecipeId,
+		RecipeVersion = operation.RecipeVersion,
+		CatalogVersion = operation.CatalogVersion,
+		OperationSchemaVersion = operation.OperationSchemaVersion,
+		StationRef = operation.StationRef,
+		StationType = operation.StationType,
+		Inputs = safeCopy(operation.Inputs),
+		Outputs = safeCopy(operation.Outputs),
+		Status = operation.Status,
+		InventoryStatus = operation.InventoryStatus,
+		EventStatus = operation.EventStatus,
+		Preview = safeCopy(operation.Preview),
+		CraftResult = safeCopy(operation.CraftResult),
+		CreatedAt = operation.CreatedAt,
+		CompletedAt = operation.CompletedAt,
+		Reason = operation.Reason,
+	})
+end
+
+function CraftingService:_markFailure(operation: any, status: string, reason: string?): (string, any?, string?)
+	operation.Status = status
+	operation.InventoryStatus = status
+	operation.Reason = reason
+	return status, self:_operationSnapshot(operation), reason
+end
+
+function CraftingService:_emitCraftCommitted(operation: any): boolean
+	if operation.EventStatus == "Emitted" then return true end
+	local payload = table.freeze({
+		EventId = operation.CraftOperationId,
+		CraftOperationId = operation.CraftOperationId,
+		MatchId = operation.MatchId,
+		MapId = operation.MapId,
+		MapVersion = operation.MapVersion,
+		UserId = operation.UserId,
+		RecipeId = operation.RecipeId,
+		RecipeVersion = operation.RecipeVersion,
+		CatalogVersion = operation.CatalogVersion,
+		OperationSchemaVersion = operation.OperationSchemaVersion,
+		StationRef = operation.StationRef,
+		Inputs = safeCopy(operation.Inputs),
+		Outputs = safeCopy(operation.Outputs),
+		InventoryRevision = operation.InventoryRevision,
+	})
+	local ok, emitted, reason = pcall(self._emitCraftCommitted, payload)
+	if ok and emitted == true then
+		operation.EventStatus = "Emitted"
+		return true
+	end
+	operation.EventStatus = "Pending"
+	operation.Reason = if ok then tostring(reason or "CraftCommittedEventPending") else "CraftCommittedEventHandlerError"
+	self:_log("CraftCommittedEventPending", operation.Reason)
+	return false
+end
+
+function CraftingService:_completeInventoryCommit(operation: any, snapshot: any): (string, any?, string?)
+	operation.InventoryStatus = "Succeeded"
+	operation.InventoryRevision = if typeof(snapshot) == "table" then snapshot.Revision else nil
+	operation.CompletedAt = self._clock()
+	operation.CraftResult = table.freeze({
+		CraftOperationId = operation.CraftOperationId,
+		RecipeId = operation.RecipeId,
+		RecipeVersion = operation.RecipeVersion,
+		Inputs = safeCopy(operation.Inputs),
+		Outputs = safeCopy(operation.Outputs),
+		StationRef = operation.StationRef,
+		InventoryRevision = operation.InventoryRevision,
+	})
+	if self:_emitCraftCommitted(operation) then
+		operation.Status = "Succeeded"
+		operation.Reason = nil
+		return "Succeeded", self:_operationSnapshot(operation), nil
+	end
+	operation.Status = "Pending"
+	return "Pending", self:_operationSnapshot(operation), operation.Reason
+end
+
+function CraftingService:_applyInventory(operation: any, player: Player): (string, any?, string?)
+	for attempt = 0, self._policy.MaxRevisionRetries do
+		local snapshotCallOk, inventoryStatus, inventorySnapshot, inventoryReason = pcall(
+			self._inventory.GetInventorySnapshot,
+			self._inventory,
+			player
+		)
+		if not snapshotCallOk or inventoryStatus ~= "Succeeded"
+			or typeof(inventorySnapshot) ~= "table" or not isInteger(inventorySnapshot.Revision) then
+			operation.Status = "Pending"
+			operation.InventoryStatus = "Unavailable"
+			operation.Reason = if snapshotCallOk then tostring(inventoryReason or "InventorySnapshotUnavailable")
+				else "InventorySnapshotCallFailed"
+			return "Pending", self:_operationSnapshot(operation), operation.Reason
+		end
+
+		local applyCallOk, status, updatedSnapshot, resultOrReason = pcall(
+			self._inventory.ApplyInventoryTransaction,
+			self._inventory,
+			player,
+			operation.CraftOperationId,
+			inventorySnapshot.Revision,
+			operation.Inputs,
+			operation.Outputs,
+			"CraftingService",
+			{
+				RecipeId = operation.RecipeId,
+				RecipeVersion = operation.RecipeVersion,
+				CatalogVersion = operation.CatalogVersion,
+				StationRef = operation.StationRef,
+				OperationSchemaVersion = operation.OperationSchemaVersion,
+			}
+		)
+		if not applyCallOk then
+			operation.Status = "Pending"
+			operation.InventoryStatus = "Unavailable"
+			operation.Reason = "InventoryTransactionCallFailed"
+			return "Pending", self:_operationSnapshot(operation), operation.Reason
+		end
+		operation.InventoryStatus = status
+		if status == "Succeeded" or status == "AlreadyApplied" then
+			return self:_completeInventoryCommit(operation, updatedSnapshot)
+		end
+		if status == "Conflict" and resultOrReason == "InventoryRevisionConflict" then
+			if attempt < self._policy.MaxRevisionRetries then continue end
+			operation.Status = "Pending"
+			operation.Reason = "InventoryRevisionRetryBudgetExhausted"
+			return "Pending", self:_operationSnapshot(operation), operation.Reason
+		end
+		if status == "Rejected" then
+			local reason = if typeof(resultOrReason) == "table"
+				then tostring(resultOrReason.Reason or "InventoryTransactionRejected")
+				else tostring(resultOrReason or "InventoryTransactionRejected")
+			return self:_markFailure(operation, "Rejected", reason)
+		end
+		if status == "Conflict" then
+			return self:_markFailure(operation, "Conflict", tostring(resultOrReason or "InventoryConflict"))
+		end
+		operation.Status = "Pending"
+		operation.Reason = tostring(resultOrReason or status or "InventoryOutcomeUnknown")
+		return "Pending", self:_operationSnapshot(operation), operation.Reason
+	end
+	operation.Status = "Pending"
+	operation.Reason = "InventoryRevisionRetryBudgetExhausted"
+	return "Pending", self:_operationSnapshot(operation), operation.Reason
+end
+
+function CraftingService:_deliverPendingEvent(operation: any): (string, any?, string?)
+	if operation.InventoryStatus == "Succeeded" and operation.EventStatus ~= "Emitted" then
+		if self:_emitCraftCommitted(operation) then
+			operation.Status = "Succeeded"
+			operation.Reason = nil
+			return "Succeeded", self:_operationSnapshot(operation), nil
+		end
+	end
+	return "Pending", self:_operationSnapshot(operation), operation.Reason or "CraftPending"
+end
+
+function CraftingService:_reconcile(operation: any): (string, any?, string?)
+	local nonReconcileStatus = CraftingService.GetNonReconcileStatus(operation.Status)
+	if nonReconcileStatus ~= nil then
+		return nonReconcileStatus, self:_operationSnapshot(operation), operation.Reason
+	end
+	if operation.InventoryStatus == "Succeeded" then
+		return self:_deliverPendingEvent(operation)
+	end
+	local player = self._players:GetPlayerByUserId(operation.UserId)
+	if player == nil then return "Pending", self:_operationSnapshot(operation), "PlayerUnavailableForInventoryReconciliation" end
+
+	local statusCallOk, status, snapshot, resultOrReason = pcall(
+		self._inventory.GetTransactionStatus,
+		self._inventory,
+		player,
+		operation.CraftOperationId
+	)
+	if not statusCallOk then
+		operation.Status = "Pending"
+		operation.Reason = "InventoryStatusCallFailed"
+		return "Pending", self:_operationSnapshot(operation), operation.Reason
+	end
+	if status == "Succeeded" or status == "AlreadyApplied" then
+		return self:_completeInventoryCommit(operation, snapshot)
+	end
+	if status == "Rejected" and resultOrReason == "NotFound" then
+		return self:_applyInventory(operation, player)
+	end
+	if status == "Rejected" then
+		return self:_markFailure(
+			operation,
+			"Rejected",
+			if typeof(resultOrReason) == "table"
+				then tostring(resultOrReason.Reason or "InventoryTransactionRejected")
+				else tostring(resultOrReason or "InventoryTransactionRejected")
+		)
+	end
+	if status == "Conflict" then
+		return self:_markFailure(operation, "Conflict", tostring(resultOrReason or "InventoryConflict"))
+	end
+	operation.Status = "Pending"
+	operation.Reason = tostring(resultOrReason or status or "InventoryOutcomeUnknown")
+	return "Pending", self:_operationSnapshot(operation), operation.Reason
+end
+
+function CraftingService:BeginCraft(player: any, recipeId: string, stationRef: any, clientRequestId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	if typeof(recipeId) ~= "string" or #recipeId < 1 or #recipeId > MAX_ID_LENGTH
+		or typeof(clientRequestId) ~= "string" or #clientRequestId < 1
+		or #clientRequestId > self._policy.MaxClientRequestIdLength then
+		return "Rejected", nil, "InvalidCraftRequest"
+	end
+	local context, contextReason = self:_getContext(player)
+	if context == nil then return "Rejected", nil, contextReason end
+	local active = self._active
+	if active == nil then return "Unavailable", nil, "CraftingServiceNotInitialized" end
+	if context.MatchId ~= active.MatchId or context.MapId ~= active.MapId
+		or context.MapVersion ~= active.MapVersion then
+		return "Rejected", nil, "MatchContextMismatch"
+	end
+	local recipe = active.Recipes[recipeId]
+	if recipe == nil then return "Rejected", nil, "RecipeNotFound" end
+	local normalizedStationRef = if stationRef == nil then "" else stationRef
+	if typeof(normalizedStationRef) ~= "string" then return "Rejected", nil, "InvalidStationReference" end
+	local fingerprint = table.concat({
+		context.MatchId,
+		context.MapId,
+		tostring(context.MapVersion),
+		recipe.RecipeId,
+		recipe.RecipeVersion,
+		recipe.CatalogVersion,
+		normalizedStationRef,
+	}, "|")
+	local requests = self._requestsByPlayer[player.UserId]
+	local previousRequest = if requests ~= nil then requests[clientRequestId] else nil
+	if previousRequest ~= nil then
+		if previousRequest.Fingerprint ~= fingerprint then return "Conflict", nil, "ClientRequestPayloadConflict" end
+		local existing = self._operationsById[previousRequest.CraftOperationId]
+		if existing == nil then return "Unavailable", nil, "CraftOperationRecordMissing" end
+		if existing.Status == "Ready" then return "AlreadyReady", self:_operationSnapshot(existing), nil end
+		if existing.Status == "Pending" or existing.Status == "Committing" then
+			local status, snapshot, reason = self:_reconcile(existing)
+			return status, snapshot, reason
+		end
+		if existing.Status == "Succeeded" then return "AlreadyReady", self:_operationSnapshot(existing), nil end
+		return "Conflict", self:_operationSnapshot(existing), existing.Reason or "CraftRequestNotReusable"
+	end
+
+	local count = self._requestCounts[player.UserId] or 0
+	if count >= self._policy.MaxOperationsPerPlayer then
+		return "Unavailable", nil, "CraftOperationLedgerFull"
+	end
+	local station, stationReason = self:_authorize(player, context, recipe, normalizedStationRef, true)
+	if station == nil then return "Rejected", nil, stationReason end
+
+	local preview = nil
+	for attempt = 0, self._policy.MaxRevisionRetries do
+		local snapshotCallOk, status, snapshot, reason = pcall(
+			self._inventory.GetInventorySnapshot,
+			self._inventory,
+			player
+		)
+		if not snapshotCallOk or status ~= "Succeeded" or typeof(snapshot) ~= "table"
+			or not isInteger(snapshot.Revision) then
+			return "Unavailable", nil, if snapshotCallOk then tostring(reason or "InventorySnapshotUnavailable")
+				else "InventorySnapshotCallFailed"
+		end
+		local previewCallOk, previewStatus, previewResult, previewReason = pcall(
+			self._inventory.PreviewInventoryTransaction,
+			self._inventory,
+			player,
+			snapshot.Revision,
+			recipe.Inputs,
+			recipe.Outputs
+		)
+		if not previewCallOk then return "Unavailable", nil, "InventoryPreviewCallFailed" end
+		if previewStatus == "Succeeded" then
+			preview = previewResult
+			break
+		end
+		if previewStatus == "Conflict" and previewReason == "InventoryRevisionConflict"
+			and attempt < self._policy.MaxRevisionRetries then
+			continue
+		end
+		if previewStatus == "Conflict" then return "Conflict", nil, tostring(previewReason or "InventoryPreviewConflict") end
+		if previewStatus == "Rejected" then return "Rejected", nil, tostring(previewReason or "InventoryPreviewRejected") end
+		return "Unavailable", nil, tostring(previewReason or "InventoryPreviewUnavailable")
+	end
+	if preview == nil then return "Conflict", nil, "InventoryPreviewRetryBudgetExhausted" end
+
+	-- An injected authorization callback may yield. Recheck the request key and
+	-- operation capacity immediately before writing the new operation so two
+	-- concurrent retries cannot create separate CraftOperationIds.
+	local latestRequests = self._requestsByPlayer[player.UserId]
+	local racedRequest = if latestRequests ~= nil then latestRequests[clientRequestId] else nil
+	if racedRequest ~= nil then
+		if racedRequest.Fingerprint ~= fingerprint then
+			return "Conflict", nil, "ClientRequestPayloadConflict"
+		end
+		local racedOperation = self._operationsById[racedRequest.CraftOperationId]
+		if racedOperation == nil then return "Unavailable", nil, "CraftOperationRecordMissing" end
+		local racedStatus = CraftingService.GetNonReconcileStatus(racedOperation.Status)
+		if racedStatus == "Ready" then
+			return "AlreadyReady", self:_operationSnapshot(racedOperation), nil
+		end
+		if racedStatus == "AlreadyApplied" then
+			return "AlreadyReady", self:_operationSnapshot(racedOperation), nil
+		end
+		if racedStatus ~= nil then
+			return "Conflict", self:_operationSnapshot(racedOperation), racedOperation.Reason or "CraftRequestNotReusable"
+		end
+		return self:_reconcile(racedOperation)
+	end
+	local latestCount = self._requestCounts[player.UserId] or 0
+	if latestCount >= self._policy.MaxOperationsPerPlayer then
+		return "Unavailable", nil, "CraftOperationLedgerFull"
+	end
+
+	local guidOk, guid = pcall(self._http.GenerateGUID, self._http, false)
+	if not guidOk or typeof(guid) ~= "string" or #guid == 0 then
+		return "Unavailable", nil, "CraftOperationIdUnavailable"
+	end
+	local operationId = "craft:" .. guid
+	local operation = {
+		CraftOperationId = operationId,
+		ClientRequestId = clientRequestId,
+		UserId = player.UserId,
+		MatchId = context.MatchId,
+		MapId = context.MapId,
+		MapVersion = context.MapVersion,
+		RecipeId = recipe.RecipeId,
+		RecipeVersion = recipe.RecipeVersion,
+		CatalogVersion = recipe.CatalogVersion,
+		OperationSchemaVersion = recipe.OperationSchemaVersion,
+		StationRef = station.StationRef,
+		StationType = station.StationType,
+		Inputs = safeCopy(recipe.Inputs),
+		Outputs = safeCopy(recipe.Outputs),
+		Preview = safeCopy(preview),
+		Status = "Ready",
+		InventoryStatus = "NotStarted",
+		EventStatus = "NotEmitted",
+		CraftResult = nil,
+		CreatedAt = self._clock(),
+		CompletedAt = nil,
+		Reason = nil,
+	}
+	self._operationsById[operationId] = operation
+	if requests == nil then
+		requests = {}
+		self._requestsByPlayer[player.UserId] = requests
+	end
+	requests[clientRequestId] = {
+		Fingerprint = fingerprint,
+		CraftOperationId = operationId,
+	}
+	self._requestCounts[player.UserId] = count + 1
+	return "Ready", self:_operationSnapshot(operation), nil
+end
+
+function CraftingService:CommitCraft(player: any, craftOperationId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	local operation = self._operationsById[craftOperationId]
+	if operation == nil then return "Rejected", nil, "CraftOperationNotFound" end
+	if operation.UserId ~= player.UserId then return "Rejected", nil, "CraftOperationOwnerMismatch" end
+	if operation.Status == "Succeeded" then return "AlreadyApplied", self:_operationSnapshot(operation), nil end
+	if operation.Status == "Cancelled" then return "Rejected", self:_operationSnapshot(operation), "CraftCancelled" end
+	if operation.Status == "Rejected" or operation.Status == "Conflict" then
+		return operation.Status, self:_operationSnapshot(operation), operation.Reason
+	end
+	if operation.Status == "Pending" or operation.Status == "Committing"
+		or operation.InventoryStatus == "Succeeded" then
+		return self:_reconcile(operation)
+	end
+	if operation.Status ~= "Ready" then return "Conflict", self:_operationSnapshot(operation), "CraftNotReady" end
+
+	local context, contextReason = self:_getContext(player)
+	if context == nil then return "Rejected", nil, contextReason end
+	local active = self._active
+	local recipe = if active ~= nil then active.Recipes[operation.RecipeId] else nil
+	if recipe == nil or context.MatchId ~= operation.MatchId
+		or context.MapId ~= operation.MapId or context.MapVersion ~= operation.MapVersion
+		or recipe.RecipeVersion ~= operation.RecipeVersion
+		or recipe.CatalogVersion ~= operation.CatalogVersion then
+		return self:_markFailure(operation, "Rejected", "CraftContextOrRecipeChanged")
+	end
+	local station, stationReason = self:_authorize(player, context, recipe, operation.StationRef, false)
+	if station == nil then return self:_markFailure(operation, "Rejected", stationReason) end
+	-- A cancellation may have won while an injected authorization policy yielded.
+	if operation.Status ~= "Ready" then
+		if operation.Status == "Cancelled" then return "Rejected", self:_operationSnapshot(operation), "CraftCancelled" end
+		return "Pending", self:_operationSnapshot(operation), "CraftStateChangedDuringAuthorization"
+	end
+	operation.Status = "Committing"
+	return self:_applyInventory(operation, player)
+end
+
+function CraftingService:GetCraftStatus(matchId: string, userId: number, craftOperationId: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(matchId) ~= "string" or not isInteger(userId) or userId <= 0
+		or typeof(craftOperationId) ~= "string" then
+		return "Rejected", nil, "InvalidCraftStatusQuery"
+	end
+	local operation = self._operationsById[craftOperationId]
+	if operation == nil then return "Rejected", nil, "CraftOperationNotFound" end
+	if operation.MatchId ~= matchId or operation.UserId ~= userId then
+		return "Rejected", nil, "CraftOperationIdentityMismatch"
+	end
+	return self:_reconcile(operation)
+end
+
+function CraftingService:CancelCraft(player: any, craftOperationId: string, reason: string)
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then
+		return "Rejected", nil, "InvalidPlayer"
+	end
+	if typeof(reason) ~= "string" or #reason < 1 or #reason > MAX_ID_LENGTH then
+		return "Rejected", nil, "InvalidCancellationReason"
+	end
+	local operation = self._operationsById[craftOperationId]
+	if operation == nil then return "Rejected", nil, "CraftOperationNotFound" end
+	if operation.UserId ~= player.UserId then return "Rejected", nil, "CraftOperationOwnerMismatch" end
+	if operation.Status == "Cancelled" then return "AlreadyCancelled", self:_operationSnapshot(operation), nil end
+	if operation.Status == "Succeeded" or operation.InventoryStatus == "Succeeded" then
+		return "Conflict", self:_operationSnapshot(operation), "CraftAlreadyCommitted"
+	end
+	if operation.Status == "Pending" or operation.Status == "Committing" then
+		return "Pending", self:_operationSnapshot(operation), "CraftOutcomeMustBeReconciled"
+	end
+	if operation.Status ~= "Ready" then
+		return "Rejected", self:_operationSnapshot(operation), operation.Reason or "CraftNotCancellable"
+	end
+	operation.Status = "Cancelled"
+	operation.Reason = reason
+	return "Cancelled", self:_operationSnapshot(operation), nil
+end
+
+function CraftingService:GetReadinessSnapshot(matchId: string)
+	return self:GetReadiness(matchId)
 end
 
 function CraftingService:DestroyMatch(matchId: string, reason: string)
-	if matchId ~= self._matchId then return false, "MatchIdMismatch" end
-	self._initialized = false
-	table.clear(self._catalog)
-	-- Keep operation results until service destruction for same-server retries.
-	return true, nil
+	if self._destroyed then return "Unavailable", nil, "ServiceUnavailable" end
+	if typeof(matchId) ~= "string" or typeof(reason) ~= "string" or #reason < 1 or #reason > MAX_ID_LENGTH then
+		return "Rejected", nil, "InvalidDestroyRequest"
+	end
+	if self._active == nil then return "Succeeded", { Destroyed = false }, nil end
+	if self._active.MatchId ~= matchId then return "Rejected", nil, "MatchContextMismatch" end
+	local pending = 0
+	local cancelled = 0
+	local completed = 0
+	for _, operation in pairs(self._operationsById) do
+		if operation.MatchId == matchId then
+			if operation.Status == "Pending" or operation.Status == "Committing"
+				or operation.InventoryStatus == "Succeeded" and operation.EventStatus ~= "Emitted" then
+				pending += 1
+			elseif operation.Status == "Ready" then
+				operation.Status = "Cancelled"
+				operation.Reason = reason
+				cancelled += 1
+			elseif operation.Status == "Succeeded" then
+				completed += 1
+			end
+		end
+	end
+	if pending > 0 then
+		return "Pending", table.freeze({ PendingCrafts = pending }), "CraftReconciliationRequired"
+	end
+	local summary = table.freeze({
+		MatchId = matchId,
+		RecipeCount = self._active.RecipeCount,
+		CompletedCrafts = completed,
+		CancelledPreviews = cancelled,
+		Reason = reason,
+	})
+	self._active = nil
+	table.clear(self._requestsByPlayer)
+	table.clear(self._requestCounts)
+	table.clear(self._operationsById)
+	return "Succeeded", summary, nil
 end
 
 function CraftingService:Destroy()
-	if self._destroyed then return true end
+	if self._destroyed then return true, nil end
+	if self._active ~= nil then
+		local status, _, reason = self:DestroyMatch(self._active.MatchId, "ServiceDestroy")
+		if status ~= "Succeeded" then return false, reason or status end
+	end
 	self._destroyed = true
-	table.clear(self._catalog)
-	table.clear(self._operations)
-	self.CraftChanged:Destroy()
-	return true
+	return true, nil
 end
 
 return CraftingService
