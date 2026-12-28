@@ -41,7 +41,7 @@ run("ready map continues to template validation", function()
 			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
 		end,
 	})
-	local ok, _, reason = loader:LoadMap("HollowForest", "MATCH_002")
+	local ok, _, reason = loader:LoadMap("HollowForest", "MATCH-002")
 	expect(ok, false, "load")
 	expect(reason, "MapTemplatesMissing", "template gate")
 	expect(storageCalls, 1, "storage calls")
