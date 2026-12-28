@@ -50,7 +50,7 @@ The current loader removes server-only folders/markers from the Workspace clone 
 - Use stable, unique, versioned IDs for landmarks, routes, objective points, extraction points, resource nodes, shelters, hazard regions and connected wildfire regions.
 - Every required objective must be solo-completable. No required node may have a multi-player gate or depend on an optional node.
 - ObjectiveDefinitions must form a valid acyclic dependency graph with exactly one terminal FinalEscape node that has prerequisites.
-- Every objective definition must resolve to exactly one server-owned ObjectivePoint. Every extraction interaction must resolve to a server-owned ExtractionPoint.
+- Every non-FinalEscape objective definition must resolve to at least one server-owned ObjectivePoint with a valid ProximityPrompt and server-authored progress/cooldown attributes. FinalEscape must have no generic ObjectivePoint and must use the dedicated ExtractionPoints path. Every extraction interaction must resolve to a server-owned ExtractionPoint.
 - Every HazardZone referenced by a threat ability must exist in the same map version. No ability may target arbitrary client-selected geometry.
 - Disaster map manifests must use EnvironmentController mode, provide ControllerAnchor, and omit ThreatSpawn. Monster map manifests must use EmbodiedMonster mode, provide ThreatSpawn, and omit ControllerAnchor.
 - Required resources, recipes, shelter behavior, hazard counterplay, protected volumes, streaming boundaries, and objective fallback routes must be authored and validated before RuntimeReady.
