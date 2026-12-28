@@ -191,6 +191,29 @@ run("unsupported aggregate schema is not treated as a valid result", function()
 	repository:Destroy()
 end)
 
+run("unsupported schema blocks ledger mutation", function()
+	local repository, _, data, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	data["RESULT:MATCH_001"].SchemaVersion = "older-schema"
+	local status = repository:ClaimGrant(candidate.MatchId, "GRANT_101", "WORKER_A", 1)
+	expect(status, "UnsupportedSchema", "mutation schema guard")
+	repository:Destroy()
+end)
+
+run("return failure replay is idempotent", function()
+	local repository, _, _, candidate, plan = fixture()
+	repository:FinalizeResult(candidate, plan, "OP_FINALIZE_1", 0)
+	repository:CreateReturnObligations(candidate.MatchId, "return-policy-v1", 1)
+	repository:ClaimReturn(candidate.MatchId, 101, "RETURN_ATTEMPT_1", "WORKER_A", 2)
+	local first, aggregate = repository:RecordReturnFailure(candidate.MatchId, 101, "RETURN_ATTEMPT_1", "Transient", 3)
+	expect(first, "RetryEligible", "first failure")
+	local revision = aggregate.RecordRevision
+	local second, replay = repository:RecordReturnFailure(candidate.MatchId, 101, "RETURN_ATTEMPT_1", "Transient", revision)
+	expect(second, "RetryEligible", "failure replay")
+	expect(replay.RecordRevision, revision, "replay revision unchanged")
+	repository:Destroy()
+end)
+
 run("unknown update result remains pending", function()
 	local repository, store, _, candidate, plan = fixture()
 	store.FailUpdate = true
@@ -220,4 +243,4 @@ run("invalid result and reward plan are rejected before storage", function()
 	repository:Destroy()
 end)
 
-print(string.format("MatchResultsRepository self-test: %d/13 passed", passed))
+print(string.format("MatchResultsRepository self-test: %d/15 passed", passed))
