@@ -116,6 +116,9 @@
         },
         "MatchRuntimeServiceTest": {
           "$path": "tests/MatchRuntimeServiceTest.server.lua"
+        },
+        "MatchStartRetrySchedulerTest": {
+          "$path": "tests/MatchStartRetrySchedulerTest.server.lua"
         }
       }
     }
