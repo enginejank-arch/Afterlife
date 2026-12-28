@@ -103,6 +103,56 @@ assert(service._matches["hazard-pause-test"].IsPaused == false, "Successful retr
 local secondStatus, secondActive = service:GetHazardStatus("hazard-pause-test", "effect-02")
 assert(secondStatus == "Succeeded" and secondActive.ExpiresAt == 135, "Retry must preserve the original remaining duration")
 
+local appliedThird = apply("effect-03", 180)
+assert(appliedThird == "Succeeded", "Third hazard should commit")
+local currentMatch = service._matches["hazard-pause-test"]
+local savedDefinition = currentMatch.Definitions.TEST_PAUSE_EFFECT
+currentMatch.Definitions.TEST_PAUSE_EFFECT = nil
+local missingDefinitionStatus, _, missingDefinitionReason = service:ClearHazard(
+	"hazard-pause-test", "effect-03", "MissingAdapterTest"
+)
+assert(missingDefinitionStatus == "Unavailable"
+	and string.find(tostring(missingDefinitionReason), "HazardCleanupDefinitionUnavailable", 1, true) ~= nil,
+	"Missing clear adapter must preserve the cleanup obligation")
+assert(currentMatch.Effects["effect-03"].State == "Active",
+	"Missing clear adapter must not mark an effect as cleared")
+currentMatch.Definitions.TEST_PAUSE_EFFECT = savedDefinition
+
+local savedClear = savedDefinition.Clear
+savedDefinition.Clear = function() return false, "InjectedUndoFailure" end
+local failedUndoStatus, _, failedUndoReason = service:ClearHazard(
+	"hazard-pause-test", "effect-03", "UndoFailureTest"
+)
+assert(failedUndoStatus == "Unavailable" and failedUndoReason == "InjectedUndoFailure",
+	"Explicit adapter undo failure must remain visible")
+assert(currentMatch.Effects["effect-03"].State == "Active",
+	"Failed undo must not mark an effect as cleared")
+savedDefinition.Clear = savedClear
+
+local savedRegion = currentMatch.Regions.REGION_TEST
+currentMatch.Regions.REGION_TEST = nil
+local missingRegionStatus, _, missingRegionReason = service:ClearHazard(
+	"hazard-pause-test", "effect-03", "MissingRegionTest"
+)
+assert(missingRegionStatus == "Unavailable"
+	and string.find(tostring(missingRegionReason), "HazardCleanupRegionUnavailable", 1, true) ~= nil,
+	"Missing authored region must preserve the cleanup obligation")
+currentMatch.Regions.REGION_TEST = savedRegion
+
+local finalClear = service:ClearHazard("hazard-pause-test", "effect-03", "CleanupAfterRepair")
+assert(finalClear == "Succeeded", "Cleanup must succeed after authored reference is restored")
+
+local appliedFourth = apply("effect-04", 190)
+assert(appliedFourth == "Succeeded", "Fourth hazard should commit")
+local destroyDefinition = currentMatch.Definitions.TEST_PAUSE_EFFECT
+currentMatch.Definitions.TEST_PAUSE_EFFECT = nil
+local destroyedWhileMissing = service:DestroyMatch("hazard-pause-test", "MissingAdapterShutdownTest")
+assert(destroyedWhileMissing == false,
+	"DestroyMatch must not report successful teardown when a reversible adapter is missing")
+assert(currentMatch.Effects["effect-04"].State == "Active",
+	"DestroyMatch must preserve unresolved effect state after missing adapter")
+currentMatch.Definitions.TEST_PAUSE_EFFECT = destroyDefinition
+
 assert(service:DestroyMatch("hazard-pause-test", "TestComplete") == true, "Hazard match cleanup failed")
 assert(service:Destroy() == true, "Hazard service cleanup failed")
 zones:Destroy()
