@@ -34,7 +34,7 @@ for _, cueId in ipairs(requiredCues) do
 	if definition == nil then error("MissingRequiredCue:" .. cueId) end
 	if typeof(definition.Caption) ~= "string" or definition.Caption == "" then error("MissingCaption:" .. cueId) end
 	if definition.AssetId ~= nil then error("UnapprovedAssetIdMustRemainUnset:" .. cueId) end
-	if definition.AssetStatus ~= "Missing" or definition.PrototypeOnly ~= true then
+	if definition.AssetStatus ~= "Concept" or definition.PrototypeOnly ~= true then
 		error("UnrecordedAssetMustRemainPrototypeOnly:" .. cueId)
 	end
 end
