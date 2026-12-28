@@ -62,8 +62,8 @@ local objectiveSnapshot = {
 		ExtractionReady = true,
 	},
 	Objectives = {
-		{ ObjectiveId = "S_01", ObjectiveType = "Primary", ContributorUserIds = { 2001, 2001 } },
-		{ ObjectiveId = "T_01", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
+		{ ObjectiveId = "S_01", MapId = "HollowForest", ObjectiveType = "Primary", ContributorUserIds = { 2001, 2001 } },
+		{ ObjectiveId = "T_01", MapId = "HollowForest", ObjectiveType = "Threat", ContributorUserIds = { 1001 } },
 	},
 }
 
