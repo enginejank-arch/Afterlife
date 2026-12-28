@@ -129,7 +129,7 @@ local extractionMarker = Instance.new("Part")
 extractionMarker.Name = "ExtractionMarker"
 extractionMarker.Anchored = true
 extractionMarker.CanQuery = true
-extractionMarker.Position = root.Position
+extractionMarker.Position = root.Position + Vector3.new(0, 0, -2)
 extractionMarker:SetAttribute("ExtractionMarkerId", "ExitA")
 extractionMarker:SetAttribute("InteractionCooldownSeconds", 0)
 extractionMarker.Parent = extractionFolder
