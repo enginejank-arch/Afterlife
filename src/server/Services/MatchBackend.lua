@@ -718,7 +718,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 		or prepared.ReservedServerId == nil or prepared.PlaceId == nil then
 		return false, "InvalidPreparedMatch"
 	end
-	local key = operationKey(lobbyId, startToken) .. ":retry"
+	local key = lobbyId .. ":" .. startToken .. ":retry"
 	if self._inFlight[key] then return false, "Pending" end
 	self._inFlight[key] = true
 	local retryAttemptIds = {}
