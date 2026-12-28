@@ -107,6 +107,14 @@ local runtime = {
 		end
 		return true
 	end,
+	ValidateMapReadiness = function(_self, readinessContext, definitions)
+		return true, {
+				MatchId = readinessContext.MatchId,
+			MapId = readinessContext.MapId,
+			MapVersion = readinessContext.MapVersion,
+			AbilityProfileCount = #definitions,
+		}, nil
+	end,
 	SetMatchPaused = function(self, _matchId, paused)
 		self.RuntimePaused = paused
 		return true, nil
@@ -127,8 +135,11 @@ local service = ThreatService.new({
 		return kind .. "-" .. tostring(operationCounter)
 	end,
 })
-assert(service:Initialize(context, { Manifest = manifest }, roles, { Purpose = "Production" }) == "Succeeded",
-	"ThreatService initialization failed")
+local initializationStatus, _, initializationReason = service:Initialize(
+	context, { Manifest = manifest }, roles, { Purpose = "Production" }
+)
+assert(initializationStatus == "Succeeded",
+	"ThreatService initialization failed: " .. tostring(initializationStatus) .. ":" .. tostring(initializationReason))
 local initializedThreatSnapshot = service:GetThreatSnapshot(context.MatchId)
 assert(initializedThreatSnapshot ~= nil and initializedThreatSnapshot.RosterRevision == context.RosterRevision,
 	"Threat outcome snapshot must retain the exact initialized roster revision")
