@@ -10,6 +10,13 @@ local TransferAttemptCorrelation = require(script.Parent:WaitForChild("TransferA
 local MatchBackend = {}
 MatchBackend.__index = MatchBackend
 
+-- Failure callbacks are not guaranteed to be replayed by the platform. Retry
+-- the same durable attempt mutation a small bounded number of times; the
+-- transform remains idempotent because it is fenced by the exact attempt data.
+local MAX_FAILURE_RECORD_ATTEMPTS = 3
+local FAILURE_RECORD_BASE_DELAY = 0.5
+local FAILURE_RECORD_MAX_DELAY = 2
+
 local function isInteger(value: any): boolean
 	return typeof(value) == "number"
 		and value == value
@@ -430,30 +437,43 @@ end
 function MatchBackend:_recordTeleportFailure(lobbyId: string, matchId: string, userId: number, attemptData: any)
 	if not self:_isAvailable() then return end
 	local correlated = false
-	local updated = self:_write(lobbyId, function(previous)
+	local updated = nil
+	for attempt = 1, MAX_FAILURE_RECORD_ATTEMPTS do
 		correlated = false
-		if not TransferAttemptCorrelation.MatchesFailure(previous, attemptData, userId) then
-			return previous
-		end
-		correlated = true
-		local nextRecord = table.clone(previous)
-		nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
-		nextRecord.FailedUserIds[tostring(userId)] = true
-		nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
-		nextRecord.RetryingUserIds[tostring(userId)] = nil
+		updated = self:_write(lobbyId, function(previous)
+			correlated = false
+			if not TransferAttemptCorrelation.MatchesFailure(previous, attemptData, userId) then
+				return previous
+			end
+			correlated = true
+			local nextRecord = table.clone(previous)
+			nextRecord.FailedUserIds = copyMap(previous.FailedUserIds)
+			nextRecord.FailedUserIds[tostring(userId)] = true
+			nextRecord.RetryingUserIds = copyMap(previous.RetryingUserIds)
+			nextRecord.RetryingUserIds[tostring(userId)] = nil
 
-		-- A failed per-player attempt is not proof that the aggregate match was
-		-- never launched. Keep the attempt recoverable and retry only the exact
-		-- failed participant; do not reopen the full-roster launch path here.
-		if previous.State == "LaunchRequested" or previous.State == "Pending"
-			or previous.State == "NotLaunched" then
-			nextRecord.State = "Launched"
+			-- A failed per-player attempt is not proof that the aggregate match was
+			-- never launched. Keep the attempt recoverable and retry only the exact
+			-- failed participant; do not reopen the full-roster launch path here.
+			if previous.State == "LaunchRequested" or previous.State == "Pending"
+				or previous.State == "NotLaunched" then
+				nextRecord.State = "Launched"
+			end
+			nextRecord.UpdatedAt = self:_now()
+			return nextRecord
+		end)
+		if updated ~= nil or not self:_isAvailable() then break end
+		if attempt < MAX_FAILURE_RECORD_ATTEMPTS then
+			local delaySeconds = math.min(
+				FAILURE_RECORD_MAX_DELAY,
+				FAILURE_RECORD_BASE_DELAY * (2 ^ (attempt - 1))
+			)
+			local jitter = Random.new():NextNumber(0.8, 1.2)
+			task.wait(delaySeconds * jitter)
 		end
-		nextRecord.UpdatedAt = self:_now()
-		return nextRecord
-	end)
+	end
 	if updated == nil then
-		self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId })
+		self:_log("TeleportFailureRecordPending", { LobbyId = lobbyId, MatchId = matchId, UserId = userId })
 	elseif not correlated then
 		self:_log("StaleTeleportFailureIgnored", {
 			LobbyId = lobbyId,
