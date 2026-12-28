@@ -137,11 +137,15 @@ local runtime = ThreatAbilityRuntime.new({
 		GetReadiness = function() return true, nil end,
 	},
 	MovementService = {
+		Paused = false,
 		InitializeMatch = function() return true, {}, nil end,
 		GetReadiness = function() return true, nil end,
 		ApplyMovement = function() return "Succeeded", {}, nil end,
 		GetMovementStatus = function() return "Found", { Snapshot = {} }, nil end,
-		SetMatchPaused = function() return true, nil end,
+		SetMatchPaused = function(self, _matchId, paused)
+			self.Paused = paused
+			return true, nil
+		end,
 		DestroyMatch = function() return true, nil end,
 		Destroy = function() return true, nil end,
 	},
@@ -248,6 +252,41 @@ expect(staleCommitStatus, "Rejected", "stale phase commit")
 expect(staleCommitReason, "StaleThreatPhaseRevision", "stale phase reason")
 local phaseReleased = runtime:ReleaseReservation(context, phaseReservation, "PhaseChanged")
 expect(phaseReleased, true, "stale reservation release")
+
+-- Pause at an exact monotonic boundary: accrue up to pause, then freeze both
+-- resource regeneration and cooldown time until the controller resumes.
+resourcePolicy.RegenerationPerSecond = 1
+now = 12
+local paused, pauseReason = runtime:SetMatchPaused(context.MatchId, true)
+expect(paused, true, "runtime pause")
+expect(pauseReason, nil, "runtime pause reason")
+expect(runtime._movement.Paused, true, "embodied movement pause")
+local pausedResourceStatus, pausedResource = runtime:GetResourceSnapshot(context.MatchId, player.UserId)
+expect(pausedResourceStatus, "Found", "paused resource snapshot status")
+expect(pausedResource.Balance, 9, "resource accrued only until pause boundary")
+now = 112
+local stillPausedStatus, stillPaused = runtime:GetResourceSnapshot(context.MatchId, player.UserId)
+expect(stillPausedStatus, "Found", "resource while paused")
+expect(stillPaused.Balance, 9, "resource must not regenerate during pause")
+local forgedWhilePaused = runtime:ValidateAndReserve(
+	context, player, definition, nil, "CLIENT-PAUSED", "SERVER-PAUSED", "SERVER-PAUSED-EFFECT"
+)
+expect(forgedWhilePaused, "Rejected", "ability request while paused")
+local resumed, resumeReason = runtime:SetMatchPaused(context.MatchId, false)
+expect(resumed, true, "runtime resume")
+expect(resumeReason, nil, "runtime resume reason")
+expect(runtime._movement.Paused, false, "embodied movement resume")
+local cooldownDuringPause = runtime:ValidateAndReserve(
+	context, player, definition, nil, "CLIENT-COOLDOWN-PAUSE", "SERVER-COOLDOWN-PAUSE", "SERVER-COOLDOWN-PAUSE-EFFECT"
+)
+expect(cooldownDuringPause, "Rejected", "cooldown must retain remaining time across pause")
+now = 116
+local afterPauseReservationStatus, afterPauseReservation = runtime:ValidateAndReserve(
+	context, player, definition, nil, "CLIENT-AFTER-PAUSE", "SERVER-AFTER-PAUSE", "SERVER-AFTER-PAUSE-EFFECT"
+)
+expect(afterPauseReservationStatus, "Succeeded", "cooldown becomes ready after paused remaining time")
+local afterPauseReleased = runtime:ReleaseReservation(context, afterPauseReservation, "PauseClockTestComplete")
+expect(afterPauseReleased, true, "after-pause reservation refund")
 
 local destroyed, destroyReason = runtime:DestroyMatch(context.MatchId, "TestComplete")
 expect(destroyed, true, "runtime destroy")
