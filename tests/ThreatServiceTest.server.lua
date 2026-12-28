@@ -123,12 +123,20 @@ local runtime = {
 local roleService = { IsThreat = function(_self, player) return player.UserId == 1001 end }
 local now = 100
 local operationCounter = 0
+local function fakeDelay(_seconds, callback)
+	return { Callback = callback, Cancelled = false }
+end
+local function fakeCancel(thread)
+	thread.Cancelled = true
+end
 local service = ThreatService.new({
 	Players = {},
 	RoleService = roleService,
 	AbilityCatalog = catalog,
 	AbilityRuntime = runtime,
 	Now = function() return now end,
+	Delay = fakeDelay,
+	CancelDelay = fakeCancel,
 	IsPlayer = function(player) return typeof(player) == "table" and player.UserId ~= nil end,
 	OperationIdFactory = function(_matchId, _userId, _clientId, kind)
 		operationCounter += 1
@@ -197,12 +205,12 @@ local telegraphStatus, telegraphSnapshot = service:RequestAbility(player, abilit
 assert(telegraphStatus == "Pending" and telegraphSnapshot.State == "Telegraphing", "Telegraph should remain pending")
 local telegraphRecord = service._matches[context.MatchId].Requests[telegraphSnapshot.AbilityRequestId]
 local telegraphThread = telegraphRecord.TelegraphThread
-assert(typeof(telegraphThread) == "thread" and coroutine.status(telegraphThread) ~= "dead",
-	"Telegraph must retain its cancellable task.delay thread")
+assert(typeof(telegraphThread) == "table" and telegraphThread.Cancelled == false,
+	"Telegraph must retain its cancellable scheduled callback")
 local phaseStatus = service:ApplyMatchPhase(context.MatchId, "Results", 2)
 assert(phaseStatus == "Succeeded", "Phase transition failed")
-assert(coroutine.status(telegraphThread) == "dead",
-	"Phase transition must cancel the stale telegraph timer immediately")
+assert(telegraphThread.Cancelled == true and telegraphRecord.TelegraphThread == nil,
+	"Phase transition must cancel and release the stale telegraph timer immediately")
 runtime.CancelFailOnce = true
 local pendingCleanupStatus, pendingCleanupSnapshot = service:GetAbilityRequestStatus(context.MatchId, telegraphSnapshot.AbilityRequestId)
 assert(pendingCleanupStatus == "Pending" and pendingCleanupSnapshot.Stage == "Cleanup", "Failed telegraph cleanup must remain pending")
