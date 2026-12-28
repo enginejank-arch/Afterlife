@@ -1,7 +1,7 @@
 --!strict
 -- MatchRecordRepository tests with a deterministic DataStore double.
 local ServerScriptService = game:GetService("ServerScriptService")
-local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Repository = require(Services:WaitForChild("MatchRecordRepository"))
 
 local records = {}
