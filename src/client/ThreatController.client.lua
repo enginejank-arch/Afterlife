@@ -817,6 +817,14 @@ local function refresh()
 		clearAbilities()
 		return
 	end
+	local settingsPanel = matchHud:FindFirstChild("AccessibilitySettings", true)
+	if settingsPanel ~= nil and settingsPanel:IsA("GuiObject") and settingsPanel.Visible then
+		if GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(screenGui) then
+			GuiService.SelectedObject = nil
+		end
+		screenGui.Enabled = false
+		return
+	end
 	updateSettingsFocusLink(true)
 	local monster, monsterStatus = invokeSnapshot(MONSTER)
 	local disaster, disasterStatus = nil, nil
