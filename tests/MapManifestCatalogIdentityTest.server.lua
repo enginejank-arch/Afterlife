@@ -31,6 +31,29 @@ for _, mapId in ipairs(ids) do
 		local expected = string.format("%s_SURVIVOR_SPAWN_%02d", prefixes[mapId], index)
 		assert(candidates[index] == expected, "Canonical Survivor spawn identity mismatch: " .. expected)
 	end
+	local expectedResourceCounts = { HollowForest = 7, ForgottenValley = 8, RookeryFairgrounds = 7, AshglassFoundry = 7, CinderlineRidge = 8 }
+	assert(typeof(manifest.ResourceNodeIds) == "table" and #manifest.ResourceNodeIds == expectedResourceCounts[mapId],
+		"Canonical resource node identity count mismatch: " .. mapId)
+	local seenResourceNodeIds = {}
+	for _, nodeId in ipairs(manifest.ResourceNodeIds) do
+		assert(string.sub(nodeId, 1, 3) == prefixes[mapId] .. "_", "Resource node identity prefix mismatch")
+		assert(not seenResourceNodeIds[nodeId], "Duplicate resource node identity")
+		seenResourceNodeIds[nodeId] = true
+	end
+	local protected = manifest.ProtectedVolumes
+	assert(typeof(protected) == "table" and #protected == 2, "Exactly two canonical ProtectedVolumes identities required: " .. mapId)
+	assert(protected[1] == prefixes[mapId] .. "_SPAWN_PROTECTION_VOLUME", "Spawn ProtectedVolume identity mismatch: " .. mapId)
+	assert(protected[2] == prefixes[mapId] .. "_FIRST_OBJECTIVE_PROTECTION_VOLUME", "First-objective ProtectedVolume identity mismatch: " .. mapId)
+	assert(typeof(manifest.Interactions) == "table" and #manifest.Interactions == 6, "Six objective interactions required: " .. mapId)
+	local seenInteractionIds = {}
+	for _, interaction in ipairs(manifest.Interactions) do
+		assert(interaction.IntentType == "Objective" and interaction.TargetStableId == interaction.InteractionId,
+			"Objective interaction stable identity mismatch")
+		assert(not seenInteractionIds[interaction.InteractionId], "Duplicate objective interaction identity")
+		seenInteractionIds[interaction.InteractionId] = true
+		assert(interaction.ProgressAmount == nil and interaction.MaxDistance == nil and interaction.CooldownSeconds == nil,
+			"Unapproved interaction tuning must remain unset")
+	end
 end
 
 print("MapManifestCatalogIdentity self-test: passed")
