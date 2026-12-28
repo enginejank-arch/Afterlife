@@ -127,6 +127,7 @@ function Providers.new(dependencies: any)
 			ObjectiveService = dependencies.ObjectiveService,
 			RoleService = dependencies.RoleService,
 			IsPlayer = isPlayer,
+			MatchId = dependencies.MatchId,
 		})
 	end
 	if dependencies.InventoryService ~= nil then
