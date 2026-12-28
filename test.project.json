@@ -86,7 +86,16 @@
         },
         "CombatServiceTest": {
           "$path": "tests/CombatServiceTest.server.lua"
+        },
+        "MatchClientStateTest": {
+          "$path": "tests/MatchClientStateTest.server.lua"
         }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "MatchClientState": {
+        "$path": "src/match/client/MatchClientState.lua"
       }
     }
   }
