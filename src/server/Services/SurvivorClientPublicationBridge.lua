@@ -37,6 +37,10 @@ function Bridge.new(dependencies: any)
 		"InventoryChangedBindableEventRequired")
 	assert(isBindableEvent(dependencies.ObjectiveService and dependencies.ObjectiveService.ObjectiveChanged),
 		"ObjectiveChangedBindableEventRequired")
+	assert(isBindableEvent(dependencies.SurvivorStateService and dependencies.SurvivorStateService.StateChanged),
+		"SurvivorStateChangedBindableEventRequired")
+	assert(isBindableEvent(dependencies.CombatService and dependencies.CombatService.ParticipantChanged),
+		"CombatParticipantChangedBindableEventRequired")
 	assert(typeof(dependencies.GetPlayerMatchContext) == "function", "GetPlayerMatchContextRequired")
 	assert(typeof(dependencies.GetPlayersForMatch) == "function", "GetPlayersForMatchRequired")
 	assert(dependencies.IsPlayer == nil or typeof(dependencies.IsPlayer) == "function", "IsPlayerInvalid")
@@ -50,6 +54,8 @@ function Bridge.new(dependencies: any)
 	self._publisher = dependencies.Publisher
 	self._inventoryChanged = dependencies.InventoryService.InventoryChanged
 	self._objectiveChanged = dependencies.ObjectiveService.ObjectiveChanged
+	self._survivorStateChanged = dependencies.SurvivorStateService.StateChanged
+	self._combatParticipantChanged = dependencies.CombatService.ParticipantChanged
 	self._getPlayerMatchContext = dependencies.GetPlayerMatchContext
 	self._getPlayersForMatch = dependencies.GetPlayersForMatch
 	self._isPlayer = dependencies.IsPlayer or isPlayerInstance
@@ -59,6 +65,20 @@ function Bridge.new(dependencies: any)
 
 	table.insert(self._connections, self._inventoryChanged.Event:Connect(function(player: any)
 		self:_publishDomain(player, "Inventory", nil)
+	end))
+	table.insert(self._connections, self._survivorStateChanged.Event:Connect(function(matchId: any, userId: any)
+		if not self._destroyed and matchId == self._matchId and isPlayerInstance(userId) then
+			self:PublishParticipant(userId, "SurvivorState")
+		elseif not self._destroyed and matchId == self._matchId and typeof(userId) == "number"
+			and userId > 0 and userId % 1 == 0 then
+			self:_publishParticipantUser(matchId, userId, "SurvivorState")
+		end
+	end))
+	table.insert(self._connections, self._combatParticipantChanged.Event:Connect(function(matchId: any, userId: any)
+		if not self._destroyed and matchId == self._matchId and typeof(userId) == "number"
+			and userId > 0 and userId % 1 == 0 then
+			self:_publishParticipantUser(matchId, userId, "Combat")
+		end
 	end))
 	table.insert(self._connections, self._objectiveChanged.Event:Connect(function(
 		_eventType: any,
@@ -91,6 +111,17 @@ function Bridge.new(dependencies: any)
 	return self
 end
 
+function Bridge:_publishParticipantUser(matchId: string, userId: number, domainType: string)
+	if self._destroyed or matchId ~= self._matchId then return end
+	local ok, players = pcall(self._getPlayersForMatch, matchId)
+	if not ok or typeof(players) ~= "table" then return end
+	for _, player in ipairs(players) do
+		if self._isPlayer(player) and player.UserId == userId then
+			self:PublishParticipant(player, domainType)
+			return
+		end
+	end
+end
 function Bridge:_getContext(player: any, expectedMatchId: string?)
 	if self._destroyed or not self._isPlayer(player) then return nil end
 	local ok, context = pcall(self._getPlayerMatchContext, player)
