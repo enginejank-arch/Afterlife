@@ -425,3 +425,8 @@ Latest verified main checkpoint: 85d69d0eafd755e97544a9a22c025073ecdb4756. The r
 ## Reward outbox aggregate integrity and claim lease validation — 2026-12-28
 
 115. [[115 - AFTERLIFE Reward Outbox Aggregate Integrity and Claim Lease Validation]] — validates exact Result/RewardPlan/Grant/Ledger identity before any outbox claim or profile mutation; rejects missing/orphan grants, mismatched fingerprints, duplicate identities and malformed leases; aligns the legacy integration fixture to the current bounded retry and claim-release APIs.
+
+
+## Cross-domain outcome snapshot identity and phase consistency — 2026-12-28
+
+116. [[116 - AFTERLIFE Cross-Domain Outcome Snapshot Identity and Phase Consistency]] — pins ObjectiveService to MatchService's MapVersion/RosterRevision, adds Threat roster identity, rejects stale participant/objective/Threat projections before winner evaluation and immutable result construction, and adds canonical identity regression coverage.
