@@ -94,4 +94,4 @@ run("unavailable service folder blocks startup", function()
 	expect(report.Blockers[1], "ServiceFolderUnavailable", "service folder")
 end)
 
-print(string.format("MatchPlaceReadinessGate self-test: %d/5 passed", passed))
+print(string.format("MatchPlaceReadinessGate self-test: %d/6 passed", passed))
