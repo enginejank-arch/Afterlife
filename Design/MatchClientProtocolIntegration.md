@@ -54,6 +54,14 @@ It must return nil for players who are not admitted to an active match. It must 
 
 The current open service branches disagree on whether MapVersion is represented as a string or number. The publisher and client preserve either finite numeric or non-empty string identity without coercion. This is a temporary compatibility tolerance, not a final schema decision; service owners must canonicalize the field before production contract freeze.
 
+## Phase revision synchronization
+
+Agent 4's service stack now exposes `SurvivorStateService:ApplyMatchPhase(matchId, phase, phaseRevision)` and `CombatService:ApplyMatchPhase(matchId, phase, phaseRevision)`. Both enforce monotonic revisions, idempotent same-revision/same-phase replay and conflict on stale or same-revision/different-phase input. Survivor participant snapshots advance their PhaseRevision; CombatRevision advances on a committed phase change so stale effect envelopes are rejected.
+
+After MatchService commits a phase transition, the composition root must forward that exact phase and revision to SurvivorStateService, CombatService and ThreatService. Do not advance one service before the authoritative MatchService transition commits. The initial authoritative Phase and PhaseRevision should also be passed into service initialization.
+
+CombatService now exposes `GetParticipantCombatSnapshot(matchId, player)`. It validates the invoking player and returns only that player's Health, MaxHealth, active StatusId/RemainingSeconds, ParticipationState, participant revision, CombatRevision and PhaseRevision. It omits UserId, PolicyVersion and internal SourceEffectId. The service owner must still approve the client display mapping for StatusId values.
+
 ## Domain provider contract
 
 Each service owner registers its own stable DomainType exactly once:
