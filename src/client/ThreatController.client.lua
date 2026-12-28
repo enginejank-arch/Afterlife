@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 local HttpService = game:GetService("HttpService")
@@ -222,6 +223,9 @@ local selectedAim: Vector3? = nil
 local selectingTarget = false
 local lastRequestId: string? = nil
 local resultConnection: RBXScriptConnection? = nil
+local cameraMode: string? = nil
+local disasterCameraCFrame: CFrame? = nil
+local cameraKeys: {[Enum.KeyCode]: boolean} = {}
 
 local function clearAbilities()
 	for _, button in pairs(abilityButtons) do button:Destroy() end
@@ -327,10 +331,46 @@ local function updateAbilities(snapshot: any)
 	end
 end
 
+local function restorePlayerCamera()
+	if cameraMode ~= "Disaster" then return end
+	local camera = Workspace.CurrentCamera
+	if camera ~= nil then
+		camera.CameraType = Enum.CameraType.Custom
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid ~= nil then camera.CameraSubject = humanoid end
+	end
+	cameraMode = nil
+	disasterCameraCFrame = nil
+end
+
+local function initializeDisasterCamera(anchor: CFrame)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then return false end
+	if cameraMode ~= "Disaster" or disasterCameraCFrame == nil then
+		disasterCameraCFrame = anchor
+		cameraMode = "Disaster"
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = disasterCameraCFrame
+	return true
+end
+
 local function renderSnapshot(mode: string, snapshot: any)
 	currentSnapshot = snapshot
 	screenGui.Enabled = true
 	local match = snapshot.Match or {}
+	if mode == "Disaster" then
+		if typeof(match.ControllerAnchorCFrame) == "CFrame" then
+			if not initializeDisasterCamera(match.ControllerAnchorCFrame) then
+				statusLabel.Text = "Disaster camera is unavailable; controller anchor could not be loaded."
+			end
+		else
+			statusLabel.Text = "Disaster controller anchor is missing from this map manifest."
+		end
+	else
+		restorePlayerCamera()
+	end
 	local archetype = tostring(match.ThreatArchetypeId or snapshot.ThreatRole or "THREAT")
 	local controllerMode = tostring(match.ControllerMode or snapshot.ControllerMode or mode)
 	archetypeLabel.Text = archetype .. "  /  " .. controllerMode
@@ -372,7 +412,7 @@ local function renderSnapshot(mode: string, snapshot: any)
 		resourceLabel.Text = "RESOURCE: —"
 	end
 	if mode == "Disaster" then
-		instructions.Text = "ENVIRONMENT COMMAND: select a map region, then schedule a hazard."
+		instructions.Text = "ENVIRONMENT COMMAND: select a region; WASD pans, Q/E adjusts height, wheel zooms."
 		selectTargetButton.Text = selectingTarget and "TAP / CLICK A MAP REGION..." or "SELECT HAZARD REGION"
 	else
 		instructions.Text = "EMBODIED HUNTER: select a route point; the server validates range and line of sight."
@@ -406,6 +446,7 @@ local function refresh()
 	if selected == nil then
 		activeRemote = nil
 		currentSnapshot = nil
+		restorePlayerCamera()
 		screenGui.Enabled = false
 		clearAbilities()
 		return
@@ -439,6 +480,37 @@ local function refresh()
 	renderSnapshot(selected.Mode, selected.Snapshot)
 end
 
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode ~= Enum.KeyCode.Unknown then cameraKeys[input.KeyCode] = nil end
+end)
+
+UserInputService.InputChanged:Connect(function(input, processed)
+	if cameraMode ~= "Disaster" or disasterCameraCFrame == nil then return end
+	if input.UserInputType == Enum.UserInputType.MouseWheel then
+		local zoom = math.clamp(input.Position.Z, -1, 1)
+		disasterCameraCFrame += disasterCameraCFrame.LookVector * zoom * 18
+		local camera = Workspace.CurrentCamera
+		if camera ~= nil then camera.CFrame = disasterCameraCFrame end
+	end
+end)
+
+RunService.RenderStepped:Connect(function(deltaTime)
+	if cameraMode ~= "Disaster" or disasterCameraCFrame == nil then return end
+	local horizontal = (cameraKeys[Enum.KeyCode.D] and 1 or 0) - (cameraKeys[Enum.KeyCode.A] and 1 or 0)
+	local forwardInput = (cameraKeys[Enum.KeyCode.S] and 1 or 0) - (cameraKeys[Enum.KeyCode.W] and 1 or 0)
+	local vertical = (cameraKeys[Enum.KeyCode.E] and 1 or 0) - (cameraKeys[Enum.KeyCode.Q] and 1 or 0)
+	if horizontal == 0 and forwardInput == 0 and vertical == 0 then return end
+	local forward = Vector3.new(disasterCameraCFrame.LookVector.X, 0, disasterCameraCFrame.LookVector.Z)
+	if forward.Magnitude < 0.001 then forward = Vector3.new(0, 0, -1) else forward = forward.Unit end
+	local right = Vector3.new(disasterCameraCFrame.RightVector.X, 0, disasterCameraCFrame.RightVector.Z)
+	if right.Magnitude < 0.001 then right = Vector3.new(1, 0, 0) else right = right.Unit end
+	local displacement = (right * horizontal + forward * forwardInput + Vector3.yAxis * vertical) * (40 * deltaTime)
+	local position = disasterCameraCFrame.Position + displacement
+	disasterCameraCFrame = CFrame.lookAt(position, position + disasterCameraCFrame.LookVector, Vector3.yAxis)
+	local camera = Workspace.CurrentCamera
+	if camera ~= nil then camera.CFrame = disasterCameraCFrame end
+end)
+
 selectTargetButton.Activated:Connect(function()
 	selectingTarget = true
 	statusLabel.Text = "Choose a visible world point or region. The server will validate it."
@@ -446,6 +518,9 @@ selectTargetButton.Activated:Connect(function()
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
+	if cameraMode == "Disaster" and input.KeyCode ~= Enum.KeyCode.Unknown then
+		cameraKeys[input.KeyCode] = true
+	end
 	if not selectingTarget or processed then return end
 	if input.UserInputType ~= Enum.UserInputType.MouseButton1
 		and input.UserInputType ~= Enum.UserInputType.Touch then return end
