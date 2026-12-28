@@ -193,7 +193,15 @@ function MonsterControllerService:GetAbilitySnapshot(player: Player)
 	if context == nil or context.ThreatUserId ~= player.UserId or not self._roles:IsThreat(player) then
 		return "Rejected", nil, "ThreatControllerRequired"
 	end
-	return self._threatService:GetAbilitySnapshot(player)
+	local status, snapshot, reason = self._threatService:GetAbilitySnapshot(player)
+	if status ~= "Found" or typeof(snapshot) ~= "table" then return status, snapshot, reason end
+	local matchStatus, matchSnapshot, matchReason = self._matches:GetThreatControllerSnapshot(player)
+	if matchStatus ~= "Found" or typeof(matchSnapshot) ~= "table" then
+		return matchStatus, nil, matchReason or "ThreatMatchSnapshotUnavailable"
+	end
+	local enriched = table.clone(snapshot)
+	enriched.Match = matchSnapshot
+	return "Found", enriched, nil
 end
 
 function MonsterControllerService:GetReadiness(matchId: string)
