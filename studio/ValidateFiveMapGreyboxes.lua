@@ -405,6 +405,12 @@ for mapId, spec in pairs(expected) do
 		if not abilityIds[abilityId] then fail(mapId, "AbilityDefinitionMissing:" .. abilityId) end
 	end
 	block(mapId, "GeometryAndTraversalNeedHumanStudioReview")
+	block(mapId, "ProductionModelsTexturesAndAudioNotImportedOrVerified")
+	block(mapId, "ObjectiveResourceShelterAndHazardRuntimeBindingsNotApproved")
+	block(mapId, "ThreatAndEnvironmentControllerEffectsNotRuntimeVerified")
+	block(mapId, "SoloOneVsOneCriticalPathNotExecuted")
+	block(mapId, "ElevenSurvivorFullRosterSpawnAndTraversalNotExecuted")
+	block(mapId, "StudioAndHumanMultiplayerEvidenceMissing")
 	block(mapId, "MapVersionBundleAndRuntimeApprovalOutstanding")
 end
 
