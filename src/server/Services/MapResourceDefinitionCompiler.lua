@@ -116,6 +116,17 @@ function Compiler.Compile(mapContext: any, manifest: any, options: any?)
 	local resourceRegistry, registryReason = parseResources(manifest)
 	if resourceRegistry == nil then return nil, registryReason end
 
+	local expectedNodeIds = {}
+	if typeof(manifest.ResourceNodeIds) ~= "table" or #manifest.ResourceNodeIds == 0 then
+		return nil, "ResourceNodeManifestMissing"
+	end
+	for _, expectedNodeId in ipairs(manifest.ResourceNodeIds) do
+		if not validString(expectedNodeId, MAX_NODE_ID_LENGTH) or expectedNodeIds[expectedNodeId] then
+			return nil, "InvalidOrDuplicateResourceNodeId"
+		end
+		expectedNodeIds[expectedNodeId] = true
+	end
+
 	local definitions = {}
 	local seenNodeIds = {}
 	local count = 0
@@ -139,11 +150,14 @@ function Compiler.Compile(mapContext: any, manifest: any, options: any?)
 				or quantity > MAX_NODE_QUANTITY then
 				return nil, "InvalidAuthoredResourceNodeAttributes"
 			end
+			if expectedNodeIds[nodeId] ~= true then return nil, "ResourceNodeIdNotInManifest:" .. nodeId end
 			if seenNodeIds[nodeId] then return nil, "DuplicateNodeInstanceId:" .. nodeId end
 			seenNodeIds[nodeId] = true
 
 			local resource = resourceRegistry[resourceId]
 			if resource == nil then return nil, "ResourceIdNotInManifest:" .. resourceId end
+			local nodeRegionId = instance:GetAttribute("RegionId")
+			if nodeRegionId ~= resource.RegionId then return nil, "ResourceNodeRegionMismatch:" .. nodeId end
 			local itemId, itemReason = GameplayCatalog.NormalizeItemId(authoredItemId)
 			if itemId == nil then return nil, itemReason end
 			if resource.ItemIds[itemId] ~= true then
@@ -197,6 +211,9 @@ function Compiler.Compile(mapContext: any, manifest: any, options: any?)
 	end
 
 	if count == 0 then return nil, "NoAuthoredResourceNodeParts" end
+	if purpose == "Runtime" and count ~= #manifest.ResourceNodeIds then
+		return nil, "ResourceNodeSetIncomplete"
+	end
 	table.sort(definitions, function(a, b) return a.NodeInstanceId < b.NodeInstanceId end)
 	return {
 		MapId = mapContext.MapId,
