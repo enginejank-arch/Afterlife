@@ -32,6 +32,14 @@ function Adapter:RegisterDomain(domainType: string, provider: any)
 	return self._publisher:RegisterDomain(domainType, provider)
 end
 
+function Adapter:UnregisterDomain(domainType: string, provider: any?)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(self._publisher.UnregisterDomain) ~= "function" then
+		return false, "DomainUnregisterUnavailable"
+	end
+	return self._publisher:UnregisterDomain(domainType, provider)
+end
+
 function Adapter:PublishDomain(player: Player, domainType: string)
 	if self._destroyed or not self._started then return false, "ServiceUnavailable" end
 	return self._publisher:PublishDomain(player, domainType)
