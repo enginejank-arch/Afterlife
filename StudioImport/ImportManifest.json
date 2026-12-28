@@ -96,5 +96,13 @@
     "policy, progression and monetization values approved",
     "static checks and automated tests pass",
     "Studio and published-experience verification recorded"
-  ]
+  ],
+  "deployment": {
+    "owner": "Codex",
+    "target": "Roblox Studio through Roblox Studio MCP/integration",
+    "manualOwnerCopy": false,
+    "required": true,
+    "ifIntegrationUnavailable": "continue repository work; report deployment blocked; do not claim Studio changes; do not ask owner to copy code"
+  },
+  "ownerWorkflow": "Codex implements in GitHub and deploys/verifies in Roblox Studio; owner does not manually copy code."
 }
