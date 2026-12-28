@@ -228,31 +228,37 @@ interactions:
 objectivePoints:
   - pointId: INT_FV_POWER_PANEL
     objectiveId: FV_RESTORE_POWER
+    regionId: FV_UTILITY_DISTRICT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_COMMS_CONSOLE
     objectiveId: FV_RESTORE_COMMS
+    regionId: FV_CIVIC_EMERGENCY_DISTRICT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_ROUTE_DEBRIS
     objectiveId: FV_CLEAR_EVAC_ROUTE
+    regionId: FV_MOUNTAIN_EVAC_ROUTE
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_EVAC_STAGING
     objectiveId: FV_STAGE_EVACUATION
+    regionId: FV_MOUNTAIN_EVAC_ROUTE
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_RESCUE
     objectiveId: FV_RESCUE_SURVIVORS
+    regionId: FV_RESIDENTIAL_DISTRICT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
   - pointId: INT_FV_BEACON
     objectiveId: FV_RESTORE_BEACONS
+    regionId: FV_CIVIC_EMERGENCY_DISTRICT
     worldInstanceId: TBD_AUTHORED_PART
     promptEnabled: false
     progressDelta: TBD_SERVER_CATALOG
