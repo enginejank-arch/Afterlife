@@ -338,9 +338,7 @@ function ObjectiveInteractionAdapter:Initialize(matchContext: any, mapData: any)
 			local progressAmount = marker:GetAttribute("ProgressAmount")
 			local maxDistance = marker:GetAttribute("MaxInteractionDistance")
 			local cooldownSeconds = marker:GetAttribute("InteractionCooldownSeconds")
-			if progressAmount == nil then progressAmount = 1 end
 			if maxDistance == nil then maxDistance = prompt.MaxActivationDistance end
-			if cooldownSeconds == nil then cooldownSeconds = 1.5 end
 			if not isFinite(prompt.MaxActivationDistance)
 				or prompt.MaxActivationDistance <= 0
 				or prompt.MaxActivationDistance > MAX_INTERACTION_DISTANCE then
