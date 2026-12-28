@@ -74,7 +74,7 @@ expect(destroyed and destroyReason == nil and destroyCalls == 1, "match graph de
 local serviceAfterDestroy = service:GetService(matchRecord.MatchId, "InventoryService")
 expect(serviceAfterDestroy == nil, "per-match service lookup closes after cleanup")
 expect(service:GetReadiness(matchRecord.MatchId) == nil, "readiness clears after destroy")
-local reused, reuseReason = service:InitializeMatch(otherRecord, matchService)
+local reused, _, reuseReason = service:InitializeMatch(otherRecord, matchService)
 expect(not reused and reuseReason == "ReservedServerGameplayRuntimeAlreadyOwned", "reserved server cannot be reused for another match")
 service:Destroy()
 
