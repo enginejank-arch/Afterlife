@@ -116,6 +116,16 @@
         "ProximityPromptMovementSecurityTest.server.lua",
         "TrustedInteractionAdapterSecurityTest.server.lua"
       ]
+    },
+    "party-role-eligibility": {
+      "owner": "Agents 1/2",
+      "required": [
+        "MatchServiceInitialRoleEligibilityTest.server.lua",
+        "MatchmakingPolicyTest.server.lua",
+        "PartyServiceGroupSnapshotTest.server.lua",
+        "PartyContinuityPolicyTest.server.lua",
+        "ResultBuilderValidatorTest.server.lua"
+      ]
     }
   },
   "crossAgentContracts": {
