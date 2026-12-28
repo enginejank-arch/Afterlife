@@ -594,6 +594,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 	local key = operationKey(lobbyId, startToken) .. ":retry"
 	if self._inFlight[key] then return false, "Pending" end
 	self._inFlight[key] = true
+	local retryAttemptIds = {}
 
 	local ok, success, outcome = pcall(function()
 		local record, readReason = self:_read(lobbyId)
@@ -624,7 +625,7 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 		local now = self:_now()
 		local claimed = {}
 		local retryLimitReached = false
-		local retryAttemptIds = {}
+		table.clear(retryAttemptIds)
 		for userIdString in pairs(candidatePlayers) do
 			retryAttemptIds[userIdString] = self._http:GenerateGUID(false)
 		end
@@ -736,16 +737,23 @@ function MatchBackend:RetryFailedPlayers(lobbyId: string, startToken: string, pr
 	self._inFlight[key] = nil
 	if not ok then
 		self:_write(lobbyId, function(previous)
-			if previous and previous.StartToken == startToken
-				and previous.MatchId == prepared.MatchId
-				and previous.LaunchAttemptId == retryAttemptId
-				and previous.State ~= "Completed" then
-				local nextRecord = table.clone(previous)
-				nextRecord.State = "LaunchUnknown"
-				nextRecord.UpdatedAt = self:_now()
-				return nextRecord
+			if previous == nil or previous.StartToken ~= startToken
+				or previous.MatchId ~= prepared.MatchId or previous.State == "Completed" then
+				return previous
 			end
-			return previous
+			local hasCurrentRetryAttempt = false
+			for userIdString, attemptId in pairs(retryAttemptIds) do
+				if previous.PlayerTransferAttemptIds
+					and previous.PlayerTransferAttemptIds[userIdString] == attemptId then
+					hasCurrentRetryAttempt = true
+					break
+				end
+			end
+			if not hasCurrentRetryAttempt then return previous end
+			local nextRecord = table.clone(previous)
+			nextRecord.State = "LaunchUnknown"
+			nextRecord.UpdatedAt = self:_now()
+			return nextRecord
 		end)
 		return false, "Pending"
 	end
