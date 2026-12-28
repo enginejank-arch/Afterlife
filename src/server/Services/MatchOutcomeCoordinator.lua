@@ -113,6 +113,7 @@ function Coordinator:GetCanonicalSnapshot(matchContext: any, flags: any?)
 	local snapshot = table.clone(participantSnapshot)
 	snapshot.Phase = matchContext.Phase
 	snapshot.PhaseRevision = matchContext.PhaseRevision
+	snapshot.MatchPaused = matchContext.IsPaused == true
 	snapshot.DisconnectPolicyVersion = policies.DisconnectPolicyVersion
 	snapshot.SurvivorVictoryPolicyVersion = policies.SurvivorVictoryPolicyVersion
 	snapshot.ExtractionReady = objectiveSnapshot.ExtractionReady == true
@@ -132,6 +133,10 @@ function Coordinator:Evaluate(matchContext: any, flags: any?)
 	if status ~= "Found" or snapshot == nil then return "Pending", nil, reason or status end
 	local policies = self:_policies(matchContext)
 	if policies == nil then return "Pending", snapshot, "OwnerApprovedOutcomePoliciesRequired" end
+	if snapshot.MatchPaused == true and not (flags and (flags.ThreatForfeit == true
+		or flags.PreStartAborted == true or flags.InfrastructureTerminalFailure == true)) then
+		return "Pending", snapshot, "MatchPaused"
+	end
 	local ok, decision, decisionReason, returnedVersion = pcall(
 		self._victoryPolicy.Evaluate, snapshot, policies.SurvivorVictoryPolicyVersion
 	)
