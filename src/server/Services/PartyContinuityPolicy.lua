@@ -1,6 +1,7 @@
 --!strict
--- RUINED SEASON | Survivor-party / solo continuity policy for verified requeue.
--- Premade parties remain Survivor-only under OD-067; solo players may requeue independently.
+-- RUINED SEASON | Party / solo continuity policy for verified requeue.
+-- OD-070 makes role eligibility independent from party identity; complete original
+-- membership and per-user verified return remain mandatory.
 
 local Policy = {
 	Version = "RS_PARTY_CONTINUITY_V2",
