@@ -409,3 +409,13 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 ## Policy/results and bounded admission implementation port — 2026-12-28
 
 [Research/110](Research/110%20-%20AFTERLIFE%20Policy%20Durable%20Results%20Reward%20Replay%20and%20Bounded%20Match%20Admission%20Port.md) records the current port of versioned result/reward/disconnect policies, durable grant outbox/replay, ThreatService, bounded match-start retry and roster-loss recovery. The modules are present on this feature branch, but MatchPlaceBootstrap composition, explicit policy/store configuration, approved map bundles and runtime verification remain incomplete.
+
+
+### Newly ported P0 services on `codex/afterlife-policy-results-port-v1`
+
+- `BoundedRetryScheduler`, `MatchStartRetryScheduler`, `ResultRetryScheduler`, `RewardRetryScheduler`, `ReturnRetryScheduler`.
+- `MatchResultsStoreProvider`, updated `MatchResultsRepository`, `MatchResultsService`, and durable outbox `RewardService`.
+- `RewardPolicy`, `DisconnectPolicy`, `SurvivorVictoryPolicy`, `ReturnFailurePolicy`, `ThreatAbilityCatalog`, `ThreatService`.
+- Updated `SurvivorStateService` pending/terminal disconnect states and bounded `MatchRuntimeService` admission recovery with reward replay on profile load.
+
+These modules are present and registered on the feature branch; they are not proof of production configuration, composition, test execution or runtime readiness. See [Research/110](Research/110%20-%20AFTERLIFE%20Policy%20Durable%20Results%20Reward%20Replay%20and%20Bounded%20Match%20Admission%20Port.md).
