@@ -18,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 local currentParticipantRole: string? = nil
+local currentMatchPhase: string? = nil
 
 local function isGamepadPreferredInput(): boolean
 	local preferred = UserInputService.PreferredInput
@@ -1244,7 +1245,7 @@ local function layoutSummaryLabels()
 
 	local contentHeight = math.max(90, y + 8)
 	panel.CanvasSize = UDim2.new(0, 0, 0, contentHeight)
-	if currentParticipantRole == "Threat" then
+	if currentParticipantRole == "Threat" or currentMatchPhase == "Results" or currentMatchPhase == "Returning" or currentMatchPhase == "Closed" then
 		local compactHeight = math.clamp(contentHeight, 90, 180)
 		panel.Size = UDim2.new(1, -36, 0, compactHeight)
 		sizeConstraint.MinSize = Vector2.new(200, 90)
@@ -1442,6 +1443,7 @@ end
 
 local function render()
 	local view = state:GetView()
+	currentMatchPhase = view.Phase
 	if view.MatchId == nil then
 		detail.Text = string.format("%s  |  %s", inputLabel(), remoteStatus)
 		conditionLabel.Text = "PARTICIPANT · WAITING FOR SERVER STATE"
