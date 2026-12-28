@@ -68,7 +68,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 		return false, "UntrustedTeleportSource"
 	end
 	local transferData = joinData.TeleportData
-	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string" then
+	if typeof(transferData.LobbyId) ~= "string" or typeof(transferData.MatchId) ~= "string"
+		or typeof(transferData.LaunchAttemptId) ~= "string" or transferData.LaunchAttemptId == "" then
 		return false, "InvalidTransferData"
 	end
 
@@ -97,7 +98,8 @@ function MatchArrivalService:HandlePlayerAdded(player: any)
 			transferData.LobbyId,
 			transferData.MatchId,
 			player,
-			self._privateServerId
+			self._privateServerId,
+			transferData.LaunchAttemptId
 		)
 		if accepted then
 			if typeof(result) == "table" then
