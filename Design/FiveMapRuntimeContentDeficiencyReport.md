@@ -31,6 +31,7 @@ The highest remaining world-system blockers are:
 - MapLoader validates the exact ThreatAbilities set against one Configuration child per AbilityId in the server-only ThreatAbilityDefinitions folder.
 - Static source parity confirms the generator's region tuple lists exactly match MapManifestCatalog for all five maps (7, 7, 8, 8 and 8 regions respectively).
 - Static source parity also confirms exact ResourceNodeIds, ThreatAbilities, ProtectedVolumes, Threat/controller start IDs, extraction marker IDs, and all 30 objective InteractionId/ObjectiveId/RegionId tuples between MapManifestCatalog and BuildFiveMapGreyboxes.lua.
+- ShelterZones have now been reconciled: MapManifestCatalog, YAML and generator agree on 2/3/2/2/2 exact ZoneId/RegionId/CandidateAllowedBuildables records. No candidate list is treated as an approved runtime allowlist.
 - The active map clone is loaded into Workspace from a ServerStorage template. Workspace.StreamingEnabled and ModelStreamingBehavior remain Studio-only settings and have not been inspected; collision groups and CanCollide/CanTouch/CanQuery behavior are also unverified.
 - MapManifestCompiler emits a frozen objective Interactions dictionary and supports Objective, Resource, Craft/CraftBegin/CraftCommit, ShelterPlace/ShelterCommit/ShelterRepair intent schemas. Only objective interactions are currently authored in the five maps.
 - RequiredProgress, ProgressAmount, MaxDistance and CooldownSeconds remain unset. Production compilation rejects missing tuning.
@@ -168,3 +169,10 @@ The generator retains ThreatAbilityDefinitions source folders with stable Abilit
 8. Execute the Studio generator and semantic validator; configure and inspect Workspace.StreamingEnabled/ModelStreamingBehavior; profile mobile streaming; inspect physical assets, collision groups, CanCollide/CanTouch/CanQuery, routes and 1v1/multiplayer behavior.
 
 No item quantities, resource yields, recipes, crafting durations, structure health, placement limits, repair distances, wildfire spread delays or ability tuning are invented by this report.
+
+
+## Shelter-zone reconciliation — 2026-12-28
+
+The initial audit found stale ShelterZones entries in MapManifestCatalog that did not match the five YAML design manifests or the procedural generator. The catalog is now reconciled to the YAML/generator definitions: HollowForest 2 zones, ForgottenValley 3, RookeryFairgrounds 2, AshglassFoundry 2 and CinderlineRidge 2. Each carries CandidateAllowedBuildables only.
+
+MapManifestCompiler preserves CandidateAllowedBuildables and requires ShelterPlace interactions to target a canonical ZoneId and select a buildable in that zone's candidate set. MapLoader validates the exact physical ZoneId/RegionId/candidate list. MapInteractionManifestResolver resolves ShelterPlace by ZoneId and checks region/buildable eligibility. Production still requires approved AllowedBuildables and PlacementValidationImplemented=true; all current zones remain PrototypeOnly.
