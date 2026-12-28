@@ -169,12 +169,12 @@ No final instrumentation, tempo, key, duration, stem count or loop length is fix
 - Agent 02/05 gameplay event owners have not yet bound phase/telegraph/objective/hazard transitions to semantic cue IDs.
 - Current runtime snapshots and privacy-authorized recipient policy must be confirmed before any threat cue is emitted.
 - No actual audio-object asset loader, map soundscape zone authoring, music stem manager, spatial emitter, occlusion adapter or surface-footstep runtime has been integrated.
-- No actual SoundId exists; client playback is skipped while captions remain available.
+- No actual audio asset ID exists; client AudioPlayer playback is skipped while captions remain available.
 - The 81-key semantic cue/asset register is recorded in `Design/Agent07_AudioAssetRegister_2026-12-28.md`.
 
 ### Architecture constraints
 
-- Do not build new routing on legacy SoundGroup assumptions. The existing SoundscapeManifest prototype explicitly directs future runtime work toward the current Roblox audio-object workflow. This first client foundation uses local Sound playback only when a valid asset ID exists; a future spatial audio adapter needs a separate reviewed design.
+- Do not build new routing on legacy SoundGroup assumptions. The existing SoundscapeManifest prototype explicitly directs future runtime work toward the current Roblox audio-object workflow. The client foundation uses the current Roblox AudioPlayer → Wire → AudioDeviceOutput graph for private 2D playback. Sound, SoundGroup and SoundEffect are discouraged in favor of audio objects; a future 3D AudioEmitter/AudioListener adapter needs a separate reviewed design.
 - Do not replicate exact positions or raw distances for threat cues.
 - Keep audio event delivery server-owned and per-recipient.
 - Use match-scoped lifetime and destroy only service-owned remotes.
