@@ -95,6 +95,45 @@
         },
         "MatchSnapshotPublisherTest": {
           "$path": "tests/MatchSnapshotPublisherTest.server.lua"
+        },
+        "DisconnectPolicyTest": {
+          "$path": "tests/DisconnectPolicyTest.server.lua"
+        },
+        "MatchResultsStoreProviderTest": {
+          "$path": "tests/MatchResultsStoreProviderTest.server.lua"
+        },
+        "RetrySchedulersTest": {
+          "$path": "tests/RetrySchedulersTest.server.lua"
+        },
+        "ReturnFailurePolicyTest": {
+          "$path": "tests/ReturnFailurePolicyTest.server.lua"
+        },
+        "RewardPolicyTest": {
+          "$path": "tests/RewardPolicyTest.server.lua"
+        },
+        "RewardServiceTest": {
+          "$path": "tests/RewardServiceTest.server.lua"
+        },
+        "SurvivorVictoryPolicyTest": {
+          "$path": "tests/SurvivorVictoryPolicyTest.server.lua"
+        },
+        "ThreatAbilityCatalogTest": {
+          "$path": "tests/ThreatAbilityCatalogTest.server.lua"
+        },
+        "ThreatServiceTest": {
+          "$path": "tests/ThreatServiceTest.server.lua"
+        },
+        "MatchRuntimeServiceTest": {
+          "$path": "tests/MatchRuntimeServiceTest.server.lua"
+        },
+        "MatchStartRetrySchedulerTest": {
+          "$path": "tests/MatchStartRetrySchedulerTest.server.lua"
+        },
+        "MatchPlaceStartupCoordinatorTest": {
+          "$path": "tests/MatchPlaceStartupCoordinatorTest.server.lua"
+        },
+        "GameplayRuntimeServiceTest": {
+          "$path": "tests/GameplayRuntimeServiceTest.server.lua"
         }
       }
     },

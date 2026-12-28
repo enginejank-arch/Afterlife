@@ -345,6 +345,42 @@ function Repository:MarkGrantConflict(matchId: string, grantId: string, reasonCo
 	end)
 end
 
+function Repository:ReleaseGrantClaim(
+	matchId: string,
+	grantId: string,
+	claimIdentity: string,
+	reasonCode: string,
+	expectedRevision: number
+)
+	if not self:_validMatchId(matchId) or not nonEmpty(grantId) or not nonEmpty(claimIdentity)
+		or not nonEmpty(reasonCode) or not isInteger(expectedRevision) or expectedRevision < 1 then
+		return "Invalid", nil, "InvalidGrantRelease"
+	end
+	return self:_serialize(matchId, function()
+		local now = self._clock()
+		return self:_update(matchId, function(current)
+			if current == nil then return nil, "NotFound", nil end
+			local grant = current.GrantDeliveryLedger and current.GrantDeliveryLedger[grantId]
+			if grant == nil then return current, "NotFound", "GrantNotFound" end
+			if grant.State == "Applied" then return current, "AlreadyApplied", nil end
+			if grant.State ~= "Claimed" or grant.ClaimIdentity ~= claimIdentity then
+				return current, "Conflict", "GrantClaimMismatch"
+			end
+			if current.RecordRevision ~= expectedRevision then return current, "Conflict", "RevisionMismatch" end
+			local nextRecord = copy(current)
+			local nextGrant = nextRecord.GrantDeliveryLedger[grantId]
+			nextGrant.State = "Pending"
+			nextGrant.ClaimIdentity = nil
+			nextGrant.ClaimUntil = nil
+			nextGrant.LastReason = reasonCode
+			nextGrant.LastReleasedAt = now
+			nextRecord.RecordRevision += 1
+			nextRecord.UpdatedAt = now
+			return nextRecord, "Released", nil
+		end)
+	end)
+end
+
 function Repository:CreateReturnObligations(matchId: string, returnPolicyVersion: string, expectedRevision: number)
 	if not self:_validMatchId(matchId) or not nonEmpty(returnPolicyVersion)
 		or not isInteger(expectedRevision) or expectedRevision < 1 then

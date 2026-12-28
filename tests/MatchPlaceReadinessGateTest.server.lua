@@ -42,6 +42,29 @@ run("complete dependency inventory and one ready map pass", function()
 			if moduleName == "MatchSnapshotPublisher" then publisherRequired = true end
 		end
 		expect(publisherRequired, true, "snapshot publisher is a required runtime module")
+		local boundedRetryRequired = false
+		local matchStartRetryRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "BoundedRetryScheduler" then boundedRetryRequired = true end
+			if moduleName == "MatchStartRetryScheduler" then matchStartRetryRequired = true end
+		end
+		expect(boundedRetryRequired, true, "bounded retry core is a required runtime module")
+		expect(matchStartRetryRequired, true, "match start retry adapter is a required runtime module")
+		local threatCatalogRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "ThreatAbilityCatalog" then threatCatalogRequired = true end
+		end
+		expect(threatCatalogRequired, true, "threat ability catalog is a required runtime module")
+		local startupCoordinatorRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "MatchPlaceStartupCoordinator" then startupCoordinatorRequired = true end
+		end
+		expect(startupCoordinatorRequired, true, "startup coordinator is a required runtime module")
+		local gameplayRuntimeRequired = false
+		for _, moduleName in ipairs(Gate.GetRequiredModuleNames()) do
+			if moduleName == "GameplayRuntimeService" then gameplayRuntimeRequired = true end
+		end
+		expect(gameplayRuntimeRequired, true, "per-match gameplay runtime owner is a required module")
 	expect(report.RuntimeReadyMapIds[1], "HollowForest", "ready map")
 	expect(reason, nil, "reason")
 end)
