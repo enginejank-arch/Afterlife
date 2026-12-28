@@ -140,7 +140,7 @@ end
 context.IsPaused = true
 local stalePauseStatus, _, stalePauseReason = coordinator:GetCanonicalSnapshot(context, {})
 expect(stalePauseStatus, "Pending", "stale objective pause status")
-expect(stalePauseReason, "ObjectiveSnapshotPauseStateStale", "stale objective pause reason")
+expect(stalePauseReason, "CanonicalParticipantPauseStateStale", "canonical participant pause-state reason")
 context.IsPaused = false
 participantSnapshot.IsPaused = originalObjectivePause
 objectives.GetOutcomeSnapshot = originalObjectiveGetOutcomeSnapshot
