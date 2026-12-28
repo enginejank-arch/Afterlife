@@ -37,8 +37,14 @@ layout.Padding = UDim.new(0, 5)
 layout.Parent = captionStack
 
 local liveCaptions: {[string]: TextLabel} = {}
-local activeSounds: {[string]: Sound} = {}
+local activeSounds: {[string]: {Player: AudioPlayer, Wire: Wire}} = {}
 local voiceBudget = AudioVoiceBudget.new()
+
+-- Use Roblox AudioPlayer -> Wire -> AudioDeviceOutput for 2D playback.
+-- This output is created locally and explicitly assigned to the local player.
+local deviceOutput = Instance.new("AudioDeviceOutput")
+deviceOutput.Player = player
+deviceOutput.Parent = SoundService
 local seenEvents: {[string]: number} = {}
 local MAX_CAPTIONS = 3
 local CAPTION_SECONDS = 4.5
@@ -119,25 +125,34 @@ local function playCue(eventId: string, cueId: string, definition: {[string]: an
 		local evicted = activeSounds[evictedEventId]
 		if evicted ~= nil then
 			activeSounds[evictedEventId] = nil
-			evicted:Stop()
-			evicted:Destroy()
+			evicted.Player:Stop()
+			evicted.Wire:Destroy()
+			evicted.Player:Destroy()
 		end
 	end
 	local busGain = mix[definition.Bus] or 0
-	local sound = Instance.new("Sound")
-	sound.Name = "RuinSeasonCue_" .. string.gsub(cueId, "[^%w_]", "_")
-	sound.SoundId = assetId
-	sound.Volume = math.clamp((definition.BaseVolume or 1) * busGain * (mix.Master or 1), 0, 1)
-	sound.Parent = SoundService
-	activeSounds[eventId] = sound
+	local audioPlayer = Instance.new("AudioPlayer")
+	audioPlayer.Name = "RuinSeasonCue_" .. string.gsub(cueId, "[^%w_]", "_")
+	audioPlayer.Asset = assetId
+	audioPlayer.Volume = math.clamp((definition.BaseVolume or 1) * busGain * (mix.Master or 1), 0, 1)
+	audioPlayer.Looping = false
+	audioPlayer.Parent = SoundService
+	local wire = Instance.new("Wire")
+	wire.SourceInstance = audioPlayer
+	wire.TargetInstance = deviceOutput
+	wire.Parent = SoundService
+	activeSounds[eventId] = { Player = audioPlayer, Wire = wire }
 	local connection
-	connection = sound.Ended:Connect(function()
+	connection = audioPlayer.Ended:Connect(function()
 		if connection then connection:Disconnect() end
-		if activeSounds[eventId] == sound then activeSounds[eventId] = nil end
+		if activeSounds[eventId] ~= nil and activeSounds[eventId].Player == audioPlayer then
+			activeSounds[eventId] = nil
+		end
 		voiceBudget:Release(eventId)
-		sound:Destroy()
+		wire:Destroy()
+		audioPlayer:Destroy()
 	end)
-	SoundService:PlayLocalSound(sound)
+	audioPlayer:Play()
 end
 
 local function pruneSeen(now: number)
@@ -174,12 +189,15 @@ cueRemote.OnClientEvent:Connect(function(payload: any)
 end)
 
 script.Destroying:Connect(function()
-	for eventId, sound in pairs(activeSounds) do
+	for eventId, voice in pairs(activeSounds) do
 		voiceBudget:Release(eventId)
-		if sound.Parent ~= nil then sound:Destroy() end
+		voice.Player:Stop()
+		voice.Wire:Destroy()
+		voice.Player:Destroy()
 	end
 	table.clear(activeSounds)
 	voiceBudget:Destroy()
+	deviceOutput:Destroy()
 	for _, label in pairs(liveCaptions) do if label.Parent ~= nil then label:Destroy() end end
 	table.clear(liveCaptions)
 end)
