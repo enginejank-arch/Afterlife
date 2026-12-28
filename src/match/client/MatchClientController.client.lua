@@ -12,6 +12,7 @@ local MatchClientSettings = require(script.Parent:WaitForChild("MatchClientSetti
 local state = MatchClientState.new()
 local settings = MatchClientSettings.new()
 local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
 
 local REMOTE_NAMES = table.freeze({
 	MatchSnapshot = "MatchSnapshot",
@@ -105,10 +106,10 @@ settingsButtonCorner.Parent = settingsButton
 local settingsPanel = Instance.new("Frame")
 settingsPanel.Name = "AccessibilitySettings"
 settingsPanel.Position = UDim2.fromOffset(18, 116)
-settingsPanel.Size = UDim2.new(1, -36, 0, 246)
+settingsPanel.Size = UDim2.new(1, -36, 0, 320)
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
-settingsSizeConstraint.MinSize = Vector2.new(220, 246)
-settingsSizeConstraint.MaxSize = Vector2.new(320, 246)
+settingsSizeConstraint.MinSize = Vector2.new(220, 320)
+settingsSizeConstraint.MaxSize = Vector2.new(320, 320)
 settingsSizeConstraint.Parent = settingsPanel
 settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
 settingsPanel.BackgroundTransparency = 0.04
@@ -153,10 +154,14 @@ local settingRows = {
 	{ Key = "Captions", Label = "Captions" },
 	{ Key = "ReducedMotion", Label = "Reduced motion" },
 	{ Key = "LowEffects", Label = "Low effects" },
+	{ Key = "MusicVolume", Label = "Music volume" },
+	{ Key = "SFXVolume", Label = "Effects volume" },
 }
 local function settingLabel(key: string, label: string): string
 	local value = settings:Get(key)
-	if key == "TextScale" then return string.format("%s  ·  %d%%", label, math.floor(value * 100 + 0.5)) end
+	if key == "TextScale" or key == "MusicVolume" or key == "SFXVolume" then
+		return string.format("%s  ·  %d%%", label, math.floor(value * 100 + 0.5))
+	end
 	return string.format("%s  ·  %s", label, if value then "ON" else "OFF")
 end
 for index, row in ipairs(settingRows) do
@@ -178,6 +183,8 @@ for index, row in ipairs(settingRows) do
 	button.Activated:Connect(function()
 		if row.Key == "TextScale" then
 			settings:CycleTextScale()
+		elseif row.Key == "MusicVolume" or row.Key == "SFXVolume" then
+			settings:CycleVolume(row.Key)
 		else
 			settings:Set(row.Key, not settings:Get(row.Key))
 		end
@@ -188,6 +195,17 @@ end
 settingsButton.Activated:Connect(function()
 	settingsPanel.Visible = not settingsPanel.Visible
 end)
+
+local function applyAudioSettings()
+	local musicGroup = SoundService:FindFirstChild("Music")
+	if musicGroup ~= nil and musicGroup:IsA("SoundGroup") then
+		musicGroup.Volume = settings:Get("MusicVolume")
+	end
+	local effectsGroup = SoundService:FindFirstChild("SFX")
+	if effectsGroup ~= nil and effectsGroup:IsA("SoundGroup") then
+		effectsGroup.Volume = settings:Get("SFXVolume")
+	end
+end
 
 local function refreshSettings()
 	local contrast = settings:Get("HighContrast")
@@ -201,8 +219,12 @@ local function refreshSettings()
 		item.Button.Text = "  " .. settingLabel(key, item.Label)
 		item.Button.TextSize = math.floor(12 * scale)
 	end
+	applyAudioSettings()
 end
 settings:GetChangedSignal():Connect(refreshSettings)
+SoundService.ChildAdded:Connect(function(child)
+	if child.Name == "Music" or child.Name == "SFX" then applyAudioSettings() end
+end)
 refreshSettings()
 
 local function inputLabel(): string
