@@ -191,7 +191,11 @@ do
 	function matchService:Destroy() matchDestroyCalls += 1 return true end
 	local gameplayRuntime = {
 		InitializeMatch = function() return false, nil, "InvalidDurableGameplayContext" end,
-		DestroyMatch = function() gameplayDestroyCalls += 1 return true end,
+		DestroyMatch = function()
+			gameplayDestroyCalls += 1
+			if gameplayDestroyCalls == 1 then return false, "InjectedUnwindFailure" end
+			return true
+		end,
 	}
 	local runtime = MatchRuntimeService.new({
 		Players = players,
@@ -207,8 +211,9 @@ do
 		"Terminal gameplay failure did not unwind both service layers")
 	assert(player.Kicked == true, "Roster must be rejected after terminal startup failure")
 	assert(startCalls == 0, "Match must not start after gameplay runtime failure")
-	runtime:Destroy()
-	assert(matchDestroyCalls == 1 and gameplayDestroyCalls == 1, "Unwind must be idempotent")
+	local destroyed, destroyReason = runtime:Destroy()
+	assert(destroyed == true, "Second unwind attempt should complete: " .. tostring(destroyReason))
+	assert(matchDestroyCalls == 2 and gameplayDestroyCalls == 2, "Failed unwind must remain retryable and then complete")
 end
 
 print("[MatchRuntimeServiceTest] PASS")
