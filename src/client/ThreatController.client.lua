@@ -737,7 +737,7 @@ local function refresh()
 			panel.Size = UDim2.new(0, 350, 0, 200)
 			panelSizeConstraint.MinSize = Vector2.new(220, 180)
 			header.Text = "THREAT INTERFACE"
-			matchLabel.Text = "THREAT STATE UNAVAILABLE\\nWAITING FOR SERVER STATE"
+			matchLabel.Text = "THREAT STATE UNAVAILABLE\nWAITING FOR SERVER STATE"
 			archetypeLabel.Visible = false
 			objectiveLabel.Visible = false
 			hazardLabel.Visible = false
