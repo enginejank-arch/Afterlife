@@ -13,14 +13,26 @@ local RETRYABLE = table.freeze({
 	PersistencePending = true,
 	GameplayRuntimePending = true,
 	GameplayPublicationPending = true,
+	FinalizationRecoveryPending = true,
 })
+
+local function retryableRecoveryReason(reason: any): boolean
+	local value = if typeof(reason) == "string" then reason else tostring(reason or "")
+	return string.find(value, "Pending", 1, true) ~= nil
+		or string.find(value, "Unavailable", 1, true) ~= nil
+		or string.find(value, "Failed", 1, true) ~= nil
+		or string.find(value, "Timeout", 1, true) ~= nil
+		or string.find(value, "Temporarily", 1, true) ~= nil
+end
 
 function MatchRuntimeService.new(dependencies: any)
 	assert(typeof(dependencies) == "table", "DependenciesRequired")
 	assert(dependencies.Players ~= nil, "PlayersRequired")
 	assert(dependencies.MatchArrivalService ~= nil, "MatchArrivalServiceRequired")
 	assert(dependencies.ProfileSessionService ~= nil, "ProfileSessionServiceRequired")
-	assert(dependencies.MatchService ~= nil, "MatchServiceRequired")
+	assert(dependencies.MatchService ~= nil
+		and typeof(dependencies.MatchService.ResumePendingFinalization) == "function",
+		"MatchServiceFinalizationRecoveryRequired")
 	assert(dependencies.GameplayRuntimeService ~= nil
 		and typeof(dependencies.GameplayRuntimeService.InitializeMatch) == "function"
 		and typeof(dependencies.GameplayRuntimeService.DestroyMatch) == "function",
@@ -47,6 +59,8 @@ function MatchRuntimeService.new(dependencies: any)
 	self._matchRecord = nil
 	self._initialized = false
 	self._gameplayInitialized = false
+	self._finalizationRecoveryChecked = false
+	self._finalizationRecoveryReason = nil
 	self._started = false
 	self._starting = false
 	self._failed = false
@@ -165,6 +179,28 @@ function MatchRuntimeService:_tryStart()
 			end
 		end
 
+		-- The exact core and auxiliary per-match graph must exist before the
+		-- result-intent recovery can pause/reconcile every domain. This runs
+		-- before publication and, critically, before MatchService:StartMatch.
+		if self._initialized and self._gameplayInitialized
+			and not self._finalizationRecoveryChecked and reason == nil then
+			local recoveryCallOk, recovered, recoveryReason = pcall(function()
+				return self._matchService:ResumePendingFinalization()
+			end)
+			if not recoveryCallOk then
+				self._finalizationRecoveryReason = "FinalizationRecoveryCallFailed"
+				reason = "FinalizationRecoveryPending"
+			elseif recovered == true then
+				self._finalizationRecoveryChecked = true
+				self._finalizationRecoveryReason = nil
+			else
+				self._finalizationRecoveryReason = tostring(recoveryReason or "FinalizationRecoveryBlocked")
+				reason = if retryableRecoveryReason(recoveryReason)
+					then "FinalizationRecoveryPending"
+					else "FinalizationRecoveryBlocked"
+			end
+		end
+
 		if self._initialized then
 			-- Prepare client-safe domain providers only after the per-match factory
 			-- has created its owned services, and before MatchService starts phases.
@@ -195,15 +231,17 @@ function MatchRuntimeService:_tryStart()
 			-- PlayerRemoving can fire while InitializeMatch is yielding. Reconcile
 			-- those departures before StartMatch so no admitted participant is
 			-- silently omitted from the authoritative match lifecycle.
-			for userId, removedPlayer in pairs(self._pendingRemovals) do
-				local removeOk, handled, removeReason = pcall(function()
-					return self._matchService:HandlePlayerRemoving(removedPlayer)
-				end)
-				if not removeOk or handled ~= true then
-					reason = removeReason or "ParticipantRemovalReconciliationFailed"
-					break
+			if reason == nil then
+				for userId, removedPlayer in pairs(self._pendingRemovals) do
+					local removeOk, handled, removeReason = pcall(function()
+						return self._matchService:HandlePlayerRemoving(removedPlayer)
+					end)
+					if not removeOk or handled ~= true then
+						reason = removeReason or "ParticipantRemovalReconciliationFailed"
+						break
+					end
+					self._pendingRemovals[userId] = nil
 				end
-				self._pendingRemovals[userId] = nil
 			end
 
 			if reason == nil then
