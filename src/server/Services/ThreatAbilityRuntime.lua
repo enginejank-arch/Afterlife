@@ -297,8 +297,10 @@ function Runtime:ValidateMapReadiness(context: any, definitions: {any})
 		local movementReady, movementReason = self._movement:GetReadiness(context.MatchId)
 		if movementReady ~= true then return false, movementReason or "ThreatMovementServiceNotReady" end
 	end
-	local hazardReady, hazardReason = self._hazards:GetReadiness(context.MatchId)
-	if hazardReady ~= true then return false, hazardReason or "MapHazardServiceNotReady" end
+	local hazardSnapshot, hazardReason = self._hazards:GetReadiness(context.MatchId)
+	if typeof(hazardSnapshot) ~= "table" or hazardSnapshot.PendingEffectCount ~= 0 then
+		return false, hazardReason or "MapHazardServiceNotReady"
+	end
 	local combatReady, combatReason = self._combat:GetReadiness(context.MatchId)
 	if combatReady ~= true then return false, combatReason or "CombatServiceNotReady" end
 	return true, {
