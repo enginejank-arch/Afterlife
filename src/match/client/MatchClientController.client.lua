@@ -114,16 +114,17 @@ local function bindRemote(remote: Instance)
 	end
 end
 
-local function scan(instance: Instance)
-	if instance.Name == "MatchSnapshot"
-		or instance.Name == "MatchNotification"
-		or instance.Name == "MatchStatusResponse" then
-		bindRemote(instance)
-	end
+local function bindRemoteFolder(folder: Instance)
+	if not folder:IsA("Folder") or folder.Name ~= "RuinedSeasonRemotes" then return end
+	for _, child in ipairs(folder:GetChildren()) do bindRemote(child) end
+	folder.ChildAdded:Connect(bindRemote)
 end
 
-for _, descendant in ipairs(ReplicatedStorage:GetDescendants()) do scan(descendant) end
-ReplicatedStorage.DescendantAdded:Connect(scan)
+local remoteFolder = ReplicatedStorage:FindFirstChild("RuinedSeasonRemotes")
+if remoteFolder ~= nil then bindRemoteFolder(remoteFolder) end
+ReplicatedStorage.ChildAdded:Connect(function(child)
+	if child.Name == "RuinedSeasonRemotes" then bindRemoteFolder(child) end
+end)
 
 -- No client-created remotes, no speculative domain payloads, and no local mutation
 -- of health, inventory, objective progress, escape, role, reward or match outcome.
