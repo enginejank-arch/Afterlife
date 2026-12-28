@@ -67,6 +67,7 @@ local function stagedEffect(
 )
 	return table.freeze({
 		HazardType = hazardType,
+		UndoJournalVersion = 1,
 		SupportsActive = true,
 		Apply = function(region: Instance, envelope: any)
 			if envelope.State == "Warning" then
