@@ -1124,22 +1124,21 @@ local function render()
 		if lastObjectiveRevision ~= objectiveSnapshot.DomainRevision then
 			clearObjectiveRows()
 			for index, objective in ipairs(objectivePayload.Objectives) do
-					if typeof(objective) == "table"
-						and typeof(objective.Name) == "string"
-						and typeof(objective.Description) == "string"
-						and typeof(objective.State) == "string"
-						and isFiniteNumber(objective.CurrentProgress)
-						and isFiniteNumber(objective.RequiredProgress)
-						and objective.RequiredProgress > 0
-						and objective.CurrentProgress >= 0
-						and objective.CurrentProgress <= objective.RequiredProgress
-						and isFiniteNumber(objective.RequiredPlayers)
-						and objective.RequiredPlayers > 0
-						and objective.RequiredPlayers % 1 == 0
-						and (objective.State == "Available" or objective.State == "InProgress"
-							or objective.State == "Completed" or objective.State == "Failed") then
-						addObjectiveRow(objective, index)
-					end
+				if typeof(objective) == "table"
+					and typeof(objective.Name) == "string"
+					and typeof(objective.Description) == "string"
+					and typeof(objective.State) == "string"
+					and isFiniteNumber(objective.CurrentProgress)
+					and isFiniteNumber(objective.RequiredProgress)
+					and objective.RequiredProgress > 0
+					and objective.CurrentProgress >= 0
+					and objective.CurrentProgress <= objective.RequiredProgress
+					and isFiniteNumber(objective.RequiredPlayers)
+					and objective.RequiredPlayers > 0
+					and objective.RequiredPlayers % 1 == 0
+					and (objective.State == "Available" or objective.State == "InProgress"
+						or objective.State == "Completed" or objective.State == "Failed") then
+					addObjectiveRow(objective, index)
 				end
 			end
 			lastObjectiveRevision = objectiveSnapshot.DomainRevision
