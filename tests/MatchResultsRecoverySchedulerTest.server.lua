@@ -22,6 +22,7 @@ local scheduler = Scheduler.new({
 		Version = "recovery-scheduler-test-v1",
 		PageContinuationDelaySeconds = 0.25,
 		FullSweepIntervalSeconds = 17,
+		PendingRecoveryIntervalSeconds = 8,
 	},
 	ScheduleDelay = scheduleDelay,
 	CancelDelay = cancelDelay,
@@ -43,13 +44,19 @@ assert(jobs[2].Handle.Delay == 0.25, "page continuation uses the separately conf
 jobs[2].Callback()
 assert(callbackCount == 2, "page continuation callback")
 
+local pendingOk = scheduler:ScheduleNextPass("CURSOR_2", "RetryPendingResultRecovery", function() end)
+assert(pendingOk == true, "pending recovery must schedule")
+assert(jobs[3].Handle.Delay == 8, "pending recovery uses its configured retry interval")
+local pendingJob = jobs[3]
+pendingJob.Callback()
+
 local cancelOk = scheduler:ScheduleNextPass(nil, "NextFullReconciliationSweep", function() end)
 assert(cancelOk == true, "next sweep must schedule")
 local status = scheduler:GetStatus()
 assert(status.Scheduled == true and status.PolicyVersion == "recovery-scheduler-test-v1",
 	"scheduler status must expose pending state and policy version")
 assert(scheduler:Destroy() == true, "destroy must complete")
-assert(cancelled[3] == true, "destroy must cancel a pending callback")
+assert(cancelled[4] == true, "destroy must cancel a pending callback")
 assert(scheduler:GetStatus().Scheduled == false, "destroy clears the pending callback")
 local afterDestroy, afterDestroyReason = scheduler:ScheduleNextPass(nil, "InitialDiscovery", function() end)
 assert(afterDestroy == false and afterDestroyReason == "ServiceUnavailable", "destroyed scheduler rejects new work")
@@ -76,6 +83,7 @@ local invalidOk = pcall(function()
 		Config = {
 			Version = "bad",
 			PageContinuationDelaySeconds = 0.1,
+			FullSweepIntervalSeconds = 10,
 		},
 		ScheduleDelay = scheduleDelay,
 	})
