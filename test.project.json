@@ -214,6 +214,21 @@
         },
         "MapInteractionManifestResolverTest": {
           "$path": "tests/MapInteractionManifestResolverTest.server.lua"
+        },
+        "MatchRemoteProvisionerTest": {
+          "$path": "tests/MatchRemoteProvisionerTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "SurvivorObjectiveSnapshotProviderTest": {
+          "$path": "tests/SurvivorObjectiveSnapshotProviderTest.server.lua"
+        },
+        "SurvivorClientPublicationBridgeTest": {
+          "$path": "tests/SurvivorClientPublicationBridgeTest.server.lua"
+        },
+        "SurvivorShelterSnapshotProviderTest": {
+          "$path": "tests/SurvivorShelterSnapshotProviderTest.server.lua"
         }
       }
     },
