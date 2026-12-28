@@ -4,7 +4,7 @@ Roblox asymmetric multiplayer survival horror.
 
 ## Repository status
 
-This repository contains the initial server-side multiplayer foundation. It is not a complete or production-ready V1.
+This repository contains an expanded server-side multiplayer foundation, including the first composed MatchPlace runtime, composite queue dispatch, immutable results, durable reward delivery and per-player return recovery. It is not a complete or production-ready V1.
 
 ## Source layout
 
@@ -20,11 +20,17 @@ This repository contains the initial server-side multiplayer foundation. It is n
 - `src/server/Services/RoleService.lua` — fair threat assignment using the atomic history store.
 - `src/server/Services/MapLoader.lua` — validates and clones server-owned map templates.
 - `src/server/Services/MatchService.lua` — authoritative match phases, timers, outcomes, and disconnect-policy injection.
-- `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness before starting a match.
+- `src/server/Services/MatchRuntimeService.lua` — waits for full roster admission and profile readiness, records failed admission and returns the roster through a durable InvalidMatch result.
 - `src/server/Services/ObjectiveService.lua` — server-owned objective graph, role-gated progress, escape state, and bounded per-player interaction idempotency.
 - `src/server/Services/PlayerDataService.lua` — schema-v2 profiles, acquisition-token leases, bounded per-user FIFO persistence queues, and idempotent reward/purchase ledgers; all mutations require the current fenced profile lease.
 - `src/server/Services/PlayerProfileSessionService.lua` — profile loading after lobby join or verified MatchPlace admission.
-- `src/server/Services/RewardService.lua` — idempotent match reward orchestration using an injected RewardPolicy.
+- `src/server/Services/RewardService.lua` — per-grant durable delivery, profile-load recovery, claim-lease retry and profile transaction acknowledgement.
+- `src/server/Services/MatchResultsRepository.lua` — immutable match result, reward grant ledger, return obligation ledger and per-user recovery indexes.
+- `src/server/Services/MatchResultsService.lua` — deterministic result/reward-plan projection and zero-reward InvalidMatch admission-failure records.
+- `src/server/Services/ReturnToHubCoordinator.lua` — per-player return obligation dispatch, claim fencing, teleport intent and retry reconciliation.
+- `src/server/Services/ReturnTransferBackend.lua` — reserved MatchPlace to public LobbyPlace teleport transport and TeleportInitFailed recovery.
+- `src/server/Services/ReturnArrivalService.lua` — verified LobbyPlace return admission against the durable return ledger.
+- `src/server/Services/ReturnRecoveryService.lua` — offline/rejoin recovery for outstanding return obligations.
 - `src/server/Services/MonetizationService.lua` — single-owner developer product receipt processing with versioned grant validation and permanent server-side gamepass ownership checks.
 - `src/server/Services/MonetizationCatalog.lua` — versioned catalog and commerce kill switch; product/pass tables remain empty until real Creator Hub IDs and approved grants exist.
 - `src/server/Services/PurchaseFingerprint.lua` — deterministic canonical purchase grant payload identity shared by receipt processing and durable profile grants.
@@ -41,25 +47,25 @@ This repository contains the initial server-side multiplayer foundation. It is n
 
 ## Runtime integration boundary
 
-The lobby service is constructed by a server bootstrap and receives Roblox services through dependency injection. MatchBackend uses ReservedServerId + TeleportAsync, durable transfer records, and backend-verified arrival metadata. RoleService uses the committed RoleHistoryStore for cross-server fairness. PlayerDataService, profile session coordination, and the receipt processor are now wired into both place bootstraps. MapLoader, ObjectiveService, MatchService, and RewardService are committed but the full MatchPlace runtime is not yet integrated. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, and rate limits. Both LobbyPlaceId and MatchPlaceId are invalid zero sentinels and must be replaced with the published place IDs before operational startup. Actual map assets are not yet present. Remaining V1 systems include approved RewardPolicy and product catalog entries, full map assets/gameplay, Warden and Disaster Controller abilities, inventory/resources/crafting/shelters, MatchService bootstrap integration, objective interaction adapters, and progression/level rules.
+The LobbyPlace bootstrap now composes party-aware matchmaking, the durable queue worker, MatchCoordinator, MatchBackend, profile sessions, shop/commerce gates, reward recovery, verified return arrival and offline return recovery. The separate `match.project.json` composes the reserved MatchPlace runtime: roster admission, profile readiness, role assignment, MapLoader, hazard and disaster controllers, objective graph, trusted interaction adapter, individual escape coordinator, MatchService, immutable results, durable rewards and per-player return dispatch. Failed MatchPlace admission is recorded as a zero-reward `InvalidMatch` result and the roster is returned through the same verified return path. The current configuration intentionally uses provisional AllReady, invitation TTL, match timings, disconnect grace and rate limits. Both LobbyPlaceId and MatchPlaceId are still zero sentinels and must be replaced with the published place IDs before startup. All five map catalog entries remain non-runtime-ready; no approved production map models are present. Reward and disconnect policies remain provisional. Combat depth, complete Warden/Disaster abilities, inventory/resources/crafting/shelters, production client UI, progression, analytics, real monetization products and release operations remain incomplete.
 
-LobbyService itself does not reserve servers or teleport players. MatchBackend owns transfer records and TeleportAsync; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. Reward orchestration and persistent profile primitives exist, but approved reward formulas, progression rules, product IDs, and the complete gameplay integration remain unimplemented.
+LobbyService itself does not reserve servers or teleport players. MatchBackend owns composite transfer records and TeleportAsync; MatchCoordinator owns source-lobby verification; RoleService owns assignments; RoleHistoryStore owns persistent threat rotation. MatchResultsRepository is the durable owner of immutable results, per-grant delivery state and per-player return obligations. RewardService applies grant payloads through the fenced PlayerDataService transaction API. ReturnToHubCoordinator owns per-player return intent and reconciliation. These are source integrations, not proof of live cross-server correctness.
 
 ## Explicit unresolved decisions
 
 - Readiness: the service refuses to start until `ReadinessPolicy = "AllReady"` is explicitly injected. This is a conservative implementation gate, not a claim that the design owner approved the policy.
 - Production PlaceIds: both LobbyPlaceId and MatchPlaceId must come from the published Roblox experience; none are fabricated.
-- Transfer recovery: durable idempotency exists, but bounded missing-player retry and live-server reconciliation are implemented; process-restart recovery and operator tooling remain incomplete.
+- Transfer recovery: composite arrival and per-player return ledgers are implemented, including lobby-side rejoin recovery. Full process-restart reconciliation for every queue/teleport ambiguity and operator tooling remain incomplete.
 - Empty-lobby behavior: an empty Open lobby closes; an empty Transferring lobby remains Transferring with no host until trusted completion.
 - AI threat fallback is required by the older GDD but not reconciled with the newer architecture.
 - Blackout/day-night behavior and exact Forgotten Valley/Hollow Forest win conditions remain unresolved.
 - Personal homes and private-group between-match voting are part of the original design scope but are not implemented.
-- The MatchService phase vocabulary must be reconciled with the architecture lifecycle before gameplay integration.
+- MatchService is now wired into the MatchPlace lifecycle, but the client-facing phase/snapshot protocol and end-to-end UI remain incomplete.
 - Reward formulas, threat disconnect/rejoin policy, and real monetization product IDs remain unapproved.
 
 ## Development policy
 
-No automated test suite or test-first workflow is being added under the current project directive. Code status must be described honestly: committed does not mean executed in Roblox Studio or production-verified. Human playtesting is reserved for after a complete, operational, monetized V1 exists.
+Server self-tests are registered in `test.project.json` for matchmaking, immutable results and return coordination. They have not been executed in Roblox Studio. Code status must be described honestly: committed does not mean executed in Studio or production-verified. Human playtesting remains blocked until maps, gameplay, client UI, monetization and release gates are complete.
 
 
 ## Latest design-only continuation — 2026-12-26
@@ -390,4 +396,25 @@ Branch: `codex/rs-od065-queue-shop-integration-v3`, stacked on the latest Juncti
 
 **Important boundary:** the current LobbyService queue snapshot treats the entire lobby as one indivisible group. Party subgroups inside a shared social lobby are not yet modeled. A party-aware 2/3-member queue adapter and compatible Forming-match fill remain required before public matchmaking is enabled.
 
-**Still not operational end-to-end:** MessagingService worker/poller, composite M_<MatchId> record writer, MatchBackend V2 group dispatch, per-player attempt/LaunchUnknown recovery, WaitingRoomServer/client queue actions, and MatchPlace composition. Tests are authored but not executed; no Luau/Studio/multi-server runtime verification is claimed. All five MapCatalog entries remain `RuntimeReady=false`. Extra threat/map candidates remain post-V1 and excluded from active content.
+**Current status supersedes this historical tranche note:** MessagingService worker/poller, composite match records, MatchBackend group dispatch, WaitingRoomServer queue actions and MatchPlace composition are now wired in source. Immutable result/reward/return persistence and lobby-side recovery are also implemented. They remain unexecuted. All five MapCatalog entries remain `RuntimeReady=false`, so production matchmaking must not launch until approved maps and version pins exist. Extra threat/map candidates remain post-V1 and excluded from active content.
+
+
+## Composite match lifecycle and durable outcome implementation — 2026-12-27
+
+Branch: `codex/rs-od067-composite-matchmaking-worker-v1`.
+
+This increment closes the first source-level integration pass for the composite WaitingRoom → MatchPlace → results → LobbyPlace lifecycle.
+
+- MatchPlace bootstrap now constructs the gameplay dependency graph and starts the runtime only after its event consumers are ready.
+- The MatchPlace has a separate Rojo mapping. Its map directory is `assets/maps/`, mapped to `ServerStorage.RuinedSeasonMaps`; the directory contains the authoring contract, not production map models.
+- Composite dispatch persists and verifies the exact match configuration version, map version bundle, source lobby ID/map/revision, group membership and locked group revision.
+- MatchService finalizes an immutable result and versioned reward plan before delivery. RewardService claims each grant, applies it through the profile transaction tombstone and acknowledges the durable grant ledger. Offline grant indexes are replayed when a profile loads.
+- ReturnToHubCoordinator persists each player's return claim and teleport intent before transport. TeleportInitFailed and immediate launch errors are classified; ambiguous launches are not blindly duplicated. Lobby return arrival validates source, attempt, claim identity and destination policy version.
+- ReturnRecoveryService completes outstanding return obligations when an offline player later rejoins the approved LobbyPlace.
+- Failed pre-start MatchPlace admission creates a durable zero-reward InvalidMatch result and returns the roster through the same per-player return ledger rather than simply kicking participants.
+- Survivor disconnects receive a provisional 45-second rejoin grace; result persistence freezes match interactions and disconnect mutation until the immutable result commits.
+- Added tests for immutable result/reward projection, repository grant/return ledgers, verified return arrival and coordinator retry. Test mappings are reconciled against tracked files.
+
+**Launch blockers remain:** both place IDs are zero sentinels; all five maps remain non-runtime-ready; no production map models or approved art are present; RewardPolicy and DisconnectPolicy values are provisional; combat/ability depth, inventory/crafting/shelters, client UI, progression, product IDs and operations remain incomplete.
+
+**Verification:** static source inspection and project-file reconciliation only. No Luau compiler, Rojo build, Roblox Studio execution, automated test run, DataStore/TeleportService integration test, multiplayer playtest, publish or deployment occurred. Do not mark this branch or game launch-ready.
