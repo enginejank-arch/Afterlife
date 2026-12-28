@@ -75,6 +75,7 @@ local service = MatchService.new({
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
 	CreateSignal = eventSignal,
+	Spawn = function(callback) callback() end,
 	Clock = os.clock,
 })
 
@@ -111,7 +112,6 @@ expect(secondReason, nil, "retry reason")
 expect(service._match.RewardHandoffPending, false, "reward handoff cleared")
 expect(service._match.Phase, "Results", "Results phase committed")
 expect(rewards.ActivationCalls, 2, "activation attempts")
-task.wait()
 expect(rewards.DeliveryCalls, 1, "pending reward delivery started")
 
 local duplicateOk, duplicateReason = service:ResolveMatch("SurvivorVictory")
@@ -214,6 +214,7 @@ local recoveryService = MatchService.new({
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
 	CreateSignal = eventSignal,
+	Spawn = function(callback) callback() end,
 	Clock = os.clock,
 })
 recoveryService._match = {
@@ -256,7 +257,6 @@ expect(recoveryService._match.Outcome, "SurvivorVictory", "recovered outcome")
 expect(recoveryService._match.ResultAggregate, recoveryAggregate, "recovered result aggregate")
 expect(recoveryService._match.Phase, "Results", "recovered match enters Results")
 expect(recoveryRewards.ActivationCalls, 1, "recovered reward activation")
-task.wait()
 expect(recoveryRewards.DeliveryCalls, 1, "recovered rewards delivered")
 
 -- A result aggregate already committed under an earlier approved policy version
@@ -297,7 +297,6 @@ expect(finalizedRecoveryOk, true, "already-finalized result recovery")
 expect(finalizedRecoveryReason, nil, "already-finalized result recovery reason")
 expect(recoveryService._match.Phase, "Results", "already-finalized result enters Results")
 expect(recoveryRewards.ActivationCalls, 2, "finalized result reward handoff reactivated")
-task.wait()
 expect(recoveryRewards.DeliveryCalls, 2, "finalized result pending rewards delivered")
 
 recoveryService._match.Phase = "Closed"
@@ -336,6 +335,7 @@ local noIntentService = MatchService.new({
 	ScheduleResultRetry = function() return true end,
 	EscapeCoordinator = { EscapeChanged = { Event = eventSignal() }, SetMatchPaused = function() return true end },
 	CreateSignal = eventSignal,
+	Spawn = function(callback) callback() end,
 	Clock = os.clock,
 })
 noIntentService._match = {
