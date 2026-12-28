@@ -45,8 +45,7 @@ function Providers.new(dependencies: any)
 
 	local combatProvider = {}
 	function combatProvider:GetSafeSnapshot(player: Player, matchContext: any)
-		if typeof(player) ~= "Instance" or not player:IsA("Player")
-			or typeof(matchContext) ~= "table" then return nil end
+		if not isPlayer(player) or typeof(matchContext) ~= "table" then return nil end
 		local status, combat = dependencies.CombatService:GetParticipantCombatSnapshot(
 			matchContext.MatchId, player
 		)
