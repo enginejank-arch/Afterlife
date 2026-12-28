@@ -2,7 +2,7 @@
 -- AFTERLIFE | MatchSnapshotPublisher projection contract test.
 
 local ServerScriptService = game:GetService("ServerScriptService")
-local Services = ServerScriptService:WaitForChild("AfterlifeServices")
+local Services = ServerScriptService:WaitForChild("RuinedSeasonServices")
 local Publisher = require(Services:WaitForChild("MatchSnapshotPublisher"))
 
 local function expect(condition: boolean, message: string)
