@@ -63,6 +63,8 @@ expect(not otherStarted and otherReason == "ReservedServerGameplayRuntimeAlready
 local destroyed, destroyReason = service:DestroyMatch(matchRecord.MatchId)
 expect(destroyed and destroyReason == nil and destroyCalls == 1, "match graph destroys once")
 expect(service:GetReadiness(matchRecord.MatchId) == nil, "readiness clears after destroy")
+local reused, reuseReason = service:InitializeMatch(otherRecord, matchService)
+expect(not reused and reuseReason == "ReservedServerGameplayRuntimeAlreadyOwned", "reserved server cannot be reused for another match")
 service:Destroy()
 
 local partialDestroyed = 0
