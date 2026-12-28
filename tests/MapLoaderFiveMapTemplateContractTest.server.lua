@@ -19,7 +19,7 @@ local function run(name: string, callback: () -> ())
 end
 
 local sequence = 0
-local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?)
+local function buildTemplate(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
 	sequence += 1
 	local storage = Instance.new("Folder")
 	local templates = Instance.new("Folder")
@@ -32,6 +32,7 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	if prototypeOnly then model:SetAttribute("PrototypeOnly", true) end
 	local bundle = MapCatalog.GetVersionBundle(mapId)
 	for key, value in pairs(bundle) do model:SetAttribute(key, value) end
+	if bundleMismatch then model:SetAttribute("ContentRevision", "WRONG") end
 	model.Parent = templates
 
 	local spawns = Instance.new("Folder")
@@ -74,8 +75,8 @@ local function buildTemplate(mapId: string, markerMode: string, spawnCount: numb
 	return storage, world
 end
 
-local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?)
-	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly)
+local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, duplicateNames: boolean?, versionMismatch: boolean?, prototypeOnly: boolean?, bundleMismatch: boolean?)
+	local storage, world = buildTemplate(mapId, markerMode, spawnCount, duplicateNames, versionMismatch, prototypeOnly, bundleMismatch)
 	local loader = MapLoader.new({
 		ServerStorage = storage,
 		Workspace = world,
@@ -164,4 +165,13 @@ run("prototype-only map is rejected", function()
 	world:Destroy()
 end)
 
-print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/8 passed", passed))
+run("version bundle mismatch is rejected", function()
+	local loader, storage, world, ok, _, reason = tryLoad("HollowForest", "EmbodiedHunter", 11, false, false, false, true)
+	expect(ok, false, "load")
+	expect(reason, "MapVersionBundleMismatch", "reason")
+	loader:Destroy()
+	storage:Destroy()
+	world:Destroy()
+end)
+
+print(string.format("MapLoaderFiveMapTemplateContract self-test: %d/9 passed", passed))
