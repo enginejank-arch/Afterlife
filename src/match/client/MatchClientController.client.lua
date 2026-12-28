@@ -88,7 +88,12 @@ local function render()
 	if view.MatchId == nil then return end
 	title.Text = string.upper(string.gsub(view.MapId or "MATCH", "([%l])([%u])", "%1 %2"))
 	phase.Text = view.Phase or "Match state unavailable"
-	detail.Text = string.format("Phase revision %d  |  Map %s", view.PhaseRevision, view.MapVersion or "—")
+	local matchDomain = state:GetDomainSnapshot("Match")
+	local payload = if matchDomain ~= nil then matchDomain.Payload else nil
+	local ownRole = if typeof(payload) == "table" then payload.OwnRole else nil
+	local roleLabel = if typeof(ownRole) == "string" then "Role " .. ownRole else "Role pending"
+	detail.Text = string.format("Phase %d  |  %s  |  Map %s",
+		view.PhaseRevision, roleLabel, view.MapVersion or "—")
 end
 
 local function bindRemote(remote: Instance)
