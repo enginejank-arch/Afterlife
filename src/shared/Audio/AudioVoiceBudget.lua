@@ -118,9 +118,9 @@ function VoiceBudget:Evaluate(request: any, now: number): (boolean, string?, str
 	return true, "PreemptLowerPriority", candidate.EventId
 end
 
-function VoiceBudget:Commit(request: Request, now: number): (boolean, string?)
+function VoiceBudget:Commit(request: Request, now: number): (boolean, string?, string?)
 	local accepted, reason, evictEventId = self:Evaluate(request, now)
-	if not accepted then return false, reason end
+	if not accepted then return false, reason, nil end
 	if evictEventId ~= nil then self._active[evictEventId] = nil end
 	self._active[request.EventId] = {
 		EventId = request.EventId,
@@ -130,7 +130,7 @@ function VoiceBudget:Commit(request: Request, now: number): (boolean, string?)
 		DurationSeconds = request.DurationSeconds,
 		StartedAt = now,
 	}
-	return true, reason
+	return true, reason, evictEventId
 end
 
 function VoiceBudget:Release(eventId: string): boolean
