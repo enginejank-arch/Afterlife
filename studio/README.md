@@ -59,3 +59,10 @@ These are review locators, not production resource nodes or shelter placement vo
 - Resource markers carry `ManifestNodeId`, `ItemId` and `RegionId`; `NodeInstanceId`, `ResourceId` and `Quantity` remain absent until the ResourceService owner approves the crosswalk and numeric values.
 - Shelter markers carry `ZoneId`, `RegionId` and proposed buildable IDs; footprint bounds, structure limits and placement validation remain unresolved.
 - Every marker remains `PrototypeOnly=true`. Do not promote these markers or the generated greyboxes into `ServerStorage/AfterlifeMaps`.
+
+
+## Objective interaction point pass
+
+The greybox generator now creates the six canonical objective interaction markers per map from the manifest interaction/point records. Each marker carries MarkerId, InteractionId, ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases, plus a disabled prototype ProximityPrompt.
+
+ProgressAmount, MaxInteractionDistance and InteractionCooldownSeconds remain absent until the ObjectiveInteractionAdapter/catalog owner approves numeric values. Prompts remain disabled. These markers are not playable or runtime-bindable; do not enable prompts or promote templates.
