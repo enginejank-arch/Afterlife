@@ -52,6 +52,9 @@ assert(phaseParticipant.PhaseRevision == 3 and phaseParticipant.StateRevision ==
 	"Phase revision and participant state revision must advance together")
 local phaseReplay = service:ApplyMatchPhase(context.MatchId, "Active", 3)
 assert(phaseReplay == "AlreadyApplied", "Phase transition replay must be idempotent")
+local _, phaseParticipantAfterReplay = service:GetParticipantSnapshot(context.MatchId, 2001)
+assert(phaseParticipantAfterReplay.StateRevision == phaseParticipant.StateRevision,
+	"Idempotent phase replay must not advance participant revision")
 local conflictingContext = table.clone(context)
 conflictingContext.RosterRevision = 9
 local conflictingInit = service:Initialize(conflictingContext, roster, assignments, config)
