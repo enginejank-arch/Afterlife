@@ -584,7 +584,7 @@ function PlayerDataService:ApplyDurableRewardGrant(player: any, envelope: any)
 	if self._destroyed or self._closing then return false, nil, "ServiceUnavailable" end
 	if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= self._players then return false, nil, "InvalidPlayer" end
 	if typeof(envelope) ~= "table" or envelope.UserId ~= player.UserId
-		or typeof(envelope.GrantId) ~= "string" or envelope.GrantId == "" or #envelope.GrantId > 96
+		or typeof(envelope.GrantId) ~= "string" or envelope.GrantId == "" or #envelope.GrantId > 128
 		or typeof(envelope.PayloadFingerprint) ~= "string" or envelope.PayloadFingerprint == ""
 		or typeof(envelope.Payload) ~= "table" then return false, nil, "InvalidDurableGrant" end
 	local grant = envelope.Payload
