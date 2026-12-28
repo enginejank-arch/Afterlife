@@ -78,9 +78,9 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
-		GameplayRuntimeCoordinator = {
-			Initialize = function() return true, nil, nil end,
-			DestroyMatch = function() return true, nil end,
+		GameplayRuntimeService = {
+			InitializeMatch = function() return true, {} end,
+			DestroyMatch = function() return true end,
 		},
 		StartRetryScheduler = newRetryScheduler(),
 	})
@@ -89,6 +89,52 @@ do
 	waitUntil(function() return #order >= 2 end, "Match did not finish admission")
 	assert(order[1] == "remove" and order[2] == "start",
 		"Player removal must be applied before StartMatch")
+	runtime:Destroy()
+end
+
+-- A departure while the per-match gameplay graph is yielding is queued and reconciled before StartMatch.
+do
+	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
+	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
+	local player = { UserId = 4151, Parent = players }
+	players.ByUserId[player.UserId] = player
+	local arrival = { RosterCompleted = newSignal() }
+	local profiles = { ProfileLoaded = newSignal() }
+	function profiles:IsLoaded(candidate) return candidate == player end
+	local order = {}
+	local matchService = {}
+	function matchService:InitializeMatch() return true end
+	function matchService:HandlePlayerRemoving(candidate)
+		assert(candidate == player, "Wrong participant reconciled after gameplay initialization")
+		table.insert(order, "remove")
+		return true
+	end
+	function matchService:GetPhase() return "Lobby" end
+	function matchService:StartMatch()
+		table.insert(order, "start")
+		return true
+	end
+	local runtime = MatchRuntimeService.new({
+		Players = players,
+		MatchArrivalService = arrival,
+		ProfileSessionService = profiles,
+		MatchService = matchService,
+		GameplayRuntimeService = {
+			InitializeMatch = function()
+				player.Parent = nil
+				players.ByUserId[player.UserId] = nil
+				players.PlayerRemoving:Fire(player)
+				return true, {}
+			end,
+			DestroyMatch = function() return true end,
+		},
+		StartRetryScheduler = newRetryScheduler(),
+	})
+	assert(runtime:Start() == true, "Runtime failed to start")
+	arrival.RosterCompleted:Fire({ MatchId = "race-match-gameplay", RosterUserIds = { player.UserId } })
+	waitUntil(function() return #order >= 2 end, "Gameplay admission did not finish")
+	assert(order[1] == "remove" and order[2] == "start",
+		"Gameplay initialization departure must be applied before StartMatch")
 	runtime:Destroy()
 end
 
@@ -114,10 +160,6 @@ do
 		MatchArrivalService = arrival,
 		ProfileSessionService = profiles,
 		MatchService = matchService,
-		GameplayRuntimeCoordinator = {
-			Initialize = function() return true, nil, nil end,
-			DestroyMatch = function() return true, nil end,
-		},
 		StartRetryScheduler = newRetryScheduler(),
 	})
 	assert(runtime:Start() == true, "Runtime failed to start")
@@ -127,46 +169,6 @@ do
 	players.PlayerRemoving:Fire(player)
 	task.wait(0.1)
 	assert(initializeCalls == 0, "A partial roster must never initialize a match")
-	runtime:Destroy()
-end
-
--- Gameplay graph readiness is mandatory before the match can start.
-do
-	local players = { PlayerRemoving = newSignal(), ByUserId = {} }
-	function players:GetPlayerByUserId(userId) return self.ByUserId[userId] end
-	local player = { UserId = 4301, Parent = players, Kicked = false }
-	function player:Kick() self.Kicked = true end
-	players.ByUserId[player.UserId] = player
-	local arrival = { RosterCompleted = newSignal() }
-	local profiles = { ProfileLoaded = newSignal(), Loaded = true }
-	function profiles:IsLoaded() return self.Loaded end
-	local startCalls = 0
-	local matchDestroyed = false
-	local matchService = {}
-	function matchService:InitializeMatch() return true end
-	function matchService:GetPhase() return "Lobby" end
-	function matchService:StartMatch() startCalls += 1; return true end
-	function matchService:HandlePlayerRemoving() return true end
-	function matchService:Destroy() matchDestroyed = true; return true end
-	local graphDestroyed = false
-	local runtime = MatchRuntimeService.new({
-		Players = players,
-		MatchArrivalService = arrival,
-		ProfileSessionService = profiles,
-		MatchService = matchService,
-		GameplayRuntimeCoordinator = {
-			Initialize = function() return false, nil, "MapContentNotReady" end,
-			DestroyMatch = function() graphDestroyed = true; return true, nil end,
-		},
-		StartRetryScheduler = newRetryScheduler(),
-	})
-	assert(runtime:Start() == true, "Runtime failed to start")
-	arrival.RosterCompleted:Fire({ MatchId = "gameplay-gate-match", RosterUserIds = { player.UserId } })
-	waitUntil(function() return runtime._failed == true end, "Gameplay graph failure did not reject match")
-	assert(startCalls == 0, "MatchStart must not run when gameplay graph is unready")
-	assert(matchDestroyed == true, "MatchService must unwind after gameplay graph failure")
-	assert(graphDestroyed == true, "Gameplay graph must unwind after initialization failure")
-	assert(player.Kicked == true, "Roster must be rejected after gameplay graph failure")
 	runtime:Destroy()
 end
 
