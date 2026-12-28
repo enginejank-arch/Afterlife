@@ -389,9 +389,9 @@ function Service:RequestAbility(player: any, abilityId: string, clientRequestId:
 	local previous = match.RequestsByClientId[clientKey]
 	if previous then
 		if previous.Fingerprint ~= fingerprint then return "Conflict", self:_requestSnapshot(previous), "AbilityRequestPayloadConflict" end
-		local status = if previous.State == "Applied" then "AlreadyApplied"
-			elseif previous.State == "Rejected" or previous.State == "Cancelled" then "Rejected" else "Pending"
-		return status, self:_requestSnapshot(previous), previous.Reason
+		local status, snapshot, reason = self:GetAbilityRequestStatus(match.MatchId, previous.AbilityRequestId)
+		if status == "Succeeded" then status = "AlreadyApplied" end
+		return status, snapshot, reason
 	end
 	local requestIdOk, abilityRequestId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityRequest")
 	local effectIdOk, effectId = pcall(self._operationIdFactory, match.MatchId, player.UserId, clientRequestId, "AbilityEffect")
