@@ -155,6 +155,9 @@
         },
         "MatchOutcomePolicyProviderTest": {
           "$path": "tests/MatchOutcomePolicyProviderTest.server.lua"
+        },
+        "MatchServiceDisconnectRecoveryTest": {
+          "$path": "tests/MatchServiceDisconnectRecoveryTest.server.lua"
         }
       }
     }
