@@ -80,3 +80,20 @@ The independent workflow run [52275567925](https://github.com/enginejank-arch/Af
 The Lune failures are not all emulator limitations: 16 assertion/contract failures, 6 runtime failures and 3 immutability failures remain. The 17 unsupported fake Instance classes and 3 scheduler limitations remain blocked, not passed. The overall QA gate correctly fails while any failure or block remains.
 
 See [IndependentRun_52275567925.md](IndependentRun_52275567925.md) for per-suite classifications, owner routing, and remediation order. Do not infer that passing syntax/build/inventory proves gameplay correctness.
+
+## Current independent QA baseline — 2026-12-28
+
+The latest completed full run is [52281032737](https://github.com/enginejank-arch/Afterlife/actions/runs/52281032737), run 248, against source head `68e6f9f6c75071b91ca282c3a8e47ba144ac9af4` plus QA head `1a68f4d885764f0608c23761eb6861c68fa34e86`.
+
+- Project inventory: **PASS** — 83 registered scripts, 83 source scripts, 85 test-project mappings, no duplicate or missing paths, all required coverage present.
+- Luau syntax: **PASS** — 230/230 files compiled.
+- Rojo builds: **PASS** — default/Junction, MatchPlace and isolated test projects.
+- Lune: **FAIL** — 39 passed, 27 failed, 17 blocked (83 total).
+- Failure split: 14 assertion/contract, 11 runtime, 2 immutability.
+- Block split: 15 unsupported fake Instance classes, 2 scheduler emulation.
+- Four OD-070-focused tests passed, including the explicit two-player premade-party 1v1 result case.
+- Studio, Team Test and isolated-universe service integration were not run.
+
+See [Agent08_IndependentRun_52281032737.md](Agent08_IndependentRun_52281032737.md) for the full evidence and [DefectRegister_52281032737.md](DefectRegister_52281032737.md) for 27 failed and 17 blocked test records with IDs, provisional severities, owners and verification requirements.
+
+OD-070 owner approval is recorded in [Obsidian PR #107](https://github.com/enginejank-arch/obsidian-afterlife/pull/107), which remains open. The vault main decision register still needs synchronization. Release remains **NO-GO**.
