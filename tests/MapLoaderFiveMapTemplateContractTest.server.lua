@@ -82,6 +82,9 @@ local function tryLoad(mapId: string, markerMode: string, spawnCount: number?, d
 		Workspace = world,
 		TemplateFolderName = "RuinedSeasonMaps",
 		IsMapRuntimeReady = function(_) return true end,
+		CompileManifest = function(mapId, _options)
+			return { MapId = mapId, RuntimeReady = true, PrototypeOnly = false }, nil
+		end,
 	})
 	local ok, data, reason = loader:LoadMap(mapId, "MATCH-CONTRACT-" .. tostring(sequence))
 	return loader, storage, world, ok, data, reason
@@ -91,6 +94,7 @@ run("Monster map requires ThreatSpawn and eleven unique Survivor spawns", functi
 	local loader, storage, world, ok, data, reason = tryLoad("HollowForest", "EmbodiedHunter")
 	expect(ok, true, "load")
 	expect(reason, nil, "reason")
+	expect(data.Manifest.MapId, "HollowForest", "compiled manifest identity")
 	expect(data.ControllerMode, "EmbodiedHunter", "controller mode")
 	expect(data.ThreatSpawn:IsA("BasePart"), true, "threat spawn")
 	expect(data.ControllerAnchor, nil, "controller anchor")
