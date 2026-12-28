@@ -32,6 +32,14 @@ local numericVersionAccepted = numericVersionState:ApplySnapshot(snapshot({ MapV
 expect(numericVersionAccepted and numericVersionState:GetView().MapVersion == 2,
 	"preserve numeric map version without coercion")
 
+local numericNotificationAccepted = numericVersionState:ApplyNotification({
+	ProtocolVersion = "1", EventId = "numeric-event-1", MatchId = "match-1",
+	MapId = "HollowForest", MapVersion = 2, MatchConfigVersion = "config-v1",
+	PhaseRevision = 2, DomainType = "Objectives", DomainRevision = 1,
+	EventType = "ObjectiveChanged", Payload = {},
+})
+expect(numericNotificationAccepted, "accept numeric MapVersion in notification envelope")
+
 local state = MatchClientState.new()
 local accepted, reason = state:ApplySnapshot(snapshot())
 expect(accepted and reason == nil, "accept initial snapshot")
