@@ -77,6 +77,9 @@
         },
         "MapManifestCatalogIdentityTest": {
           "$path": "tests/MapManifestCatalogIdentityTest.server.lua"
+        },
+        "SurvivorStateServiceTest": {
+          "$path": "tests/SurvivorStateServiceTest.server.lua"
         }
       }
     }
