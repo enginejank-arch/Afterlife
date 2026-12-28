@@ -56,6 +56,9 @@
         },
         "PlayerDataServiceRewardIdempotencyTest": {
           "$path": "tests/PlayerDataServiceRewardIdempotencyTest.server.lua"
+        },
+        "MatchBackendFailurePersistenceTest": {
+          "$path": "tests/MatchBackendFailurePersistenceTest.server.lua"
         }
       }
     }
