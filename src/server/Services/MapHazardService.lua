@@ -419,6 +419,21 @@ function MapHazardService:ClearHazard(matchId: string, effectId: string, reasonC
 	return "Succeeded", copySnapshot(effect), nil
 end
 
+function MapHazardService:ValidateEffectDefinition(matchId: string, effectDefinitionId: string)
+	if self._destroyed then return false, "ServiceUnavailable" end
+	if typeof(effectDefinitionId) ~= "string" or effectDefinitionId == "" then
+		return false, "InvalidEffectDefinitionId"
+	end
+	local match = self._matches[matchId]
+	if match == nil then return false, "HazardMatchNotInitialized" end
+	local definition = match.Definitions[effectDefinitionId]
+	if typeof(definition) ~= "table" or typeof(definition.Apply) ~= "function"
+		or typeof(definition.Clear) ~= "function" then
+		return false, "HazardEffectDefinitionMissing:" .. effectDefinitionId
+	end
+	return true, nil
+end
+
 function MapHazardService:GetReadiness(matchId: string)
 	local match = self._matches[matchId]
 	if match == nil then return nil, "HazardsNotInitialized" end
