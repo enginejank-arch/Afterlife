@@ -101,6 +101,14 @@ local badOutcome = makeResult(makeParticipants(1))
 local outcomeValid = Validator.ValidateCandidate(badOutcome, record, "ThreatVictory")
 assert(outcomeValid == false, "Outcome mismatch must be rejected")
 
+local mismatchedPartyResult = makeResult(makeParticipants(1))
+local expectedGroups = table.clone(record.PartyGroups)
+for index, group in ipairs(expectedGroups) do expectedGroups[index] = table.clone(group) end
+record.PartyGroups = expectedGroups
+mismatchedPartyResult.PartyGroups[1].GroupId = "SOLO_9999"
+local partyMismatchValid = Validator.ValidateCandidate(mismatchedPartyResult, record, "SurvivorVictory")
+assert(partyMismatchValid == false, "Result must preserve exact match-time party groups")
+
 local cycle = {}
 cycle.Self = cycle
 local cyclicResult = makeResult(makeParticipants(1))
