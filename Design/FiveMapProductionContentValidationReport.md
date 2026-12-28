@@ -116,3 +116,19 @@ The inherited greybox generator previously emitted generic `ResourceNodeCandidat
 A static source cross-check now confirms that for each of the five maps the YAML resource node IDs exactly match the generator and validator sets (7/8 nodes per map), and YAML shelter zone IDs exactly match the generator and validator sets (2/3 zones per map). This is source consistency only; the Studio generator and validator have not been run.
 
 All generated resource/shelter markers remain prototype-only. Resource markers intentionally omit `NodeInstanceId`, `ResourceId` and `Quantity` pending the PR #59 owner-approved mapping and numeric values. Shelter markers are location identifiers only; footprint bounds, structure limits and placement validation remain unresolved. This tranche does not create production resource nodes or approved shelter placement volumes.
+
+
+## 11. Objective interaction points and YAML correction
+
+The YAML audit found copy/paste binding errors in the PR #21 manifests: five of six Rookery points, five of six Ashglass points, and five of six Cinderline points incorrectly referenced the first objective and region. These point records are now corrected to match their corresponding interactionId, ObjectiveId and approved map objective-region assignment:
+- `1b68a6b4f42bf8ed2e69e61f587e62a5a4810c19` — Rookery Fairgrounds point bindings.
+- `bcc1f746f4e03aa1dda296224d05b9bb1d63a148` — Ashglass Foundry point bindings.
+- `ea6edf4096a730399ca51295319a8e6d41f32c64` — Cinderline Ridge point bindings.
+
+The Studio generator now creates six canonical ObjectivePoints markers per map, using the manifest pointId/interactionId as MarkerId and InteractionId, with the correct ObjectiveId, RegionId, ActionType, AllowedRoles and AllowedPhases. Each marker includes a disabled ProximityPrompt. It intentionally omits numeric `ProgressAmount`, `MaxInteractionDistance` and `InteractionCooldownSeconds` until the PR #59 owner approves server-catalog values:
+- `cd1b7a921367cd53ad79b2775ea69886363c537c` — objective interaction point authoring.
+- `59221dd87a6228d95cf2a9978d91e570b8ddb8ed` — Studio validator exact interaction point checks.
+- `5921f667e9a8efdc5838974c3c818508c0ac184a` — objective interaction crosswalk.
+- `864bf88bace903929ed47ad57907d01c27ad14db`, `e46c6915d661d50e25259d65c68a3061153ea62a` and `032e5ff3882f3d0fb2a690fe3b21557d6a4aea7b` — Studio README, authoring contract and review checklist.
+
+A static source cross-check passed for all five maps: each has six YAML interactions, six objective-point records and six generator interaction markers; point IDs, objective IDs, regions, action types, roles and phases match. This is source consistency only. Studio execution is still unverified. The PR #21 authoring owner was notified in comment 8144083105; the PR #59 interaction adapter owner was asked to confirm pointId → MarkerId in comment 8144083725. Neither comment constitutes approval.
