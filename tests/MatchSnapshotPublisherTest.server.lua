@@ -180,6 +180,8 @@ local clockPublisher = MatchSnapshotPublisher.new({
 clockPublisher:RegisterDomain("Objectives", provider)
 ok, reason = clockPublisher:PublishDomain(player, "Objectives")
 expect(not ok and reason == "ClockUnavailable", "reject non-finite server timestamp")
+ok, reason = clockPublisher:PublishNotification(player, "Objectives", "safe-objective-change")
+expect(not ok and reason == "ClockUnavailable", "reject notification without authoritative server timestamp")
 clockPublisher:Destroy()
 
 ok, reason = publisher:PublishNotification(player, "Objectives", "safe-objective-change")
@@ -189,6 +191,9 @@ expect(notification.EventId == "event-guid-1", "server generates event id")
 expect(notification.MapId == "HollowForest" and notification.MapVersion == "map-v1"
 	and notification.MatchConfigVersion == "config-v1",
 	"notification must carry complete pinned match/map identity")
+expect(notification.Phase == "Active" and notification.PhaseRevision == 4
+	and notification.ServerTimestamp == 123,
+	"notification must carry phase fence and authoritative server timestamp")
 expect(notification.OperationId == "operation-1" and notification.DomainRevision == 8, "preserve operation and revision")
 
 ok, reason = publisher:PublishNotification(player, "ThreatPositions", "raw-threat-state")
