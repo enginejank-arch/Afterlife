@@ -24,6 +24,33 @@ local function isPositiveInteger(value: any): boolean
 	return isFinite(value) and value > 0 and value % 1 == 0
 end
 
+local function isInstanceOf(value: any, className: string): boolean
+	if typeof(value) == "Instance" then return value:IsA(className) end
+	-- Lune's fake Instances are tables with an IsA method; accepting this shape
+	is confined to server-authored map contexts, never client request payloads.
+	if typeof(value) == "table" and typeof(value.IsA) == "function" then
+		local ok, result = pcall(value.IsA, value, className)
+		return ok and result == true
+	end
+	return false
+end
+
+local function isDescendantOf(value: any, ancestor: any): boolean
+	if typeof(value) ~= "table" and typeof(value) ~= "Instance" then return false end
+	if typeof(value.IsDescendantOf) == "function" then
+		local ok, result = pcall(value.IsDescendantOf, value, ancestor)
+		if ok then return result == true end
+	end
+	local current = value.Parent
+	local visited = {}
+	while current ~= nil and not visited[current] do
+		if current == ancestor then return true end
+		visited[current] = true
+		current = current.Parent
+	end
+	return false
+end
+
 local function parseResources(manifest: any)
 	if typeof(manifest.Resources) ~= "table" or #manifest.Resources == 0 then
 		return nil, "ResourceManifestMissing"
@@ -96,10 +123,9 @@ function Compiler.Compile(mapContext: any, manifest: any, options: any?)
 	if typeof(mapContext) ~= "table"
 		or not validString(mapContext.MapId, 64)
 		or not validString(mapContext.MapVersion, 64)
-		or typeof(mapContext.Model) ~= "Instance" or not mapContext.Model:IsA("Model")
-		or typeof(mapContext.ResourceSpawns) ~= "Instance"
-		or not mapContext.ResourceSpawns:IsA("Folder")
-		or not mapContext.ResourceSpawns:IsDescendantOf(mapContext.Model)
+		or not isInstanceOf(mapContext.Model, "Model")
+		or not isInstanceOf(mapContext.ResourceSpawns, "Folder")
+		or not isDescendantOf(mapContext.ResourceSpawns, mapContext.Model)
 		or typeof(manifest) ~= "table"
 		or manifest.MapId ~= mapContext.MapId
 		or manifest.MapVersion ~= mapContext.MapVersion then
