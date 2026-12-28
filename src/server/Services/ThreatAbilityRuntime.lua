@@ -822,6 +822,24 @@ function Runtime:GetEffectStatus(matchId: string, effectId: string)
 			match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
 			return "Found", { Status = "Succeeded", Snapshot = snapshot }, nil
 		end
+		if status == "Pending" and typeof(self._hazards.ReconcilePendingHazard) == "function" then
+			local reconcileOk, reconcileStatus = pcall(
+				self._hazards.ReconcilePendingHazard,
+				self._hazards,
+				matchId,
+				effectId,
+				"ThreatEffectStatusReconciliation"
+			)
+			if reconcileOk and (reconcileStatus == "Succeeded" or reconcileStatus == "AlreadyReconciled") then
+				status, snapshot, reason = self._hazards:GetHazardStatus(matchId, effectId)
+			end
+		end
+		if status == "Succeeded" or status == "AlreadyApplied" then
+			local finalized, finalizeReason = self:_finalizeCommit(match, reservation)
+			if not finalized then return "Unavailable", nil, finalizeReason end
+			match.Effects[effectId] = { Fingerprint = reservation.Fingerprint, Status = "Succeeded", Snapshot = snapshot }
+			return "Found", { Status = "Succeeded", Snapshot = snapshot }, nil
+		end
 		if status == "Rejected" then return "NotFound", nil, reason end
 		return status, nil, reason
 	elseif reservation.Profile.EffectRoute == "Combat" then
