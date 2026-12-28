@@ -56,6 +56,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		return false, nil, "MapTemplateMissing"
 	end
 
+	local mapDefinition = MapCatalog.GetDefinition(mapId)
+	if mapDefinition == nil then return false, nil, "InvalidMap" end
+	local controllerMode = mapDefinition.ControllerMode
 	local mapVersion = template:GetAttribute("MapVersion")
 	local hazardZones = template:FindFirstChild("HazardZones")
 	local threatAbilityDefinitions = template:FindFirstChild("ThreatAbilityDefinitions")
@@ -68,7 +71,9 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 	local shelterZones = template:FindFirstChild("ShelterZones")
 	if survivorSpawns == nil or not survivorSpawns:IsA("Folder")
 		or countBaseParts(survivorSpawns) < 1
-		or threatSpawn == nil or not threatSpawn:IsA("BasePart")
+		or (controllerMode == "EmbodiedMonster" and (threatSpawn == nil or not threatSpawn:IsA("BasePart")))
+		or (controllerMode == "EnvironmentController" and threatSpawn ~= nil)
+		or (controllerMode ~= "EmbodiedMonster" and controllerMode ~= "EnvironmentController")
 		or objectiveDefinitions == nil or not objectiveDefinitions:IsA("Folder")
 		or objectivePoints == nil or not objectivePoints:IsA("Folder")
 		or extractionPoints == nil or not extractionPoints:IsA("Folder")
@@ -99,6 +104,7 @@ function MapLoader:LoadMap(mapId: string, matchId: string)
 		MatchId = matchId,
 		MapId = mapId,
 		MapVersion = mapVersion,
+		ControllerMode = controllerMode,
 		HazardZones = clone:FindFirstChild("HazardZones"),
 		ThreatAbilityDefinitions = threatAbilityDefinitions,
 		Model = clone,
@@ -174,8 +180,15 @@ function MapLoader:SpawnPlayers(matchId: string, assignments: any, playersByUser
 		return true, nil
 	end
 
-	local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
-	if not threatPlaced then return false, threatReason end
+	if mapData.ControllerMode == "EmbodiedMonster" then
+		if mapData.ThreatSpawn == nil or not mapData.ThreatSpawn:IsA("BasePart") then
+			return false, "ThreatSpawnMissing"
+		end
+		local threatPlaced, threatReason = place(threat, mapData.ThreatSpawn)
+		if not threatPlaced then return false, threatReason end
+	elseif mapData.ControllerMode ~= "EnvironmentController" then
+		return false, "InvalidControllerMode"
+	end
 	for index, player in ipairs(survivors) do
 		local placed, reason = place(player, spawnPoints[index])
 		if not placed then return false, reason end
