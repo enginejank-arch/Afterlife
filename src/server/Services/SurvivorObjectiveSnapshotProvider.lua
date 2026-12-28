@@ -112,7 +112,7 @@ function Provider:GetSafeSnapshot(player: Player, matchContext: any)
 	if not isSurvivor then
 		return {
 			SnapshotType = "SurvivorObjectiveBoard",
-			DomainRevision = domainRevision,
+			DomainRevision = 0,
 			Payload = {
 				Eligible = false,
 				Objectives = {},
