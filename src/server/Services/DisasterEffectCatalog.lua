@@ -97,6 +97,18 @@ local function emitterEffect(folderName: string, hazardType: string)
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
+		end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then instance.Enabled = false end
+			end
+		end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then instance.Enabled = true end
+			end
 		end
 	)
 end
@@ -108,6 +120,13 @@ local function blackoutEffect()
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
+		end,
+		function(_region, snapshot) restoreEnabled(snapshot) end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then instance.Enabled = false end
+			end
 		end
 	)
 end
@@ -163,11 +182,23 @@ local function floodEffect()
 			returnTween:Play()
 		end,
 		function(_region, snapshot)
+			local surface = snapshot.Instance
+			if surface ~= nil and surface.Parent ~= nil then
+				surface.CanCollide = false
+				surface.CanTouch = false
+				surface.CanQuery = false
+			end
 			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Playing then
 				snapshot.Tween:Pause()
 			end
 		end,
 		function(_region, snapshot)
+			local surface = snapshot.Instance
+			if surface ~= nil and surface.Parent ~= nil then
+				surface.CanCollide = true
+				surface.CanTouch = true
+				surface.CanQuery = true
+			end
 			if snapshot.Tween ~= nil and snapshot.Tween.PlaybackState == Enum.PlaybackState.Paused then
 				snapshot.Tween:Play()
 			end
@@ -182,6 +213,13 @@ local function ignitionEffect()
 		end,
 		function(_region, snapshot)
 			restoreEnabled(snapshot)
+		end,
+		function(_region, snapshot) restoreEnabled(snapshot) end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then instance.Enabled = true end
+			end
 		end
 	)
 end
@@ -218,6 +256,28 @@ local function structuralShockEffect()
 					instance.CanTouch = entry.CanTouch
 					instance.CanQuery = entry.CanQuery
 					instance:SetAttribute("RuinedSeasonStructuralShockActive", entry.PreviousActive)
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					instance.CanCollide = entry.CanCollide
+					instance.CanTouch = entry.CanTouch
+					instance.CanQuery = entry.CanQuery
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", entry.PreviousActive)
+				end
+			end
+		end,
+		function(_region, snapshot)
+			for _, entry in ipairs(snapshot or {}) do
+				local instance = entry.Instance
+				if instance ~= nil and instance.Parent ~= nil then
+					instance.CanCollide = true
+					instance.CanTouch = true
+					instance.CanQuery = true
+					instance:SetAttribute("RuinedSeasonStructuralShockActive", true)
 				end
 			end
 		end
@@ -288,6 +348,12 @@ local function fallingTimber()
 		end,
 		function(_region, snapshot)
 			for _, record in ipairs(snapshot or {}) do
+				local part = record.Instance
+				if part ~= nil and part.Parent ~= nil then
+					part.CanCollide = false
+					part.CanTouch = false
+					part.CanQuery = false
+				end
 				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Playing then
 					record.Tween:Pause()
 				end
@@ -295,6 +361,12 @@ local function fallingTimber()
 		end,
 		function(_region, snapshot)
 			for _, record in ipairs(snapshot or {}) do
+				local part = record.Instance
+				if part ~= nil and part.Parent ~= nil then
+					part.CanCollide = true
+					part.CanTouch = true
+					part.CanQuery = true
+				end
 				if record.Tween ~= nil and record.Tween.PlaybackState == Enum.PlaybackState.Paused then
 					record.Tween:Play()
 				end
