@@ -48,7 +48,7 @@ panel.ScrollingDirection = Enum.ScrollingDirection.Y
 panel.ScrollBarThickness = 5
 panel.Active = true
 local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(200, 180)
+sizeConstraint.MinSize = Vector2.new(180, 180)
 sizeConstraint.MaxSize = Vector2.new(320, 340)
 sizeConstraint.Parent = panel
 panel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -250,7 +250,7 @@ settingsPanel.ScrollingDirection = Enum.ScrollingDirection.Y
 settingsPanel.ScrollBarThickness = 5
 settingsPanel.Selectable = true
 local settingsSizeConstraint = Instance.new("UISizeConstraint")
-settingsSizeConstraint.MinSize = Vector2.new(200, 180)
+settingsSizeConstraint.MinSize = Vector2.new(180, 180)
 settingsSizeConstraint.MaxSize = Vector2.new(320, 420)
 settingsSizeConstraint.Parent = settingsPanel
 settingsPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -265,7 +265,7 @@ inventoryPanel.Name = "InventoryScreen"
 inventoryPanel.Position = UDim2.fromOffset(18, 18)
 inventoryPanel.Size = UDim2.new(1, -36, 0, 400)
 local inventorySizeConstraint = Instance.new("UISizeConstraint")
-inventorySizeConstraint.MinSize = Vector2.new(200, 180)
+inventorySizeConstraint.MinSize = Vector2.new(180, 180)
 inventorySizeConstraint.MaxSize = Vector2.new(320, 400)
 inventorySizeConstraint.Parent = inventoryPanel
 inventoryPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -372,7 +372,7 @@ objectivePanel.Name = "ObjectiveBoard"
 objectivePanel.Position = UDim2.fromOffset(18, 18)
 objectivePanel.Size = UDim2.new(1, -36, 0, 420)
 local objectiveSizeConstraint = Instance.new("UISizeConstraint")
-objectiveSizeConstraint.MinSize = Vector2.new(200, 180)
+objectiveSizeConstraint.MinSize = Vector2.new(180, 180)
 objectiveSizeConstraint.MaxSize = Vector2.new(320, 420)
 objectiveSizeConstraint.Parent = objectivePanel
 objectivePanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -477,7 +477,7 @@ shelterPanel.Name = "ShelterBoard"
 shelterPanel.Position = UDim2.fromOffset(18, 18)
 shelterPanel.Size = UDim2.new(1, -36, 0, 420)
 local shelterSizeConstraint = Instance.new("UISizeConstraint")
-shelterSizeConstraint.MinSize = Vector2.new(200, 180)
+shelterSizeConstraint.MinSize = Vector2.new(180, 180)
 shelterSizeConstraint.MaxSize = Vector2.new(320, 420)
 shelterSizeConstraint.Parent = shelterPanel
 shelterPanel.BackgroundColor3 = Color3.fromRGB(17, 24, 34)
@@ -1248,12 +1248,12 @@ local function layoutSummaryLabels()
 	if currentParticipantRole == "Threat" or currentMatchPhase == "Results" or currentMatchPhase == "Returning" or currentMatchPhase == "Closed" then
 		local compactHeight = math.clamp(contentHeight, 90, 180)
 		panel.Size = UDim2.new(1, -36, 0, compactHeight)
-		sizeConstraint.MinSize = Vector2.new(200, 90)
+		sizeConstraint.MinSize = Vector2.new(180, 90)
 	else
 		local camera = Workspace.CurrentCamera
 		local availableHeight = if camera ~= nil then math.max(180, camera.ViewportSize.Y - 36) else 304
 		panel.Size = UDim2.new(1, -36, 0, math.min(340, availableHeight))
-		sizeConstraint.MinSize = Vector2.new(200, 180)
+		sizeConstraint.MinSize = Vector2.new(180, 180)
 	end
 	local maxCanvasPosition = math.max(0, contentHeight - panel.AbsoluteSize.Y)
 	panel.CanvasPosition = Vector2.new(panel.CanvasPosition.X, math.clamp(panel.CanvasPosition.Y, 0, maxCanvasPosition))
@@ -1478,11 +1478,11 @@ local function render()
 	if participantRole == "Threat" then
 		panel.Size = UDim2.new(1, -36, 0, 90)
 		panel.CanvasSize = UDim2.new(0, 0, 0, 90)
-		sizeConstraint.MinSize = Vector2.new(200, 90)
+		sizeConstraint.MinSize = Vector2.new(180, 90)
 	else
 		panel.Size = UDim2.new(1, -36, 0, 340)
 		panel.CanvasSize = UDim2.new(0, 0, 0, 340)
-		sizeConstraint.MinSize = Vector2.new(200, 180)
+		sizeConstraint.MinSize = Vector2.new(180, 180)
 	end
 	local participationState = if typeof(survivorPayload) == "table"
 		then survivorPayload.ParticipationState else nil
