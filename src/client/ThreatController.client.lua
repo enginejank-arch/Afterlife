@@ -261,6 +261,7 @@ local lastSelectableButton: GuiObject = selectTargetButton
 local abilityDefinitions: {[string]: any} = {}
 local activeRemote: any = nil
 local currentSnapshot: any = nil
+local showingUnavailable = false
 local selectedAim: Vector3? = nil
 local selectingTarget = false
 local survivorHud: ScreenGui? = nil
@@ -378,6 +379,10 @@ end
 
 local function focusThreatHud()
 	if not screenGui.Enabled or not isGamepadPreferred() then return end
+	if showingUnavailable then
+		GuiService.SelectedObject = nil
+		return
+	end
 	if currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase) then
 		GuiService.SelectedObject = nil
 		return
@@ -397,7 +402,7 @@ local function updateResponsiveScale()
 	if camera == nil then return end
 	local viewport = camera.ViewportSize
 	local widthScale = (viewport.X - 24) / 350
-	local baseHeight = if currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase) then 200 else 520
+	local baseHeight = if showingUnavailable or (currentSnapshot ~= nil and isTerminalPhase(currentSnapshot.Phase)) then 200 else 520
 	local heightScale = (viewport.Y - 24) / baseHeight
 	panelScale.Scale = math.clamp(math.min(1, widthScale, heightScale), 0.6, 1)
 end
@@ -585,6 +590,7 @@ local function initializeDisasterCamera(anchor: CFrame)
 end
 
 local function renderSnapshot(mode: string, snapshot: any)
+	showingUnavailable = false
 	currentSnapshot = snapshot
 	screenGui.Enabled = true
 	local match = snapshot.Match or {}
@@ -695,29 +701,61 @@ end
 
 local function invokeSnapshot(remoteSet: any)
 	local remote = ReplicatedStorage:FindFirstChild(remoteSet.Snapshot)
-	if remote == nil or not remote:IsA("RemoteFunction") then return nil end
+	if remote == nil or not remote:IsA("RemoteFunction") then return nil, "RemoteUnavailable" end
 	local ok, status, snapshot, reason = pcall(function()
 		return remote:InvokeServer()
 	end)
-	if not ok or status ~= "Found" or typeof(snapshot) ~= "table" then
-		return nil, reason or status
+	if not ok then return nil, "Unavailable", "SnapshotRequestFailed" end
+	if status == "NotFound" then return nil, "NotFound", reason end
+	if status ~= "Found" or typeof(snapshot) ~= "table" then
+		return nil, status or "Unavailable", reason or "SnapshotUnavailable"
 	end
 	local request = ReplicatedStorage:FindFirstChild(remoteSet.Request)
 	local result = ReplicatedStorage:FindFirstChild(remoteSet.Result)
 	if request == nil or not request:IsA("RemoteEvent") or result == nil or not result:IsA("RemoteEvent") then
-		return nil, "Threat controller remotes unavailable"
+		return nil, "RemoteUnavailable", "ThreatControllerRemotesMissing"
 	end
-	return { Snapshot = snapshot, Request = request, Result = result, Mode = remoteSet.Mode }
+	return { Snapshot = snapshot, Request = request, Result = result, Mode = remoteSet.Mode }, "Found", nil
 end
 
 local function refresh()
-	local monster = invokeSnapshot(MONSTER)
-	local disaster = nil
-	if monster == nil then disaster = invokeSnapshot(DISASTER) end
+	local monster, monsterStatus = invokeSnapshot(MONSTER)
+	local disaster, disasterStatus = nil, nil
+	if monster == nil then disaster, disasterStatus = invokeSnapshot(DISASTER) end
 	local selected = monster or disaster
 	if selected == nil then
+		local providerUnavailable = monsterStatus == "Unavailable" or monsterStatus == "Rejected"
+			or disasterStatus == "Unavailable" or disasterStatus == "Rejected"
+		if providerUnavailable then
+			activeRemote = nil
+			currentSnapshot = nil
+			selectingTarget = false
+			setSurvivorHudSuppressed(false)
+			showingUnavailable = true
+			screenGui.Enabled = true
+			panel.Visible = true
+			panel.Size = UDim2.new(0, 350, 0, 200)
+			panelSizeConstraint.MinSize = Vector2.new(220, 180)
+			header.Text = "THREAT INTERFACE"
+			matchLabel.Text = "THREAT STATE UNAVAILABLE\\nWAITING FOR SERVER STATE"
+			archetypeLabel.Visible = false
+			objectiveLabel.Visible = false
+			hazardLabel.Visible = false
+			resourceLabel.Visible = false
+			selectTargetButton.Visible = false
+			instructions.Visible = false
+			abilityScroll.Visible = false
+			targetPrompt.Visible = false
+			cancelTargetButton.Visible = false
+			clearAbilities()
+			statusLabel.Text = "THREAT CONTROLS UNAVAILABLE · REJOIN IF THIS PERSISTS."
+			updateResponsiveScale()
+			focusThreatHud()
+			return
+		end
 		activeRemote = nil
 		currentSnapshot = nil
+		showingUnavailable = false
 		selectingTarget = false
 		setSurvivorHudSuppressed(false)
 		panel.Visible = true
@@ -731,6 +769,7 @@ local function refresh()
 		clearAbilities()
 		return
 	end
+	showingUnavailable = false
 	if activeRemote == nil or activeRemote.Mode ~= selected.Mode then
 		if resultConnection ~= nil then resultConnection:Disconnect() end
 		activeRemote = selected
