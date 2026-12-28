@@ -263,7 +263,8 @@ function MatchBackend:_buildPrepared(record: any)
 		or typeof(record.ReservedServerId) ~= "string"
 		or typeof(record.MapId) ~= "string"
 		or typeof(record.RosterUserIds) ~= "table"
-		or typeof(record.Roster) ~= "table" then
+		or typeof(record.Roster) ~= "table"
+		or typeof(record.PartyGroups) ~= "table" or #record.PartyGroups < 1 then
 		return nil
 	end
 	return preparedMatch(record)
