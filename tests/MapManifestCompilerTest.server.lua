@@ -202,6 +202,36 @@ local invalidShelterPlacementZoneResult, invalidShelterPlacementZoneReason = Com
 assert(invalidShelterPlacementZoneResult == nil and invalidShelterPlacementZoneReason == "ShelterPlacementZoneMismatch:INT_HF_SHELTER_PLACEMENT_ZONE_BAD",
 	"Shelter placement payload must be pinned to the interaction's canonical zone")
 
+local invalidApprovedShelterBuildables = deepClone(base)
+invalidApprovedShelterBuildables.ShelterZones[1].AllowedBuildables = { "KIT_NOT_A_CANDIDATE" }
+local invalidApprovedShelterResult, invalidApprovedShelterReason = Compiler.CompileManifest(invalidApprovedShelterBuildables, definition, { Purpose = "Authoring" })
+assert(invalidApprovedShelterResult == nil and invalidApprovedShelterReason == "ApprovedShelterBuildableOutsideCandidateSet:HF_SHELTER_FOREST_EDGE",
+	"Approved shelter buildables must be a subset of the reviewed candidate set")
+
+local invalidShelterStructureLimit = deepClone(base)
+invalidShelterStructureLimit.ShelterZones[1].StructureLimit = 0
+local invalidShelterStructureResult, invalidShelterStructureReason = Compiler.CompileManifest(invalidShelterStructureLimit, definition, { Purpose = "Authoring" })
+assert(invalidShelterStructureResult == nil and invalidShelterStructureReason == "InvalidShelterStructureLimit:HF_SHELTER_FOREST_EDGE",
+	"Shelter structure limits must be positive integers when supplied")
+
+local invalidShelterValidationFlag = deepClone(base)
+invalidShelterValidationFlag.ShelterZones[1].PlacementValidationImplemented = "true"
+local invalidShelterValidationResult, invalidShelterValidationReason = Compiler.CompileManifest(invalidShelterValidationFlag, definition, { Purpose = "Authoring" })
+assert(invalidShelterValidationResult == nil and invalidShelterValidationReason == "InvalidShelterPlacementValidationFlag:HF_SHELTER_FOREST_EDGE",
+	"Shelter placement implementation state must be an explicit boolean")
+
+local invalidApprovedShelterList = deepClone(base)
+invalidApprovedShelterList.ShelterZones[1].AllowedBuildables = "KIT_NOISE_DECOY"
+local invalidApprovedShelterListResult, invalidApprovedShelterListReason = Compiler.CompileManifest(invalidApprovedShelterList, definition, { Purpose = "Authoring" })
+assert(invalidApprovedShelterListResult == nil and invalidApprovedShelterListReason == "InvalidApprovedShelterBuildables:HF_SHELTER_FOREST_EDGE",
+	"Malformed approved shelter lists must fail closed")
+
+local invalidShelterBounds = deepClone(base)
+invalidShelterBounds.ShelterZones[1].PlacementBounds = { CFrame = CFrame.new(), Size = Vector3.new(0, 10, 10) }
+local invalidShelterBoundsResult, invalidShelterBoundsReason = Compiler.CompileManifest(invalidShelterBounds, definition, { Purpose = "Authoring" })
+assert(invalidShelterBoundsResult == nil and invalidShelterBoundsReason == "InvalidShelterPlacementBounds:HF_SHELTER_FOREST_EDGE",
+	"Malformed shelter footprint bounds must fail closed")
+
 local invalidShelterInteraction = deepClone(base)
 table.insert(invalidShelterInteraction.Interactions, {
 	InteractionId = "INT_HF_SHELTER_BAD", TargetStableId = "INT_HF_SHELTER_BAD",
