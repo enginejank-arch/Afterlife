@@ -92,6 +92,9 @@
         },
         "SurvivorVictoryPolicyTest": {
           "$path": "tests/SurvivorVictoryPolicyTest.server.lua"
+        },
+        "ThreatServiceTest": {
+          "$path": "tests/ThreatServiceTest.server.lua"
         }
       }
     }
