@@ -14,8 +14,8 @@ local function finite(value: any): boolean
 		and value ~= math.huge and value ~= -math.huge
 end
 
-local function isDescendantOf(instance: any, ancestor: any): boolean
-	if typeof(instance) ~= "Instance" or typeof(ancestor) ~= "Instance" then return false end
+local function isDescendantOf(instance: any, ancestor: any, isInstance: (any) -> boolean): boolean
+	if not isInstance(instance) or not isInstance(ancestor) then return false end
 	local current = instance
 	while current ~= nil do
 		if current == ancestor then return true end
@@ -187,6 +187,9 @@ function Runtime.new(dependencies: any)
 		_targets = dependencies.TargetResolver,
 		_now = dependencies.Now,
 		_clock = dependencies.Clock,
+		_isInstance = dependencies.IsInstance or function(value)
+			return typeof(value) == "Instance"
+		end,
 		_isPlayer = dependencies.IsPlayer or function(player)
 			return typeof(player) == "Instance" and player:IsA("Player")
 				and player.Parent == dependencies.Players
@@ -424,10 +427,10 @@ function Runtime:ValidateAndReserve(context: any, player: any, definition: any, 
 	)
 	if not targetOk then return "Unavailable", nil, "ThreatTargetResolutionUnavailable" end
 	if typeof(target) ~= "table" or not nonEmpty(target.RegionId)
-		or typeof(target.RegionInstance) ~= "Instance"
+		or not self._isInstance(target.RegionInstance)
 		or typeof(context.MapContext) ~= "table"
-		or typeof(context.MapContext.HazardZones) ~= "Instance"
-		or not isDescendantOf(target.RegionInstance, context.MapContext.HazardZones)
+		or not self._isInstance(context.MapContext.HazardZones)
+		or not isDescendantOf(target.RegionInstance, context.MapContext.HazardZones, self._isInstance)
 		or (target.RegionInstance:GetAttribute("RegionId") or target.RegionInstance.Name) ~= target.RegionId then
 		return "Rejected", nil, targetReason or "ThreatTargetNotInActiveMap"
 	end
