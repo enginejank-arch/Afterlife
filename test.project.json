@@ -128,6 +128,24 @@
         },
         "RewardServiceTest": {
           "$path": "tests/RewardServiceTest.server.lua"
+        },
+        "MatchClientStateTest": {
+          "$path": "tests/MatchClientStateTest.server.lua"
+        },
+        "MatchSnapshotPublisherTest": {
+          "$path": "tests/MatchSnapshotPublisherTest.server.lua"
+        },
+        "MatchRemoteProvisionerTest": {
+          "$path": "tests/MatchRemoteProvisionerTest.server.lua"
+        },
+        "MatchClientSettingsTest": {
+          "$path": "tests/MatchClientSettingsTest.server.lua"
+        },
+        "SurvivorClientSnapshotProvidersTest": {
+          "$path": "tests/SurvivorClientSnapshotProvidersTest.server.lua"
+        },
+        "MatchServicePhaseRevisionTest": {
+          "$path": "tests/MatchServicePhaseRevisionTest.server.lua"
         }
       }
     }
